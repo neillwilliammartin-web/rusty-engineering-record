@@ -63,6 +63,39 @@ function compareCandidatesForCommunityDiversity(a, b, recentCommunityHistory) {
   return compareCandidates(a, b);
 }
 
+/**
+ * Apply the same eligibility, score and community-rotation rules to a bounded
+ * candidate page. The D1 cursor uses this helper so paging cannot drift from
+ * the normal Workflow selector's policy.
+ */
+export function rankDiscussionCandidates({
+  candidates = [],
+  nowMs,
+  maxCandidateAgeHours = DISCUSSION_MAX_AGE_HOURS,
+  recentCommunityHistory = [],
+  completedWorkUnitKeys = []
+} = {}) {
+  if (!Array.isArray(candidates) || !Number.isFinite(nowMs) ||
+      !Number.isFinite(maxCandidateAgeHours) || maxCandidateAgeHours <= 0 ||
+      !Array.isArray(recentCommunityHistory) || !Array.isArray(completedWorkUnitKeys)) {
+    throw new TypeError('discussion candidate ranking inputs are invalid');
+  }
+  const completed = new Set(completedWorkUnitKeys.filter(key => typeof key === 'string'));
+  return candidates
+    .filter(item => recordId(item, 'discussion-candidate') &&
+      item.kind === 'discussion-candidate' &&
+      !isDiscussionCandidateTemporarilySkipped(item, nowMs) &&
+      candidateWithinAgeWindow(item, nowMs, maxCandidateAgeHours) &&
+      (!item.nextAttemptAt || !Number.isFinite(Date.parse(item.nextAttemptAt)) ||
+        Date.parse(item.nextAttemptAt) <= nowMs))
+    .sort(compareCandidates)
+    .slice(0, 12)
+    .sort((a, b) => compareCandidatesForCommunityDiversity(a, b, recentCommunityHistory))
+    .filter(item => !completed.has(workUnitKey({
+      kind: 'discussion-candidate', recordId: item.id
+    })));
+}
+
 function selectDiscoveryWorkUnit({ heartbeatId, discoveryDue, discoverySources, discoveryScanId, completed }) {
   if (discoveryDue !== true) return null;
   if (typeof discoveryScanId !== 'string' || !discoveryScanId.trim() ||
@@ -95,6 +128,8 @@ export function selectNextResearchWorkUnit({
   discoveryScanId = heartbeatId,
   recentCommunityHistory = [],
   freshThreadReadsRemaining = 3,
+  conversationScanPending = false,
+  candidateScanPending = false,
   maxCandidateAgeHours = DISCUSSION_MAX_AGE_HOURS,
   rssFeedIds = [],
   rssFeedDue = false,
@@ -112,7 +147,8 @@ export function selectNextResearchWorkUnit({
   }
   if (!Array.isArray(conversations) || !Array.isArray(candidates) ||
       !Array.isArray(discoverySources) || !Array.isArray(completedWorkUnitKeys) ||
-      !Array.isArray(recentCommunityHistory) || !Number.isInteger(freshThreadReadsRemaining) ||
+      !Array.isArray(recentCommunityHistory) || typeof conversationScanPending !== 'boolean' ||
+      typeof candidateScanPending !== 'boolean' || !Number.isInteger(freshThreadReadsRemaining) ||
       freshThreadReadsRemaining < 0 || freshThreadReadsRemaining > 3) {
     throw new TypeError('research work-unit inventory and completed keys must be arrays');
   }
@@ -127,18 +163,10 @@ export function selectNextResearchWorkUnit({
         !item.nextCheckAt || !Number.isFinite(Date.parse(item.nextCheckAt)) ||
         Date.parse(item.nextCheckAt) <= nowMs))
     .sort(compareDueConversations);
-  const eligibleCandidates = candidates
-    .filter(item => recordId(item, 'discussion-candidate') &&
-      item.kind === 'discussion-candidate' &&
-      !isDiscussionCandidateTemporarilySkipped(item, nowMs) &&
-      candidateWithinAgeWindow(item, nowMs, maxCandidateAgeHours) &&
-      (!item.nextAttemptAt || !Number.isFinite(Date.parse(item.nextAttemptAt)) ||
-        Date.parse(item.nextAttemptAt) <= nowMs))
-    .sort(compareCandidates);
-  const candidateShortlist = eligibleCandidates.slice(0, 12)
-    .sort((a, b) => compareCandidatesForCommunityDiversity(a, b, recentCommunityHistory));
-  const firstCandidate = candidateShortlist.find(item =>
-    !completed.has(workUnitKey({ kind: 'discussion-candidate', recordId: item.id })));
+  const candidateShortlist = rankDiscussionCandidates({
+    candidates, nowMs, maxCandidateAgeHours, recentCommunityHistory, completedWorkUnitKeys
+  });
+  const firstCandidate = candidateShortlist[0] ?? null;
   const firstConversation = eligibleConversations.find(item =>
     !completed.has(workUnitKey({ kind: 'conversation', recordId: item.id })));
 
@@ -161,6 +189,9 @@ export function selectNextResearchWorkUnit({
   if (workProfile === 'b' && freshThreadReadsRemaining > 0 && firstCandidate) {
     return Object.freeze({ kind: 'discussion-candidate', recordId: firstCandidate.id });
   }
+  if (workProfile === 'b' && freshThreadReadsRemaining > 0 && candidateScanPending) {
+    return null;
+  }
   if (firstConversation) {
     return Object.freeze({ kind: 'conversation', recordId: firstConversation.id });
   }
@@ -172,6 +203,9 @@ export function selectNextResearchWorkUnit({
     heartbeatId, discoveryDue, discoverySources, discoveryScanId, completed
   });
   if (discoveryUnit) return discoveryUnit;
+  // A resumable conversation scan outranks RSS. Yield this heartbeat and
+  // resume the durable cursor on the next natural Workflow run.
+  if (conversationScanPending) return null;
 
   if (rssFeedDue === true && Array.isArray(rssFeedIds) && rssFeedIds.length > 0) {
     const validFeedIds = rssFeedIds.filter(id =>

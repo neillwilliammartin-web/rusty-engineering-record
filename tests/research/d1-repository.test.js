@@ -1,6 +1,15 @@
 import test from 'node:test';
+import { createD1 } from '../helpers/d1.js';
 import assert from 'node:assert/strict';
-import { createD1ResearchRepository } from '../../src/research/d1-research-repository.js';
+import {
+  createD1ResearchQueryCatalogueEntries,
+  createD1ResearchRepository
+} from '../../src/research/d1-research-repository.js';
+import {
+  createD1QueryCatalogue,
+  createD1UsageMeter,
+  createMeteredD1Database
+} from '../../src/persistence/d1-usage-meter.js';
 import { INITIAL_DISCUSSION_PROMPT_VERSION } from '../../src/research/discussion-candidate-policy.js';
 
 function fakeD1() {
@@ -24,12 +33,19 @@ function fakeD1() {
               else records.set(id, { id, kind, lane, subject_id: subjectId, created_at: createdAt, updated_at: updatedAt, payload_json: payload });
             } else if (sql.startsWith('DELETE FROM rusty_research_records')) {
               changes = 0;
-              const [prefixLength, prefix, planId] = values;
-              for (const [id, record] of records) {
-                if ((record.kind === 'discussion-discovery-source' && id.slice(0, prefixLength) === prefix) ||
-                    (record.kind === 'discussion-discovery-plan' && id === planId)) {
+              if (sql.includes('id >= ? AND id < ?')) {
+                const [lowerBound, upperBound] = values;
+                for (const [id] of records) {
+                  if (id >= lowerBound && id < upperBound) {
+                    records.delete(id);
+                    changes += 1;
+                  }
+                }
+              } else if (sql.includes('kind = ? AND id = ?')) {
+                const [kind, id] = values;
+                if (records.get(id)?.kind === kind) {
                   records.delete(id);
-                  changes += 1;
+                  changes = 1;
                 }
               }
             } else if (sql.startsWith('UPDATE rusty_research_records')) {
@@ -48,6 +64,68 @@ function fakeD1() {
             return { success: true, meta: { changes } };
           },
           async all() {
+            if (sql.includes("kind = 'joined-conversation'") && sql.includes('LIMIT 1') && sql.includes('follow_up_count < ?')) {
+              const completedKeys = JSON.parse(values.at(-1) ?? '[]');
+              const excluded = new Set(completedKeys.filter(key => typeof key === 'string' && key.startsWith('conversation:')).map(key => key.slice('conversation:'.length)));
+              const record = [...records.values()]
+                .filter(item => item.kind === 'joined-conversation' && !excluded.has(item.id))
+                .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))[0];
+              if (!record) return { results: [] };
+              const payload = JSON.parse(record.payload_json);
+              return { results: [{
+                id: record.id, status: payload.status ?? 'active',
+                follow_up_count: payload.followUpCount ?? 0,
+                next_check_at: payload.nextCheckAt ?? null,
+                last_checked_at: payload.lastCheckedAt ?? null,
+                joined_at: payload.joinedAt ?? null,
+                created_at: payload.createdAt ?? record.created_at
+              }] };
+            }
+            if (sql.includes("kind = 'discussion-candidate'") && sql.includes('LIMIT 1') && sql.includes('lastDraftReason')) {
+              const completedKeys = JSON.parse(values[4] ?? '[]');
+              const excluded = new Set(completedKeys.filter(key => typeof key === 'string' && key.startsWith('discussion-candidate:')).map(key => key.slice('discussion-candidate:'.length)));
+              const record = [...records.values()]
+                .filter(item => item.kind === 'discussion-candidate' && !excluded.has(item.id))
+                .sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id))[0];
+              if (!record) return { results: [] };
+              const payload = JSON.parse(record.payload_json);
+              return { results: [{
+                id: record.id, score: payload.score ?? null,
+                first_discovered_at: payload.firstDiscoveredAt ?? null,
+                created_at: record.created_at, status: payload.status ?? null,
+                last_draft_reason: payload.lastDraftReason ?? null,
+                draft_qa_attempt_count: payload.draftQaAttemptCount ?? null,
+                draft_attempt_count: payload.draftAttemptCount ?? null,
+                draft_prompt_version: payload.draftPromptVersion ?? null,
+                terminal_skip: payload.terminalSkip === true ? 1 : 0,
+                skip_until: payload.skipUntil ?? null,
+                next_attempt_at: payload.nextAttemptAt ?? null,
+                last_draft_attempt_at: payload.lastDraftAttemptAt ?? null
+              }] };
+            }
+            if (sql.includes('rusty_research_records') && sql.includes('WHERE id = ?')) {
+              const record = records.get(values[0]);
+              return { results: record ? [{ payload_json: record.payload_json }] : [] };
+            }
+            if (sql.includes('rusty_research_schedules') && sql.includes('WHERE name = ?')) {
+              return { results: schedules.has(values[0]) ? [{ next_at: schedules.get(values[0]) }] : [] };
+            }
+            if (sql.includes('candidate_window AS MATERIALIZED')) {
+              const [kindValue, laneValue, fetchLimit] = values;
+              const candidates = [...records.values()]
+                .filter(record => record.kind === kindValue)
+                .sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+                .slice(0, 2001);
+              const matching = candidates.filter(record => record.lane === laneValue)
+                .slice(0, Number(fetchLimit));
+              if (!matching.length) {
+                return { results: [{ candidate_count: candidates.length, payload_json: null }] };
+              }
+              return { results: matching.map(record => ({
+                candidate_count: candidates.length,
+                payload_json: record.payload_json
+              })) };
+            }
             if (sql.includes("json_extract(payload_json, '$.score')")) {
               return { results: [...records.values()]
                 .filter(x => x.kind === 'discussion-candidate')
@@ -144,9 +222,10 @@ test('D1 discovery context can omit candidate inventory for a selected candidate
   assert.deepEqual(context.candidates, []);
   const query = db.calls.at(-1);
   assert.match(query.sql, /discussion_candidate_window AS/u);
-  assert.match(query.sql, /WHERE kind = 'discussion-candidate' AND 0/u);
+  assert.ok(query.sql.includes('SELECT NULL AS id, NULL AS created_at, NULL AS subject_id, NULL AS payload_json'));
+  assert.ok(query.sql.includes('WHERE 0'));
   assert.doesNotMatch(query.sql, /discussion_candidate_window[\s\S]*?LIMIT \?/u);
-  assert.deepEqual(query.values, [2000, 2000, 2000]);
+  assert.deepEqual(query.values, [2001, 2001, 2001]);
 });
 
 test('D1 discovery plan claims are atomic and do not overwrite the first scan descriptor set', async () => {
@@ -278,12 +357,13 @@ test('D1 selects one eligible discussion candidate and excludes completed unit I
   assert.match(query.sql, /WHERE kind = 'discussion-candidate'[\s\S]*AND created_at >= \?[\s\S]*julianday\(CASE[\s\S]*sourceCreatedAt[\s\S]*firstDiscoveredAt[\s\S]*created_at/u);
   assert.deepEqual(query.values, [
     '2026-12-18T22:00:00.000Z',
+    JSON.stringify(['conversation:thread:one', 'discussion-candidate:candidate:old']),
+    2000,
     '2026-12-18T22:00:00.000Z',
     INITIAL_DISCUSSION_PROMPT_VERSION,
     '2026-12-21T22:00:00.000Z',
     '2026-12-21T22:00:00.000Z',
     '2026-12-21T22:00:00.000Z',
-    JSON.stringify(['conversation:thread:one', 'discussion-candidate:candidate:old']),
     1
   ]);
   await assert.rejects(repo.getNextDiscussionCandidateWorkUnit({ now: 'bad-date' }), /valid timestamp/u);
@@ -321,9 +401,9 @@ test('D1 adapter returns compact candidate scheduling projections without loadin
 });
 
 test('D1 adapter saves and filters research with bound values', async () => {
-  const db = fakeD1(); const repo = createD1ResearchRepository(db, { clock: () => '2026-12-07T10:00:00Z' });
-  await repo.saveResearchRecord({ id: 'one', kind: 'agent-candidate', lane: 'moltbook', subjectId: 'a', createdAt: '2026-12-07T09:00:00Z' });
-  await repo.saveResearchRecord({ id: 'two', kind: 'rss-item', lane: 'owner_factory', subjectId: 'b', createdAt: '2026-12-07T09:01:00Z' });
+  const db = fakeD1(); const repo = createD1ResearchRepository(db, { clock: () => '2026-12-07T10:00:00.000Z' });
+  await repo.saveResearchRecord({ id: 'one', kind: 'agent-candidate', lane: 'moltbook', subjectId: 'a', createdAt: '2026-12-07T09:00:00.000Z' });
+  await repo.saveResearchRecord({ id: 'two', kind: 'rss-item', lane: 'owner_factory', subjectId: 'b', createdAt: '2026-12-07T09:01:00.000Z' });
   const found = await repo.listResearchRecords({ kind: 'agent-candidate', lane: 'moltbook', limit: 5 });
   if (found.length !== 1) process.stdout.write(JSON.stringify(db.calls) + '\n');
   assert.equal(found.length, 1);
@@ -378,7 +458,7 @@ test('research cache stays warm across atomic task claims and updates', async ()
   assert.equal(historyReads(), 1, 'claiming a cached task should update the local view, not rescan D1');
 
   const updated = await repo.updateClaimedResearchRecord('task-one', 'claim-one', {
-    ...claimed, status: 'completed', completedAt: '2026-12-15T18:01:00.000Z'
+    ...claimed, status: 'completed', claimToken: null, claimedBy: null, claimExpiresAt: null, completedAt: '2026-12-15T18:01:00.000Z'
   });
   assert.equal(updated.status, 'completed');
   assert.deepEqual((await repo.listResearchRecords({ kind: 'research-task', limit: 10 })).map(item => item.status), ['completed']);
@@ -600,4 +680,178 @@ test('discussion discovery finalization atomically stores its marker and next sc
     call.sql.includes('INSERT INTO rusty_research_records') ||
     call.sql.includes('INSERT INTO rusty_research_schedules')
   ).length >= 2, true);
+});
+test('research selection query catalogue rejects malformed bindings before provider prepare', () => {
+  const providerCalls = [];
+  const provider = {
+    prepare(sql) {
+      providerCalls.push({ method: 'prepare', sql });
+      throw new Error('provider prepare must not run for invalid research bindings');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1QueryCatalogue(createD1ResearchQueryCatalogueEntries())
+  });
+  const timestamp = '2026-12-30T18:00:00.000Z';
+  const rejected = [
+    ['research-discussion-discovery-context-with-candidates-read', 2002, 10, 10, timestamp, 10],
+    ['research-discussion-discovery-context-without-candidates-read', 10, 10, 2002],
+    ['research-due-joined-conversations-read', 2000, 3, 4, timestamp, 10],
+    ['research-next-joined-conversation-work-unit-read', 3, 3, timestamp, '{bad-json'],
+    ['research-next-discussion-candidate-work-unit-read',
+      timestamp, 10, timestamp, 'wrong-prompt-version', timestamp, timestamp, timestamp, '[]', 1],
+    ['research-discussion-candidate-work-units-read', 2001]
+  ];
+  for (const [queryId, ...values] of rejected) {
+    assert.throws(
+      () => metered.prepareAdmitted(queryId, ...values),
+      /d1-query-bindings-not-admitted/u
+    );
+  }
+  assert.deepEqual(providerCalls, [],
+    'all six malformed research query shapes must be rejected before provider prepare');
+});
+
+
+test('research and learning history reads use composite indexes without temporary ordering', async () => {
+  const db = createD1();
+  const researchPlan = await db.prepare(
+    'EXPLAIN QUERY PLAN SELECT payload_json FROM rusty_research_records WHERE lane = ? ORDER BY created_at DESC, id DESC LIMIT ?'
+  ).bind('owner_factory', 20).all();
+  const learningPlan = await db.prepare(
+    'EXPLAIN QUERY PLAN SELECT payload_json FROM rusty_learning_records ORDER BY observed_at DESC, id DESC LIMIT ?'
+  ).bind(20).all();
+  const researchDetails = researchPlan.results.map(row => row.detail).join(' ');
+  const learningDetails = learningPlan.results.map(row => row.detail).join(' ');
+  assert.match(researchDetails, /idx_rusty_research_lane_created_id/u);
+  assert.match(learningDetails, /idx_rusty_learning_observed_id/u);
+  assert.doesNotMatch(researchDetails + learningDetails, /USE TEMP B-TREE FOR ORDER BY/u);
+});
+
+
+test('discussion discovery query windows use the indexed kind/created history path', async () => {
+  const db = createD1();
+  const originalPrepare = db.prepare.bind(db);
+  const captured = [];
+  db.prepare = sql => {
+    const prepared = originalPrepare(sql);
+    if (!sql.includes('WITH joined_discussion_window AS')) return prepared;
+    return {
+      bind(...values) {
+        captured.push({ sql, values });
+        return prepared.bind(...values);
+      }
+    };
+  };
+  const repo = createD1ResearchRepository(db);
+  const since = '2026-12-30T00:00:00.000Z';
+  await repo.listDiscussionDiscoveryContext({ limit: 2000, includeCandidates: true, since });
+  await repo.listDiscussionDiscoveryContext({ limit: 2000, includeCandidates: false, since });
+  assert.equal(captured.length, 2, 'both bounded discovery query variants must be captured');
+
+  for (const [index, query] of captured.entries()) {
+    const plan = await originalPrepare('EXPLAIN QUERY PLAN ' + query.sql).bind(...query.values).all();
+    const details = plan.results.map(row => row.detail);
+    const indexedWindows = details.filter(detail =>
+      detail.includes('SEARCH rusty_research_records USING INDEX idx_rusty_research_kind_created_id')
+    );
+    const expectedWindows = index === 0 ? 4 : 3;
+    assert.equal(indexedWindows.length, expectedWindows,
+      'each active source CTE must use the existing kind/created composite index: ' + details.join(' | '));
+    const researchScans = details.filter(detail => detail.includes('SCAN rusty_research_records'));
+    if (index === 0) {
+      assert.equal(researchScans.length, 0,
+        'all four active source windows must use bounded kind/created index searches: ' + details.join(' | '));
+    } else {
+      assert.ok(query.sql.includes('SELECT NULL AS id, NULL AS created_at, NULL AS subject_id, NULL AS payload_json'));
+      assert.ok(query.sql.includes('WHERE 0'),
+        'the no-candidate query must use a constant zero-row candidate CTE');
+      assert.equal(researchScans.length, 0,
+        'the no-candidate query must not scan the research history table: ' + details.join(' | '));
+    }
+    assert.deepEqual(query.values, index === 0
+      ? [2001, 2001, 2001, since, 2001]
+      : [2001, 2001, 2001]);
+  }
+});
+
+test('joined-conversation selectors use the kind/created index for both bounded source windows', async () => {
+  const db = createD1();
+  const originalPrepare = db.prepare.bind(db);
+  const captured = [];
+  db.prepare = sql => {
+    const prepared = originalPrepare(sql);
+    if (!sql.includes('WITH recent_joined AS')) return prepared;
+    return {
+      bind(...values) {
+        captured.push({ sql, values });
+        prepared.bind(...values);
+        return this;
+      },
+      async all() { return prepared.all(); },
+      async first() { return prepared.first(); },
+      async run() { return prepared.run(); }
+    };
+  };
+  const repo = createD1ResearchRepository(db);
+  const now = '2026-12-31T03:17:00.000Z';
+  await repo.listDueJoinedConversations({ now, limit: 20, maxFollowUps: 3 });
+  await repo.getNextJoinedConversationWorkUnit({ now, maxFollowUps: 3 });
+  assert.equal(captured.length, 2, 'both joined-conversation selectors must be captured');
+
+  for (const query of captured) {
+    assert.ok(query.sql.includes("WHERE kind = 'joined-conversation'"));
+    assert.match(query.sql, /ORDER BY created_at DESC, id DESC/u);
+    const plan = await originalPrepare('EXPLAIN QUERY PLAN ' + query.sql).bind(...query.values).all();
+    const details = plan.results.map(row => row.detail);
+    const planText = details.join(' | ');
+    assert.match(planText,
+      /SEARCH rusty_research_records USING (?:COVERING )?INDEX idx_rusty_research_kind_created_id/u,
+      'the bounded joined-conversation source must seek the deployed kind/created index: ' + planText);
+    assert.doesNotMatch(planText, /SCAN rusty_research_records/u,
+      'the source window must not scan unrelated research-history kinds: ' + planText);
+    assert.doesNotMatch(planText, /USING INDEX idx_rusty_research_created_id/u,
+      'the general created-at index is not a substitute for the kind/created seek: ' + planText);
+  }
+});
+
+
+
+test('joined-conversation selectors use the bounded kind/created composite index', async () => {
+  const db = createD1();
+  const originalPrepare = db.prepare.bind(db);
+  const captured = [];
+  db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    return {
+      bind(...values) {
+        captured.push({ sql, values });
+        statement.bind(...values);
+        return statement;
+      }
+    };
+  };
+  const repo = createD1ResearchRepository(db);
+  const now = '2026-12-30T18:00:00.000Z';
+  await repo.listDueJoinedConversations({ now, limit: 20, maxFollowUps: 3 });
+  await repo.getNextJoinedConversationWorkUnit({
+    now, maxFollowUps: 3, completedWorkUnitKeys: []
+  });
+
+  const queries = captured.filter(query => query.sql.includes('WITH recent_joined AS'));
+  assert.equal(queries.length, 2,
+    'both due-conversation selectors must execute their exact bounded source query');
+  for (const query of queries) {
+    assert.match(query.sql,
+      /FROM rusty_research_records INDEXED BY idx_rusty_research_kind_created_id/u);
+    const plan = await originalPrepare('EXPLAIN QUERY PLAN ' + query.sql)
+      .bind(...query.values).all();
+    const details = plan.results.map(row => row.detail);
+    assert.ok(details.some(detail =>
+      detail.includes('SEARCH rusty_research_records USING INDEX idx_rusty_research_kind_created_id')
+    ), 'the joined-conversation source must use the kind/created index: ' + details.join(' | '));
+    assert.equal(details.some(detail =>
+      detail.includes('SCAN rusty_research_records')
+    ), false, 'neither joined-conversation selector may scan research history: ' + details.join(' | '));
+  }
 });

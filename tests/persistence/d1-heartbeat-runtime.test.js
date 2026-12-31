@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createD1HeartbeatRuntime } from '../../src/persistence/d1-heartbeat-runtime.js';
+import { createD1HeartbeatRuntime as createD1HeartbeatRuntimeWithProductionDefaults, readHeartbeatResourceSnapshot } from '../../src/persistence/d1-heartbeat-runtime.js';
+import { createD1UsageMeter } from '../../src/persistence/d1-usage-meter.js';
 import { createD1CommunityActionBudgetRepository } from '../../src/research/d1-community-action-budget.js';
 import { saveHeartbeatProgress, readHeartbeatReport } from '../../src/application/heartbeat-reporting.js';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
@@ -14,6 +15,20 @@ import { createJob } from '../../src/domain/jobs.js';
 import { createFakeClock, createFakePlatform } from '../helpers/fakes.js';
 
 const validCommentEditorialReview = { passed: true, tier: 'bronze', total: 6, scores: { originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 } };
+
+// These offline integration tests exercise long synthetic recovery histories.
+// Give the harness ample reservation capacity so they test repository semantics,
+// while dedicated usage-meter/governor tests exercise the real production ceilings.
+function createD1HeartbeatRuntime(options) {
+  return createD1HeartbeatRuntimeWithProductionDefaults({
+    ...options,
+    d1UsageMeter: options?.d1UsageMeter ?? createD1UsageMeter({
+      maxRowsRead: 10_000_000,
+      maxRowsWritten: 100_000
+    })
+  });
+}
+
 
 function createD1() {
   const database = new DatabaseSync(':memory:');
@@ -28,6 +43,27 @@ function createD1() {
     'migrations/0008_remaining_heartbeat_read_paths.sql',
     'migrations/0009_error_classification_public_readback_fix.sql',
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
+  // Mirror the separately applied production migration 0010 without adding
+  // that migration to the Worker release candidate.
+  database.exec(`
+    -- Offline fixture mirrors pending PR #1633 indexes; no migration is applied
+    -- by the Worker release workflow.
+    CREATE INDEX IF NOT EXISTS idx_rusty_research_kind_lane_created_id
+      ON rusty_research_records(kind,lane,created_at DESC,id DESC);
+    CREATE INDEX IF NOT EXISTS idx_rusty_learning_observed_id
+      ON rusty_learning_records(observed_at DESC,id DESC);
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_held_jobs_due
+      ON rusty_runtime_records(record_type,state,priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC)
+      WHERE record_type='job' AND state='held';
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_pending_action_submissions
+      ON rusty_runtime_records(record_type, created_at ASC, record_id ASC)
+      WHERE record_type='action_submission'
+        AND state IN ('prepared','started','receipt-saved');
+    -- Test-only mirror of supporting migration PR #1635; production apply is separate.
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_terminal_jobs_updated
+      ON rusty_runtime_records(updated_at DESC, record_id DESC)
+      WHERE record_type='job' AND state IN ('held','completed','failed');
+  `);
   return {
     prepare(sql) {
       let values = [];
@@ -44,6 +80,18 @@ function createD1() {
           return { meta: { changes, rows_read: 0, rows_written: changes } };
         }
       };
+    },
+    async batch(statements) {
+      database.exec('BEGIN');
+      try {
+        const results = [];
+        for (const statement of statements) results.push(await statement.run());
+        database.exec('COMMIT');
+        return results;
+      } catch (error) {
+        database.exec('ROLLBACK');
+        throw error;
+      }
     }
   };
 }
@@ -156,6 +204,12 @@ test('scheduled runtime checks and records the notification inbox once on each C
     }
   });
 
+  const mode = await runtime.repository.getOperationModeState();
+  await runtime.repository.saveOperationModeState({
+    ...mode, mode: 'online', liveStartedAt: '2026-12-11T03:00:00.000Z',
+    firstOfficialHeartbeatAt: null, offUntil: null, activeLogicalHeartbeat: null, lastStartedSlot: null
+  }, mode.version);
+
   const firstSlot = '2026-12-11T03:15:00.000Z';
   const first = await runtime.runScheduledStep({
     runId: 'scheduled-inbox-a',
@@ -228,8 +282,8 @@ test('scheduled heartbeat slots select the correct alternating research profile 
     });
     const operationMode = await runtime.repository.getOperationModeState();
     await runtime.repository.saveOperationModeState({
-      ...operationMode, mode: 'online', firstOfficialHeartbeatAt: null,
-      offUntil: null, activeLogicalHeartbeat: null, lastStartedSlot: null
+      ...operationMode, mode: 'online', liveStartedAt: new Date(Date.parse(slot) - 10 * 60_000).toISOString(),
+      firstOfficialHeartbeatAt: null, offUntil: null, activeLogicalHeartbeat: null, lastStartedSlot: null
     }, operationMode.version);
     const result = await runtime.runScheduledStep({ runId: `profile-${expectedProfile}`, scheduledTime: Date.parse(slot) });
     assert.equal(result.ran, true, JSON.stringify(result));
@@ -1564,7 +1618,8 @@ test('stale recovery bounds readbacks and reconciles many community reservations
           return statement.run();
         }
       };
-    }
+    },
+    async batch(statements) { return baseDb.batch(statements); }
   };
   const readbacks = [];
   const communityActions = {
@@ -1664,7 +1719,8 @@ test('mixed-resource recovery resumes after a crash between AI settlement and co
           return statement.run();
         }
       };
-    }
+    },
+    async batch(statements) { return baseDb.batch(statements); }
   };
   const communityActions = {
     async readback() { return { available: false, authoritative: false, visible: false }; },
@@ -1743,7 +1799,8 @@ test('mixed-resource recovery resumes after a crash after both reservations sett
           return statement.run();
         }
       };
-    }
+    },
+    async batch(statements) { return baseDb.batch(statements); }
   };
   const communityActions = {
     async readback() { return { available: false, authoritative: false, visible: false }; },
@@ -1866,7 +1923,8 @@ test('stale recovery resumes after a crash halfway through settling multiple AI 
           return statement.run();
         }
       };
-    }
+    },
+    async batch(statements) { return baseDb.batch(statements); }
   };
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
   const job = createJob({
@@ -2049,7 +2107,7 @@ test('a seven-day workload of 672 heartbeats survives 84 runtime restarts', asyn
       leaseMs: 60_000
     });
     assert.equal(result.status, 'idle', `heartbeat ${index + 1} did not finish cleanly`);
-    clock.advanceBy(15 * 60_000);
+    clock.advanceBy(10 * 60_000);
   }
   const state = await runtime.repository.getHeartbeatState();
   assert.equal(platform.profileChecks.length, 672);
@@ -2636,13 +2694,13 @@ test('uncertain community reply is rechecked after restart without a second publ
   assert.equal(held.nextAttemptAt, '2026-12-09T00:15:00.000Z');
   assert.equal((await runtime.researchRepository.listResearchRecords({ kind: 'creative-use' })).length, 0);
 
-  clock.advanceBy(15 * 60_000);
+  clock.advanceBy(10 * 60_000);
   const early = await createD1HeartbeatRuntime({ db, limits: limits(), clock, platform, communityActions }).run({ runId: 'uncertain-reply-too-early', leaseMs: 60_000 });
   assert.equal(early.status, 'idle');
   assert.equal(submissions, 1);
   assert.equal(reads, 1);
 
-  clock.advanceBy(16 * 60_000);
+  clock.advanceBy(21 * 60_000);
   visible = true;
   const restartedRuntime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform, communityActions });
   const recovered = await restartedRuntime.run({ runId: 'uncertain-reply-after-restart', leaseMs: 60_000 });
@@ -2877,6 +2935,14 @@ test('stale interrupted conversation reply saves its joined-conversation record 
       lastCommentIds: ['human-8'], newCommentsSinceJoin: 6,
       creativeInspirationIds: ['inspiration-stale'], creativeResearchIds: ['research-stale'] }
   });
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'conversation:stale-thread', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'stale-thread', threadId: 'stale-thread',
+    joinedAt: '2026-12-08T04:30:00.000Z',
+    createdAt: '2026-12-08T04:30:00.000Z',
+    lastCommentIds: ['older-human-comment'], lastCommentCount: 7,
+    status: 'active'
+  });
   await runtime.repository.saveJob(job);
   await runtime.repository.acquireHeartbeatLease('stale-thread-run', clock.now(), 60_000);
   const intent = { id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
@@ -2899,11 +2965,135 @@ test('stale interrupted conversation reply saves its joined-conversation record 
   assert.equal(record.pendingReplyJobId, null);
   assert.equal(record.followUpCount, 2);
   assert.equal(record.ourCommentId, 'stale-visible-comment');
+  assert.equal(record.joinedAt, '2026-12-08T04:30:00.000Z');
+  assert.equal(record.createdAt, '2026-12-08T04:30:00.000Z');
   assert.equal(record.lastCommentCount, 9);
-  assert.deepEqual(record.lastCommentIds, ['human-8', 'stale-visible-comment']);
+  assert.deepEqual(record.lastCommentIds, [
+    'older-human-comment', 'human-8', 'stale-visible-comment'
+  ]);
   const creativeUse = await runtime.researchRepository.listResearchRecords({ kind: 'creative-use' });
   assert.equal(creativeUse.length, 1);
   assert.deepEqual(creativeUse[0].inspirationIds, ['inspiration-stale']);
+});
+
+test('stale notification reply is acknowledged after GET-only recovery without a second public submission', async () => {
+  const clock = createFakeClock('2026-12-31T01:00:00.000Z');
+  let readbacks = 0;
+  const remoteId = 'stale-notification-reply';
+  const platform = createFakePlatform();
+  platform.readPublic = async () => {
+    readbacks += 1;
+    return {
+      available: true,
+      authoritative: true,
+      visible: true,
+      verified: false,
+      verificationStatus: 'pending',
+      threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html',
+        found: true,
+        commentId: remoteId,
+        verified: false
+      },
+      remoteId
+    };
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(),
+    limits: limits(),
+    clock,
+    platform
+  });
+  const notification = await runtime.repository.saveNotification({
+    id: 'moltbook-notification:stale-reply',
+    receivedAt: '2026-12-31T00:59:00.000Z',
+    source: 'moltbook-post-comment',
+    postId: 'stale-notification-parent-post',
+    commentId: 'stale-notification-parent-comment',
+    authorName: 'MatesRates',
+    content: 'What happened to that reply, Rusty?'
+  });
+  const job = createJob({
+    id: 'notification-reply:stale-reply',
+    idempotencyKey: 'notification-reply:stale-reply',
+    kind: 'notification-reply',
+    sourceId: notification.id,
+    priority: 3,
+    reason: 'reply to a saved public notification',
+    createdAt: clock.now(),
+    scheduledAt: clock.now(),
+    payload: {
+      notificationId: notification.id,
+      postId: notification.postId,
+      parentCommentId: notification.commentId,
+      commentText: 'I have not forgotten, mate.'
+    }
+  });
+  await runtime.repository.saveJob(job);
+  await runtime.repository.linkNotificationReplyJob(notification.id, job.id);
+  await runtime.repository.acquireHeartbeatLease('stale-notification-run', clock.now(), 60_000);
+  await runtime.repository.savePublicActionIntent({
+    id: job.id,
+    idempotencyKey: job.idempotencyKey,
+    kind: job.kind,
+    sourceId: job.sourceId,
+    payload: job.payload,
+    createdAt: clock.now(),
+    state: 'intent-saved'
+  }, job.id, 1);
+  const replyReservation = await runtime.repository.reserveUsage(
+    'notificationReplies', 1, job.id, clock.now()
+  );
+  assert.equal(replyReservation.ok, true);
+  await runtime.repository.updateJob({ ...job, state: 'running' });
+  assert.equal((await runtime.repository.savePublicActionPreparation(
+    job.id, clock.now(), replyReservation.reservation.id
+  )).status, 'prepared');
+  assert.equal((await runtime.repository.beginPublicActionSubmission(
+    job.id, clock.now(), replyReservation.reservation.id
+  )).status, 'started');
+  clock.advanceBy(120_000);
+
+  const inspection = await runtime.inspectRecovery(clock.now());
+  assert.equal(inspection.action, 'inspect-stale-run', JSON.stringify(inspection));
+  assert.equal(inspection.staleRun?.runningJobs?.some(item => item.id === job.id), true,
+    JSON.stringify(inspection.staleRun));
+  assert.equal(inspection.staleRun?.actions?.some(item => item.jobId === job.id), true,
+    JSON.stringify(inspection.staleRun));
+  const recovered = await runtime.recoverStaleRun(clock.now());
+  assert.equal(recovered.released, true, JSON.stringify({ inspection, recovered }));
+  assert.deepEqual(recovered.reconciledActions, [job.id], JSON.stringify({ inspection, recovered }));
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
+  assert.equal(platform.writes.length, 0);
+  assert.equal(readbacks, 1);
+
+  const notifications = createMoltbookNotificationSynchronizer({
+    repository: runtime.repository,
+    agentName: 'Rusty',
+    clock,
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    draftReply: async () => ({ accepted: false })
+  });
+  const selected = await notifications.selectReplyAcknowledgementWorkUnit({ checkedAt: clock.now() });
+  assert.equal(selected.status, 'available');
+  assert.equal(selected.notificationId, notification.id);
+  assert.equal(selected.replyJobId, job.id);
+  const acknowledged = await notifications.acknowledgeReplyWorkUnit({
+    notificationId: notification.id,
+    replyJobId: job.id,
+    acknowledgedAt: clock.now()
+  });
+  assert.equal(acknowledged.status, 'acknowledged');
+  const saved = await runtime.repository.getNotification(notification.id);
+  assert.equal(saved.acknowledgedAt, clock.now());
+  assert.equal(saved.replyJobId, job.id);
+  assert.equal(platform.writes.length, 0, 'recovery and acknowledgement must not repeat the public comment');
+  assert.equal(readbacks, 1, 'acknowledgement must use saved rendered evidence, not another public read');
 });
 
 test('uncertain stale public action charges its full pending AI reservation conservatively', async () => {
@@ -3406,7 +3596,8 @@ test('stale recovery releases the lease on retry after the job is already held',
           return statement.run();
         }
       };
-    }
+    },
+    async batch(statements) { return baseDb.batch(statements); }
   };
   const platform = createFakePlatform();
   const runtime = createD1HeartbeatRuntime({
@@ -3487,7 +3678,8 @@ test('lost completion acknowledgement after atomic lease release does not repeat
           return result;
         }
       };
-    }
+    },
+    async batch(statements) { return baseDb.batch(statements); }
   };
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
   const job = createJob({
@@ -3864,7 +4056,7 @@ test('expired scheduled posts cannot be revived by readback recovery after a run
 
   // A second restart must not put the terminal expiry hold back into the
   // readback-recovery queue.
-  clock.advanceBy(15 * 60_000);
+  clock.advanceBy(10 * 60_000);
   const secondRestartRuntime = createD1HeartbeatRuntime(options);
   await secondRestartRuntime.run({ runId: 'expired-post-second-restart-guard', leaseMs: 60_000 });
   const afterSecondRestart = await secondRestartRuntime.repository.getJob(heldPost.id);
@@ -4109,6 +4301,7 @@ test('first-pass discussion metrics survive heartbeat runtime recreation against
   await runtime.repository.saveOperationModeState({
     ...mode,
     mode: 'online',
+    liveStartedAt: '2026-12-19T12:00:00.000Z',
     firstOfficialHeartbeatAt: null,
     offUntil: null,
     activeLogicalHeartbeat: null,
@@ -4305,4 +4498,70 @@ test('runtime exposes one shared D1 usage snapshot across heartbeat, research an
   assert.equal(after.queryCount, 3);
   assert.equal(after.unknownMetadataCount, 0);
   assert.equal(after.status, 'complete');
+});
+
+
+test('a failed combined budget snapshot does not fan out into repeated per-bucket D1 scans', async () => {
+  const bucketReads = [];
+  const repository = {
+    async getBudgetSnapshots() { throw new Error('combined budget snapshot unavailable'); },
+    async getBudgetSnapshot(bucket) {
+      bucketReads.push(bucket);
+      return { status: 'available', used: 0, remaining: 10 };
+    },
+    async getAiUsageReport() { return { status: 'available', calls: 0 }; }
+  };
+
+  const snapshot = await readHeartbeatResourceSnapshot(
+    repository, limits(), '2026-12-30T05:15:00.000Z'
+  );
+
+  assert.deepEqual(bucketReads, [],
+    'one failed combined day-wide aggregate must not trigger a separate scan for every bucket');
+  for (const bucket of Object.keys(limits())) {
+    assert.equal(snapshot[bucket].status, 'unknown');
+    assert.equal(snapshot[bucket].used, null);
+  }
+  assert.deepEqual(snapshot.aiUsage, { status: 'available', calls: 0 });
+});
+
+test('resource snapshot reader retains per-bucket compatibility only when combined reader is absent', async () => {
+  const bucketReads = [];
+  const repository = {
+    async getBudgetSnapshot(bucket) {
+      bucketReads.push(bucket);
+      return { bucket, status: 'available', used: 0, remaining: 10 };
+    }
+  };
+
+  const snapshot = await readHeartbeatResourceSnapshot(
+    repository, limits(), '2026-12-30T05:15:00.000Z'
+  );
+
+  assert.deepEqual(bucketReads, Object.keys(limits()));
+  for (const bucket of Object.keys(limits())) {
+    assert.equal(snapshot[bucket].status, 'available');
+  }
+});
+
+
+test('resource snapshot reader propagates exhausted D1 allowance without fallback reads', async () => {
+  const exhausted = Object.assign(
+    new Error("Your account has exceeded D1's free tier daily row read limit."),
+    { code: 7500 }
+  );
+  const bucketReads = [];
+  const repository = {
+    async getBudgetSnapshots() { throw exhausted; },
+    async getBudgetSnapshot(bucket) {
+      bucketReads.push(bucket);
+      return { status: 'available', used: 0, remaining: 10 };
+    }
+  };
+
+  await assert.rejects(
+    readHeartbeatResourceSnapshot(repository, limits(), '2026-12-30T05:15:00.000Z'),
+    error => error === exhausted
+  );
+  assert.deepEqual(bucketReads, []);
 });

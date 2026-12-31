@@ -6,6 +6,7 @@ function tick(scheduledTime = Date.parse('2026-12-09T09:15:00.000Z')) {
   return { cron: '15,45 * * * *', scheduledTime };
 }
 
+// The Worker runs at :15/:45; the account-wide usage poller remains a separate :10/:40 schedule.
 test('workflow-required Cron wake creates one deterministic durable instance without constructing the legacy runtime', async () => {
   const created = [];
   let runtimeCreated = false;
@@ -329,7 +330,7 @@ test('a safe preflight can skip runtime creation while the operation mode is off
   });
 
   const result = await handler(
-    { cron: '15,45 * * * *', scheduledTime: 1_797_000_000_000 },
+    { cron: '15,45 * * * *', scheduledTime: 1_797_000_300_000 },
     { off: true }
   );
 
@@ -364,7 +365,7 @@ test('a failed preflight fails open and still runs the normal runtime', async ()
   });
 
   const result = await handler(
-    { cron: '15,45 * * * *', scheduledTime: 1_797_000_000_000 },
+    { cron: '15,45 * * * *', scheduledTime: 1_797_000_300_000 },
     { DB: {} }
   );
 
@@ -749,7 +750,7 @@ test('scheduled telemetry labels internal notification caps separately from Clou
                 type: 'comment', authorName: 'MatesRates', actorId: 'agent-matesrates',
                 receivedAt: '2026-12-20T10:00:00.000Z', postId: 'post-1', commentId: 'comment-1', parentCommentId: 'parent-1',
                 replyStatus: 'Reply confirmed visible on Moltbook.',
-                content: 'Hello Bearer supersecret123 api_key=topsecret password:foo secret=bar and moltbook_12345678901234567890'
+                content: 'Hello Bearer supersecret123 api_key=topsecret password:foo secret=bar and moltbook_12345678901234067890'
               }, {
                 eventId: 'hb-1:retired:notification-2', notificationId: 'notification-2',
                 type: 'new follower', authorName: 'NewAgent', actorId: 'agent-new-agent',
@@ -1064,7 +1065,7 @@ test('scheduled error telemetry preserves a safe nested cause and source frame w
   const logged = [];
   const outer = new Error('Bearer secret-token');
   outer.name = 'Bearer secret-name';
-  outer.stack = 'Error: Bearer secret-token\n    at scheduledHandler (index.js:123:45)\n    at process (node:internal/process/task_queues:95:5)';
+  outer.stack = 'Error: Bearer secret-token\n    at scheduledHandler (index.js:123:40)\n    at process (node:internal/process/task_queues:95:5)';
   outer.cause = new Error('intermediate', {
     cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
   });
@@ -1076,7 +1077,7 @@ test('scheduled error telemetry preserves a safe nested cause and source frame w
   assert.equal(result.errorCode, 'RST-NET-005');
   assert.equal(logged[0].sourceErrorCode, 'ECONNRESET');
   assert.equal(logged[0].sourceErrorName, 'Error');
-  assert.equal(logged[0].sourceErrorFrame, 'index.js:123:45');
+  assert.equal(logged[0].sourceErrorFrame, 'index.js:123:40');
   assert.equal(logged[0].errorCode, 'RST-NET-005');
   assert.doesNotMatch(JSON.stringify(logged[0]), /secret-token|Bearer|task_queues/);
 });
@@ -1084,7 +1085,7 @@ test('scheduled error telemetry preserves a safe nested cause and source frame w
 test('heartbeat-step failures retain only the safe bundle source frame and stage', async () => {
   const logged = [];
   const error = Object.assign(new Error('internal failure'), { code: 'RST-RUN-001' });
-  error.stack = 'Error: internal failure\n    at scheduledHeartbeat (index.js:456:78)\n    at process (node:internal/process/task_queues:95:5)';
+  error.stack = 'Error: internal failure\n    at scheduledHeartbeat (index.js:406:78)\n    at process (node:internal/process/task_queues:95:5)';
   const handler = createScheduledHandler({
     createRuntime: async () => ({
       async runScheduledStep() { throw error; }
@@ -1096,9 +1097,9 @@ test('heartbeat-step failures retain only the safe bundle source frame and stage
   const result = await handler(tick(), {});
   const batch = logged.find(entry => entry.event === 'rusty-worker-step-batch-finished');
   assert.equal(result.failureStage, 'run-heartbeat-step');
-  assert.equal(result.sourceErrorFrame, 'index.js:456:78');
+  assert.equal(result.sourceErrorFrame, 'index.js:406:78');
   assert.equal(batch.failureStage, 'run-heartbeat-step');
-  assert.equal(batch.sourceErrorFrame, 'index.js:456:78');
+  assert.equal(batch.sourceErrorFrame, 'index.js:406:78');
   assert.doesNotMatch(JSON.stringify(logged), /internal failure|task_queues/);
 });
 
@@ -1219,7 +1220,7 @@ test('batch failure telemetry includes only an allow-listed source frame and sta
           errorDescription: 'The heartbeat step failed and needs investigation.',
           failureStage: 'run-heartbeat-step',
           sourceErrorCode: null,
-          sourceErrorFrame: 'index.js:123:45'
+          sourceErrorFrame: 'index.js:123:40'
         };
       }
     }),
@@ -1233,7 +1234,7 @@ test('batch failure telemetry includes only an allow-listed source frame and sta
   assert.ok(batch);
   assert.equal(batch.failureStage, 'run-heartbeat-step');
   assert.equal(batch.sourceErrorCode, null);
-  assert.equal(batch.sourceErrorFrame, 'index.js:123:45');
+  assert.equal(batch.sourceErrorFrame, 'index.js:123:40');
   assert.doesNotMatch(JSON.stringify(batch), /private provider text|Bearer secret/u);
 });
 
@@ -1251,7 +1252,7 @@ test('scheduled batch telemetry drops unallow-listed source frames', async () =>
           errorName: 'Error',
           errorCode: 'RST-RUN-001',
           failureStage: 'run-heartbeat-step',
-          sourceErrorFrame: '../../private/provider.js:123:45?token=secret'
+          sourceErrorFrame: '../../private/provider.js:123:40?token=secret'
         };
       }
     }),
@@ -1260,7 +1261,7 @@ test('scheduled batch telemetry drops unallow-listed source frames', async () =>
     sleep: async () => {}
   });
 
-  await handler(tick(Date.parse('2026-12-21T16:15:00.000Z')), {});
+  await handler(tick(Date.parse('2026-12-21T16:10:00.000Z')), {});
   const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
   assert.ok(batch);
   assert.equal(batch.sourceErrorFrame, null);
@@ -1269,6 +1270,22 @@ test('scheduled batch telemetry drops unallow-listed source frames', async () =>
 
 test('workflow launch carries the measured D1 preflight usage into the durable payload', async () => {
   let created = null;
+  const reservation = {
+    version: 1,
+    heartbeatId: 'rusty-online-20261209091000000',
+    dayUtc: '2026-12-09',
+    slotIndex: 18,
+    reservedRowsRead: 2_000_000,
+    reservedRowsWritten: 20_000,
+    estimatedRowsRead: 1000,
+    estimatedRowsWritten: 10,
+    remainingSlots: 30,
+    crossMidnight: false,
+    snapshotRetrievedAt: '2026-12-09T09:00:00.000Z',
+    snapshotWindowTo: '2026-12-09T09:00:00.000Z',
+    status: 'pending',
+    createdAt: '2026-12-09T09:15:00.000Z'
+  };
   const handler = createScheduledHandler({
     createRuntime: async () => { throw new Error('Workflow mode must not construct the legacy runtime'); },
     preflight: async ({ d1UsageMeter }) => {
@@ -1277,7 +1294,7 @@ test('workflow launch carries the measured D1 preflight usage into the durable p
         results: [],
         meta: { rows_read: 7, rows_written: 1 }
       });
-      return null;
+      return { d1Reservation: reservation };
     },
     logger: null
   });
@@ -1290,6 +1307,7 @@ test('workflow launch carries the measured D1 preflight usage into the durable p
     }
   });
 
+  assert.deepEqual(created.params.preflightD1Reservation, reservation);
   assert.deepEqual(created.params.preflightD1Usage, {
     version: 1,
     rowsRead: 7,

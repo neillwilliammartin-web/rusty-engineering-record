@@ -176,17 +176,22 @@ test('D1 daily row allowance is not a deployment gate; remaining Free reserves a
   assert.match(releaseWorkflow, /["']!scripts\/verify-rusty-cloudflare-free-reserve\.mjs["']/u);
 });
 
-test('allows repair-forward release when current-version CPU is explicitly pending before the first natural slot', () => {
+test('allows repair-forward release when current-version CPU is pending or over target before candidate deployment', () => {
   const reserve = stepIndex('Verify remaining non-D1 Cloudflare Free reserves and current-production-version CPU');
   const upload = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const reserveBlock = releaseWorkflow.slice(reserve, upload);
 
-  assert.match(reserveBlock, /pending-no-natural-slots-since-active-deployment/);
-  assert.match(reserveBlock, /scheduledCpuTargetMet == null/);
-  assert.match(reserveBlock, /workflowStepCpuTargetMet == null/);
-  assert.match(reserveBlock, /scheduledCpuTargetMet == true/);
-  assert.match(reserveBlock, /Unknown current-version CPU evidence status/);
-  assert.match(reserveBlock, /below-11-ms/);
+  assert.match(reserveBlock, /RUSTY_CPU_ACCEPTANCE_MODE:\s*observe/u);
+  assert.match(reserveBlock, /pending-no-natural-slots-since-active-deployment/u);
+  assert.match(reserveBlock, /scheduledCpuTargetMet == null/u);
+  assert.match(reserveBlock, /workflowStepCpuTargetMet == null/u);
+  assert.match(reserveBlock, /scheduledCpuTargetMet \| type == "boolean"/u);
+  assert.match(reserveBlock, /Current production Cron CPU is above the 10-ms p95\/max target/u);
+  assert.match(reserveBlock, /Allowing this otherwise-safe repair-forward candidate to deploy/u);
+  assert.match(reserveBlock, /Unknown current-version CPU evidence status/u);
+  assert.match(reserveBlock, /strict 10-ms p95\/max target/u);
+  assert.doesNotMatch(reserveBlock, /scheduledCpuTargetMet == true/u);
+  assert.doesNotMatch(reserveBlock, /below-11-ms|below 11 ms/u);
 });
 
 test('the first deployed version contains the class but remains on the existing legacy Cron path', () => {
@@ -311,6 +316,25 @@ test('final Workflow-enabled promotion follows resource readback and a just-in-t
   assert.doesNotMatch(finalBlock, /wrangler triggers deploy/);
 });
 
+
+test('both release idle guards target Worker :15/:45 heartbeats, not the D1 :10/:40 poller', () => {
+  const guardNames = [
+    'Confirm heartbeat is idle before activating the legacy-safe staging Worker',
+    'Confirm heartbeat is idle before activating the Workflow-enabled candidate'
+  ];
+  for (const name of guardNames) {
+    const start = stepIndex(name);
+    const next = releaseWorkflow.indexOf('      - name:', start + 20);
+    const block = releaseWorkflow.slice(start, next < 0 ? releaseWorkflow.length : next);
+    assert.match(block, /minute_of_hour=\$\(\(minute \* 60 \+ second\)\)/u);
+    assert.match(block, /if \(\( minute_of_hour < 15 \* 60 \)\); then[\s\S]*?next_slot=\$\(\(hour_start \+ 15 \* 60\)\)/u);
+    assert.match(block, /elif \(\( minute_of_hour < 45 \* 60 \)\); then[\s\S]*?next_slot=\$\(\(hour_start \+ 45 \* 60\)\)/u);
+    assert.match(block, /else[\s\S]*?next_slot=\$\(\(hour_start \+ 75 \* 60\)\)/u);
+    assert.match(block, /previous_slot=\$\(\(next_slot - 30 \* 60\)\)/u);
+    assert.equal(block.includes('next_slot=$((hour_start + 10 * 60))'), false);
+    assert.equal(block.includes('next_slot=$((hour_start + 40 * 60))'), false);
+  }
+});
 
 test('release uses a short just-in-time heartbeat-idle guard instead of a ten-minute quiet window', () => {
   for (const name of [

@@ -296,8 +296,8 @@ test('Profile B gives fresh discussion candidates first access to protected read
   });
   assert.equal(candidateQueries.length, 2,
     'load the bounded candidate shortlist before the first read and after completing the candidate');
-  assert.equal(conversationQueries.length, 2,
-    'due conversation work remains available before and after the fresh candidate');
+  assert.equal(conversationQueries.length, 1,
+    'the due-conversation scan is deferred until no fresh candidate remains');
   assert.equal(historyLoads, 2,
     'community diversity history is loaded with each candidate shortlist');
   assert.deepEqual(outcome.envelope.completedWorkUnitKeys, [
@@ -307,6 +307,93 @@ test('Profile B gives fresh discussion candidates first access to protected read
     kind: 'conversation',
     recordId: conversation.id
   });
+});
+
+test('Profile B candidate cursor pending yields before conversations and RSS', async () => {
+  const calls = [];
+  const repository = {
+    async scanNextDiscussionCandidateWorkUnit(input) {
+      calls.push({ type: 'candidate', input });
+      return { status: 'pending', candidate: null };
+    },
+    async scanJoinedConversationWorkUnit() {
+      calls.push({ type: 'conversation' });
+      return { status: 'complete', conversation: null };
+    },
+    async getSchedule(key) {
+      calls.push({ type: 'schedule', key });
+      return key === 'discussions' ? '2026-12-29T21:00:00.000Z' : null;
+    },
+    async listRecentPublicComments() { return []; },
+    async listResearchRecords() { return []; }
+  };
+  const fake = fakeRuntime({ repository });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({ workProfile: 'b' }), env: {}, now, runtimeFactory: fake.factory
+  });
+  assert.equal(outcome.status, 'complete');
+  assert.equal(calls.filter(call => call.type === 'candidate').length, 1);
+  assert.equal(calls.some(call => call.type === 'conversation'), false);
+  assert.equal(calls.some(call => call.type === 'schedule' && call.key === 'feeds:b'), false);
+});
+
+test('coordinator yields while a resumable conversation scan is pending and does not fall through to RSS', async () => {
+  const calls = [];
+  const repository = {
+    async scanJoinedConversationWorkUnit(input) {
+      calls.push(input);
+      return { status: 'pending', conversation: null };
+    },
+    async getNextDiscussionCandidateWorkUnit() { return null; },
+    async listRecentPublicComments() { return []; },
+    async getSchedule() { return '2026-12-21T21:00:00.000Z'; },
+    async listResearchRecords() { return []; }
+  };
+  const fake = fakeRuntime({ repository });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({ workProfile: 'all' }), env: {}, now, runtimeFactory: fake.factory
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.workUnit, null);
+  assert.equal(outcome.envelope.phase, 'complete');
+});
+
+test('Profile B does not scan joined conversations while a fresh candidate is available', async () => {
+  let scans = 0;
+  let candidateCompleted = false;
+  let observedUnit = null;
+  const candidate = {
+    id: 'discussion-candidate:priority', kind: 'discussion-candidate',
+    status: 'discovered', score: 10, submolt: 'technology'
+  };
+  const repository = {
+    async scanJoinedConversationWorkUnit() {
+      assert.equal(candidateCompleted, true, 'conversation paging must wait until the fresh candidate has been processed');
+      scans += 1;
+      return { status: 'pending', conversation: null };
+    },
+    async getNextDiscussionCandidateWorkUnit(input) {
+      return input.completedWorkUnitKeys.includes('discussion-candidate:' + candidate.id)
+        ? null : candidate;
+    },
+    async listRecentPublicComments() { return []; },
+    async getSchedule() { return '2026-12-21T21:00:00.000Z'; },
+    async listResearchRecords() { return []; }
+  };
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      observedUnit = input.workUnit;
+      candidateCompleted = true;
+      return { workUnit: { ...input.workUnit, completed: true }, subrequestBudgetSnapshot: input.subrequestBudgetSnapshot };
+    }
+  });
+  await runResearchWorkflowUnitStep({
+    envelope: envelope({ workProfile: 'b' }), env: {}, now, runtimeFactory: fake.factory
+  });
+  assert.deepEqual(observedUnit, { kind: 'discussion-candidate', recordId: candidate.id });
+  assert.equal(scans, 1, 'the conversation scan starts only after the protected candidate has completed');
 });
 
 test('Profile B refreshes the consumed thread-read budget before selecting a due RSS feed', async () => {

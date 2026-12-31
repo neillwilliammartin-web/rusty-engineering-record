@@ -381,12 +381,12 @@ test('summary labels pending telemetry without calling it a missed wake', () => 
     alerts: [],
     checkedAt: '2026-12-19T19:09:00.000Z',
     message: 'Recent invocation records are still arriving.',
-    checks: [{ slot: '2026-12-19T17:45:00.000Z', status: 'pending', ageMinutes: 84 }],
+    checks: [{ slot: '2026-12-19T17:45:00.000Z', status: 'pending', ageMinutes: 89 }],
     warnings: [{
       code: WATCHDOG_ERRORS.LATE_TELEMETRY_PENDING.code,
       description: WATCHDOG_ERRORS.LATE_TELEMETRY_PENDING.description,
       slot: '2026-12-19T17:45:00.000Z',
-      ageMinutes: 84,
+      ageMinutes: 89,
       confirmAfterMinutes: 90
     }]
   });

@@ -78,3 +78,17 @@ For 2026-12-30 00:00–00:21:38 UTC, Insights returned 1 row read, 0 written and
 - The release must remain blocked if exact-SHA checks fail or if the account-wide D1 reserve cannot be evidenced safely.
 - Do not add a guessed daily reserve, new D1 ledger/migration, extra heartbeat polling or extra PostHog event as a shortcut.
 - Continue with the remaining open programme work (#677 CPU, #679 exact public readback, #481 error-catalogue coverage, #901 Social Pulse) using offline/source evidence unless a separately approved read-only observer is available.
+
+
+---
+
+## 04:09 UTC — RPC bind repair confirmed by natural heartbeat
+
+The earlier sections above record the failure and its then-pending repair status. That status is now superseded by production evidence:
+
+- Hotfix PR #1594 merged at 00:21:12Z as `b2fd1087cf9ea1f39157d5012416898bf839838f`.
+- The merged fix is an ancestor of the exact release commit `b5e0248095ff46fc4933b48b5b759b023c206d50`.
+- Guarded release run #789 deployed Worker version `8f5275e9-20aa-4721-89b1-2a339e3a837c` and Workflow version `48986623-1e17-47c2-87a5-c4cc902e58e3` at 01:00 UTC.
+- The next natural instance, `rusty-online-20261230011500000`, is confirmed by Cloudflare as `complete`, successful, and recorded 36 steps.
+
+The 00:15 failure is therefore a resolved historical incident, not an unresolved current regression. It remains in the exact historical allowlist only because Cloudflare still reports the errored instance in aggregate Workflow history. No replay, retry, manual Workflow trigger or production mutation was used to establish this repair.

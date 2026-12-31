@@ -1,0 +1,840 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  D1_DAILY_GOVERNOR_LIMITS,
+  D1_DAILY_GOVERNOR_ESTIMATION,
+  estimateD1AccountUsageUpperBound,
+  calculateD1DailyReservation,
+  createInitialD1DailyGovernorState,
+  createD1DailyGovernor,
+  createD1DailyGovernorQueryCatalogueEntries,
+  d1GovernorSlotIndex,
+  d1StepClassForName,
+  evaluateD1StepBudget,
+  validateD1AccountUsageSnapshot
+} from '../../src/persistence/d1-daily-governor.js';
+import { createD1QueryCatalogue, createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
+import { getD1QueryCostBound } from '../../src/persistence/d1-query-cost-policy.js';
+
+
+test('D1 daily governor catalogue admits only bounded record keys and matching state payloads', () => {
+  const catalogue = createD1QueryCatalogue(createD1DailyGovernorQueryCatalogueEntries());
+  const day = '2026-12-30';
+  const next = '2026-12-31';
+  const state = createInitialD1DailyGovernorState(day, '2026-12-30T00:00:00.000Z');
+  const payload = JSON.stringify(state);
+  assert.equal(catalogue.admit('daily-governor-read-records', [
+    'd1_account_usage_snapshot', 'latest', 'd1_daily_governor', day,
+    'd1_daily_governor', next
+  ]).includes('LIMIT'), false);
+  assert.throws(() => catalogue.admit('daily-governor-read-records', [
+    'd1_account_usage_snapshot', 'latest', 'd1_daily_governor', day,
+    'other_record_type', next
+  ]), /d1-query-bindings-not-admitted/u);
+  assert.throws(() => catalogue.admit('daily-governor-insert-state', [
+    'd1_daily_governor', day, state.createdAt, state.updatedAt,
+    JSON.stringify({ ...state, dayUtc: next })
+  ]), /d1-query-bindings-not-admitted/u);
+  assert.doesNotThrow(() => catalogue.admit('daily-governor-insert-state', [
+    'd1_daily_governor', day, state.createdAt, state.updatedAt, payload
+  ]));
+  assert.throws(() => catalogue.admit('daily-governor-update-state-cas', [
+    state.updatedAt, payload, 'd1_daily_governor', day, '{invalid'
+  ]), /d1-query-bindings-not-admitted/u);
+});
+
+test('D1 daily governor rejects an unadmitted query before provider prepare is called', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not be reached');
+    }
+  };
+  const catalogue = createD1QueryCatalogue(createD1DailyGovernorQueryCatalogueEntries());
+  const db = createMeteredD1Database(provider, createD1UsageMeter(), { queryCatalogue: catalogue });
+  assert.throws(() => db.prepareAdmitted('not-in-catalogue', 'x'), /d1-query-not-admitted/u);
+  assert.throws(() => db.prepareAdmitted('daily-governor-read-latest-snapshot', 'wrong', 'key'),
+    /d1-query-bindings-not-admitted/u);
+  assert.equal(providerPrepareCalls, 0);
+});
+
+function snapshot(overrides = {}) {
+  return {
+    version: 1,
+    status: 'complete',
+    completenessStatus: 'verified',
+    completenessWatermark: overrides.completenessWatermark ?? overrides.queryWindow?.to ?? '2026-12-30T01:00:00.000Z',
+    dayUtc: '2026-12-30',
+    retrievedAt: '2026-12-30T01:00:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T01:00:00.000Z' },
+    accountWideRowsRead: 40000,
+    accountWideRowsWritten: 500,
+    primaryRowsRead: 39000,
+    primaryRowsWritten: 450,
+    otherDbRowsRead: 1000,
+    otherDbRowsWritten: 50,
+    databaseCountWithUsage: 3,
+    pollerCallsToday: 4,
+    snapshotRegression: false,
+    ...overrides
+  };
+}
+
+test('D1 governor maps the 48 natural UTC slots deterministically', () => {
+  assert.equal(d1GovernorSlotIndex('2026-12-30T00:15:00.000Z'), 0);
+  assert.equal(d1GovernorSlotIndex('2026-12-30T00:45:00.000Z'), 1);
+  assert.equal(d1GovernorSlotIndex('2026-12-30T23:45:00.000Z'), 47);
+  assert.throws(() => d1GovernorSlotIndex('2026-12-30T23:30:00.000Z'));
+});
+
+test('D1 governor rejects missing, stale, regressed or incomplete account snapshots', () => {
+  assert.throws(() => validateD1AccountUsageSnapshot(null, { dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z' }));
+  assert.throws(() => validateD1AccountUsageSnapshot(snapshot({ retrievedAt: '2026-12-30T00:00:00.000Z' }), {
+    dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z'
+  }));
+  assert.throws(() => validateD1AccountUsageSnapshot(snapshot({ snapshotRegression: true }), {
+    dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z'
+  }));
+  assert.throws(() => validateD1AccountUsageSnapshot(snapshot({ otherDbRowsRead: 2 }), {
+    dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z'
+  }));
+});
+
+test('D1 snapshot freshness covers the 30-minute poller cadence and fails closed beyond 35 minutes', () => {
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs, 35 * 60_000);
+  assert.doesNotThrow(() => validateD1AccountUsageSnapshot(snapshot(), {
+    dayUtc: '2026-12-30', now: '2026-12-30T01:35:00.000Z'
+  }));
+  assert.throws(() => validateD1AccountUsageSnapshot(snapshot(), {
+    dayUtc: '2026-12-30', now: '2026-12-30T01:35:00.001Z'
+  }), error => error.code === 'd1-account-usage-snapshot-stale');
+});
+
+test('D1 governor estimates a fresh unverified snapshot without inventing a provider watermark', () => {
+  const options = { dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z' };
+  const legacy = snapshot({
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient'
+  });
+  const validated = validateD1AccountUsageSnapshot(legacy, options);
+  assert.equal(validated.status, 'estimated');
+  assert.equal(validated.completenessStatus, 'estimated');
+  assert.equal(validated.completenessWatermark, null);
+  assert.equal(validated.estimate.method, D1_DAILY_GOVERNOR_ESTIMATION.method);
+  assert.equal(validated.estimate.tailHorizonMs, 40 * 60_000);
+  assert.equal(validated.estimatedAccountWideRowsRead,
+    legacy.accountWideRowsRead + validated.estimate.tailAllowanceRowsRead);
+  assert.ok(validated.estimate.tailAllowanceRowsRead >= 616_164);
+  assert.ok(validated.estimate.tailAllowanceRowsWritten >= 942);
+
+  const persistedEstimate = {
+    ...legacy,
+    status: 'estimated',
+    completenessStatus: 'estimated',
+    ...estimateD1AccountUsageUpperBound(legacy)
+  };
+  assert.doesNotThrow(() => validateD1AccountUsageSnapshot(persistedEstimate, options));
+  assert.throws(() => validateD1AccountUsageSnapshot({
+    ...persistedEstimate,
+    estimatedAccountWideRowsRead: legacy.accountWideRowsRead
+  }, options), error => error.code === 'd1-account-usage-snapshot-estimate-invalid');
+  assert.throws(() => validateD1AccountUsageSnapshot({
+    ...legacy,
+    completenessReason: null
+  }, options), error => error.code === 'd1-account-usage-snapshot-unavailable');
+  assert.doesNotThrow(() => validateD1AccountUsageSnapshot(snapshot(), options));
+});
+
+test('D1 governor budgets all databases, local primary usage, poller overhead and 25 percent reserve', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
+  state.primaryRowsRead = 100000;
+  state.primaryRowsWritten = 1000;
+  const decision = calculateD1DailyReservation(state, snapshot(), {
+    slotIndex: 2, now: '2026-12-30T01:00:00.000Z'
+  });
+  assert.equal(decision.allowed, true);
+  assert.equal(decision.reservation.reservedRowsRead, Math.min(
+    D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - decision.reservation.estimatedRowsRead,
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat
+  ));
+  assert.equal(decision.reservation.reservedRowsWritten, Math.min(
+    D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - decision.reservation.estimatedRowsWritten,
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat
+  ));
+});
+
+test('D1 governor reserves a bounded single-heartbeat burst so worst-case steps can start in the first natural slot', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
+  const reservation = calculateD1DailyReservation(state, snapshot(), {
+    slotIndex: 0,
+    now: '2026-12-30T01:00:00.000Z'
+  });
+  assert.equal(reservation.allowed, true);
+  assert.equal(reservation.reservation.remainingSlots, 48);
+  assert.equal(reservation.reservation.reservedRowsRead, D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat);
+  assert.equal(reservation.reservation.reservedRowsWritten, D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat);
+
+  const preflightUsage = {
+    status: 'complete', rowsRead: 50, rowsWritten: 0, queryCount: 1, unknownMetadataCount: 0
+  };
+  const initialization = evaluateD1StepBudget({
+    reservation: reservation.reservation,
+    preflightUsage,
+    usageSnapshot: preflightUsage,
+    stepClass: 'initialization'
+  });
+  assert.equal(initialization.allowed, true, JSON.stringify(initialization));
+});
+
+test('D1 preflight reserves the complete three-attempt governor carryover retry cost', () => {
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve, 12);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat, 18_440);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten, 18_440);
+
+  const insert = getD1QueryCostBound('daily-governor-insert-state');
+  const update = getD1QueryCostBound('daily-governor-update-state-cas');
+  assert.equal(insert.rowsWritten, 5);
+  assert.equal(update.rowsWritten, 1);
+
+  // Attempt 1: current-day insert succeeds; next-day insert loses a race.
+  // Attempt 2: the existing-reservation path retries only the next-day CAS.
+  // Attempt 3: the existing-reservation path retries only the next-day CAS.
+  const retryCosts = [insert, insert, update, update];
+  const undersized = createD1UsageMeter({ maxRowsRead: 200, maxRowsWritten: 11 });
+  assert.throws(() => {
+    for (const cost of retryCosts) undersized.reserveCost(cost);
+  }, error => error.code === 'd1-query-cost-budget-exhausted');
+
+  const admitted = createD1UsageMeter({ maxRowsRead: 200, maxRowsWritten: 12 });
+  for (const cost of retryCosts) admitted.reserveCost(cost);
+  assert.deepEqual(admitted.reservedCostSnapshot(), { rowsRead: 4, rowsWritten: 12 });
+});
+
+test('D1 governor admits the complete worst-case initialization, work, finalization and settlement sequence', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
+  const decision = calculateD1DailyReservation(state, snapshot(), {
+    slotIndex: 0,
+    now: '2026-12-30T01:00:00.000Z'
+  });
+  assert.equal(decision.allowed, true);
+  const preflightUsage = {
+    status: 'complete', rowsRead: 200, rowsWritten: 12, queryCount: 3, unknownMetadataCount: 0
+  };
+  const steps = [
+    { stepClass: 'initialization', rowsRead: 200, rowsWritten: 12 },
+    { stepClass: 'work-unit', rowsRead: 150_200, rowsWritten: 7_012 },
+    { stepClass: 'finalization', rowsRead: 165_200, rowsWritten: 7_812 },
+    { stepClass: 'settlement', rowsRead: 175_100, rowsWritten: 18_435 }
+  ];
+  for (const step of steps) {
+    const checked = evaluateD1StepBudget({
+      reservation: decision.reservation,
+      preflightUsage,
+      usageSnapshot: {
+        status: 'complete',
+        rowsRead: step.rowsRead,
+        rowsWritten: step.rowsWritten,
+        queryCount: 1,
+        unknownMetadataCount: 0
+      },
+      stepClass: step.stepClass
+    });
+    assert.equal(checked.allowed, true, step.stepClass + ': ' + JSON.stringify(checked));
+  }
+});
+
+test('D1 governor carries the estimated reporting tail into reservations without rewriting measured totals', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
+  const legacy = snapshot({
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient'
+  });
+  const validated = validateD1AccountUsageSnapshot(legacy, {
+    dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z'
+  });
+  const decision = calculateD1DailyReservation(state, legacy, {
+    slotIndex: 2, now: '2026-12-30T01:00:00.000Z'
+  });
+  assert.equal(decision.allowed, true);
+  assert.equal(decision.reservation.snapshotAccountWideRowsRead, legacy.accountWideRowsRead);
+  assert.equal(decision.reservation.estimatedRowsRead, validated.estimatedAccountWideRowsRead);
+  assert.equal(decision.reservation.estimatedRowsWritten, validated.estimatedAccountWideRowsWritten);
+  assert.ok(decision.reservation.estimatedRowsRead > decision.reservation.snapshotAccountWideRowsRead);
+});
+
+test('D1 governor blocks new work when the conservative estimate crosses the working ceiling', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
+  const legacy = snapshot({
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient',
+    accountWideRowsRead: 3_200_000,
+    primaryRowsRead: 3_199_000,
+    otherDbRowsRead: 1_000
+  });
+  const decision = calculateD1DailyReservation(state, legacy, {
+    slotIndex: 2, now: '2026-12-30T01:00:00.000Z'
+  });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'daily-working-budget-exhausted');
+  assert.ok(decision.estimatedRowsRead > D1_DAILY_GOVERNOR_LIMITS.workingRowsRead);
+});
+
+test('D1 governor fails closed when daily account-wide working allowance is spent', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
+  state.primaryRowsRead = 3_749_900;
+  const decision = calculateD1DailyReservation(state, snapshot({
+    accountWideRowsRead: 3_749_950,
+    primaryRowsRead: 3_749_950,
+    otherDbRowsRead: 0
+  }), { slotIndex: 47, now: '2026-12-30T01:00:00.000Z' });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'daily-working-budget-exhausted');
+});
+
+
+function createMockD1() {
+  const records = new Map();
+  let failNextUpdateId = null;
+  const key = (type, id) => type + ':' + id;
+  return {
+    seed(recordType, recordId, payload) {
+      records.set(key(recordType, recordId), {
+        record_type: recordType,
+        record_id: recordId,
+        payload_json: JSON.stringify(payload),
+        created_at: payload.createdAt ?? '2026-12-30T00:00:00.000Z',
+        updated_at: payload.updatedAt ?? '2026-12-30T00:00:00.000Z'
+      });
+    },
+    get(recordType, recordId) {
+      const row = records.get(key(recordType, recordId));
+      return row ? JSON.parse(row.payload_json) : null;
+    },
+    failNextUpdate(recordId) {
+      failNextUpdateId = recordId;
+    },
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) {
+          values = args;
+          return this;
+        },
+        async all() {
+          if (!sql.startsWith('SELECT')) throw new Error('Unexpected mock D1 all() SQL');
+          if (!sql.includes(' OR ')) {
+            const row = records.get(key(values[0], values[1]));
+            return { results: row ? [{ payload_json: row.payload_json }] : [] };
+          }
+          const ids = [
+            key(values[0], values[1]),
+            key(values[2], values[3]),
+            key(values[4], values[5])
+          ];
+          return { results: ids.map(id => records.get(id)).filter(Boolean) };
+        },
+        async run() {
+          if (sql.startsWith('INSERT')) {
+            const recordKey = key(values[0], values[1]);
+            if (records.has(recordKey)) return { meta: { changes: 0 } };
+            records.set(recordKey, {
+              record_type: values[0],
+              record_id: values[1],
+              created_at: values[2],
+              updated_at: values[3],
+              payload_json: values[4]
+            });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.startsWith('UPDATE')) {
+            const recordType = values[2];
+            const recordId = values[3];
+            const recordKey = key(recordType, recordId);
+            if (failNextUpdateId === recordId) {
+              failNextUpdateId = null;
+              return { meta: { changes: 0 } };
+            }
+            const existing = records.get(recordKey);
+            if (!existing || existing.payload_json !== values[4]) {
+              return { meta: { changes: 0 } };
+            }
+            records.set(recordKey, {
+              ...existing,
+              updated_at: values[0],
+              payload_json: values[1]
+            });
+            return { meta: { changes: 1 } };
+          }
+          throw new Error('Unexpected mock D1 run() SQL');
+        }
+      };
+    }
+  };
+}
+
+function lateDaySnapshot() {
+  return snapshot({
+    retrievedAt: '2026-12-30T23:40:00.000Z',
+    queryWindow: {
+      from: '2026-12-30T00:00:00.000Z',
+      to: '2026-12-30T23:40:00.000Z'
+    },
+    accountWideRowsRead: 1000,
+    accountWideRowsWritten: 50,
+    primaryRowsRead: 900,
+    primaryRowsWritten: 40,
+    otherDbRowsRead: 100,
+    otherDbRowsWritten: 10,
+    pollerCallsToday: 95
+  });
+}
+
+test('D1 governor repairs next-day carryover after current-day settlement succeeds but next-day CAS conflicts', async () => {
+  const db = createMockD1();
+  db.seed('d1_account_usage_snapshot', 'latest', lateDaySnapshot());
+  const governor = createD1DailyGovernor(db);
+  const reservation = (await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230234500000',
+    scheduledAt: '2026-12-30T23:45:00.000Z',
+    now: '2026-12-30T23:46:00.000Z'
+  })).reservation;
+
+  db.failNextUpdate('2026-12-31');
+  const usage = {
+    status: 'complete',
+    rowsRead: 1000,
+    rowsWritten: 10,
+    queryCount: 10,
+    unknownMetadataCount: 0
+  };
+  const settled = await governor.settleHeartbeat({
+    reservation,
+    usageSnapshot: usage,
+    settledAt: '2026-12-31T00:05:00.000Z'
+  });
+  assert.equal(settled.status, 'settled');
+
+  const nextDay = db.get('d1_daily_governor', '2026-12-31');
+  const carryover = nextDay.carryoverReservations.find(item => item.heartbeatId === reservation.heartbeatId);
+  assert.equal(carryover.status, 'settled');
+  assert.equal(carryover.actualRowsRead, 1100);
+  assert.equal(nextDay.primaryRowsRead, 1100);
+
+  await governor.settleHeartbeat({
+    reservation,
+    usageSnapshot: usage,
+    settledAt: '2026-12-31T00:06:00.000Z'
+  });
+  assert.equal(db.get('d1_daily_governor', '2026-12-31').primaryRowsRead, 1100);
+});
+
+test('D1 governor releases a 23:15 carryover when that heartbeat settles before midnight', async () => {
+  const db = createMockD1();
+  db.seed('d1_account_usage_snapshot', 'latest', lateDaySnapshot());
+  const governor = createD1DailyGovernor(db);
+  const reservation = (await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230231500000',
+    scheduledAt: '2026-12-30T23:15:00.000Z',
+    now: '2026-12-30T23:46:00.000Z'
+  })).reservation;
+
+  await governor.settleHeartbeat({
+    reservation,
+    usageSnapshot: {
+      status: 'complete',
+      rowsRead: 1000,
+      rowsWritten: 10,
+      queryCount: 10,
+      unknownMetadataCount: 0
+    },
+    settledAt: '2026-12-30T23:55:00.000Z'
+  });
+  const nextDay = db.get('d1_daily_governor', '2026-12-31');
+  const carryover = nextDay.carryoverReservations.find(item => item.heartbeatId === reservation.heartbeatId);
+  assert.equal(carryover.status, 'released');
+  assert.equal(carryover.actualRowsRead, 0);
+  assert.equal(nextDay.primaryRowsRead, 0);
+});
+
+
+test('D1 governor CAS reservations serialize two worst-case natural slots without double-spending', async () => {
+  const db = createMockD1();
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    retrievedAt: '2026-12-30T00:40:00.000Z',
+    queryWindow: {
+      from: '2026-12-30T00:00:00.000Z',
+      to: '2026-12-30T00:40:00.000Z'
+    },
+    accountWideRowsRead: 1000,
+    accountWideRowsWritten: 100,
+    primaryRowsRead: 900,
+    primaryRowsWritten: 90,
+    otherDbRowsRead: 100,
+    otherDbRowsWritten: 10,
+    pollerCallsToday: 2
+  }));
+  const governor = createD1DailyGovernor(db);
+  const requests = [
+    {
+      heartbeatId: 'rusty-online-20261230001500000',
+      scheduledAt: '2026-12-30T00:15:00.000Z',
+      now: '2026-12-30T00:45:00.000Z'
+    },
+    {
+      heartbeatId: 'rusty-online-20261230004500000',
+      scheduledAt: '2026-12-30T00:45:00.000Z',
+      now: '2026-12-30T00:45:00.000Z'
+    }
+  ];
+  const outcomes = await Promise.allSettled(requests.map(request => governor.reserveHeartbeat(request)));
+  const admitted = outcomes.filter(outcome => outcome.status === 'fulfilled');
+  const denied = outcomes.filter(outcome => outcome.status === 'rejected');
+  assert.equal(admitted.length, 1);
+  assert.equal(denied.length, 1);
+  assert.equal(denied[0].reason.code, 'd1-governor-heartbeat-in-flight');
+
+  const state = db.get('d1_daily_governor', '2026-12-30');
+  assert.equal(state.reservations.length, 1);
+  assert.equal(state.reservations[0].reserveNextDayCarryover, true);
+  const nextDay = db.get('d1_daily_governor', '2026-12-31');
+  assert.equal(nextDay.carryoverReservations[0].heartbeatId, state.reservations[0].heartbeatId);
+  assert.equal(nextDay.carryoverReservations[0].status, 'pending');
+  assert.equal(state.reservations[0].reservedRowsRead, Math.min(
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat,
+    D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - state.reservations[0].estimatedRowsRead
+  ));
+  assert.equal(state.reservations[0].reservedRowsWritten, Math.min(
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat,
+    D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - state.reservations[0].estimatedRowsWritten
+  ));
+
+  const request = requests.find(item => item.heartbeatId === state.reservations[0].heartbeatId);
+  const duplicate = await governor.reserveHeartbeat({
+    ...request,
+    now: '2026-12-30T01:16:00.000Z'
+  });
+  assert.equal(duplicate.reservation.reservedRowsRead, state.reservations[0].reservedRowsRead);
+  assert.equal(db.get('d1_daily_governor', '2026-12-30').reservations.length, 1);
+});
+
+test('D1 governor keeps an unknown settlement fail-closed for later natural slots', async () => {
+  const db = createMockD1();
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    retrievedAt: '2026-12-30T00:40:00.000Z',
+    queryWindow: {
+      from: '2026-12-30T00:00:00.000Z',
+      to: '2026-12-30T00:40:00.000Z'
+    },
+    pollerCallsToday: 2
+  }));
+  const governor = createD1DailyGovernor(db);
+  const reservation = (await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230001500000',
+    scheduledAt: '2026-12-30T00:15:00.000Z',
+    now: '2026-12-30T00:45:00.000Z'
+  })).reservation;
+
+  const settled = await governor.settleHeartbeat({
+    reservation,
+    usageSnapshot: {
+      status: 'unknown',
+      rowsRead: 0,
+      rowsWritten: 0,
+      queryCount: 1,
+      unknownMetadataCount: 1
+    },
+    settledAt: '2026-12-30T00:46:00.000Z'
+  });
+  assert.equal(settled.status, 'unknown');
+  assert.equal(db.get('d1_daily_governor', '2026-12-30').unknown, true);
+
+  await assert.rejects(
+    () => governor.reserveHeartbeat({
+      heartbeatId: 'rusty-online-20261230004500000',
+      scheduledAt: '2026-12-30T00:45:00.000Z',
+      now: '2026-12-30T00:46:00.000Z'
+    }),
+    error => error.code === 'd1-governor-state-unknown'
+  );
+});
+
+
+test('D1 governor allows a bounded initialization step while preserving the account guard reserve', () => {
+  const decision = evaluateD1StepBudget({
+    reservation: {
+      version: 1,
+      estimatedRowsRead: 1_750_000,
+      estimatedRowsWritten: 10_000,
+      reservedRowsRead: 200_000,
+      reservedRowsWritten: 18_440
+    },
+    preflightUsage: {
+      status: 'complete',
+      rowsRead: 50,
+      rowsWritten: 0,
+      unknownMetadataCount: 0
+    },
+    usageSnapshot: {
+      status: 'complete',
+      rowsRead: 1_400,
+      rowsWritten: 0,
+      unknownMetadataCount: 0
+    },
+    stepClass: 'initialization'
+  });
+  assert.equal(decision.allowed, true);
+  assert.ok(decision.projectedRowsRead <= decision.safeRowsRead);
+  assert.ok(decision.projectedRowsWritten <= decision.safeRowsWritten);
+});
+
+test('D1 governor blocks a work unit before it can cross the protected account ceiling', () => {
+  const decision = evaluateD1StepBudget({
+    reservation: {
+      version: 1,
+      estimatedRowsRead: 4_300_000,
+      estimatedRowsWritten: 80_000,
+      reservedRowsRead: 80_000,
+      reservedRowsWritten: 18_440
+    },
+    preflightUsage: {
+      status: 'complete',
+      rowsRead: 100,
+      rowsWritten: 1,
+      unknownMetadataCount: 0
+    },
+    usageSnapshot: {
+      status: 'complete',
+      rowsRead: 100,
+      rowsWritten: 1,
+      unknownMetadataCount: 0
+    },
+    stepClass: 'work-unit'
+  });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'd1-governor-step-read-budget-exhausted');
+});
+
+test('D1 governor fails closed for unknown step classes or incomplete usage metadata', () => {
+  const base = {
+    reservation: {
+      version: 1,
+      estimatedRowsRead: 1000,
+      estimatedRowsWritten: 100,
+      reservedRowsRead: 80_000,
+      reservedRowsWritten: 18_440
+    },
+    preflightUsage: {
+      status: 'complete',
+      rowsRead: 1,
+      rowsWritten: 1,
+      unknownMetadataCount: 0
+    },
+    usageSnapshot: {
+      status: 'complete',
+      rowsRead: 10,
+      rowsWritten: 2,
+      unknownMetadataCount: 0
+    }
+  };
+  assert.equal(evaluateD1StepBudget({ ...base, stepClass: 'unreviewed' }).reason,
+    'd1-governor-step-class-unknown');
+  assert.equal(evaluateD1StepBudget({
+    ...base,
+    usageSnapshot: { ...base.usageSnapshot, status: 'unknown', unknownMetadataCount: 1 }
+  }).reason, 'd1-governor-usage-unknown');
+});
+
+
+test('D1 governor classifies known durable Workflow step names and rejects unknown names', () => {
+  assert.equal(d1StepClassForName('rusty-heartbeat-initialize-v1'), 'initialization');
+  assert.equal(d1StepClassForName('rusty-online-20261230011500000:03:research-discovery:discussion-discovery:1a2b3c4d'), 'work-unit');
+  assert.equal(d1StepClassForName('rusty-online-20261230011500000:49:report:no-unit'), 'finalization');
+  assert.equal(d1StepClassForName('rusty-research:rusty-online-20261230011500000:failure-report'), 'finalization');
+  assert.equal(d1StepClassForName('rusty-d1-governor-settle-v1'), 'settlement');
+  assert.equal(d1StepClassForName('unreviewed-step-name'), null);
+});
+
+
+test('D1 governor enforces a total per-heartbeat execution ceiling across repeated work units', () => {
+  const decision = evaluateD1StepBudget({
+    reservation: {
+      version: 1,
+      estimatedRowsRead: 100_000,
+      estimatedRowsWritten: 100,
+      reservedRowsRead: 200_000,
+      reservedRowsWritten: 18_440
+    },
+    preflightUsage: {
+      status: 'complete',
+      rowsRead: 1,
+      rowsWritten: 1,
+      unknownMetadataCount: 0
+    },
+    usageSnapshot: {
+      status: 'complete',
+      rowsRead: 2_200_001,
+      rowsWritten: 100,
+      unknownMetadataCount: 0
+    },
+    stepClass: 'work-unit'
+  });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'd1-governor-heartbeat-read-budget-exhausted');
+  assert.ok(decision.projectedHeartbeatRowsRead > D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead);
+});
+
+
+test('D1 governor refreshes the account snapshot before a step and rejects a lower or older snapshot', async () => {
+  const db = createMockD1();
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    retrievedAt: '2026-12-30T01:00:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T01:00:00.000Z' },
+    accountWideRowsRead: 40000,
+    accountWideRowsWritten: 500
+  }));
+  const governor = createD1DailyGovernor(db);
+  const reservation = (await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230011500000',
+    scheduledAt: '2026-12-30T01:15:00.000Z',
+    now: '2026-12-30T01:15:00.000Z'
+  })).reservation;
+
+  assert.equal(reservation.snapshotAccountWideRowsRead, 40000);
+  assert.equal(reservation.snapshotAccountWideRowsWritten, 500);
+  assert.equal(reservation.snapshotWindowTo, '2026-12-30T01:00:00.000Z');
+
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    retrievedAt: '2026-12-30T01:10:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T01:10:00.000Z' },
+    accountWideRowsRead: 45000,
+    accountWideRowsWritten: 520,
+    primaryRowsRead: 44000,
+    primaryRowsWritten: 470
+  }));
+  const latest = await governor.readLatestSnapshot({
+    reservation,
+    now: '2026-12-30T01:20:00.000Z'
+  });
+  assert.equal(latest.accountWideRowsRead, 45000);
+
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    retrievedAt: '2026-12-30T00:55:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T00:55:00.000Z' },
+    accountWideRowsRead: 39000,
+    accountWideRowsWritten: 460,
+    primaryRowsRead: 38000,
+    primaryRowsWritten: 410
+  }));
+  await assert.rejects(
+    () => governor.readLatestSnapshot({ reservation, now: '2026-12-30T01:20:00.000Z' }),
+    error => error.code === 'account-snapshot-regressed'
+  );
+});
+
+test('D1 step guard uses the latest account-wide total and preserves the daily working reserve', () => {
+  const decision = evaluateD1StepBudget({
+    reservation: {
+      version: 1,
+      estimatedRowsRead: 1_000_000,
+      estimatedRowsWritten: 10_000,
+      reservedRowsRead: 80_000,
+      reservedRowsWritten: 18_440
+    },
+    preflightUsage: {
+      status: 'complete',
+      rowsRead: 50,
+      rowsWritten: 2,
+      unknownMetadataCount: 0
+    },
+    usageSnapshot: {
+      status: 'complete',
+      rowsRead: 60,
+      rowsWritten: 10,
+      unknownMetadataCount: 0
+    },
+    latestAccountWideRowsRead: 3_740_000,
+    latestAccountWideRowsWritten: 70_000,
+    stepClass: 'work-unit'
+  });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'd1-governor-step-read-budget-exhausted');
+  assert.ok(decision.projectedRowsRead > D1_DAILY_GOVERNOR_LIMITS.workingRowsRead);
+});
+
+
+test('metered Workflow governor wrapper requires exact daily-governor SQL admission', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 1, rows_written: 0 } }; }
+      };
+    }
+  };
+  const entries = createD1DailyGovernorQueryCatalogueEntries();
+  const catalogue = createD1QueryCatalogue(entries);
+  const sql = entries.find(entry => entry.id === 'daily-governor-read-latest-snapshot').sql;
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: catalogue
+  });
+
+  assert.throws(
+    () => metered.prepare(sql).bind('wrong', 'key'),
+    /d1-sql-bindings-not-admitted/u
+  );
+  assert.throws(
+    () => metered.prepare(sql + ' ').bind('d1_account_usage_snapshot', 'latest'),
+    /d1-sql-not-admitted/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'invalid governor SQL and bindings must be rejected before provider prepare');
+
+  await metered.prepare(sql).bind('d1_account_usage_snapshot', 'latest').all();
+  assert.equal(providerPrepareCalls, 1,
+    'the exact fixed governor query should prepare once after admission');
+});
+
+test('D1 step ceilings cover the declared worst-case query costs and preserve finalization', () => {
+  const dueJobs = getD1QueryCostBound('heartbeat-due-jobs-fresh-read');
+  const openJobs = getD1QueryCostBound('heartbeat-open-jobs-read');
+  const staleOwners = getD1QueryCostBound('heartbeat-stale-action-intent-owners-read');
+  const communityReconciliation = getD1QueryCostBound('community-reconciliation-update');
+  const finalizationCleanup = getD1QueryCostBound('research-finalization-source-cleanup');
+
+  assert.ok(dueJobs.rowsRead <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead);
+  assert.ok(openJobs.rowsRead <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead);
+  assert.ok(staleOwners.rowsRead <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead);
+  assert.ok(communityReconciliation.rowsWritten <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten);
+  assert.ok(finalizationCleanup.rowsWritten + 3 <= D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsWritten);
+  assert.equal(
+    D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsWritten +
+      D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve,
+    D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
+  );
+  assert.equal(
+    D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve +
+      D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten +
+      D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten +
+      D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten,
+    D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten
+  );
+  assert.equal(
+    D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten,
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat
+  );
+  assert.ok(
+    D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead +
+      D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead +
+      D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead <=
+      D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead
+  );
+});

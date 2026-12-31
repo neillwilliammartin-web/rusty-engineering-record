@@ -2181,3 +2181,50 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Release #746 used the bounded 48-hour scheduledDatetime fallback. Attempt 2 returned 95 valid Rusty rows, but still omitted the exact 27 December 07:45 slot; attempts 1 and 3 returned zero for that exact minute. All responses were DYNAMIC. The GitHub Actions credential therefore cannot see the historical record even across the bounded 48-hour scheduledDatetime range, while independent Cloudflare connector reads still can.
 - Release #746 failed closed before upload/staging/Workflow/Cron/traffic actions. Production independently rechecked as Worker v479 at 100% on deployment `a88aeabd-1398-4ce9-a708-3793adf375f2`; Cron remains `15,45 * * * *`.
 - Next step is separate account-scoped `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` with Account Analytics: Read for GraphQL only; retain `CLOUDFLARE_API_TOKEN` for deployment/Worker/D1/Workflow REST. The token is owner-created and must never be pasted into chat. No release marker is included in the credential-wiring PR.
+
+## 2026-12-31T01:20:20Z UTC — notification reply acknowledgement no longer depends on challenge badge
+
+- Pre-change audit at 01:18:17Z identified that the notification synchronizer contradicted the frozen publication rule: it required a green rendered Verified badge even though exact public visibility and challenge verification are separate.
+- Changed `isConfirmedVisibleNotificationReply` to require authoritative exact public-thread visibility, not challenge verification. Exact thread listing, valid remote ID, submission/readback ID agreement, notification/job/post/parent identity agreement and a valid non-future readback timestamp remain mandatory.
+- Tests now prove a pending/unverified but exactly listed public reply can be acknowledged, while uncertain outcomes, missing exact thread listing, non-authoritative readback and mismatched submission ID remain held. The D1-backed stale-recovery chain now uses a pending challenge state and still verifies no duplicate submission.
+- No production/public actions or D1 operations were performed. Exact source head `77b2773699bac3de09754503ec027a854cbf326f`; CI pending.
+
+## 2026-12-31T01:21:35Z UTC — CI fixture correction after authoritative-readback guard
+
+- The first exact-source workflow run failed one notification acknowledgement test because its positive fixture did not set `authoritative: true`, now required by the public-action executor's evidence contract. The production guard was correct; the fixture was incomplete.
+- Corrected only the fixture to include authoritative evidence. Retained explicit negative coverage for non-authoritative readback. New exact-source CI for `7c097c08d0fd8795829e2925ab28b69cb565788f` is pending.
+
+## 2026-12-31T01:23:35Z UTC — exact-head validation remains in progress
+
+- Current PR #1611 head `80dfa964c8f39e2e6cf1230aa5758f916dc0e3cd`: four required workflows passed; fast PR feedback is running and full source CI is pending.
+- No release approval inferred from partial CI. No production action.
+
+
+## 2026-12-31T03:36:20Z UTC — PR #1611 exact-head release checks all green
+
+- Exact candidate head `da93385c9137dce488b3f4c4b8f02c1fde1979d7` passed all six required workflows: source CI run 52894800358 (2,832 tests passed, 0 failed; 199 workflow tests and 11 release validator tests also passed), fast feedback run 52894800407 (2,832 passed, 0 failed), offline CPU profile run 52894800447, independent Cron watchdog run 52894800362, first-pass writing run 52894800339, and offline verification run 52894800342.
+- The exact-SHA source workflow generated the production candidate and manifest; arithmetic and post benchmarks passed 10/10, comment and notification draft checks passed 100/100, with zero Cloudflare resource use. Offline CPU remains diagnostic only, not Cloudflare Worker CPU evidence.
+- Production migration 0012 was applied and verified by separately approved run 52890261035 at 02:58:48Z. Supporting migration 0013 and its variable-length storage preflight hardening are merged to main via PRs #1635 and #1638 respectively, but migration 0013 is still unapplied and its manual workflow undispatched.
+- PR #1611 remains draft, open, unmerged and undeployed. Merging it triggers the controlled production Worker deployment workflow. Keep it draft until migration 0013 has separate approval, application and verification, and Worker deployment has fresh explicit approval.
+- No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action occurred.
+
+
+## 2026-12-31T03:39:05Z UTC — migration 0013 exact-definition verification merged
+
+- Supporting PR #1639 merged to `main` at `cb8d021a37207ac9932770f5f981008bd37be7d3` at 03:37:41Z; its source CI passed in run 52894906344. The manual migration 0013 workflow now inspects any existing `sqlite_master.sql` definition and refuses a same-name index unless the stored SQL matches the reviewed descending `(updated_at, record_id)` index and exact held/completed/failed job predicate. Post-apply checks verify migration ledger, exact stored SQL and EXPLAIN index path.
+- Migration 0013 remains unapplied and undispatched; fresh explicit approval and a successful live preflight remain mandatory.
+- Documentation checkpoint head `99ac2f1d68fd46489de439727ca735659e6c4f56` passed all six required workflows: source CI 52895171403 (2,832 passed, 0 failed), fast feedback 52895171343 (2,832 passed, 0 failed), offline CPU profile 52895171290, Cron watchdog 52895171311, first-pass writing 52895171346 and offline verification 52895171288.
+- PR #1611 remains draft/open/unmerged/undeployed. Its merge triggers controlled Worker deployment; migration 0013 and fresh Worker deployment approval remain separate gates. No production operation or public Moltbook action occurred.
+
+
+## 2026-12-31T03:59:57Z UTC — align D1 governor freshness with poller cadence
+
+**Decision:** Increase the candidate D1 account snapshot maximum age from 25 to 35 minutes, without changing the poller schedule or adding Cloudflare requests.
+
+**Reason:** The account-wide poller is scheduled every 30 minutes, while the governor's old 25-minute age limit created an avoidable hold window during normal operation. The Insights window already ends five minutes before retrieval, so the 35-minute query-window age limit permits a 30-minute retrieval interval.
+
+**Safety effect:** The estimator automatically increases its tail horizon from 30 to 40 minutes. The x2 multiplier, daily working ceilings, 25% provider reserve and fail-closed stale/regression checks remain unchanged. This is more conservative estimation, not a reduction of the reserve.
+
+**Validation:** Added exact boundary tests (35 minutes accepted; 35 minutes + 1 ms rejected) and a 40-minute estimate-horizon assertion. Do not treat this change as validated until exact-head CI completes successfully.
+
+**Production:** No live Cloudflare request, D1 query/migration, Worker deployment, Workflow dispatch, heartbeat or public Moltbook action was performed. Current usage snapshot remains stale; wait for the next natural poller run.

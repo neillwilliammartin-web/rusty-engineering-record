@@ -4,8 +4,9 @@ import { planRecovery } from '../application/recovery.js';
 import { runAutonomousResearchCycle } from '../research/research-cycle.js';
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { saveConfirmedConversationRecord } from '../application/conversation-record.js';
-import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS } from './d1-heartbeat-repository.js';
-import { createD1ResearchRepository } from '../research/d1-research-repository.js';
+import { createD1HeartbeatRepository, createD1HeartbeatReservationQueryCatalogue, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS } from './d1-heartbeat-repository.js';
+import { createD1ResearchRepository, createD1ResearchQueryCatalogueEntries } from '../research/d1-research-repository.js';
+import { createD1CommunityActionBudgetQueryCatalogueEntries } from '../research/d1-community-action-budget.js';
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
 import { classifyErrorDetails, safeErrorSourceCodeFromError, safeErrorSourceFrameFromError, saveHeartbeatProgress } from '../application/heartbeat-reporting.js';
@@ -13,8 +14,46 @@ import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
 import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-errors.js';
 import { createD1UsageMeter, createMeteredD1Database } from './d1-usage-meter.js';
+import { D1_DAILY_GOVERNOR_LIMITS } from './d1-daily-governor.js';
 
 const MAX_STALE_ACTIONS_PER_RECOVERY_PASS = 2;
+
+export async function readHeartbeatResourceSnapshot(repository, limits, at) {
+  const result = {};
+  const hasBatchedReader = typeof repository.getBudgetSnapshots === 'function';
+  let batched = null;
+  if (hasBatchedReader) {
+    try { batched = await repository.getBudgetSnapshots(at); }
+    catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      // Do not fan one failed day-wide aggregate out into one repeated
+      // day-wide scan per bucket. A failed combined read makes the
+      // snapshot unknown for this heartbeat; the report must not
+      // manufacture certainty by retrying the same ledger separately.
+      batched = null;
+    }
+  }
+  for (const bucket of Object.keys(limits)) {
+    if (hasBatchedReader) {
+      result[bucket] = batched?.[bucket] ??
+        { status: 'unknown', used: null, remaining: null };
+      continue;
+    }
+    try { result[bucket] = await repository.getBudgetSnapshot(bucket, at); }
+    catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      result[bucket] = { status: 'unknown', used: null, remaining: null };
+    }
+  }
+  if (typeof repository.getAiUsageReport === 'function') {
+    try { result.aiUsage = await repository.getAiUsageReport(at); }
+    catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      result.aiUsage = { status: 'unknown', dayUtc: String(at).slice(0,10) };
+    }
+  }
+  return result;
+}
 
 function hasExactPublicVisibilityProof(evidence, actionKind) {
   if (evidence?.available !== true || evidence?.visible !== true) return false;
@@ -294,8 +333,16 @@ export function createD1HeartbeatRuntime({
 } = {}) {
   if (!clock || typeof clock.now !== 'function') throw new TypeError('runtime clock is required');
   if (!platform) throw new TypeError('runtime platform adapters are required');
-  const usageMeter = d1UsageMeter ?? createD1UsageMeter();
-  const meteredDb = createMeteredD1Database(db, usageMeter);
+  const usageMeter = d1UsageMeter ?? createD1UsageMeter({
+    maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead,
+    maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten
+  });
+  const meteredDb = createMeteredD1Database(db, usageMeter, {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue([
+      ...createD1CommunityActionBudgetQueryCatalogueEntries(),
+      ...createD1ResearchQueryCatalogueEntries()
+    ])
+  });
   const repository = assertD1HeartbeatRepository(createD1HeartbeatRepository(meteredDb, {
     limits, clock: () => clock.now()
   }));
@@ -346,6 +393,9 @@ export function createD1HeartbeatRuntime({
       let inspection = await this.inspectRecovery(at);
       if (inspection.action !== 'inspect-stale-run') {
         return { released:false,reason:'stale-run-not-ready-for-inspection',inspection };
+      }
+      if (inspection.staleRun?.status === 'overflow') {
+        return { released:false,reason:'stale-run-reservation-overflow',inspection };
       }
 
       const reconciledActions = [];
@@ -543,7 +593,8 @@ export function createD1HeartbeatRuntime({
         }
         if (job.kind === 'thread-participation') {
           await saveConfirmedConversationRecord({
-            job, now: at, readback: publicReadback, storage: repository
+            job, now: at, readback: publicReadback,
+            storage: researchCycleRepository, preserveExisting: true
           });
         } else if (job.kind === 'follow-agent') {
           const agentId = String(job.payload?.agentId ?? '');
@@ -754,36 +805,7 @@ export function createD1HeartbeatRuntime({
       const describePending = (items) => items.slice(0, 50).map((job) =>
         `${job.kind} (job ${job.id}) is still waiting to be processed.`
       );
-      const resourceSnapshot = async (at) => {
-        const result = {};
-        let batched = null;
-        if (typeof repository.getBudgetSnapshots === 'function') {
-          try { batched = await repository.getBudgetSnapshots(at); }
-          catch (error) {
-            if (isD1DailyResourceLimitError(error)) throw error;
-            batched = null;
-          }
-        }
-        for (const bucket of Object.keys(limits)) {
-          if (batched?.[bucket]) {
-            result[bucket] = batched[bucket];
-            continue;
-          }
-          try { result[bucket] = await repository.getBudgetSnapshot(bucket, at); }
-          catch (error) {
-            if (isD1DailyResourceLimitError(error)) throw error;
-            result[bucket] = { status: 'unknown', used: null, remaining: null };
-          }
-        }
-        if (typeof repository.getAiUsageReport === 'function') {
-          try { result.aiUsage = await repository.getAiUsageReport(at); }
-          catch (error) {
-            if (isD1DailyResourceLimitError(error)) throw error;
-            result.aiUsage = { status: 'unknown', dayUtc: String(at).slice(0,10) };
-          }
-        }
-        return result;
-      };
+      const resourceSnapshot = (at) => readHeartbeatResourceSnapshot(repository, limits, at);
 
       const startEvent = {
         id: `${runId}:worker-started`,

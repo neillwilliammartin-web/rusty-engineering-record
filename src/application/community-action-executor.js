@@ -190,6 +190,7 @@ function communityCommentReadbackEvidence(readback) {
   }
   return {
     available: readback.available === true,
+    authoritative: readback.authoritative === true,
     visible: readback.visible === true,
     threadListed: readback.threadListed === true,
     ...(typeof readback.profileListed === 'boolean' ? { profileListed: readback.profileListed } : {}),
@@ -288,7 +289,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   });
   let conversationSaved = true;
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
-    try { await saveConfirmedConversationRecord({ job, now, readback, storage }); }
+    try { await saveConfirmedConversationRecord({ job, now, readback, storage, preserveExisting: true }); }
     catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
       conversationSaved = false;

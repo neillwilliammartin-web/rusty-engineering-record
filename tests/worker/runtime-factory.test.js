@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createRustyWorkerRuntime, createSubrequestBudgetFetch, createResearchSubrequestBudgetPools, createReadbackSubrequestBudgetPools, buildNotificationQualityFeedbackRules, calculateAiDailyBudget, AI_MODEL_ASSIGNMENTS, AI_DAILY_WORKLOAD, WORKER_SUBREQUEST_BUDGET_PLAN } from '../../src/worker/runtime-factory.js';
+import { createD1UsageMeter } from '../../src/persistence/d1-usage-meter.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { COMMENT_OUTPUT_TOKEN_LIMIT } from '../../src/content/ai-writing-service.js';
+import { AI_DAILY_INVOCATION_LIMIT } from '../../src/domain/ai-invocation-limits.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
 import { runHeartbeat } from '../../src/application/heartbeat-engine.js';
@@ -15,7 +17,15 @@ function createTestRuntime(env, options = {}) {
   // Most runtime-factory tests exercise wiring, persistence and accounting,
   // not editorial scoring. Production release explicitly enables the gate;
   // quality-specific tests opt in below with enforceEditorialScore: true.
-  return createRustyWorkerRuntime(env, { enforceEditorialScore: false, firstPassOnly: false, ...options });
+  return createRustyWorkerRuntime(env, {
+    enforceEditorialScore: false,
+    firstPassOnly: false,
+    ...options,
+    d1UsageMeter: options.d1UsageMeter ?? createD1UsageMeter({
+      maxRowsRead: 10_000_000,
+      maxRowsWritten: 100_000
+    })
+  });
 }
 
 function createD1() {
@@ -26,8 +36,30 @@ function createD1() {
     'migrations/0003_persistent_heartbeat_runtime.sql',
     'migrations/0004_ai_usage_source.sql',
     'migrations/0005_post_slot_day_index.sql',
-    'migrations/0006_error_event_classifications.sql'
+    'migrations/0006_error_event_classifications.sql',
+    'migrations/0007_daily_read_efficiency.sql',
+    'migrations/0008_remaining_heartbeat_read_paths.sql',
+    'migrations/0009_error_classification_public_readback_fix.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
+  // Mirror the separately applied production 0010 indexes without adding
+  // migration files to the Worker release candidate.
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_type_created_id
+      ON rusty_runtime_records(record_type, created_at DESC, record_id DESC);
+    -- Offline fixture mirrors pending PR #1633 indexes; no migration is applied
+    -- by the Worker release workflow.
+    CREATE INDEX IF NOT EXISTS idx_rusty_research_kind_lane_created_id
+      ON rusty_research_records(kind,lane,created_at DESC,id DESC);
+    CREATE INDEX IF NOT EXISTS idx_rusty_learning_observed_id
+      ON rusty_learning_records(observed_at DESC,id DESC);
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_held_jobs_due
+      ON rusty_runtime_records(record_type, state, priority ASC, COALESCE(scheduled_at, created_at) ASC, record_id ASC)
+      WHERE record_type = 'job' AND state = 'held';
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_pending_action_submissions
+      ON rusty_runtime_records(record_type, created_at ASC, record_id ASC)
+      WHERE record_type = 'action_submission'
+        AND state IN ('prepared', 'started', 'receipt-saved');
+  `);
   return {
     prepare(sql) {
       let values = [];
@@ -44,6 +76,18 @@ function createD1() {
           return { meta: { changes, rows_read: 0, rows_written: changes } };
         }
       };
+    },
+    async batch(statements) {
+      database.exec('BEGIN');
+      try {
+        const results = [];
+        for (const statement of statements) results.push(await statement.run());
+        database.exec('COMMIT');
+        return results;
+      } catch (error) {
+        database.exec('ROLLBACK');
+        throw error;
+      }
     }
   };
 }
@@ -96,6 +140,12 @@ test('daily AI workload stays below the protected Cloudflare Free working ceilin
     `planned AI workload ${budget.workingLimit} must stay within the account-wide protected Free working ceiling`);
   assert.ok(budget.safetyReserve >= 3_179,
     `planned AI workload must preserve at least 3,179 of the 10,000 daily Neuron allowance; got ${budget.safetyReserve}`);
+});
+
+test('daily AI invocation ceiling exactly covers the configured maximum workload', () => {
+  const plannedInvocations = AI_DAILY_WORKLOAD.reduce((total, lane) => total + lane.calls, 0);
+  assert.equal(plannedInvocations, AI_DAILY_INVOCATION_LIMIT,
+    'update the durable D1 invocation ceiling whenever the configured maximum AI workload changes');
 });
 
 test('daily AI reservations match the actual production comment output cap', () => {
@@ -1038,7 +1088,7 @@ test('scheduled-post technical retries align to the next official heartbeat afte
   assert.equal(saved.state, 'deferred');
   assert.equal(saved.reason, 'ai-post-ai-provider-error');
   assert.equal(saved.nextAttemptAt, '2026-12-08T09:45:00.000Z',
-    'a late :15 start must still target the next :45 wake, not :45:30 and the following hour');
+    'a late :10 start must still target the next :40 wake, not :40:30 and the following hour');
   assert.equal(saved.payload.postDraftTechnicalRetryCount, 1);
   assert.equal(aiCalls.length, 1);
   assert.equal(h.platform.writes.length, 0, 'a drafting failure must never create a public write');
@@ -1553,7 +1603,7 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
     ...offlinePorts
   });
 
-  const firstWake = await firstRuntime.runScheduledStep({ runId: 'live-first-wake-0015' });
+  const firstWake = await firstRuntime.runScheduledStep({ runId: 'live-first-wake-0010' });
   assert.equal(firstWake.heartbeatStatus, 'completed');
   const savedLaunch = await firstRuntime.repository.getOperationModeState();
   assert.equal(savedLaunch.liveStartedAt, '2026-12-09T00:15:00.000Z');
@@ -1570,7 +1620,7 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
     ...offlinePorts
   });
   assert.equal(typeof restartedRuntime.ports.writing?.draftPost, 'function', 'the restarted runtime must expose its accounted AI post writer');
-  const nextWake = await restartedRuntime.runScheduledStep({ runId: 'post-slot-wake-0915' });
+  const nextWake = await restartedRuntime.runScheduledStep({ runId: 'post-slot-wake-0910' });
 
   assert.ok(
     ['completed', 'completed-with-holds'].includes(nextWake.heartbeatStatus),

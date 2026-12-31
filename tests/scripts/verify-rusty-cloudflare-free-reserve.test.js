@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { getCloudflareAccountAnalyticsToken, withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
+import { getCloudflareAccountAnalyticsToken, getCpuAcceptanceMode, withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 import { readWorkflowStepCpu } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
@@ -20,6 +20,16 @@ const releaseReserveHelperSource = readFileSync(
 const releaseReserveCliSource = readFileSync(
   new URL('../../scripts/verify-rusty-cloudflare-free-reserve.mjs', import.meta.url), 'utf8'
 );
+
+test('CPU acceptance mode defaults to strict and permits explicit observe-only preflight', () => {
+  assert.equal(getCpuAcceptanceMode({}), 'strict');
+  assert.equal(getCpuAcceptanceMode({ RUSTY_CPU_ACCEPTANCE_MODE: 'strict' }), 'strict');
+  assert.equal(getCpuAcceptanceMode({ RUSTY_CPU_ACCEPTANCE_MODE: 'observe' }), 'observe');
+  assert.throws(
+    () => getCpuAcceptanceMode({ RUSTY_CPU_ACCEPTANCE_MODE: 'skip' }),
+    /RUSTY_CPU_ACCEPTANCE_MODE must be strict or observe/u
+  );
+});
 
 test('release reserve diagnostics stay off machine-readable JSON stdout', () => {
   assert.equal(releaseReserveHelperSource.includes('console.info('), false,
@@ -174,7 +184,7 @@ test('Gate 15 repair-forward accepts only a window fully covered by exact verifi
   }), /failed Workflow event|missing the successful Workflow event/);
 });
 
-test('accepts complete Workflow per-step CPU evidence below the 11 ms ceiling', () => {
+test('accepts complete Workflow per-step CPU evidence below the 10 ms ceiling', () => {
   const workflowCpuStart = '2026-12-21T20:30:00.000Z';
   const cpuUntil = '2026-12-22T02:30:00.000Z';
   const workflowStepEvents = buildWorkflowStepEvents({
@@ -302,7 +312,8 @@ function graphqlResponse({
   workflowCpuRequestsPerGroup = 1,
   workflowCpuEventType = 'cron',
   workflowCpuStatus = 'success',
-  workflowCpuErrors = 0
+  workflowCpuErrors = 0,
+  stepCpuMs = 1
 } = {}) {
   let firstSlot = Date.parse(cpuStart);
   while (firstSlot < Date.parse(cpuStart) ||
@@ -316,7 +327,8 @@ function graphqlResponse({
     activationTimestamp: workflowCpuStart,
     // Active Workflow fixtures need exact, unsampled STEP_SUCCESS rows by
     // default. Tests for absent/partial/sampled evidence pass explicit events.
-    includePerStepCpu: workflowCpuRequestsPerGroup === 45 && workflowCpuEventType === 'worker_rpc'
+    includePerStepCpu: workflowCpuRequestsPerGroup === 45 && workflowCpuEventType === 'worker_rpc',
+    stepCpuMs
   });
   return {
     errors: null,
@@ -918,8 +930,8 @@ test('accepts account-wide AI, Worker request, Cron CPU and Workflow usage with 
   assert.deepEqual(result.workerInvocationCpuEventTypes, ['cron']);
   assert.equal(result.workerInvocationCpuP95Ms, 1);
   assert.equal(result.workerInvocationCpuP999MaxMs, 1);
-  assert.equal(result.freeCronCpuLimitMs, 11);
-  assert.equal(result.protectedCronCpuP95TargetMs, 11);
+  assert.equal(result.freeCronCpuLimitMs, 10);
+  assert.equal(result.protectedCronCpuP95TargetMs, 10);
   assert.equal(result.accountWideWorkflowInstancesToday, 0);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 0);
   assert.equal(result.remainingHeartbeatsToday, 43);
@@ -1058,7 +1070,30 @@ test('fails closed when an active Workflow omits its creation timestamp', () => 
   }), /no valid creation timestamp/);
 });
 
-test('accepts an active Workflow when scheduled launcher CPU p95 and max remain below the 11 ms ceiling', () => {
+test('observe-only release preflight records over-target Cron and per-step CPU without blocking repair-forward deployment', () => {
+  const result = evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      cpuSamples: Array.from({ length: 96 }, () => 650_000),
+      workflowCpuRequestsPerGroup: 45,
+      workflowCpuEventType: 'worker_rpc',
+      stepCpuMs: 10
+    }),
+    enforceCpuAcceptance: false
+  });
+
+  assert.equal(result.scheduledCpuEvidenceStatus, 'measured');
+  assert.equal(result.scheduledCpuP95Ms, 650);
+  assert.equal(result.scheduledCpuMaxMs, 650);
+  assert.equal(result.scheduledCpuTargetMet, false);
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'complete-unsampled-step-success');
+  assert.equal(result.workflowStepCpuP95Ms, 10);
+  assert.equal(result.workflowStepCpuMaxMs, 10);
+  assert.equal(result.workflowStepCpuTargetMet, false);
+});
+
+test('accepts an active Workflow when scheduled launcher CPU p95 and max remain below the 10 ms ceiling', () => {
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -1072,23 +1107,23 @@ test('accepts an active Workflow when scheduled launcher CPU p95 and max remain 
   assert.equal(result.scheduledCpuTargetMet, true);
 });
 
-test('accepts the 10.780 ms natural Cron reading under the below-11-ms threshold', () => {
+test('accepts the 9.780 ms natural Cron reading under the below-10-ms threshold', () => {
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
-      cpuSamples: Array.from({ length: 96 }, () => 10_780),
+      cpuSamples: Array.from({ length: 96 }, () => 9_780),
       workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc'
     })
   });
-  assert.equal(result.scheduledCpuP95Ms, 10.78);
-  assert.equal(result.scheduledCpuMaxMs, 10.78);
+  assert.equal(result.scheduledCpuP95Ms, 9.78);
+  assert.equal(result.scheduledCpuMaxMs, 9.78);
   assert.equal(result.scheduledCpuTargetMet, true);
   assert.equal(result.scheduledCpuEvidenceStatus, 'measured');
 });
 
-test('fails closed when an active Workflow launcher CPU sample reaches the 11 ms acceptance ceiling', () => {
-  const samples = [...Array.from({ length: 95 }, () => 1_000), 11_000];
+test('fails closed when an active Workflow launcher CPU sample reaches the 10 ms acceptance ceiling', () => {
+  const samples = [...Array.from({ length: 95 }, () => 1_000), 10_000];
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -1268,7 +1303,7 @@ test('sampled Workflow aggregate CPU remains diagnostic while unsampled per-step
   assert.equal(result.workflowStepCpuEvidenceStatus, 'complete-unsampled-step-success');
 });
 
-test('fails closed when any successful Workflow step reaches the 11 ms acceptance ceiling', () => {
+test('fails closed when any successful Workflow step reaches the 10 ms acceptance ceiling', () => {
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -1277,7 +1312,7 @@ test('fails closed when any successful Workflow step reaches the 11 ms acceptanc
         workflowCpuStart: '2026-12-21T20:30:00.000Z',
         cpuUntil: '2026-12-22T02:30:00.000Z',
         activationTimestamp: '2026-12-20T02:30:00.000Z',
-        stepCpuMs: 11,
+        stepCpuMs: 10,
         includePerStepCpu: true
       })
     })
@@ -2304,6 +2339,30 @@ test('partitions scheduled Cron CPU history and recovers one missing slot from e
     .every(entry => entry.authorization === 'Bearer deployment-token'),
     'exact Workflow instance and other REST reads must use the deployment token');
 
+  graphqlQueries.length = 0;
+  adaptiveCronQueries.length = 0;
+  retryDelays.length = 0;
+  const overTargetObserveRecovery = await runCloudflareFreeReserveCheck({
+    token: 'deployment-token',
+    analyticsToken: 'analytics-read-token',
+    accountId: 'test-account',
+    enforceCpuAcceptance: false,
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [], []],
+      adaptiveCronResponse: adaptiveCronFixture(scheduledAt, {
+        cronOverrides: { cpuTimeP95: 12_000, cpuTimeP999: 12_000 }
+      })
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  });
+  assert.equal(overTargetObserveRecovery.scheduledCpuSampleCount, 96);
+  assert.equal(overTargetObserveRecovery.scheduledCpuTargetMet, false,
+    'observe-only mode must retain the measured over-target CPU result');
+  assert.equal(adaptiveCronQueries.length, 1,
+    'observe-only mode must still use the exact bounded adaptive recovery path');
+
   const assertAdaptiveRejects = async (adaptiveResponse, pattern, label) => {
     graphqlQueries.length = 0;
     adaptiveCronQueries.length = 0;
@@ -2355,13 +2414,13 @@ test('partitions scheduled Cron CPU history and recovers one missing slot from e
     'non-success status must fail closed'
   );
   await assertAdaptiveRejects(
-    adaptiveCronFixture(scheduledAt, { cronOverrides: { cpuTimeP95: 11_000, cpuTimeP999: 11_000 } }),
-    /matching p95\/p99\.9 CPU below 11 ms/u,
-    'CPU at the 11 ms ceiling must fail closed'
+    adaptiveCronFixture(scheduledAt, { cronOverrides: { cpuTimeP95: 10_000, cpuTimeP999: 10_000 } }),
+    /matching p95\/p99\.9 CPU below 10 ms/u,
+    'CPU at the 10 ms ceiling must fail closed'
   );
   await assertAdaptiveRejects(
     adaptiveCronFixture(scheduledAt, { cronOverrides: { cpuTimeP95: 4_576, cpuTimeP999: 5_000 } }),
-    /matching p95\/p99\.9 CPU below 11 ms/u,
+    /matching p95\/p99\.9 CPU below 10 ms/u,
     'ambiguous p95/p99.9 CPU must fail closed'
   );
   await assertAdaptiveRejects(

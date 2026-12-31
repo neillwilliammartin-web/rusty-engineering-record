@@ -14,6 +14,8 @@ import {
   workflowHeartbeatReportStatus
 } from '../../src/worker/research-workflow-instance.js';
 import { advanceHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
+import { createD1UsageMeter } from '../../src/persistence/d1-usage-meter.js';
+import { createMeteredD1GovernorDatabase } from '../../src/worker/research-workflow-instance.js';
 
 const scheduledAt = '2026-12-21T20:45:00.000Z';
 const heartbeatId = 'rusty-online-20261221204500000';
@@ -1668,7 +1670,7 @@ test('rejects missing, malformed or mismatched Workflow payloads before creating
     { heartbeatId: '', scheduledAt, workProfile: 'b' },
     { heartbeatId: 'rusty-online-20261221\n204500000', scheduledAt, workProfile: 'b' },
     { heartbeatId, scheduledAt, workProfile: 'a' },
-    { heartbeatId: 'rusty-online-20261221204500001', scheduledAt, workProfile: 'b' },
+    { heartbeatId: 'rusty-online-20261221204000001', scheduledAt, workProfile: 'b' },
     { heartbeatId, scheduledAt: '2026-12-21T20:45:01.000Z', workProfile: 'b' },
     { heartbeatId, scheduledAt: '2026-12-21T20:30:00.000Z', workProfile: 'b' }
   ]) {
@@ -3993,4 +3995,155 @@ test('Workflow instance carries measured D1 usage across durable step replay wit
 
   assert.deepEqual(replay.d1Usage, first.d1Usage);
   assert.equal(runtime.calls.length, callsAfterFirst);
+});
+
+
+
+test('Workflow governor metered wrapper rejects altered SQL before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+    }
+  };
+  const db = createMeteredD1GovernorDatabase(provider, createD1UsageMeter({ maxRowsRead: 30_000, maxRowsWritten: 500 }));
+  const exactSql = 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1';
+  const alteredSql = 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 2';
+
+  assert.throws(
+    () => db.prepare(alteredSql).bind('d1_account_usage_snapshot', 'latest'),
+    /d1-sql-not-admitted/u
+  );
+  assert.throws(
+    () => db.prepare(exactSql).bind('wrong_record_type', 'latest'),
+    /d1-sql-bindings-not-admitted/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'altered SQL and invalid exact-SQL bindings must be rejected before provider prepare');
+
+  db.prepare(exactSql).bind('d1_account_usage_snapshot', 'latest');
+  assert.equal(providerPrepareCalls, 1,
+    'the exact daily-governor SQL with valid bindings should prepare once');
+});
+
+test('required D1 governor reservation is validated before Workflow runtime construction', async () => {
+  let runtimeFactoryCalls = 0;
+  const event = {
+    payload: {
+      heartbeatId,
+      scheduledAt,
+      workProfile: 'b',
+      preflightD1Usage: {
+        version: 1,
+        rowsRead: 2,
+        rowsWritten: 1,
+        queryCount: 2,
+        unknownMetadataCount: 0,
+        status: 'complete'
+      }
+    }
+  };
+  await assert.rejects(
+    () => runResearchWorkflowInstance({
+      event,
+      env: { RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true' },
+      runtimeFactory: async () => { runtimeFactoryCalls += 1; throw new Error('must not construct runtime'); }
+    }),
+    error => error.code === 'd1-governor-reservation-missing'
+  );
+  assert.equal(runtimeFactoryCalls, 0);
+});
+
+test('D1 governor reservation cannot be replayed against another heartbeat ID', async () => {
+  let runtimeFactoryCalls = 0;
+  const event = {
+    payload: {
+      heartbeatId,
+      scheduledAt,
+      workProfile: 'b',
+      preflightD1Usage: {
+        version: 1,
+        rowsRead: 2,
+        rowsWritten: 1,
+        queryCount: 2,
+        unknownMetadataCount: 0,
+        status: 'complete'
+      },
+      preflightD1Reservation: {
+        version: 1,
+        heartbeatId: 'rusty-online-20261221201000000',
+        dayUtc: '2026-12-21',
+        slotIndex: 41,
+        reservedRowsRead: 200_000,
+        reservedRowsWritten: 4_000,
+        estimatedRowsRead: 1000,
+        estimatedRowsWritten: 100,
+        remainingSlots: 7,
+        reserveNextDayCarryover: true,
+        snapshotRetrievedAt: '2026-12-21T20:45:00.000Z',
+        snapshotWindowTo: '2026-12-21T20:45:00.000Z',
+        status: 'pending',
+        createdAt: '2026-12-21T20:45:00.000Z'
+      }
+    }
+  };
+  await assert.rejects(
+    () => runResearchWorkflowInstance({
+      event,
+      env: { RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true' },
+      runtimeFactory: async () => { runtimeFactoryCalls += 1; throw new Error('must not construct runtime'); }
+    }),
+    /does not match its natural heartbeat slot/u
+  );
+  assert.equal(runtimeFactoryCalls, 0);
+});
+
+
+test('valid bounded D1 reservation passes payload validation and reaches the pre-step guard', async () => {
+  let runtimeFactoryCalls = 0;
+  const event = {
+    payload: {
+      heartbeatId,
+      scheduledAt,
+      workProfile: 'b',
+      preflightD1Usage: {
+        version: 1,
+        rowsRead: 2,
+        rowsWritten: 1,
+        queryCount: 2,
+        unknownMetadataCount: 0,
+        status: 'complete'
+      },
+      preflightD1Reservation: {
+        version: 1,
+        heartbeatId,
+        dayUtc: '2026-12-21',
+        slotIndex: 41,
+        reservedRowsRead: 50_000,
+        reservedRowsWritten: 1_000,
+        estimatedRowsRead: 1_000,
+        estimatedRowsWritten: 100,
+        remainingSlots: 7,
+        reserveNextDayCarryover: true,
+        snapshotRetrievedAt: '2026-12-21T20:45:00.000Z',
+        snapshotWindowTo: '2026-12-21T20:45:00.000Z',
+        status: 'pending',
+        createdAt: '2026-12-21T20:45:00.000Z'
+      }
+    }
+  };
+  await assert.rejects(
+    () => runResearchWorkflowInstance({
+      event,
+      step: durableStepStore(),
+      env: { RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true' },
+      runtimeFactory: async () => { runtimeFactoryCalls += 1; throw new Error('must not construct runtime'); }
+    }),
+    error => error.code === 'd1-governor-usage-unknown'
+  );
+  assert.equal(runtimeFactoryCalls, 0);
 });

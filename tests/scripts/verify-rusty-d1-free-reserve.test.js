@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluateD1FreeReserve } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
+import { evaluateD1FreeReserve, FREE_PLAN_LIMITS } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
+
+test('uses the owner-approved strictly-below-10-ms CPU acceptance and preserves the 10-ms Worker override', () => {
+  assert.equal(FREE_PLAN_LIMITS.workerCpuLimitMs, 10);
+  assert.equal(FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs, 10);
+  assert.equal(FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs, 10);
+});
 
 const requiredDatabaseIds = ['rusty-live-db', 'rusty-support-db'];
 const since = '2026-12-19T00:00:00.000Z';
@@ -23,6 +29,7 @@ function usage(rows = [
     result: rows,
     result_info: {
       query_window: { from: since, to: until },
+      completeness_watermark: until,
       count: rows.length
     }
   };
@@ -38,6 +45,33 @@ function evaluate(overrides = {}) {
     ...overrides
   });
 }
+
+test('default reserve check requires every Rusty database in the account inventory', () => {
+  const allRustyIds = [
+    'f0761149-f919-4995-9636-4a679c22bcda',
+    'beef045c-1d5a-416d-b76b-0468a1065167',
+    'a36759d9-e4ec-4fd2-b564-a40ee51e6dcb',
+    '7d3e71bd-77c5-4840-9e72-f38686a900b6',
+    '01038e90-c6ad-45eb-bc08-f59260d156c4'
+  ];
+  const result = evaluateD1FreeReserve({
+    databaseList: databaseList([...allRustyIds, 'another-account-db']),
+    usage: usage(),
+    since,
+    until
+  });
+
+  assert.deepEqual(result.requiredDatabaseUsage.map(item => item.databaseId), allRustyIds);
+  assert.equal(result.requiredDatabaseUsage.length, 5);
+  assert.equal(result.accountWideTotals.rows_read, 500);
+
+  assert.throws(() => evaluateD1FreeReserve({
+    databaseList: databaseList([...allRustyIds.slice(1), 'another-account-db']),
+    usage: usage(),
+    since,
+    until
+  }), /does not contain required Rusty database f0761149-f919-4995-9636-4a679c22bcda/);
+});
 
 test('sums every account database and treats an omitted but confirmed Rusty database as zero usage', () => {
   const result = evaluate();
@@ -82,13 +116,13 @@ test('refuses unsuccessful usage data, a mismatched time window or an incomplete
   assert.throws(() => evaluate({
     usage: {
       ...usage(),
-      result_info: { query_window: { from: '2026-12-18T00:00:00.000Z', to: until }, count: 2 }
+      result_info: { query_window: { from: '2026-12-18T00:00:00.000Z', to: until }, completeness_watermark: until, count: 2 }
     }
   }), /does not match today’s allowance check/);
   assert.throws(() => evaluate({
     usage: {
       ...usage(),
-      result_info: { query_window: { from: since, to: until }, count: 3 }
+      result_info: { query_window: { from: since, to: until }, completeness_watermark: until, count: 3 }
     }
   }), /incomplete D1 usage result count/);
 });
@@ -169,4 +203,13 @@ test('fails closed when Cloudflare omits a database file size', () => {
       result_info: { total_count: 1 }
     }
   }), /invalid database file size/);
+});
+
+
+test('fails closed when D1 Insights echoes the requested window without a completeness watermark', () => {
+  const response = usage();
+  delete response.result_info.completeness_watermark;
+  assert.throws(() => evaluate({
+    usage: response
+  }), /did not provide a completeness watermark/u);
 });

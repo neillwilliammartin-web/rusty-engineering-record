@@ -41,6 +41,41 @@ function applyLocalMigrations(persistDir) {
   if (result.status !== 0) {
     throw new Error('Local-only Wrangler D1 migrations failed. ' + (result.stderr || result.stdout || 'No command output.'));
   }
+
+  // The production-release branch intentionally does not carry separately
+  // activated migrations 0010–0012. Apply exact local-only fixture copies so
+  // this integration test exercises the same indexes and cursor schema that
+  // the candidate Worker requires, without bundling a production migration.
+  for (const migration of [
+    '0010_d1_recovery_path_indexes.sql',
+    '0011_pending_action_submission_order_index.sql',
+    '0012_research_scan_cursors_and_generations.sql'
+  ]) {
+    const file = resolve(root, 'tests/fixtures/d1-migrations', migration);
+    const applied = spawnSync('npx', [
+      'wrangler', 'd1', 'execute', 'rusty-local-worker-test',
+      '--local', '--config', phaseOneConfig, '--persist-to', persistDir,
+      '--file', file
+    ], { cwd: root, env: cleanEnvironment(), encoding: 'utf8', timeout: 120_000 });
+    if (applied.error) throw applied.error;
+    if (applied.status !== 0) {
+      throw new Error('Local-only D1 schema fixture failed for ' + migration + '. ' +
+        (applied.stderr || applied.stdout || 'No command output.'));
+    }
+  }
+
+  // Apply the separately reviewed 0013 index only to this isolated local D1.
+  const terminalIndexFile = resolve(root, 'tests/fixtures/d1/terminal-job-updated-index.sql');
+  const terminalIndex = spawnSync('npx', [
+    'wrangler', 'd1', 'execute', 'rusty-local-worker-test',
+    '--local', '--config', phaseOneConfig, '--persist-to', persistDir,
+    '--file', terminalIndexFile
+  ], { cwd: root, env: cleanEnvironment(), encoding: 'utf8', timeout: 120_000 });
+  if (terminalIndex.error) throw terminalIndex.error;
+  if (terminalIndex.status !== 0) {
+    throw new Error('Local-only terminal-job index fixture failed. ' +
+      (terminalIndex.stderr || terminalIndex.stdout || 'No command output.'));
+  }
 }
 
 function startWorker(config, persistDir, port) {

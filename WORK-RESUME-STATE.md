@@ -1,3 +1,262 @@
+## 2026-12-31T02:02:20.486Z UTC — D1 per-step ceilings aligned with admitted query maxima
+
+- Exact query-cost catalogue review found previous Workflow ceilings below admitted worst-case operations: initialization 30,000/500 versus 30,006-row due/open query bounds and a 2,000-write community reconciliation bound; finalization 145 writes versus a 2,000-write source cleanup plus three one-row finalization writes.
+- Adjusted initialization to 150,000 rows read / 2,000 written, finalization to 9,900 read / 2,003 written, and finalization-plus-settlement reserve to 2,008 writes. Whole-heartbeat write ceiling is 4,008, exactly 2,000 initialization + 2,003 finalization + 5 settlement. Whole-heartbeat read ceiling remains 200,000.
+- Work-unit remains 15,000 reads / 250 writes; settlement remains 100 reads / 5 writes. Daily working ceilings remain 3.75m reads / 75k writes, preserving the 25% provider reserve. The governor still checks total heartbeat and account-wide reservations, so a step cannot spend beyond the reserved daily headroom.
+- Added a regression proving declared due/open/stale read maxima fit initialization, community reconciliation fits initialization writes, finalization cleanup plus its three companion writes fit finalization, and the per-heartbeat write reserves add up exactly.
+- Candidate-only policy alignment. No live D1 query, migration, Worker deployment, Workflow dispatch or public Moltbook action occurred.
+- Exact-head source CI, fast PR feedback, offline CPU profile, writing/verification regressions and Cron watchdog must pass after this commit.
+
+## 2026-12-31T01:41:57.533Z UTC — official D1 contract cross-check and exact-head CI complete
+
+- Official Cloudflare docs confirm account-wide D1 database Insights totals every batch including imports/exports and successful/failed batches, shares billing/GraphQL data, and is available “a few minutes” after a batch. No maximum delay or completeness watermark is documented. Top-query Insights is sampled and excludes imports/exports. GraphQL analytics omit requests failing before SQL begins. Keep current account-wide windows estimated and preserve the reserve.
+- Official D1 binding metadata gives precise rows-read (scanned) and rows-written only after execution. Static per-query cost limits and index/candidate proof are still required before execution.
+- Source head `1ff045288e12f27c716259740680a9016ed03722` has all six required checks green: source CI, fast PR feedback, offline verification, first-pass writing, offline CPU profile and independent Cron wake watchdog. The docs-only head now includes the evidence update; no source code changed after the green source head.
+- Migration 0012 SHA-256 independently matches the manual workflow pin. PR #1634 is merged to main; production migration remains unapplied and undispatched.
+- No live Cloudflare/D1 calls, migration, deployment, Workflow dispatch or public Moltbook action.
+- Evidence: `docs/evidence/2026-12-31-d1-release-blocker-reassessment.md`.
+
+## 2026-12-31T01:41:57.533Z UTC — migration integrity verified; D1 cost gate still open
+
+- PR #1634 merged to main as `4f408f9d0248446e25ec386ffdc1b3215f2ee626`. Migration 0012 is repository-ready, not production-applied. Its pinned SHA-256 was independently recomputed and matches: `cc8a83628bfa5e26ff83d1f4dc58314dba7ef67045870973a06c3a6fc71c8599`.
+- Manual migration workflow remains undispatched. No live D1 query, migration, Cloudflare API call, deployment, Workflow dispatch or public Moltbook action occurred.
+- Query catalogue inventory on source head `1ff045288e12f27c716259740680a9016ed03722`: 70 heartbeat, 43 research, 11 community-budget, 4 governor entries. Exact SQL and binding admission exist, but a uniform per-query maximum rows-read/rows-written contract is not yet present. This remains a release blocker.
+- Account-wide Insights has no documented completeness watermark/maximum reporting delay. Continue to label snapshots estimated; do not claim complete. Preserve reserve and fail closed on uncertain headroom.
+- Evidence updated in `docs/evidence/2026-12-31-d1-release-blocker-reassessment.md` (commit `9dd61097a13f6b39a71146e27ee25f1d9c02a70f`).
+- Next engineering task: explicit per-query cost declarations plus pre-prepare/pre-batch enforcement and overflow refusal for every query that cannot be proven bounded. Keep PR #1611 draft/unmerged/undeployed until the full catalogue and migration activation gates are resolved.
+
+## 2026-12-31T01:39:55.958Z UTC — migration 0012 merged to main; query-bound evidence refined
+
+- PR #1634 merged to `main` as `4f408f9d0248446e25ec386ffdc1b3215f2ee626`. It adds migration 0012 and a manual-only runner. Merge did not run the workflow or touch production D1. Fresh explicit owner approval is still required before migration application.
+- PR #1611 remains draft/open/unmerged/undeployed. It must not be deployed until production migration 0012 is separately applied and verified.
+- Exact source head `63fc78d18e56f828eaadb211a6da621a51ae1e12` passed all six workflows. Latest head `fe4754c1dce75a8b133ee2ac0343669be3a6127a` contains documentation-only updates; no workflows were attached to that docs-only commit.
+- Query-bound refinement: usage reservations are capped at 1,000/day with a 1,001 sentinel and chain depth 3; community reservation reads have per-bucket caps; public-action intent history caps at 1,000; job candidate checks cap at 5,000; stale action recovery caps at 2,000. These are not yet universal per-query limits; remaining queries still need exact index/scan/join/write bounds or deny-before-prepare enforcement.
+- Account-wide D1 Insights has no documented completeness watermark or maximum delay. Keep the reconciler's estimate-only status and 25% reserve; never call the estimate provider-verified.
+- Latest evidence: `docs/evidence/2026-12-31-d1-release-blocker-reassessment.md`. PR #1611 body has updated migration disposition.
+- No live Cloudflare/D1 operation, production migration, Worker deployment, Workflow dispatch or public Moltbook action was performed.
+
+## 2026-12-31T01:38:38.289Z UTC — D1 blockers rechecked; paging migration separated
+
+- Candidate PR #1611 exact source head `63fc78d18e56f828eaadb211a6da621a51ae1e12`: all six workflows completed successfully (source CI, fast feedback, offline verification, first-pass writing, independent Cron watchdog and offline CPU profile). Later candidate commit `94d38e3bcad28936914dd56dc3070a82e616b884` adds only documentation; its source CI and fast feedback were cancelled by the newer documentation push. Do not describe the later head as having six green checks.
+- D1 account-wide Insights still has no documented completeness watermark or maximum reporting delay. Snapshot status remains estimate-only; the 30-minute tail/2x estimator is a conservative planning estimate, not a mathematically guaranteed upper bound. Preserve the 25% reserve and close additional D1 work on stale, regressed, malformed, unknown or over-ceiling usage.
+- Per-query cost gate remains open: exact SQL/binding admission is present, and several query families have bounded windows/counters, but the catalogue has no uniform per-query read/write ceiling and the remaining history/aggregate paths still need proven finite bounds. Do not claim universal pre-execution cost enforcement.
+- Paging schema was moved out of PR #1611's production migration directory. Offline fixture remains at `tests/fixtures/d1/research-scan-cursors-and-generations.sql`. Separate PR #1634 contains production migration 0012 and a manual-only approval workflow; it is open, unmerged and not dispatched. Its source CI on `95e5e8170289894442aaa854b43f3935a28b2413` passed. SHA-256 in workflow matches the exact migration SQL: `af11934a2a81f06bc9b7e2cb617e20b612da1a27fe8b34968b2dfdab86d5acc8`.
+- Evidence document: `docs/evidence/2026-12-31-d1-release-blocker-reassessment.md`. PR #1611 description has a superseding D1 status section.
+- No live Cloudflare/D1 calls, production migration, Worker deployment, Workflow dispatch or public Moltbook action performed. Fresh explicit approval is still required for production activation.
+
+## 2026-12-31T01:38:09.623Z UTC — migration 0012 adds ordered-history index proofs
+
+- Exact source review found two index-order gaps: research-by-lane and learning-history reads sorted by a stable ID tie-breaker not present in their prior indexes.
+- Migration PR #1634 now replaces the redundant prefix indexes with `idx_rusty_research_lane_created_id(lane,created_at DESC,id DESC)` and `idx_rusty_learning_observed_id(observed_at DESC,id DESC)`, while adding the paging cursor/generation tables and four mutation triggers.
+- PR #1611's offline schema fixture was updated byte-for-byte to match migration 0012. Added an SQLite `EXPLAIN QUERY PLAN` regression asserting both indexes are used and no temporary ORDER BY B-tree appears. Commit: `7fc3e08c4d780e7284699e5d396096e34317146d`; fixture commit: `8a2546ac5aa75e7fb0f4053c77b5bec135f1974e`.
+- Migration PR #1634 exact head `7fba30e225672412d4e9ca6ef7a5838dbcf698c2` has Source CI running; previous head passed but is superseded. PR #1611 exact head `7fc3e08c4d780e7284699e5d396096e34317146d` has all six required checks queued/pending; do not claim results until complete.
+- Workflow checksum updated to `cc8a83628bfa5e26ff83d1f4dc58314dba7ef67045870973a06c3a6fc71c8599`; migration and test fixture content verified byte-identical. Manual workflow remains undispatched.
+- No production D1 calls, migration, deployment, Workflow dispatch or public action. Continue the full D1 query cost inventory and pre-execution guard design; this index slice does not close universal per-query maximum-cost enforcement.
+
+## 2026-12-31T01:35:49.215Z UTC — D1 blocker work: exact-head CI green; paging migration sequence corrected
+
+- Before this slice, all six required PR #1611 checks passed on exact head `124c52af04eaabadec14c7ddf8eeefec5c599798`: source CI, fast PR feedback, first-pass writing, offline verification, offline CPU profile and independent Cron wake watchdog. Offline CPU is not production CPU evidence.
+- Source review found a migration-sequence collision: the candidate's `0010_research_scan_cursors_and_generations.sql` reused the 0010 prefix already owned by production `0010_d1_recovery_path_indexes.sql`; production migration 0011 is also already recorded as applied. The paging schema must be 0012.
+- PR #1611 changes: added byte-identical test-only schema fixture at `tests/fixtures/d1/research-scan-cursors-and-generations.sql`; updated `tests/helpers/d1.js`; removed the conflicting migration file. Code commits: `9b691183d2d4b4ef9ca81da739eb339f20de81e2`, `e8c203b7b18b17285f44521d6f38e7daed825f00`, `f0f20433ca9dabead4176307ad4d3b9da879adcd`.
+- Separate schema PR #1634 created from main: `migrations/0012_research_scan_cursors_and_generations.sql` plus a manual-only workflow requiring exact phrase `APPLY RUSTY D1 MIGRATION 0012`, pinned SHA-256, exact commit checkout, single-file staging and post-apply verification. PR #1634 is draft and unmerged; workflow has not been dispatched. No production D1 action was performed.
+- Evidence: `docs/evidence/2026-12-31-research-paging-migration-split.md`.
+- Remaining blockers are still independent: account-wide unreported usage tail must be bounded conservatively without inventing a provider watermark; every D1 query needs a defensible maximum examined-row/changed-row bound before provider execution, not just a catalogue binding validator; paging migration 0012 needs exact-head validation and separate owner approval/application before the Worker uses its tables.
+- Next: validate PR #1634 workflow/YAML and migration fixture; continue source-level query catalogue inventory, prioritising unbounded daily aggregate/recovery paths and adding pre-provider admission metadata/guards. Keep PR #1611 draft/unmerged/undeployed. No live D1, Cloudflare, deployment, Workflow dispatch or public Moltbook action.
+
+## 2026-12-31T01:32:19.652Z UTC — rendered notification acknowledgement fixtures corrected
+
+- Exact-head validation for `53c05902a85182cf053209d8f24089cd5c4dcdd3`: writing regression PASS; offline verification regression PASS; independent Cron wake watchdog PASS; Source CI FAILED 2/2,811; offline CPU profile FAILED on the same two tests; fast PR feedback was still running at inspection.
+- Both failures were positive notification acknowledgement fixtures in `tests/platform/moltbook-notification-sync.test.js`. They supplied the rendered-page source suffix but omitted `renderedBadgeEvidence`, so the production guard correctly returned empty/held.
+- Corrected both fixtures with `source: public-post-page-html`, `found: true` and exact matching comment IDs. One fixture explicitly uses `verified: false`, proving that a green Verified badge is not required. Renamed the other test to describe exact rendered-page evidence. Commit: `d14b785b4f6bf313adba405f1a9b28c20920fa2f`.
+- Evidence record: `docs/evidence/2026-12-31-notification-rendered-visibility-gate.md`.
+- No production source changes or live actions. No Cloudflare/D1 calls, deployment, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook write.
+- Next: fetch workflows for exact head after this documentation update, inspect any remaining failures, and do not mark validation complete until all required exact-head checks pass. PR #1611 remains draft/unmerged/undeployed.
+
+## 2026-12-30T19:33:32.001Z UTC — PR #1611 latest D1 boundary and CPU checkpoint
+
+- Current PR head at checkpoint: `0fb21c15ef639807bb84b80d77bb0384c5d3cd07`; PR #1611 remains draft, open, unmerged and undeployed.
+- Latest code-bearing D1 Workflow wrapper change: `874f647e1fd0e6e9ad8a3ce0ca36178d28ff4fb5`. Workflow-step governor snapshot and settlement wrappers now receive the daily-governor exact SQL/binding catalogue. The governor repository already applied its own local catalogue before provider prepare; the wrapper addition is defence in depth, not a newly discovered previously unvalidated governor query path. Qualification: `docs/evidence/2026-12-30-workflow-step-governor-admission-qualification.md`.
+- Production D1 call-site review: heartbeat runtime supplies combined heartbeat/community/research catalogue; Worker preflight supplies daily-governor plus operation-mode catalogue; Workflow-step governor wrappers now supply daily-governor catalogue. Repository fallbacks validate through their local/shared catalogue before provider prepare; admitted batch validates all members before provider calls. Evidence: `docs/evidence/2026-12-30-production-d1-catalogue-boundary-postchange.md`.
+- Latest exact-head workflows observed for `c270438906ee8409db6db651df02ab469a0887ea`: writing regression PASS (run 52824260574); Cron wake watchdog PASS (run 52824260393); offline CPU profile PASS (run 52824260354); fast PR feedback IN PROGRESS (run 52824260342); Source CI PENDING with no job record yet (run 52824260387). These runs are for the previous docs head, not the current head `0fb21c15ef639807bb84b80d77bb0384c5d3cd07`. Re-fetch exact-head runs before claiming any current result.
+- Latest offline CPU artifact from run 52824260354: artifact 18269724000, 46 isolated Node-test profiles. It is not Cloudflare CPU and does not establish whether production Cron/Workflow execution is below 10 ms. Sampled hotspots include `formatHeartbeatReport` and Moltbook verification helpers, but test-only hot paths are leads for investigation, not production root-cause findings.
+- User is correct that real CPU effectiveness can only be judged after deployment. No live deployment or production CPU experiment was performed. Fresh explicit authorisation is still required before any live Cloudflare call, production D1 read/write/migration or Worker deployment.
+- Hard release blockers remain: (1) independently authorised read-only production job-history count against the 5,000-row candidate ceiling; (2) independently evidenced account-wide D1 Insights completeness/watermark; (3) research/learning production index decision and any migration-cost/approval; (4) final exact-head Source CI and fast feedback success. Do not merge/deploy before these are resolved. After an authorised deployment, measure natural :15/:45 heartbeats and direct Workflow-step CPU p95/max against the strict below-10-ms target; automatic rollback remains disabled.
+- No production D1 query/migration, Worker deployment, Workflow dispatch, synthetic heartbeat, manual wake, challenge replay, live Cron change or public Moltbook write was performed. Do not touch Barry Onions.
+- Continue: refresh current exact-head CI; investigate whether any further source-only D1 or CPU work is justified by evidence; preserve one candidate and all release gates.
+
+## 2026-12-30T13:46:34.219Z UTC — notification expiry batch catalogue slice implemented
+
+- Added fixed query IDs and binding validators for conditional notification expiry and optional reply-job failure updates.
+- `expireNotifications` now uses atomic `batchAdmitted()` per existing 200-notification chunk; preserves max 500 input entries, max 400 statements/chunk, ordering, result indexes and outcome mapping.
+- Added catalogue tests for accepted notification/job bindings and rejection of invalid state/JSON payload. Existing 149-notification integration test covers mixed optional job updates.
+- Exact-head workflow lookup for `35a540685742684d8e5099f6a4c44b1c2cf4aa5f` returned no runs. These two new slices are not CI-verified.
+- Pre-change review: `docs/evidence/2026-12-30-d1-notification-expiry-prechange.md`.
+- Post-change evidence: `docs/evidence/2026-12-30-d1-notification-expiry-postchange.md` (commit `9c2fcd2107a25b12f6d2265da617c01d47bc48c3`).
+- Next: verify CI on this exact head; then inventory remaining heartbeat query templates for a small, fixed migration group. The standard repository still contains legacy SQL helpers and other repositories remain unmigrated; universal default-deny remains blocked.
+
+## 2026-12-30T13:45:49.422Z UTC — notification checkpoint batch catalogue slice implemented
+
+- Added two fixed query IDs for the page and scan singleton checkpoint UPSERTs; validators constrain exact record type, binding count, matching timestamps and JSON payload shape.
+- `setNotificationContinuationCheckpoint` now calls `batchAdmitted()`; statement order, atomic result checks and readback verification remain unchanged.
+- Added catalogue tests for valid page/scan bindings and rejection of wrong record type and mismatched timestamps. Existing repository integration test exercises the two-row checkpoint path.
+- The prior fixture correction was covered by successful Source CI run `52762519431` at `6cdbad21b5f147a259b6d8130915e80be0464b49`; this predates the new notification checkpoint changes.
+- Post-change evidence: `docs/evidence/2026-12-30-d1-notification-checkpoint-postchange.md` (commit `3651be21833f65697a6df0baecf537f54e95b9d5`).
+- No workflow runs visible yet for the new head. Do not claim this slice passed.
+- Next: verify exact-head CI. Then inspect/migrate the notification-expiry batch in a separate slice, including variable 1/2 statements per entry and 200-entry chunk ceiling. Legacy D1 paths remain; universal default-deny is still blocked.
+
+## 2026-12-30T13:44:06.349Z UTC — reservation batch CI fixture correction
+
+- Source CI on exact head `4c085d1febdd55ebdf9e20bcaf5790e7e7e7b37c` failed: 2,703 passed, one failed. The direct-DB setup in the combined comment budget snapshot test had not attached `batchAdmitted`.
+- Fixed that test setup to attach the same metered wrapper and trusted reservation catalogue used by the common fixture; commit `be751926068ff11d721277de5cf31df317282b6c`.
+- Evidence: `docs/evidence/2026-12-30-d1-reservation-batch-ci-fixture-fix.md` (commit `88c28ee6e36e149798c34df0c7039236122d8c89`).
+- Exact-head CI for the fix commit is not yet visible. Do not claim passing.
+- Next: confirm exact-head Source CI; if green, continue inventory/migration of the remaining heartbeat SQL templates and additional batch. Keep universal default-deny blocked until all runtime D1 callsites are migrated and audited.
+
+## 2026-12-30T13:42:49.935Z UTC — daily reservation batch catalogue slice implemented
+
+- Added four fixed SQL catalogue entries for daily usage and AI invocation counter initialisation/increment.
+- Wired the trusted catalogue inside standard heartbeat runtime construction; daily reservation now uses atomic `batchAdmitted()`, preserving two-statement/four-statement order, bindings and result interpretation.
+- Tightened UTC-day binding validation after review.
+- Updated SQLite repository test fixture to use the same metered admitted-batch wrapper.
+- Pre-change review: `docs/evidence/2026-12-30-d1-daily-reservation-batch-prechange.md`.
+- Post-change evidence: `docs/evidence/2026-12-30-d1-daily-reservation-batch-postchange.md` (commit `621ce71253b26d685f1d548a338e2426f0644393`).
+- Exact-head CI is not visible yet (workflow-run lookup empty); this slice is not test-verified. No production action.
+- Next: wait for exact-head CI; inspect results/failures. Then migrate another small group of heartbeat repository queries, preserving helper SQL/bind semantics. Do not enable default-deny until every runtime D1 callsite has been migrated and audited.
+
+## 2026-12-30T13:40:58.645Z UTC — heartbeat repository catalogue boundary rechecked
+
+- Exact-head workflows: first-pass writing passed; source CI, fast feedback and offline CPU profile in progress; Cron watchdog pending/in progress. New catalogue code is not yet CI-verified.
+- Re-read heartbeat repository and meter. The repository's generic `firstBounded/all/run` helpers accept SQL strings, and daily usage reservation builds 2/4 dynamic statements for legacy `db.batch()`. Merely wrapping helper definitions does not provide a closed query catalogue.
+- Confirmed the current catalogue constructor is a primitive, not the final trust boundary: production catalogue entries must be owned by trusted persistence composition, not supplied by arbitrary callers.
+- Evidence: `docs/evidence/2026-12-30-d1-catalogue-heartbeat-repository-boundary.md` (commit `45979be00fd956e7a844d0ea24308fe092a55d9a`).
+- Next: inventory SQL templates/callsites; create a closed internal registry; migrate the fixed daily reservation batch and then the remaining repository groups. Keep legacy default-deny as the final switch after full migration.
+
+## 2026-12-30T13:40:04.275Z UTC — atomic D1 catalogue batch admission added
+
+- Added `batchAdmitted(specifications)`: it validates every query ID and binding set before the first provider prepare/batch call; mixed safe/unknown batches fail atomically.
+- Added a regression test proving a valid first statement plus an unlisted second statement results in zero provider calls. Successful two-member batch call sequence and metering are also asserted.
+- Evidence: `docs/evidence/2026-12-30-d1-query-catalogue-atomic-batch-slice.md` (commit `bcf116f89b8faf5bb31c5f66d133fe81c6c655cb`).
+- No CI runs are exposed for the latest PR head yet; do not count these tests as passed.
+- Production repositories have not yet migrated to `batchAdmitted()`; legacy `batch()` remains available. Universal D1 admission remains a release blocker.
+
+## 2026-12-30T13:39:31.293Z UTC — first D1 query catalogue slice implemented
+
+- Added `createD1QueryCatalogue()` and `prepareAdmitted()` to the metered D1 wrapper. Query ID and binding validation occur before provider `prepare()`; admitted statements cannot be rebound through the wrapper.
+- Migrated Worker operation-mode preflight to catalogue ID `operation-mode-preflight` with exact SQL and fixed binding validation.
+- Added tests for unknown query IDs, invalid bindings, zero provider calls on denial, and post-admission rebinding denial.
+- Evidence: `docs/evidence/2026-12-30-d1-query-catalogue-first-slice.md` (commit `1f5aa05fdd49cb6350053601aa2b064384d971aa`).
+- New-head CI was not visible at checkpoint (no workflow runs/combined status returned). Do not count this slice as verified until checks run and pass.
+- This does not yet close the universal guard: legacy `prepare(sql)` remains for unmigrated repository families; all/run/first/batch are not globally default-denied. Continue converting the remaining repositories and add atomic batch admission before release.
+
+## 2026-12-30T13:37:34.440Z UTC — current-head D1 catalogue boundary rechecked
+
+- Re-read the current PR #1611 source at head `59e21a3dd2b7353217e383111b46d8d469ff6682`; the provider wrapper still invokes `db.prepare(sql)` before any admission check. `.raw()`, `.exec()` and `.withSession()` are denied, but `.all()`, `.run()`, native `.first()` and `.batch()` remain post-execution metered and are not universally admitted.
+- Recounted current standard-path prepare sites: Worker preflight 1, heartbeat repository 9, daily governor 4, community budget repository 6, research repository 6, plus the single provider call inside the usage-meter wrapper. Helper functions accept dynamic SQL strings, so source-site count is not a complete template count.
+- Added `docs/evidence/2026-12-30-d1-query-catalogue-current-head-checkpoint.md` (created in commit `aae78874ec526cb8232fd65fa1200d3fa11cf624`) with current file blob SHAs and the safe default-deny migration sequence.
+- This documentation does not close the release blocker. Do not flip to default-deny until all production callsites and deployed diagnostic entrypoints are converted and tested. No production calls/actions.
+
+## 2026-12-30T13:33:13.249Z UTC — unsupported D1 execution surfaces denied before provider
+
+- Narrow source fix on PR #1611: `raw()`, `exec()` and `withSession()` now fail closed before provider invocation, because the 91-module source inventory found no application caller for these surfaces and they had no admission policy.
+- Regression test uses provider call counters and proves all three provider methods remain untouched; the D1 usage meter remains unchanged because no D1 work was executed.
+- Source commit `d433722560c1844d0436e67621b72800107246b6`; test commit `259eba9a9d2fd83883bd486ff39a8b55daec48f3`; post-change audit `docs/evidence/2026-12-30-d1-unsupported-provider-surface-deny-result.md` at `8879e169642598510243020f198eaaf0af169772`.
+- Exact source/test files re-read at head `259eba9a9d2fd83883bd486ff39a8b55daec48f3`. Fresh exact-head CI remains required; do not claim this patch validated until CI passes.
+- This is only a partial hardening. Universal pre-execution admission for prepare/all/run/native-first/batch remains unresolved and is still a release blocker. No production action occurred.
+
+## 2026-12-30T13:32:21.731Z UTC — D1 query catalogue design gate documented
+
+- Extended the offline D1 execution inventory across all 91 JavaScript source modules. Standard production D1 execution is concentrated in the heartbeat repository, daily governor, community-action budget repository, research repository and Worker preflight; the generic meter is the only provider-call wrapper.
+- Confirmed the remaining pre-execution gap cannot safely be closed with a SQL regex, table allowlist or result LIMIT check. Output size is not a scan-cost proof; batches must be admitted atomically statement-by-statement; run/update candidate ceilings and write ceilings need separate treatment; exec/raw/withSession must not be unguarded.
+- Added `docs/evidence/2026-12-30-d1-pre-execution-sql-shape-inventory.md` at commit `62cc33906a979b494d92fc09554eac886899d8ac`. Proposed next design is a closed query catalogue with stable IDs, exact SQL templates, bind validation, schema/index evidence, candidate ceilings and whole-batch admission before provider calls.
+- Exact-head checks on prior code head `8ae7d4911d27b243b882a9999bff33a53d41b571` all passed: source CI 2,700/2,700; first-pass writing 157/157; independent Cron watchdog 66/66; fast PR feedback 2,700/2,700; offline CPU profile 46 profiles. CPU profile remains diagnostic only, not production Worker CPU evidence.
+- No production calls or actions. PR #1611 remains draft/open/unmerged/undeployed. The query-catalogue guard and the other release gates remain unresolved.
+- Next: implement the query-catalogue refactor in small audited slices, starting with read-only query helpers and exact fake-provider deny-before-prepare tests. Do not change live config or production.
+
+## 2026-12-30T13:30:31.389Z UTC — exact-head candidate checks passed
+
+- PR #1611 exact head `252c6809a91d7c5f3ca8867ab8f572c9f013308f` has five successful workflows: Rusty source CI, first-pass writing regression, offline CPU profile, independent Cron wake watchdog and fast PR feedback.
+- Source CI completed with **2,700 passed, 0 failed**. Exact-SHA offline proof succeeded; arithmetic and post benchmarks 10/10; comment and notification drafts 100/100; production candidate dry-run, repeat-build reproducibility and archive upload succeeded; isolated config dry-runs succeeded.
+- First-pass writing regression: 157 passed, 0 failed.
+- Independent Cron wake watchdog: 66 passed, 0 failed.
+- Fast PR feedback: 2,700 passed, 0 failed.
+- Offline CPU profile: 46 profiles summarised and uploaded. This remains diagnostic only, not production Worker CPU evidence. One isolated thread-participation test took 11.27 ms wall-clock in the test runner; this is not a measured Cloudflare CPU value and does not establish a production threshold breach.
+- No live Cloudflare API call, production D1 query/write/migration, Worker deployment, heartbeat trigger or Moltbook public action was performed.
+- The candidate remains draft/open/unmerged/undeployed. Hard blockers remain: universal deny-before-execution D1 SQL admission, independently verified account-wide Insights completeness watermark and first poller evidence, authorised read-only production job-history count, natural production Cron/Workflow CPU evidence, and separate research-index migration assessment/approval.
+- Next safe work: audit current branch for any stale publication tests or docs that incorrectly conflate public visibility with the separate green Verified badge; then design/implement the missing universal D1 SQL admission guard only with exhaustive SQL-shape coverage and no unbounded fallback.
+
+## 2026-12-30T13:30:18.385Z UTC — D1 first semantics fix and exact-head CI verified
+
+- Exact validated source head: `8ae7d4911d27b243b882a9999bff33a53d41b571`.
+- Native D1 `.first()` semantics and bounded internal repository reads are covered by the exact-head source CI run `52759957937`: **2,700/2,700 offline tests passed**; targeted regressions 192/192; release-validator fixtures 11/11.
+- Production build dry-run, reproducibility, deployable archive, exact prebuilt artifact, isolated build and isolated D1/KV runtime all passed.
+- First-pass writing, independent Cron wake watchdog, fast PR feedback and offline CPU profile all passed on this exact head. Offline CPU values are diagnostic only, not production Worker CPU proof.
+- Evidence: `docs/evidence/2026-12-30-d1-first-native-semantics-fix.md`.
+- Hard blockers remain: universal D1 SQL pre-execution admission, authorised read-only production job-history count, verified account-wide Insights completeness, natural production CPU below 10ms, and separate research-index migration assessment/approval. PR #1611 remains draft, open, unmerged and undeployed. No production action was performed.
+
+## 2026-12-30T13:28:52.996Z UTC — exact-head CI green after D1 first semantics and benchmark fixture fixes
+
+- Exact validated head: `23e7b6e6680bf451e2758678b39cc4af7ddcb33c`.
+- Source CI `52759688605`: PASS; full offline suite 2,700/2,700, targeted regressions and release validator passed; production build dry-run, reproducibility, deployable archive, exact prebuilt upload dry-run, isolated build and isolated D1/KV runtime build passed.
+- Fast PR feedback `52759688510`: PASS.
+- Independent Cron wake watchdog `52759688543`: PASS.
+- First-pass writing regression `52759688529`: PASS.
+- Offline CPU profile `52759688554`: PASS. Fake-D1 Node process CPU p95 batch averages: preflight-only 19.90 µs/call; launch without preflight 12.00 µs/call; production-default fake-D1 path 21.95 µs/call. These are diagnostic offline Node values, not Cloudflare Worker CPU evidence.
+- Exact-head validation evidence appended to `docs/evidence/2026-12-30-d1-bounded-preflight-benchmark-fixture.md` at commit `7da8f0e20fa8ae87cb5975ccf229f7e20e5562cd`.
+- All five workflows are green for the validated source head. Documentation-only follow-up requires fresh exact-head workflows before any release decision.
+- Hard blockers unchanged: universal SQL pre-execution admission; authorised read-only production job-history count; verified account-wide Insights completeness; natural production CPU under 10 ms; separate research-index migration assessment/approval. PR #1611 remains draft, open, unmerged and undeployed. No production actions.
+
+## 2026-12-30T13:27:12.124Z UTC — duplicate benchmark SQL suffix repaired at exact head
+
+- Re-fetched the exact branch after the benchmark fixture update and found the SQL expectation had become `LIMIT 1 LIMIT 1` due a concurrent edit. Do not use that intermediate state.
+- Corrected the exact file to one `LIMIT 1` at commit `1e322842dc9481210a0d6c3fa059107307124b9e`.
+- Appended the race/correction evidence to `docs/evidence/2026-12-30-d1-bounded-preflight-benchmark-fixture.md` at `380ed2d13a8076302a92d7faaa5fd4f6319747ed`.
+- Next: re-fetch current PR head and verify the exact benchmark SQL is singular; use only workflows triggered for that exact head. Earlier CPU-profile run `52759330920` passed the 80 scheduled-launcher tests but failed the benchmark fixture phase-count check, so it is not a pass.
+- No production code/resource action. PR remains draft/open/unmerged/undeployed.
+
+## 2026-12-30T13:26:07.335Z UTC — offline D1 benchmark fixture corrected
+
+- Exact-head CPU profile run `52759330920` passed all 80 scheduled-launcher tests but failed the offline benchmark's final phase-count guard. Its fake D1 still expected operation-mode SQL without `LIMIT 1`; the bounded preflight query was therefore not counted by the fixture.
+- Corrected `scripts/benchmark-scheduled-launcher.mjs` to accept the exact bounded SQL. Commit `54106873f7b6c64eb75f3511cbc18746358f95bb`.
+- Added `docs/evidence/2026-12-30-d1-bounded-preflight-benchmark-fixture.md` at `fb495b6d48c825f7d7500faa2121dde928f546d0`.
+- No production source change or live resource action. The next exact-head CPU-profile run must pass before offline benchmark evidence can be accepted. Earlier CI runs may be cancelled by this correction; use only the latest exact-head results.
+- Remaining release gates are unchanged: universal D1 pre-execution SQL admission, authorised read-only production job-history count, verified account-wide Insights completeness, natural production CPU evidence, and separate authorised research-index migration assessment.
+
+## 2026-12-30T13:24:53.865Z UTC — native D1 first semantics CI fixture corrected
+
+- Rechecked current PR #1611 source head `46725ae9100d72f6e7c60f243e1bddb882ff7e88`: generic metered `.first()` delegates to provider-native `.first(columnName)` and records unknown metadata; internal production repositories use `firstBounded` over metered `.all()` for reviewed one-row query shapes; Worker operation-mode preflight now uses explicit `LIMIT 1`.
+- The offline CPU-profile workflow `52759078361` failed only in the isolated scheduled-launch test group: 79/80 passed. The failing assertion expected the old unbounded operation-mode SQL, but the implementation correctly emitted `LIMIT 1`. The fixture's event label also incorrectly said `d1-first`.
+- Corrected `tests/worker/workflow-scheduled-launcher.test.js` to assert the bounded SQL and `d1-all` event. Commit `49dfe63226c7551934c8c80ccc220b8160671873`.
+- Added `docs/evidence/2026-12-30-d1-first-native-semantics-validation.md` at `01f5bf9f07c922d4057ccfd4041356703c79c81d`.
+- Fresh exact-head CI is required; the old failed run is not a pass. No production action occurred. PR #1611 remains draft/open/unmerged/undeployed.
+- Next: wait for and inspect exact-head source CI, fast PR feedback, independent Cron watchdog and offline CPU profile; fix any genuine failures with a new audit entry. Keep universal D1 pre-execution SQL admission, production job-history count, account-wide Insights completeness and natural production CPU as hard release blockers.
+
+## 2026-12-30T13:24:19.130Z UTC — Native D1 first semantics fix committed; CI running
+
+- Generic metered `.first(columnName)` now delegates to the provider-native method. Since native D1 first results omit row counters, it records usage as unknown; it does not fetch all rows or fabricate usage. Provider failures are rethrown and marked unknown.
+- Reviewed production single-row repository calls now use a `firstBounded` helper backed by `.all()`, limited to primary/unique-key lookups, explicit `LIMIT 1`, scalar aggregates and single-row INSERT RETURNING. Runtime idempotency and reservation ID lookups now state `LIMIT 1`; Worker operation-mode preflight is also explicitly bounded.
+- Added native-provider regression tests for row, optional-column, null, no-`.all()`, unknown metadata and provider-error behaviour.
+- Full source inventory scanned 91 JavaScript source files. Remaining native `.first()` uses outside the wrapper are in isolated/local workflow test-entry modules that use raw D1 and are not part of the metered scheduled path.
+- Audit: `docs/evidence/2026-12-30-d1-first-native-semantics-fix.md`.
+- Exact code head under test: `46725ae9100d72f6e7c60f243e1bddb882ff7e88`. GitHub Actions run `52759078415`: targeted research/editorial regressions, release workflow YAML validation and release approval validator fixtures passed; full offline suite was still running at audit time.
+- No production actions. PR #1611 remains draft/unmerged; release gates remain open.
+
+## 2026-12-30T13:15:11.555Z UTC — D1 first-call-site schema bounds confirmed
+
+- Schema review confirms runtime-record primary key `(record_type, record_id)`, partial unique `(record_type, idempotency_key)`, community reservation primary key `idempotency_key`, research record primary key `id`, and research schedule primary key `name`.
+- The discussion-candidate selector does not call `.first()`; it uses `.all()` over an explicit candidate window. Joined-conversation selection has a final `LIMIT 1`.
+- Updated `docs/evidence/2026-12-30-d1-first-callsite-inventory.md` with this schema evidence. This supports conversion of the reviewed single-row internal call sites to a named bounded-row `.all()` helper.
+- Next source fix: make generic metered `.first()` call provider-native `.first()` and mark metadata unknown; convert every internal caller to a bounded helper, with explicit bounds for all queries, then update fake-D1 and regression tests. Verify no other source `.first()` callers before patch.
+- PR #1611 remains draft/open/unmerged/undeployed. No production calls or actions.
+
+## 2026-12-30T13:14:23.423Z UTC — D1 first-call-site inventory; safe conversion required
+
+- Re-read the current branch's generic D1 metering wrapper and tests, heartbeat repository, research repository, community-action budget repository and operation-mode preflight.
+- Confirmed the generic wrapper's `.first()` still calls provider `.all()`, which may materialise every matching row. The existing test codifies this behaviour.
+- Added `docs/evidence/2026-12-30-d1-first-callsite-inventory.md` at commit `c68fe5281a3bec7e8845a4fb2221b082520132d9`.
+- Reviewed call-site classes: heartbeat repository includes primary-key and explicit-LIMIT lookups, aggregates and single-row RETURNING; two idempotency lookups need explicit LIMIT 1. Research repository includes aggregate and LIMIT 1 queries; the discussion-candidate selector's SQL tail still needs inspection. Community repository's idempotency-key lookup needs schema uniqueness proof or LIMIT 1; its insert-returning and SUM queries are single-row shapes. Operation-mode preflight uses the runtime-record composite key but should state LIMIT 1 explicitly.
+- No source change yet. A blanket native-provider-first change would mark metering unknown for normal internal callers until they are converted. Next: inspect schema uniqueness and every selector SQL tail, then convert only proven one-row internal queries to a named bounded `.all()` helper; generic `.first()` must call provider `.first()` and mark metadata unknown.
+- PR #1611 remains draft, open, unmerged and undeployed. No production D1 call/migration, Worker deployment, heartbeat, or public Moltbook action.
+
 
 
 ## 2026-12-29T22:45:20Z UTC — next task: validate due-job LIMIT-before-reorder risk
@@ -2640,3 +2899,442 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - This keeps the consolidated Worker candidate compatible with the existing no-production-D1-change release gate. It intentionally drops the optional RSS scan optimisation; its local SQLite benefit is not worth bypassing the migration gate.
 - Exact new source head awaits full CI, repeatable build/archive and isolated dry-runs. Do not merge or deploy until those checks pass and the controlled release workflow confirms its remaining live safeguards.
 - Phase 2 account-wide D1 governor remains a separate fail-closed design; it is not claimed as implemented by this Phase 1 candidate. No Cloudflare/D1/KV or Moltbook operation was performed during this edit.
+
+
+## 2026-12-30T13:35:43.301Z UTC — latest exact-head candidate checks passed; SQL catalogue remains the next blocker
+
+- Re-read PR #1611 and its current branch checkpoint. Exact source head: `adb703a068a26ff48508472b00bc18f93ff4470d`; PR remains draft/open/unmerged/undeployed.
+- Fresh pull-request workflows for that exact head all completed successfully: source CI run 52760694051; first-pass writing 52760694990; independent Cron watchdog 52760694097; fast PR feedback 52760694137; offline CPU profile 52760694081. Each job conclusion is success.
+- These checks validate the current offline candidate only. The offline CPU profile is diagnostic and does not establish natural production Worker CPU acceptance.
+- Re-read the D1 pre-execution inventory and current meter/repository call paths. The wrapper still invokes provider `prepare`, `all`, `run`, native `first` and `batch` without a closed query identity. Denying `raw`, `exec` and `withSession` is partial hardening, not universal SQL admission.
+- Next safe implementation slice: build a closed query catalogue with stable IDs, exact SQL-template matching, bind validation, operation classification and finite candidate/write ceilings. Catalogue admission must happen before provider `prepare`; batch admission must validate every statement before provider `batch`. Unknown/mismatched/over-bound operations must make zero provider calls.
+- Do not use a generic SQL regex, table-name allowlist, or result LIMIT as proof of bounded scan cost. Preserve indexed-range and join-cardinality evidence per query. Keep release blocked until all production callsites are catalogued and exact-head tests prove deny-before-provider behaviour.
+- No production Cloudflare/D1 call, migration, Worker deployment, heartbeat trigger, challenge replay or public Moltbook action was performed in this checkpoint.
+
+
+## 2026-12-30T18:50:35.155Z UTC — D1 admission continuation checkpoint
+
+- PR #1611 remains the single active candidate on `fix/rusty-d1-governor-20261230`; it is draft, open, unmerged and undeployed. Latest documentation head at this checkpoint: `cc61a99412dbe80a76ca3501261e0d299fc7d5d6`.
+- Added six fixed research-selection query catalogue entries and routed their active reads through `prepareAdmitted()`; removed the old generic research repository `run`, `all` and `firstBounded` helpers. Added provider-boundary rejection tests.
+- Added catalogue admission for four stale-run recovery reads and the recoverable-held-job read, preserving existing candidate windows and recovery ordering.
+- Added catalogue admission for heartbeat job-list reads (`listJobsByIds`, `listOutstandingJobs`, `listHeldJobs`) and public-action reconciliation reads (`listPendingPublicActionSubmissions`, `listPublicActionStatesForJobs`). Dynamic ID lists now use bounded JSON-array `json_each(?)` statements with 90 IDs per statement; caller caps remain unchanged.
+- Added catalogue admission for the submitted-post daily count query, preserving its exact aggregation and UTC boundary logic. The first source-CI attempt exposed a JavaScript syntax error in the newly extracted SQL constant. That was recorded, corrected by restoring the final post-kind predicate, and read back. The failing source-CI run was `52816862012` (targeted test step failed before the rest of CI); do not treat it as a passing validation.
+- Latest exact-head workflows are still pending/starting: Source CI `52817027333`; fast PR feedback `52817027009`; first-pass writing `52817027024`; independent Cron watchdog `52817027421`. A previous first-pass writing run on the preceding source head passed, but it does not replace exact-head validation. Offline CPU profile remains diagnostic only, never production CPU acceptance.
+- Remaining generic heartbeat repository calls still exist (40 occurrences in the latest source readback, including generic writes and several reads). Universal D1 admission is not complete. Continue by inventorying and migrating bounded high-value reads first, with pre-change and post-change UTC evidence records and provider-boundary tests. Do not claim full closed-catalogue/default-deny coverage.
+- No production D1 read/write/migration, Cloudflare API call, Worker deployment, Workflow dispatch, manual heartbeat, synthetic heartbeat, challenge replay, or public Moltbook action occurred. Production CPU acceptance remains unknown until a separately authorised deployment and natural Cron/Workflow observations.
+
+
+## 2026-12-30T21:30:50.860Z UTC — owner clarification, Free-plan assumption and migration boundary
+
+- Owner explicitly corrected the assistant: there is no user-imposed code-commit hold. The owner's standing authorisation covers Rusty investigation, implementation, testing, code commits, pushes and PR maintenance without asking for per-change approval. Do not invent or reinstate a code-commit hold.
+- Fresh explicit authorisation remains required for live Cloudflare API operations, production D1 reads/writes/migrations, Worker deployment, Workflow dispatch, and live production/public Moltbook actions. No such action was taken in this checkpoint.
+- Owner confirmed Cloudflare must be treated as the Free service because billing access cannot be provided. Continue with £0, 5m daily D1 read / 100k write hard limits, 25% working reserve, actual readings where available and conservative labelled estimates where readings are missing. Do not ask for billing access again. Do not claim trigger billing details are empirically verified; budget trigger overhead conservatively.
+- Re-read the exact current PR #1611 metadata and .github/workflows/deploy-live-release.yml at candidate head 414915bdb2094013ed71f72126ee5b03e1389d02. The controlled Worker release explicitly fails if the PR changes any file under migrations/, and separately confirms the Worker release performs no production D1 reads, writes or migrations. This is an intentional safety boundary, not an obstacle to work around.
+- Consequence: the proposed research-generation trigger migration must not be added to PR #1611 or its Worker release. Preserve the trigger design as a separately reviewed schema-change workstream; do not weaken the release workflow or bundle D1 schema changes into the Worker candidate. Continue code-only work on PR #1611 where it does not require a schema migration, and keep the cursor/generation feature out of the current release until a safe, separately authorised schema path exists.
+- The current PR #1611 remains the single active candidate, draft/open/unmerged/undeployed, base rusty-production-release-20261211, branch fix/rusty-d1-governor-20261230, exact head before this documentation update 414915bdb2094013ed71f72126ee5b03e1389d02. Its PR body still lists production job-history count, D1 Insights completeness and separate research-index assessment as release gates; the previously agreed historical-estimation policy should be reconciled with the D1-completeness wording, without pretending estimated data is measured.
+- No source code, migration, production resource, deployment configuration or public Moltbook activity was changed. This entry records the corrected authority and the release boundary before the next implementation decision.
+
+
+## 2026-12-30T21:33:12.128Z UTC — reconcile D1 Insights uncertainty with owner-approved release policy
+
+- Re-read the PR #1611 hard-blocker text, D1 release-gate evidence and account-wide Insights reconciliation. The owner previously agreed that missing D1 readings must be filled using conservative, clearly labelled historical/retired data estimates so missing telemetry alone does not stop a deployment that makes no extra D1 spend.
+- Updated PR #1611's blocker 2 accordingly: Insights completeness is an operational D1-spending gate, not a Worker-release blocker. While account-wide data remains incomplete, the D1 governor continues rejecting fresh spend. Historical estimates may support planning only, with uncertainty allowance and the existing 25% reserve; they are not measured usage. A code-only Worker release with no production D1 reads, writes or migrations is not blocked solely by missing Insights completeness.
+- Re-fetched PR metadata after the description update: PR #1611 remains draft/open/unmerged, head d5d2f81e5281c9f84439eb374b8a38cce44d7d29, and GitHub reported mergeable=true at that read. No source or deployment setting was changed by the PR-body update.
+- Exact-head workflows for d5d2f81e5281c9f84439eb374b8a38cce44d7d29: first-pass writing regression run 52844103220 PASS; independent Cron watchdog run 52844102996 PASS; source CI run 52844102989 IN PROGRESS; fast PR feedback run 52844102962 IN PROGRESS; offline CPU profile run 52844103004 IN PROGRESS. Do not claim exact-head validation complete until all five finish successfully.
+- The 5,000-row total job-history sentinel remains a separate operational release gate: the source-derived cap is tested offline, but production count is not established by this review. No live D1 count or EXPLAIN was performed. Do not infer an actual row count from the 5,000 cap or the 338 candidate-record observation.
+- No D1 migration, production D1 query, Worker deployment, Workflow dispatch, synthetic heartbeat, public Moltbook action or Barry Onions operation was performed.
+
+
+## 2026-12-30T21:34:48.150Z UTC — research/learning index gate reclassified after exact source review
+
+- Re-read PR #1633 (closed unmerged), its proposed migration 0012, its offline index review, the exact PR #1611 research repository SQL, the existing migrations 0001/0007 and the candidate query-plan tests.
+- The current PR #1611 research kind+lane query explicitly uses the existing `idx_rusty_research_kind_created_id` from migration 0007 and bounds the source window at 2,001 rows before lane filtering. It does not reference the proposed migration-0012 kind+lane index. The learning-history query uses the existing `idx_rusty_learning_observed` from migration 0001, with an admitted maximum result limit of 2,000; its current plan can use a temporary sort for the ID tie-break, which migration 0012 would remove.
+- Decision: migration 0012 is an optional query-performance optimisation, not a prerequisite for the current code-only Worker release. It remains closed/unmerged/unapplied and is not added to PR #1611. Any future application needs separate production size/cost evidence, Free-plan headroom and fresh explicit authorisation. Do not weaken the release workflow's no-migration rule.
+- Updated PR #1611 blocker 3 to record this distinction. Re-fetched PR metadata: draft/open/unmerged, head 08b02d14924a0d1467fa3449e6d83a940dbc8c2a, mergeable=true at the time of read. The change was PR-description-only; no source, migration or production schema was changed.
+- This does not prove production query cost for every possible data distribution: the learning query's temporary sort remains an optimisation concern, and production cardinality/distribution was not queried. It does establish that the proposed migration-0012 indexes are not referenced by the current candidate and should not be described as an unapplied schema dependency.
+- No live Cloudflare/D1 operation, Worker deployment, Workflow dispatch, synthetic heartbeat, public Moltbook action or Barry Onions operation was performed.
+
+
+## 2026-12-30T21:50:04.189Z UTC — exact-head release gate reconciliation
+
+- PR #1611 head rechecked: `6298785cdd4a251a0c6a0ec20d908041faf8cf38`; draft, open, mergeable, unmerged. Five exact-head checks completed successfully: offline tests, profile-isolated components, fast feedback, test-and-dry-run, first-pass writing. No unresolved review threads.
+- The owner's separately authorised read-only production D1 count completed against `rusty-balls-v1-live`: `rusty_runtime_records` contains 1,330 `record_type='job'` rows, below the candidate's 5,000-row MAX+1 guard. The count read 1,330 rows and wrote zero.
+- Correction to the prior checkpoint: the standalone `evaluateD1FreeReserve()` helper still requires a provider completeness watermark, but it is not called by the controlled Worker deployment path. The deployment workflow explicitly states that the code-only release performs no production D1 reads, writes or migrations and that D1 daily row allowance is not a deployment prerequisite. Do not treat the standalone D1 evaluator as a Worker-release blocker.
+- Cloudflare Insights remains unverified; the D1 spending governor remains fail-closed. The agreed historical-estimation policy is for conservative planning where readings are missing, not permission to open D1 spending on an unverified snapshot.
+- Migration 0012 remains optional and is not included in this candidate. No schema change is required for this release.
+- The controlled release workflow is triggered by an owner-authored push to `rusty-production-release-20261211` after PR merge. Therefore merging PR #1611 would initiate production deployment. The PR remains draft/unmerged pending fresh explicit deployment authorisation; no merge or deployment was performed.
+- CPU acceptance remains post-deployment: observe natural :15/:45 heartbeats and direct Workflow-step CPU, with p95 and max each strictly below 10 ms. Offline CPU profiles are not production CPU evidence. No automatic rollback.
+- No production D1 migration/write, Worker deployment, Workflow dispatch, synthetic heartbeat, challenge replay, or public Moltbook action was performed. Do not touch Barry Onions.
+
+
+## 2026-12-30T22:08:00Z UTC — exact-head D1 admission and per-step budget audit
+
+- Rechecked PR #1611 live metadata: open, draft, unmerged, mergeable; exact head `aa8e452a75b04bbdabbcc1b8bc186c442a52094f`; base `rusty-production-release-20261211`; 337 changed files (+19,445/-1,663); no review threads. All five exact-head workflows/check runs completed successfully: offline tests, test-and-dry-run, fast feedback, first-pass writing, independent Cron watchdog and offline CPU profile.
+- The authorised read-only production job-history count remains the latest available evidence: 1,330 `record_type='job'` rows on `rusty-balls-v1-live`, below the candidate's 5,000-row sentinel. No further production query was run.
+- Read exact current source for `d1-usage-meter.js`, `d1-metered-workflow-step.js`, `d1-daily-governor.js`, `research-workflow-instance.js`, `d1-research-repository.js`, and `d1-heartbeat-repository.js`.
+- Confirmed: SQL catalogue admission happens before provider `prepare()`, checks exact SQL text and binding validators, and rejects raw/exec/withSession. It is not itself a row-cost cap. The usage meter records Cloudflare result metadata only after `.all()`/`.run()`; `.first()` and missing metadata mark usage unknown.
+- Confirmed: the D1 step guard runs once before a new durable Workflow callback. It refreshes the latest account-wide snapshot, checks the current aggregate against the preflight baseline, and reserves a class bound (initialisation 30,000 read/500 write; work-unit 15,000/250; finalisation 9,900/145; settlement 100/5) plus the finalisation tail. Actual query rows are only recorded after each provider call. Thus the class bound is an admission reservation, not an independently enforced cap on the actual rows a SQL statement may read inside the callback.
+- Query inventory: research SQL uses fixed candidate windows of 2,001/2,000 and explicit freshness bounds; heartbeat repository has 57 SQL constants. Many history reads are bounded by 2,000/5,001 or by indexed ID lists. Several day-scoped usage aggregates have no explicit SQL LIMIT and rely on the daily reservation-count cap/index and bounded JSON chain sizes. ID-list reads rely on caller-side list caps. These dependencies need to be proven together; do not assume every query is hard-bounded solely because it is admitted.
+- Important distinction: the production deployment workflow is code-only and no D1 migration is required, but the deployed Workflow's active D1 governor currently rejects missing/unverified Insights snapshots because it requires a provider completeness watermark. The agreed estimation policy has not yet been implemented in this governor. Historical estimates must be labelled estimates and cannot be used to open D1 spending unless the conservative bound plus reserve stays under the Free hard limits. This is a live operational behaviour concern, separate from the release workflow's no-D1 deployment gate.
+- Next read-only engineering step: complete a per-query worst-case cost ledger: SQL source bound, supporting index, caller input cap, fan-out bound, worst-case rows-read/written and evidence/test. Prioritise the old stale-action-intent recovery query and daily usage aggregation. Where a hard bound cannot be proved, keep that operation fail-closed or split/page it; do not claim the whole step reservation is a hard cap.
+- No source code, migration, production D1, Worker, Workflow, Cron, public Moltbook action or Barry Onions resource was changed or triggered in this audit.
+
+
+## 2026-12-30T22:04:53.666Z UTC — stale action-intent recovery cost bound
+
+- Rechecked PR #1611 exact base head: `29584d3db44e77c73c150ba0fcbd90ac07cb1151`; open, draft, unmerged, mergeable. No source change from another branch update was observed before this patch.
+- Read the current stale-recovery SQL, repository retry rules, parent/created index migration, and exact offline tests before changing the query.
+- Found a potential fan-out: the previous query joined up to 2,000 terminal jobs to every action-intent attempt before the 2,001-row result cap. Supported retries are sequential and a new attempt is permitted only after the previous attempt is confirmed not-visible and retryable; an uncertain attempt cannot be followed by a new one. Therefore the latest intent is sufficient to recover the only possible unresolved action for each owner.
+- Replaced the all-history joins with indexed latest-intent lookups (`idx_rusty_runtime_action_parent_created`, reverse created_at/record_id order, LIMIT 1). Preserved owner windows, overflow sentinels, latest outcome and lease-hold semantics.
+- Added a 1,000-attempt regression: stale recovery returns only the latest uncertain intent, retains the lease hold, and proves the indexed lookup appears in the query plan. The former 2,001-uncertain-attempts-per-owner fixture was invalid under the repository's retry invariant and has been replaced.
+- Offline test and exact-head workflow results are pending. No production operation or public action was performed.
+
+
+## 2026-12-30T22:07:57.473Z UTC — stale action-intent query-plan test correction
+
+- Exact-head CI for `1a1bfc4713659de9bfb9fadaaf1d75a65e155ec1` ran 2,784 offline tests: 2,783 passed, one existing query-plan assertion failed because it still expected the old `idx_rusty_runtime_parent` and `idx_rusty_runtime_type_created_id` plan after the latest-intent query was changed to `idx_rusty_runtime_action_parent_created`.
+- The new 1,000-attempt latest-intent regression passed. The failure was confined to the older query-plan test's stale index expectations.
+- Updated that test to seed both a running owner and a held owner with their latest intents/outcomes, then assert the new parent/created index is used for latest lookups, no action-intent history scan occurs, and the bounded owner set drives the outer lookup.
+- This is a test-only correction; source SQL is unchanged. New exact-head CI is pending.
+
+
+## 2026-12-30T22:18:32.067Z UTC — D1 estimated account snapshot mode
+
+- The owner-approved rule is now implemented in the candidate: Cloudflare's undocumented completeness watermark is still never trusted, but a fresh, internally consistent account-wide Insights snapshot can be used as an explicitly labelled estimate rather than blocking every natural heartbeat.
+- Estimate horizon is 30 minutes: the poller excludes the latest 5 minutes and the snapshot freshness limit is 25 minutes. Read baseline is 51,347 rows in the observed post-index 01:15–01:20 window, scaled to 30 minutes (308,082) and doubled (616,164). Write baseline is 18,676 rows over 00:00–19:51, scaled to 30 minutes (471) and doubled (942). The current day's measured average over its returned window can raise either allowance; it can never lower the historical baseline.
+- The 25% Free working reserve remains unchanged. Actual counters remain separate from estimated counters. The per-step guard uses the estimated account-wide totals as well as the local measured meter and pending reservations.
+- A fresh legacy snapshot marked unverified is normalised in memory to estimated using the same deterministic formula, so deployment need not wait for another poller write. The poller also persists the new estimated status and formula metadata in its existing snapshot record. No migration or additional D1 request is introduced.
+- Missing, stale, regressed, malformed or internally inconsistent snapshots still fail closed. The estimate is not a provider completeness guarantee or a mathematical upper bound. No comparable retired-version D1 daily series was found; none is invented. The 29 Dec 6.39m spike remains historical evidence of the pre-index failure; the 25% reserve and current-day average escalation remain in force.
+- Source, poller, Workflow per-step handoff and offline tests were updated together. Exact-head CI is pending.
+
+
+## 2026-12-30T22:20:35.842Z UTC — D1 estimate test correction and budget assertions
+
+- Exact-head CI for `41777ac3190288e85b215c27fe206997fb01cae0` passed the governor estimate tests and the first poller estimate test, but one older poller test still expected `unverified` after the new explicit-estimate behaviour. This was a stale assertion, not a runtime defect.
+- Updated the echoed-window/no-watermark test to expect `estimated`, null watermark, estimate method metadata and an estimated total above the measured total.
+- Added governor tests proving the tail allowance is included in reservations without altering the measured snapshot total, and that an estimate crossing the working ceiling blocks new D1 work.
+- Re-run exact-head CI before acceptance.
+
+
+## 2026-12-30T22:30:24.298Z UTC — discovery-history overflow safety guard
+
+- Read the four discovery-history SQL windows, query catalogue validators, the research-cycle candidate path and high-volume tests at exact base `56d14928f0c27d5df619e76df1880fcc6e9fd5bc`.
+- Found that joined-discussion, joined-conversation, muted-discussion and discussion-candidate histories were each capped at 2,000 without an overflow signal. A truncated joined/muted history could omit a blocker and let a thread reach a new public-action path; this was a potential safety issue, not a confirmed duplicate publication.
+- Changed the D1 query to read a 2,001st sentinel row for each relevant source window and expose `historyComplete` plus exact overflow kinds. Candidate history has a separate CTE count because its output JSON filters statuses after the bounded source window.
+- The research cycle now saves discovered candidate records but defers any new thread read/draft when the required history is incomplete. A selected candidate is persisted as `read-deferred` with reason `discussion-history-window-overflow`; no public submission occurs. Existing due-conversation work remains on its separate bounded path.
+- Added high-volume repository assertions and a Workflow work-unit regression proving no thread read, draft or job creation occurs with incomplete history. This is a fail-safe guard until the durable keyset cursor work is implemented; it is not a substitute for cursor paging.
+- No migration or production operation is included. Exact-head CI is pending.
+
+
+## 2026-12-30T22:32:11.819Z UTC — discovery-history sentinel test correction
+
+- Exact-head CI for `bebf09c3ed8d158794cfec441e250356b0012224` passed the new research-cycle safety regression and high-volume discovery repository test. The two failures were in the older fake-D1 catalogue tests, which still expected the previous 2,000 binding and rejected the new valid 2,001 sentinel value.
+- Updated the without-candidates binding expectation to 2,001 and changed malformed-binding cases to reject 2,002. Source SQL and runtime logic are unchanged in this test-only correction.
+- Re-run exact-head CI before accepting the guard.
+
+
+## 2026-12-30T22:37:38.388Z UTC — scope discovery-history completeness to the 72-hour eligibility window
+
+- The 2,001-row overflow guard passed all six workflows at exact head `de98feb0d4c562dc17c173a36d27794284f89a30`. Before treating it as final, I refined its scope: only discussion histories inside Rusty's existing 72-hour candidate freshness window can affect whether a new discussion thread is eligible.
+- Added a `created_at >= now - DISCUSSION_MAX_AGE_HOURS` bound to each required discovery-history source window. The query still reads 2,001 rows as an overflow sentinel, uses the existing kind/created index and reports exact overflow kinds. Old joined/muted/candidate records outside the 72-hour eligibility window no longer block fresh discovery.
+- The fallback repository path filters to the same 72-hour window and only marks overflow when the 2,000th returned row is still inside that window.
+- Added a regression with 2,100 expired records per kind plus one recent record; the context must be complete and return only the recent records. High-volume recent-history overflow remains a hold.
+- Exact-head CI pending.
+
+
+## 2026-12-30T22:42:38.752Z UTC — latest validated candidate checkpoint
+
+- Exact PR #1611 head: `fd2ff69c43da4639f93a4501fdc7cceae842fac5`; PR remains the only open PR in the repository, draft, open, mergeable and unmerged. The candidate contains 342 changed files (+20,092/-1,656); no other open candidate/PR was found.
+- Exact-head CI: 6/6 workflows green — source CI, fast PR feedback, offline verification regression, independent Cron watchdog, first-pass writing regression, and offline candidate CPU profile. Full offline suite: 2,788 passed, 0 failed. Production build dry-run, repeat-build reproducibility, deployable-asset hash and isolated build stages passed in source CI.
+- Read-only production D1 job-history count previously authorised by the owner: 1,330 `record_type='job'` rows in `rusty-balls-v1-live`, versus the 5,000 MAX+1 guard; query read 1,330 and wrote zero.
+- Accepted fixes in this candidate: stale action recovery now reads only the latest intent per owner through the parent/created index; fresh unverified D1 Insights snapshots are converted to explicitly labelled estimates using a 30-minute reporting-tail allowance; the D1 governor preserves the 25% Free working reserve and blocks estimates that cross it; discussion history scans are bounded to the existing 72-hour eligibility window with a 2,001st-row sentinel, and new thread reads/drafts are held if relevant history is incomplete.
+- Discussion-history cursor paging and the due-conversation starvation issue remain future work. The due-conversation query still examines only a 2,000-record candidate window before due filtering; older due conversations may be delayed. No duplicate public action was confirmed. Cursor/generation migration work is not included in this Worker release candidate.
+- Offline CPU profile is observe-only and not Cloudflare CPU evidence. No production CPU p95/max has been measured for this candidate. Post-deployment acceptance remains natural :15/:45 Cron and direct Workflow-step p95/max each strictly below 10 ms.
+- Merging PR #1611 triggers the controlled production deployment workflow. No merge, Worker deployment, production D1 migration/write, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed. Fresh explicit owner approval remains required before merge/deployment. No automatic rollback. Barry Onions untouched.
+
+
+## 2026-12-30T22:44:59.680Z UTC — edit-distance typed-row boundary coverage
+
+- Read the exact bounded Levenshtein implementation and its independent reference test at candidate head `f23d6800d0dc804ab9aeb39998afb5cd8d01fa77`.
+- Existing tests covered maximum-distance values 254, 255, 65,534 and 65,535 only with three-character inputs. They did not exercise actual distances reaching the Uint8/Uint16 saturation boundaries.
+- Added exact reference comparisons with one-character right-hand strings and left-hand lengths 255, 256, 65,534, 65,535 and 65,536. These cover the sentinel values 255, 256, 65,534, 65,535 and 65,536 without quadratic test cost.
+- Test-only change; no runtime behaviour, D1 usage or production activity changed. Exact-head CI pending.
+
+
+## 2026-12-30T22:48:23.468Z UTC — edit-distance boundary tests validated; next cursor target
+
+- Exact candidate head `a6a63a96afb147233df8c74998e3d5ed6fb7e079`: PR #1611 remains the only open PR, draft, open, mergeable and unmerged.
+- All six exact-head workflows passed: source CI, fast PR feedback, offline verification regression, independent Cron watchdog, first-pass writing regression and offline candidate CPU profile.
+- Full offline test suite: 2,788 passed, zero failed. The edit-distance reference test now exercises actual distances at 255/256 and 65,534/65,535/65,536, covering the Uint8, Uint16 and Array fallback sentinel boundaries. The separate offline regression and first-pass suites also passed.
+- Production candidate and isolated Worker dry-runs succeeded; exact candidate bundle was produced. This is build validation only, not a deployment.
+- No Cloudflare production call, D1 migration/write, Worker deployment, Workflow dispatch, synthetic heartbeat, challenge replay or Moltbook public action occurred. No automatic rollback; Barry Onions untouched.
+- Next bounded engineering target: resumable joined-conversation selection. Current query reads newest 2,000 joined-conversation records before due filtering; older due conversations can be delayed. Keep the 2,000-row per-query ceiling, preserve global due ordering across pages, persist a fixed boundary and page position, fence cursor writes by claim token/version, detect concurrent history mutations, and revalidate the final selected conversation immediately before creating/dispatching work. Do not replace the existing Workflow envelope or public-action job/idempotency system.
+
+
+## 2026-12-30T22:54:08.410Z UTC — restore lifetime blocker semantics; correct stale test
+
+- Reviewed automation commit `46506d7b0eab2ffac4719a2193bd29bcdde407d2`: joined-discussion, joined-conversation and muted-discussion records are lifetime blockers; only unjoined discussion candidates use the 72-hour freshness cutoff. This supersedes the earlier lifetime-filter interpretation in the prior checkpoint.
+- Exact-head offline CPU profile exposed one stale fake-D1 test expectation. The no-candidate discovery query correctly has three 2,001-row sentinel bindings and no timestamp binding; updated that test only.
+- The other five workflows passed; full source CI and fast PR feedback were still running at the time of correction. Exact-head revalidation pending.
+
+
+## 2026-12-30T22:56:39.469Z UTC — corrected lifetime blockers and exact-head validation
+
+- Candidate head `6b1b82954e414e8706acb01cf038ed2ca8c1fd92`; PR #1611 open/draft/mergeable/unmerged at last read.
+- All six exact-head workflows passed. Full offline source suite: 2,789 passed, zero failed. Five production/isolated Worker dry-runs completed; 46 isolated offline CPU profiles produced. No live Cloudflare resources were used by CI.
+- Important history rule: joined-discussion, joined-conversation and muted-discussion records are lifetime blockers. Only unjoined discussion candidates use the 72-hour freshness cutoff. The 2,001-row sentinel is retained for each lifetime blocker source and the candidate source.
+- A stale fake-D1 test binding expectation was corrected after the SQL contract changed back to three lifetime blocker windows. Runtime source was not changed by that test-only repair.
+- Next target: joined-conversation due-selection paging. Existing D1 query selects newest 2,000 rows before due filtering, so older due conversations can be delayed. Implement fixed-boundary keyset paging, durable fenced cursor state, mutation-generation checks, global best-candidate ordering and dispatch-time revalidation. Keep each page bounded and preserve Workflow envelope/job idempotency. Any schema migration must remain separate from Worker release and requires fresh explicit production authorization; no production migration or deployment in this work.
+
+
+## 2026-12-30T23:27:38.427Z UTC — resumable joined-conversation paging implementation
+
+- Read and recorded the exact pre-change query/call path at `979508280a0ed057a1e190bac903fb936f220107`: both the D1 next-conversation selector and due-list query limited the newest 2,000 joined-conversation rows before due filtering. The Workflow coordinator selected only one row from that bounded window. No durable page cursor or mutation-generation tracking existed.
+- Added candidate-only migration `0010_research_scan_cursors_and_generations.sql`. It creates a fenced cursor table and a generation table, seeded for joined-discussion, joined-conversation, muted-discussion and discussion-candidate. SQLite triggers count tracked inserts, same-kind updates, tracked kind transitions and deletes. Unrelated research kinds do not change the counters.
+- Added a joined-conversation scan using the deployed `idx_rusty_research_kind_created_id` index and a strict 2,000-row keyset page. The cursor holds a fixed upper boundary, last processed `(created_at,id)`, fixed evaluation time, best 51 candidates, earliest future due time, page counts and the joined-conversation generation.
+- Cursor claim/checkpoint/complete updates use compare-and-swap versioning, a unique claim token and a two-minute lease. Completion checks the conversation generation inside the same SQL update. If the history changes, the scan restarts; after two repeated restarts it waits 60 seconds before trying again. A saved future `nextCheckAt` also restarts the scan when it becomes due, so a completed cursor cannot hide time-driven work.
+- Profile B checks its protected fresh-discussion candidate lane before spending D1 reads on conversation paging. If a conversation scan is pending, the Workflow yields and does not fall through to RSS. The existing three-thread-read ceiling and public-action job/idempotency path are unchanged.
+- The test helper now uses SQLite `total_changes()` deltas so trigger side-effect writes are included in offline write counts. The trigger regression verifies insert/update/kind-change/delete behaviour and the additional write count.
+- Production compatibility: if migration 0010 is not present, the repository caches that schema absence per isolate and falls back to the old bounded selector. Therefore the paging improvement is **not active in production until migration 0010 is separately authorised and applied, followed by a Worker deployment/restart**. No production migration or deployment was performed.
+- Exact PR head at this checkpoint: `d673fd08e8756d593c7781c65de1ed1b6b8f0324`. PR #1611 remains draft/open/unmerged. The due-time regression and complete exact-head CI are pending. No Cloudflare production calls, D1 writes/migrations, Workflow dispatches, synthetic heartbeats, public Moltbook actions or Barry Onions operations occurred.
+
+
+## 2026-12-30T23:31:46.311Z UTC — joined-conversation cursor exact-head validation complete
+
+- Exact current candidate head: `cd4c8428d1b424cfaed23368fb93970490248c74`; PR #1611 remains draft/open/unmerged and undeployed.
+- All six exact-head workflows passed: source CI, fast PR feedback, offline verification regression, independent Cron wake watchdog, first-pass writing regression and candidate offline CPU profile.
+- Full offline suite: **2,798 passed, 0 failed**. Targeted research/coordinator regressions: **196 passed, 0 failed**. Dry-run production build, byte-for-byte reproducibility, deployable asset hash, isolated build and exact-candidate upload stages all passed.
+- Cursor regressions passed: scan across 2,000-row page to the global oldest due record; ignore unrelated candidate-generation mutations; restart after a joined-conversation mutation; restart when a future scheduled follow-up becomes due; respect an unexpired competing claim and take over an expired lease; pending scan prevents RSS fallback; Profile B candidate lane runs first.
+- PR #1611 body updated to replace stale candidate status, record the 2,798-test exact-head result, explain migration 0010's production activation boundary, and identify Profile B's 24-record candidate window as the next throughput task.
+- Migration 0010 remains candidate-only and unapplied. The new paging path is not active in production until separately authorised D1 migration plus Worker deployment/restart. No production D1, Cloudflare, Workflow, CPU or Moltbook action was performed.
+
+
+## 2026-12-30T23:37:28.694Z UTC — Profile B completed-candidate window correction validated
+
+- Exact candidate head: `dc9c0f5683092227643312c36ab5cb9527f45017`; PR #1611 remains draft/open/unmerged/undeployed.
+- The candidate query previously applied `completedWorkUnitKeys` after its 24-row source CTE. Up to 24 already-completed candidate records could therefore occupy the entire Profile B source window and hide the next eligible candidate.
+- Moved completed-key exclusion into the source CTE before `ORDER BY created_at DESC, id DESC LIMIT 24`. The 24-row query cap is unchanged. The query may inspect beyond completed IDs to fill its 24-row output; the completed key list itself is capped at 50, so planning includes up to 50 additional indexed candidate entries examined when all listed IDs match. This is a conservative allowance, not measured Cloudflare billing.
+- Added regression: 24 completed records at the front of the source history plus one older eligible record must return the older eligible candidate. Existing tests still verify Profile B's limit is 24 and the kind/created composite index is used.
+- Exact-head CI: all six workflows passed. Full offline suite **2,799 passed, 0 failed**; targeted research/coordinator regressions **196 passed, 0 failed**. The new completed-candidate-window regression passed. Dry-run production build and reproducibility stages passed.
+- Remaining candidate issue: terminal/queued/cooldown/future-retry records still consume the 24-row source window because their eligibility filters remain after the CTE. A separate bounded resumable candidate scan is still required; do not raise 24.
+- PR body refreshed with exact head and this correction. Migration 0010 remains unapplied; no production migration, deployment, live D1 query/write, Workflow dispatch or Moltbook action occurred.
+
+
+## 2026-12-30T23:42:36.064Z UTC — scheduled account-wide D1 snapshot review
+
+- Read the already-completed scheduled GitHub Actions reconciliation run `52863614764` (workflow event `schedule`, branch `main`, source revision `7d4bcd2617daa69f943967ae057a56d4204e9ec3`). This was log inspection only; no new Cloudflare call was made by this continuation.
+- Snapshot retrieved at `2026-12-30T23:38:44.165Z`: account-wide measured reads **3,652,747**, measured writes **21,437**, one database with usage, 20 poller calls today, regression flag false. Production snapshot remains `unverified` with no completeness watermark because `main` has not yet received the candidate estimate logic.
+- Recomputed the candidate estimate formula against those counters and the fixed 30-minute tail horizon: baseline read tail 308,082, current-day-average read tail 77,513, doubled tail allowance 616,164, estimated reads **4,268,911**. Write baseline tail 471, current-day-average write tail 455, doubled tail allowance 942, estimated writes **22,379**.
+- Estimated reads exceed the 3.75m working ceiling by **518,911**, while remaining below the 5m hard ceiling by **731,089**. Estimated writes remain below the 75k working ceiling by 52,621. Therefore additional D1 work remains closed under the candidate governor. This is an estimate from the candidate formula, not a provider-verified snapshot or measured future spend.
+- This D1 spending hold does not block a code-only Worker release that does not read/write production D1. Deployment and D1 spend remain separate gates. No production migration/deployment or manual heartbeat was performed.
+
+
+## 2026-12-30T23:59:04.687Z UTC — Profile B resumable candidate paging implemented
+
+- Added a separate Profile B discussion-candidate cursor using the same migration 0010 cursor table and the `discussion-candidate` mutation generation. It is a separate scan algorithm and does not replace the Workflow envelope or public-action job/idempotency system.
+- Each candidate source query is strictly capped at **24** rows and uses keyset paging over `idx_rusty_research_kind_created_id`. One invocation scans at most four pages (96 returned source rows); if no eligible candidate is found, it saves the keyset and yields the heartbeat before due conversations or RSS. The next natural wake resumes from that keyset.
+- It applies the existing shared candidate eligibility/ranking policy to each page. The first newest page containing an eligible candidate wins, preserving the old newest-24 selection semantics; ineligible queued/terminal/cooldown/future-retry records are skipped and the scan advances to older pages only when the current page has no eligible candidate.
+- The scan definition includes completed candidate work-unit keys, recent community history, freshness window and prompt version. A changed definition restarts the scan. Candidate-generation triggers detect inserts/updates/kind changes/deletes; a changed generation restarts rather than dispatching a stale candidate. Future `skipUntil`, `nextAttemptAt` and the 24-hour AI-deferred retry boundary are recorded so the completed cursor reopens when a candidate becomes eligible.
+- Candidate claims/checkpoints use the same compare-and-swap version, unique claim token and expiring lease. Repeated concurrent mutations are bounded and defer for 60 seconds. If migration 0010 is absent, the method caches schema absence per isolate and falls back to the bounded one-shot selector.
+- Profile B candidate scan pending/busy now blocks joined-conversation selection and lower-priority RSS until the candidate inventory has been scanned. It does not consume a Moltbook thread read; the three fresh-thread-read cap and protected seven-source discovery lane remain unchanged.
+- Conservative D1 planning: up to four 24-row pages (96 returned source rows) plus up to 50 completed IDs stepped past within the scan, plus small cursor/generation metadata reads and writes. This is an allowance, not measured Cloudflare billing. The 24-row per-query limit is unchanged.
+- Exact-head CI at `bf0a69da0499ca3d0c952e7e7900c9760bf39c50`: all six workflows passed; full offline suite **2,807 passed, 0 failed**. Candidate cursor tests passed for 24-row page cap, four-page resume, completed-key changes, future retry eligibility, candidate mutation, competing lease takeover and coordinator priority.
+- Migration 0010 remains unapplied in production. The conversation and candidate paging improvements are not active until the migration is separately authorised/applied and the Worker is deployed/restarted. No production D1 migration, Worker deployment, live D1 query/write, Workflow dispatch or Moltbook action occurred.
+
+
+## 2026-12-31T00:09:49.317Z UTC — cursor restart boundaries and due-time wake correction validated
+
+- Candidate cursor stress testing exposed that the first creation of an empty cursor was being counted as a mutation restart. Corrected the restart budget: initial/definition resets start at zero; only actual candidate-generation changes consume the two-restart allowance. After repeated concurrent mutations, the cursor defers for 60 seconds, then resets its budget and resumes even if the generation changed again during the defer.
+- Added regression covering initial scan, two rapid generation changes, bounded defer after the next change, and successful resume after 61 seconds.
+- Joined-conversation cursor now processes a future follow-up that becomes due during a natural wake in that same wake, instead of returning pending and waiting another 30-minute slot. Updated its regression to require same-wake selection.
+- Exact head `3d3ea29470c24b2af2778cd078b9470ebe865fd2`: all six workflows passed; full offline suite **2,808 passed, 0 failed**. Targeted research/coordinator tests **198 passed, 0 failed**. Production build dry-run and reproducibility stages passed; offline CPU profile passed (diagnostic only).
+- No production migration, Worker deployment, manual D1 query/write, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed. Migration 0010 remains unapplied; natural scheduled reconciliation continues independently.
+
+## 2026-12-31T00:28:18Z UTC — deterministic candidate-job crash recovery added
+
+- Re-read the Profile B candidate work-unit path, deterministic thread job identity and D1 repository job lookup before changing it. The crash window was real: the job was saved before the candidate record was marked `join-queued`; on restart, a stale candidate could be drafted again and `saveJob` could then reject a conflicting payload instead of reconciling the already-saved job.
+- Candidate continuation now checks the deterministic `thread-<threadId>` job before expiry checks, fresh thread reads or AI drafting. It verifies job ID, kind, source ID and idempotency key; an identity mismatch fails closed. When valid, it reloads the candidate, preserves the existing job unchanged, repairs the candidate's `join-queued` / `joinJobId` fields, records the existing job ID and marks the work unit complete. No second draft or public write is created.
+- Added an offline regression that pre-seeds the exact crash state (saved queued job + candidate still discovered) and asserts one job lookup, zero public thread reads, zero writer calls, no new job save, and candidate reconciliation. Added a guard so the no-progress retry path cannot overwrite the reconciled candidate as `read-deferred`.
+- Commits: source reconciliation `109e168fc18fad557a710b65cef2f2e79d953244`; regression `283daa57681ffb98fcd095ba96dfa925f1cc874c`; no-progress guard `5d7d3b6efb60dac43c7d25b1f1919612c7ba510c`.
+- Exact-head CI for `e555790761bb29ee2ef8e904fac9fd67b812e899` completed successfully: all six workflows passed, including full source CI/dry run, offline CPU profile, first-pass writing, Cron watchdog, offline verification regressions and fast feedback. The full source CI completed the full offline test suite, reproducible production build and isolated build checks. Detailed test-count log retrieval returned 404, so no new test total is claimed.
+- No production D1 query/write/migration, Worker deployment, Workflow dispatch, synthetic heartbeat or Moltbook action occurred. Migration 0010 remains unapplied; no production changes.
+
+## 2026-12-31T00:52:30Z UTC — stale-run conversation recovery preservation validated
+
+- Follow-up audit found that the normal executor recovery route had been updated to preserve conversation history, but the automatic stale-run recovery path still passed the base heartbeat repository, which did not expose `getResearchRecord`. That meant the preservation logic was not applied on the automatic restart path.
+- Corrected stale-run recovery to pass the composed research repository and enable existing-record preservation. A confirmed retry now retains the original `joinedAt` and `createdAt` values and unions earlier durable comment IDs with IDs carried by the saved job and the exact confirmed remote comment ID.
+- Extended the existing D1 heartbeat-runtime stale interrupted conversation integration test to seed a previous conversation record and assert preserved timestamps and comment IDs. The same test asserts public readback recovery, no resubmission, completed job and durable creative-use record.
+- Exact-head CI for `a4a88046674c506ee40a2068a56615c3bb966930`: source CI PASS, **2,810 tests passed / 0 failed / 0 skipped**; offline verification PASS; first-pass writing PASS; Cron wake watchdog PASS; offline CPU profile PASS. Fast PR feedback was still in progress at the time of this record.
+- Source CI also completed production build dry-run and reproducibility checks. Offline CPU evidence remains diagnostic only and does not establish Cloudflare production CPU.
+- PR #1611 remains open, draft and unmerged. Migration 0010 remains unapplied. No production D1 query/write/migration, Worker deployment, Workflow dispatch, synthetic heartbeat or Moltbook action occurred.
+
+## 2026-12-31T00:52:42Z UTC — exact-head validation fully green
+
+- Fast PR feedback completed successfully on source commit `a4a88046674c506ee40a2068a56615c3bb966930`.
+- All six workflows are now green on that exact source commit: full source CI/dry run, fast PR feedback, offline verification regressions, first-pass writing regression, independent Cron wake watchdog and offline CPU profile.
+- Full source CI and fast PR feedback both report **2,810 tests passed, 0 failed**. The source CI also completed production build dry-run and reproducibility checks.
+- The subsequent commit `83518e84a89c91b0c10740ac1ebb0b0e10d4b0e3` changes only this handover document. No source code changed after the six green workflows.
+- PR #1611 remains open, draft and unmerged. No production D1 migration, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action occurred.
+
+## 2026-12-31T00:54:15Z UTC — notification crash-to-acknowledgement regression added (CI pending)
+
+- Audited the complete notification route: stale public-action recovery is GET-only and can complete a notification-reply job after exact rendered public evidence; the notification lane then has a separate zero-retry acknowledgement step which requires the completed linked job and saved rendered green-Verified evidence.
+- Existing tests covered stale public action recovery and notification acknowledgement independently, but did not join those steps in one D1-backed restart regression.
+- Added an integration regression which seeds a pending public-comment notification and a running notification-reply job with a durable public-action intent, lets the lease become stale, recovers using one authoritative rendered readback, then selects and acknowledges the reply from saved evidence. It asserts zero second submissions and no extra public read during acknowledgement.
+- Test commit: `4ef8e7331ba0cb45e42e6012326318fb09665ade`.
+- Exact-head CI is running. First-pass writing, offline verification regression and independent Cron watchdog have passed so far; full source CI, fast PR feedback and offline CPU profile remain in progress.
+- No production action was performed. The new test is offline-only.
+
+## 2026-12-31T00:55:05Z UTC — notification recovery test fixture corrected
+
+- First run of the new stale notification recovery integration test failed at public-action preparation with `reservation-mismatch`. Inspection of the repository contract showed this was a test-fixture omission: notification-reply actions require a pending `notificationReplies` usage reservation before preparation/submission can be marked started.
+- Corrected the offline fixture to create that reservation and pass its exact ID to both preparation and submission-start transitions. No production code was changed for this test failure.
+- Follow-up test commit: `e6baadd91f37a5d9058ca16a4bbf9df8bfbd3da4`. Fresh exact-head CI is required; previous CI run for `4ef8e733` failed only this new test, with the missing fixture reservation identified as the cause.
+
+## 2026-12-31T01:01:10Z UTC — notification stale-recovery-to-acknowledgement chain validated
+
+- The new end-to-end offline regression now passes. It creates a real-shaped pending notification and reply job, persists the public-action intent and notification-reply allowance reservation, marks the public submission as started, then lets the lease expire.
+- Stale recovery correctly uses the public platform readback port for a `notification-reply` (the community-action readback port is reserved for joined-thread/community actions). The test confirms the saved reply is completed after one authoritative rendered public readback.
+- The separate notification acknowledgement selector then finds the completed linked job and its saved rendered proof. Acknowledgement succeeds without a second public submission or another public read. The test also checks the notification is durably acknowledged against the same reply job.
+- Initial failures were test-fixture issues, not evidence of a production defect: first the fixture omitted the required notification-reply allowance reservation; next it routed readback through the wrong port; finally it omitted the synchronizer's required read client and guarded draft writer. Each was corrected to match the actual production interfaces. No production code was changed for these fixture corrections.
+- Final source/test commit: `c27d60c088c61d04c8a75a8dde503476b15758f6`.
+- Exact-head CI: **all six workflows passed** — full source CI/dry run, fast PR feedback, offline verification regressions, first-pass writing regression, independent Cron wake watchdog and offline CPU profile.
+- Full source CI and fast PR feedback each reported **2,811 tests passed, 0 failed**. Source CI also completed production build dry-run and reproducibility checks. Offline CPU profile remains diagnostic only.
+- No production D1 query/write/migration, Worker deployment, Workflow dispatch, synthetic heartbeat or Moltbook action occurred. PR #1611 remains open, draft and unmerged; migration 0010 remains unapplied.
+
+## 2026-12-31T01:18:17Z UTC — notification acknowledgement badge-gate pre-change review
+
+- Read `AGENTS.md`, `FROZEN-SPECIFICATION.md`, `DECISION-LOG.md`, the latest handover, `src/application/community-action-executor.js`, `src/platform/moltbook-notification-sync.js`, and notification synchronizer tests before changing code.
+- Confirmed the frozen rule explicitly separates owner-visible publication from platform challenge verification: an exact visible comment is complete and must never be submitted again when challenge verification is pending; the green badge is required only to claim challenge verification.
+- Confirmed the general public-action executor already classifies an exact public thread/profile-parent listing or exact rendered comment card as `visible`, and records challenge status separately as `verified` or `unverified`.
+- Found a narrower notification acknowledgement helper still requires `renderedVerificationStatus === 'verified'` and a matching green badge, and tests explicitly hold a publicly visible comment without that badge. This conflicts with the frozen rule and general executor.
+- Planned minimal repair: align notification acknowledgement with the same exact-public-visibility evidence contract; require a completed notification-reply job, matching notification/job/parent/post identities, authoritative public-thread evidence, valid exact remote comment ID and timestamp. Do not require green badge/challenge success to acknowledge a visible reply. Keep uncertain, unavailable, mismatched or non-public evidence held. No write/retry behaviour changes.
+- This is source/test-only. No production D1, Cloudflare API, deployment, Workflow dispatch or Moltbook action is authorised or planned.
+
+## 2026-12-31T01:20:20Z UTC — notification acknowledgement visibility rule repaired and regression coverage added
+
+- Replaced the badge-dependent notification acknowledgement predicate with an exact public-visibility predicate. A completed linked notification-reply job is acknowledged only when the readback is available, authoritative, visible, explicitly listed in the public thread, sourced from the supported anonymous/public thread-comment readback, has a valid exact remote comment ID consistent with any saved submission ID, and has a readback timestamp no later than acknowledgement.
+- Challenge status and rendered green-badge evidence are no longer prerequisites for acknowledging an already-visible reply. They remain separate challenge-verification facts; this does not mark the platform challenge as verified.
+- Kept fail-closed handling for uncertain resolution, missing thread listing, non-authoritative evidence, mismatched submission ID, mismatched notification/job/post/parent identity, malformed remote ID and invalid/future readback timestamp. No public write or retry behaviour changed.
+- Updated selector and acknowledgement tests for pending challenge verification with exact public visibility, and negative tests for missing thread listing, non-authoritative evidence and mismatched submission ID. Updated the D1-backed stale-recovery-to-acknowledgement integration fixture so the recovered public comment is visible but not challenge-verified; it still asserts no second submission and no extra public read during acknowledgement.
+- Source/test-only candidate commits: `3bfeb658`, `5e0a4279`, `77b27736` (following initial helper/test commits `1579c492`, `377b47c8`, `db5533bb`, `f99cb0a8`). Exact current source head: `77b2773699bac3de09754503ec027a854cbf326f`.
+- CI for this final exact head is pending. No test pass is claimed until the six current workflows complete. No production D1 query/write/migration, Cloudflare API call, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed.
+
+## 2026-12-31T01:21:35Z UTC — exact-source CI caught and corrected a test-evidence omission
+
+- The first six-workflow run for the notification visibility change found one failure in the offline CPU-profile test suite: the new positive acknowledgement fixture omitted `authoritative: true`. Production acknowledgement correctly held that fixture under the stricter evidence predicate; this was a test setup omission, not a reason to weaken the production guard.
+- Re-read the frozen public-visibility rule and the public-action executor. The helper now requires the same authoritative evidence plus exact thread listing used by the executor. The fixture was corrected to represent authoritative exact-thread evidence. Negative tests still prove non-authoritative evidence is held.
+- Corrective test commit: `7c097c08d0fd8795829e2925ab28b69cb565788f`. All six workflows have been started against this source commit; results are pending. The prior source head's CPU-profile run failed 147/148 tests due to the fixture omission; no production behaviour was weakened.
+- No production actions or D1 operations.
+
+## 2026-12-31T01:23:35Z UTC — latest exact-head CI status check
+
+- Rechecked PR #1611 head `80dfa964c8f39e2e6cf1230aa5758f916dc0e3cd`. Four of six required workflows have completed successfully: first-pass writing regression, independent Cron wake watchdog, offline verification regressions and offline CPU profile.
+- Fast PR feedback remains in progress; full source CI remains pending. No final test count or full green status is claimed.
+- No source change was needed after the authoritative-evidence fixture correction. The candidate remains draft/unmerged. No production actions or D1 operations.
+
+
+## 2026-12-31T01:29:54Z UTC — notification rendered-visibility gate follow-up
+
+- PR #1611 notification acknowledgement now requires both the exact public thread readback and persisted rendered public post-page evidence: source `public-post-page-html`, `found: true`, and rendered comment ID equal to the exact recovered remote reply ID.
+- Green challenge Verified badge is not required. `verified: false` remains acceptable when the exact comment is rendered and matched.
+- Initial exact-head run on `b430131e06db3c59f5c233aa9305523a8a8e688a` found one regression in 2,811 tests: the stale-notification-recovery integration fixture still supplied API-only evidence. The failure was expected under the tightened policy; the production helper was further tightened to validate the rendered evidence object, and the fixture now persists exact page evidence.
+- Fix commits: `a080f03660ce06c5b370542df3a87bb7f74ac280` (guard); `18478ba953b683694ffb8a18e0cf1a024b18bc36` (fixture); evidence update `3c9d026996a2eb4c8ccebf95cfa3de20916fdd4c`.
+- Re-run the complete six-workflow exact-head suite against the latest PR head before considering this correction validated. Do not reuse green results from earlier SHAs.
+- No live Cloudflare/D1 operation, Worker deployment, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook action. PR remains draft/unmerged; no production action is authorised by this source-only correction.
+
+
+## 2026-12-31T01:56:34.433Z UTC — D1 query-cost contract and release-gate continuation
+
+- Current candidate PR #1611 remains draft/open/unmerged; branch `fix/rusty-d1-governor-20261230`. Exact current source/documentation head at this checkpoint: `e3c0d562cfad32d888d3bb94f5bf5bd0767bbdf0`.
+- Added `src/persistence/d1-query-cost-policy.js`: 128 explicit query IDs plus the 12 generated variants of the usage-reservation insert family (140 actual catalogue entries). Removed generic read/write fallbacks. Unknown IDs now have no cost bound.
+- Production heartbeat, research, community-budget, daily-governor and operation-mode preflight catalogues require cost bounds. `prepareAdmitted`, exact-SQL prepare and batches reserve worst-case read/write costs before provider prepare. `all` and `run` results are checked against per-query bounds; missing/exceeded metadata fails closed; `first` remains unknown.
+- Budgets are enforced at preflight (200 read/5 write), whole non-Workflow heartbeat (200,000/4,000), Workflow initialization (30,000/500), work unit (15,000/250), finalization (9,900/145) and settlement (100/5). Work-unit class limits are applied after the bounded governor snapshot read and before the work callback.
+- Added explicit SQL LIMITs matching existing validated input caps to five ID-list reads: jobs, notifications, notification page states (90); heartbeat events and community reconciliation (2,000). Policy maxima were reviewed upward for multi-table joins and bounded recovery windows, including pending submission, held-job recovery, stale reservations, open/due jobs, public-action state lookup, joined-conversation scans and community budget snapshots.
+- Added tests for pre-prepare budget reservation/denial, missing policy rejection, all 12 dynamic reservation variants, exact ID-list SQL limits and the offline test harness's explicit test-only D1 budgets.
+- Evidence: `docs/evidence/2026-12-31-d1-query-cost-contract.md`, `docs/evidence/2026-12-31-d1-id-list-read-bounds.md`, and `docs/evidence/2026-12-31-d1-release-blocker-reassessment.md`.
+- Account-wide coverage uses Cloudflare's D1 Insights databases endpoint, checks exact requested UTC window/result count and rejects possible truncation at 1,000 databases. It includes all batches and databases with usage, including deleted databases. Provider docs only say data appears a few minutes after a batch; there is no published maximum delay or completeness watermark. Snapshot remains `estimated`; temporal completeness cannot be certified from current provider contract.
+- Migration 0012 and its manual-only runner are merged to `main` by PR #1634 (merge `4f408f9d0248446e25ec386ffdc1b3215f2ee626`). It has not been dispatched or applied to production. Fresh explicit approval and current account-wide headroom evidence are still required; Worker deployment remains blocked until migration is verified.
+- Exact-head validation for `e3c0d562cfad32d888d3bb94f5bf5bd0767bbdf0`: first-pass writing, offline verification and independent Cron watchdog passed; source CI, fast PR feedback and offline CPU profile were still running at checkpoint. Do not use earlier green results as evidence for this head.
+- No live Cloudflare API/D1 query, production migration, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed.
+
+
+## 2026-12-31T02:25:21.196Z UTC — D1 release-blocker continuation checkpoint
+
+**Worker source head validated:** `60702a5665ff79acd6b9ee5a3d93c6c3d549e1ad`.  
+**Branch at checkpoint:** `fix/rusty-d1-governor-20261230` (documentation follow-ups are on the same candidate branch).
+
+### Completed in this continuation
+
+- Implemented and tested explicit pre-execution read/write cost limits for all 128 fixed D1 query IDs plus 12 generated usage-reservation insert variants (140 actual catalogue entries). No generic fallback is allowed; unadmitted IDs fail closed before provider prepare.
+- Reviewed write maxima for D1 table/index/trigger fan-out. Local Wrangler tests exposed and corrected under-bounds for runtime-record insertion, research schedule writes, research record writes and governor preflight.
+- Current budgets: preflight 200 rows read / 11 written; initialization 150,000 / 7,000; work unit 15,000 / 800; finalization 9,900 / 10,623; settlement 100 / 5. Full-heartbeat maximum: 200,000 reads / 18,439 writes. One natural-heartbeat reservation is in flight; settlement replaces it with measured usage before the next slot. Daily working limits remain 3.75m reads / 75k writes, with the 25% reserve unchanged.
+- Local Wrangler restart tests now apply local-only copies of migrations 0010, 0011 and 0012. No production schema was changed by these tests.
+- Account-wide D1 Insights coverage checks the exact UTC window, database count and 1,000-database truncation guard; it includes all batches and databases with usage, including deleted databases. Cloudflare provides no maximum reporting delay or completeness watermark, so snapshots remain explicitly estimated and conservatively budgeted.
+- Production migration 0010 and 0011 are confirmed applied and verified by workflow runs [52675610715](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52675610715) and [52677997669](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52677997669). Migration 0012 is merged via PR #1634 but not dispatched/applied; fresh explicit approval and current account-wide headroom evidence remain required.
+- All six required CI workflows passed on source head `60702a5665ff79acd6b9ee5a3d93c6c3d549e1ad`: source CI (2,822 tests passed, 0 failed; 199 workflow tests and 11 YAML checks passed), fast PR feedback, first-pass writing, offline verification, independent Cron watchdog and offline CPU profile. Production builds were byte-for-byte identical; isolated dry-runs passed. Offline CPU is diagnostic only.
+
+### Current release state
+
+- PR #1611 remains draft, open and unmerged. No deployment or production activation.
+- Account-wide database coverage is enforced, but provider-certified temporal completeness cannot be claimed. Keep snapshots marked estimated and retain the reserve.
+- Migration 0012 must be separately approved, applied and verified before deploying paging-dependent Worker code.
+- Production CPU acceptance remains a post-deployment gate using natural :15/:45 UTC heartbeats only: Cron and direct Workflow-step CPU strictly below 10 ms (p95 and max). No synthetic heartbeats or manual Workflow dispatch.
+- No live Cloudflare/D1 query, migration 0012, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed in this continuation.
+
+## 2026-12-31T02:27:51.921Z UTC — D1 snapshot freshness hold
+
+- Latest successful scheduled account-wide D1 poller run is `52880234641`, retrieved at `2026-12-31T01:39:26.995Z`: 141,074 reads, 1,546 writes, one database with usage, no regression, no provider watermark; snapshot remains `unverified`.
+- At `2026-12-31T02:27:26Z` it was 48 minutes old, beyond the 25-minute governor freshness limit. Do not use it to admit new D1 work or approve migration 0012.
+- Existing poller schedule is `10,40 * * * *`; next natural slot is 02:40 UTC. Do not manually dispatch or query Cloudflare. Recheck the next naturally scheduled run before any migration approval.
+
+
+## 2026-12-31T03:36:20Z UTC — authoritative continuation checkpoint: exact-head checks complete
+
+**PR:** #1611 — `fix/rusty-d1-governor-20261230`  
+**Exact candidate head:** `da93385c9137dce488b3f4c4b8f02c1fde1979d7`  
+**State:** draft, open, unmerged, undeployed. The PR merge triggers the controlled production Worker deployment workflow; do not merge or deploy before the gates below.
+
+### Exact-head evidence — all six passed
+
+- Source CI run 52894800358: full offline suite 2,832 passed / 0 failed; 199 workflow tests and 11 release-validator tests passed; exact-SHA production candidate and build manifest generated successfully.
+- Fast PR feedback run 52894800407: 2,832 passed / 0 failed.
+- Offline CPU profile run 52894800447: passed. Local Node-only measurements are diagnostic and are not Cloudflare Worker CPU evidence.
+- Independent Cron wake watchdog run 52894800362: passed.
+- First-pass writing regression run 52894800339: passed.
+- Offline verification regression run 52894800342: passed.
+- Exact-SHA arithmetic/post benchmarks: 10/10; comment/notification draft checks: 100/100; zero Cloudflare resource use.
+
+### Production migration status
+
+- Migration 0012 **is applied and verified**, via owner-approved manual workflow run 52890261035 completed at 2026-12-31T02:58:48Z UTC. This corrected and supersedes earlier checkpoint text that said 0012 was not applied.
+- Migration 0013 and its manual-only workflow are merged to main by PR #1635 (merge `eceaa53c50e703321fe13b48c7789044a51ea6ed`). Its storage-estimate hardening is merged by PR #1638 (merge `b2843eb49c81ad46163c070c6acacbc6a4010882`).
+- Migration 0013 remains **unapplied** and its workflow undispatched. It requires separate fresh explicit approval, a successful current account-wide preflight and post-apply verification. No approval is inferred from migration 0012 or PR merges.
+
+### Remaining gates
+
+1. Obtain separate explicit approval to run only the reviewed manual migration 0013 workflow; do not dispatch before approval.
+2. Verify migration 0013 and its partial index in production.
+3. Keep PR #1611 draft until that prerequisite is met. Because merging this PR triggers controlled Worker deployment, fresh explicit Worker deployment approval is separately required.
+4. After approved deployment, validate Cron and direct Workflow-step CPU strictly below 10 ms using natural production heartbeats only. No synthetic heartbeat or manual live Workflow test. No automatic rollback.
+
+No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed in this continuation.
+
+
+## 2026-12-31T03:39:05Z UTC — migration 0013 verification hardening completed
+
+- PR #1639 merged to `main` at `cb8d021a37207ac9932770f5f981008bd37be7d3`; source CI run 52894906344 passed. The manual 0013 workflow now checks the existing index's exact stored `sqlite_master.sql` definition before applying, then verifies migration ledger, exact definition and EXPLAIN access path afterward. This supersedes the prior note that PR #1639 was still draft/unmerged.
+- Migration 0013 is still **not applied** and its workflow has not been dispatched. The workflow is manual-only and needs fresh explicit owner approval plus a successful current account-wide preflight.
+- PR #1611 documentation checkpoint head `99ac2f1d68fd46489de439727ca735659e6c4f56` passed all six required workflows: source CI 52895171403 and fast feedback 52895171343 each passed 2,832/2,832 tests; offline CPU profile 52895171290, Cron watchdog 52895171311, first-pass writing 52895171346 and offline verification 52895171288 all passed.
+- PR #1611 remains draft/open/unmerged/undeployed. Its merge triggers controlled Worker deployment. Do not merge or deploy before migration 0013 is separately approved/applied/verified and fresh Worker deployment approval is given.
+
+
+## 2026-12-31T03:59:57Z UTC — D1 snapshot cadence fix in PR #1611
+
+- PR #1611 candidate head has a repository-only change aligning the governor snapshot freshness limit with its existing 30-minute account-wide poller schedule.
+- Freshness max age changed from 25 to 35 minutes. Because the Insights reporting window ends five minutes before retrieval, the accepted query-window age remains bounded at 35 minutes and the estimate tail horizon increases from 30 to 40 minutes.
+- The x2 estimator, 3.75m/75k working ceilings and 25% Cloudflare Free reserve are unchanged. A missed or delayed poll still fails closed after the freshness bound.
+- Boundary tests were added; exact-head CI must pass before considering this candidate ready.
+- The last observed scheduled snapshot (run 52893835141, retrieved 03:26:44Z) is stale and explicitly unverified/estimated. No newer natural poller run was present at 03:59:57Z. Next scheduled poll slot from the configured cron is 04:10Z. Do not manually dispatch.
+- Both production migrations 0012 and 0013 remain applied and verified. Do not rerun either.
+- PR #1611 remains draft/open/unmerged/undeployed. Fresh explicit approval is still required for Worker deployment. No production or public Moltbook action occurred.

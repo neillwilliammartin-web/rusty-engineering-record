@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs';
 
 const DEFAULT_REQUIRED_DATABASE_IDS = Object.freeze([
+  // All Rusty-owned D1 databases from the 2026-12-30 account inventory,
+  // including non-scheduled isolated/candidate databases and empty scratch DBs.
+  'f0761149-f919-4995-9636-4a679c22bcda',
+  'beef045c-1d5a-416d-b76b-0468a1065167',
+  'a36759d9-e4ec-4fd2-b564-a40ee51e6dcb',
   '7d3e71bd-77c5-4840-9e72-f38686a900b6',
-  'beef045c-1d5a-416d-b76b-0468a1065167'
+  '01038e90-c6ad-45eb-bc08-f59260d156c4'
 ]);
 
 function requireCondition(condition, message) {
@@ -71,6 +76,9 @@ export function evaluateD1FreeReserve({
   requireCondition(Number.isFinite(from) && Number.isFinite(to) &&
     from === Date.parse(since) && to === Date.parse(until) && to > from,
     'Cloudflare returned a D1 usage window that does not match today’s allowance check.');
+  const completenessWatermark = Date.parse(usage.result_info.completeness_watermark ?? '');
+  requireCondition(Number.isFinite(completenessWatermark) && completenessWatermark >= to,
+    'Cloudflare D1 Insights did not provide a completeness watermark covering the requested window; refusing to claim Free-plan headroom.');
   requireCondition(count(usage.result_info.count, 'usage result count', 'D1 Insights') === usage.result.length,
     'Cloudflare returned an incomplete D1 usage result count.');
   requireCondition(usage.result.length < 1000,
@@ -99,6 +107,7 @@ export function evaluateD1FreeReserve({
 
   return {
     queryWindow: usage.result_info.query_window,
+    completenessWatermark: new Date(completenessWatermark).toISOString(),
     accountDatabaseCount: totalDatabases,
     accountDatabaseCountReserve: databaseCountLimit - totalDatabases,
     accountStorageBytes,
@@ -954,8 +963,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
   }),
 
   // Exact first natural heartbeat failure after the Phase 1 metering release.
-  // Keep this identity-specific; PR #1594 contains a candidate change to the Workflow RPC forwarding path and
-  // must still pass all release gates plus the next natural-heartbeat acceptance check.
+  // PR #1594 is merged and included in the 01:00 UTC production release; the 01:15 natural heartbeat confirmed the RPC repair.
   Object.freeze({
     id: 'rusty-online-20261230001500000',
     versionId: '5e7d55d4-aac9-4cc3-be39-485006ffea09',
@@ -966,7 +974,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorName: 'TypeError',
     errorMessage: 'The RPC receiver does not implement the method "bind".',
     stepCount: 1,
-    resolution: 'Exact first post-release natural-heartbeat regression on the Phase 1 metering release. Hotfix PR #1594 proposes removing Function.bind from Workflow RPC method forwarding and adds regression coverage; this exact historical record is retained only so the candidate can be evaluated by the existing fail-closed inventory check. No resolution is claimed until the next natural heartbeat confirms the repair.'
+    resolution: 'Exact first post-release natural-heartbeat regression on the Phase 1 metering release. Hotfix PR #1594 merged as b2fd1087cf9ea1f39157d5012416898bf839838f and is included in deployed release commit b5e0248095ff46fc4933b48b5b759b023c206d50 (Worker version 8f5275e9-20aa-4721-89b1-2a339e3a837c; Workflow version 48986623-1e17-47c2-87a5-c4cc902e58e3). The next natural heartbeat at 01:15 completed successfully with 36 steps. The exact 00:15 failure remains in the historical allowlist solely to reconcile retained Cloudflare history; the repair is confirmed.'
   }),
 
 ]);
@@ -1020,9 +1028,9 @@ export const FREE_PLAN_LIMITS = Object.freeze({
   workersRequestsWorkingLimit: 75_000,
   // Keep Cloudflare's configured Free-plan CPU override at 10 ms.
   workerCpuLimitMs: 10,
-  // Owner-approved measured CPU acceptance is strictly below 11 ms.
-  workerCpuAcceptanceLimitMs: 11,
-  workerCronCpuP95WorkingLimitMs: 11,
+  // Owner-approved measured CPU acceptance is strictly below 10 ms.
+  workerCpuAcceptanceLimitMs: 10,
+  workerCronCpuP95WorkingLimitMs: 10,
   workerCronCpuLookbackHours: 48,
   workerCronCpuIngestionDelayMinutes: 10,
   workflowCpuLookbackHours: 6,
@@ -1254,7 +1262,8 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, analyticsHeaders,
   sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
   maxTargetedAttempts = 3,
   targetedRetryDelayMs = 20_000,
-  adaptiveRecoveryBudget = { remaining: MAX_ADAPTIVE_CRON_RECOVERIES_PER_RELEASE }
+  adaptiveRecoveryBudget = { remaining: MAX_ADAPTIVE_CRON_RECOVERIES_PER_RELEASE },
+  enforceCpuAcceptance = true
 } = {}) {
   const errors = response?.errors;
   requireCondition(errors == null || (Array.isArray(errors) && errors.length === 0),
@@ -1350,7 +1359,8 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, analyticsHeaders,
         'Adaptive Cron recovery budget exhausted; only one exact-minute adaptive lookup is permitted per release.');
         adaptiveRecoveryBudget.remaining -= 1;
         recovered = await recoverScheduledCpuSlotFromAdaptiveCron(
-          fetchImpl, url, analyticsHeaders, restHeaders, accountId, scheduledAt
+          fetchImpl, url, analyticsHeaders, restHeaders, accountId, scheduledAt,
+          { enforceCpuAcceptance }
         );
         break;
       }
@@ -1387,7 +1397,9 @@ function expectedRustyHeartbeatId(scheduledAt) {
   return 'rusty-online-' + compact;
 }
 
-async function recoverScheduledCpuSlotFromAdaptiveCron(fetchImpl, url, analyticsHeaders, restHeaders, accountId, scheduledAt) {
+async function recoverScheduledCpuSlotFromAdaptiveCron(fetchImpl, url, analyticsHeaders, restHeaders, accountId, scheduledAt, {
+  enforceCpuAcceptance = true
+} = {}) {
   const expectedSlot = Math.floor(scheduledAt / 60_000);
   const heartbeatId = expectedRustyHeartbeatId(scheduledAt);
   const workflowInstanceUrl = CLOUDFLARE_API_BASE + '/accounts/' +
@@ -1475,9 +1487,11 @@ async function recoverScheduledCpuSlotFromAdaptiveCron(fetchImpl, url, analytics
   const cpuP999Us = safeAnalyticsInteger(cronGroup?.quantiles?.cpuTimeP999, 'adaptive Cron CPU p99.9');
   requireCondition(requests === 1 && errors === 0,
     'Adaptive Cron group for ' + heartbeatId + ' must contain exactly one request and zero errors.');
-  requireCondition(cpuP95Us === cpuP999Us && cpuP95Us < 11_000,
+  requireCondition(cpuP95Us === cpuP999Us && (!enforceCpuAcceptance || cpuP95Us < 10_000),
     'Adaptive Cron group for ' + heartbeatId +
-    ' must have matching p95/p99.9 CPU below 11 ms.');
+    (enforceCpuAcceptance
+      ? ' must have matching p95/p99.9 CPU below 10 ms.'
+      : ' must have matching p95/p99.9 CPU values; strict CPU acceptance is deferred until post-deployment evidence.'));
   console.error('[rusty-release] exact Workflow + adaptive Cron evidence recovered ' + heartbeatId +
     ': 1 request, 0 errors, CPU ' + cpuP95Us + 'µs (' +
     (cpuP95Us / 1_000).toFixed(3) + ' ms), event timestamp ' +
@@ -1575,7 +1589,7 @@ export function expectedNaturalCronSlots(from, until) {
 
 export function readWorkflowStepCpu(groups, {
   workflowCpuStart, cpuUntil, activationTimestamp, expectedCronSlots,
-  verifiedHistoricalErroredWorkflowInstanceIds = []
+  verifiedHistoricalErroredWorkflowInstanceIds = [], enforceCpuAcceptance = true
 }) {
   requireCondition(Array.isArray(groups) && groups.length > 0 && groups.length < 1000,
     'Cloudflare Workflows analytics does not include Workflow execution events; Workflow acceptance cannot be verified.');
@@ -1797,8 +1811,10 @@ export function readWorkflowStepCpu(groups, {
     perStepCpuTargetMet =
       perStepCpuP95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
       perStepCpuMaxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs;
-    requireCondition(perStepCpuTargetMet,
-      `Cloudflare per-step CPU p95 ${perStepCpuP95Ms} ms or max ${perStepCpuMaxMs} ms breaches the agreed below-11-ms p95 / max acceptance ceiling.`);
+    if (enforceCpuAcceptance) {
+      requireCondition(perStepCpuTargetMet,
+        `Cloudflare per-step CPU p95 ${perStepCpuP95Ms} ms or max ${perStepCpuMaxMs} ms breaches the agreed strictly-below-10-ms p95 / max acceptance ceiling.`);
+    }
     perStepCpuEvidenceStatus = 'complete-unsampled-step-success';
   }
 
@@ -1828,7 +1844,8 @@ export function readWorkflowStepCpu(groups, {
 
 function readAccountAnalytics(response, {
   cpuStart, cpuUntil, workflowCpuStart, allowLegacyCpuOverTarget = false,
-  workflowActivatedOn = null, verifiedHistoricalErroredWorkflowInstanceIds = []
+  workflowActivatedOn = null, verifiedHistoricalErroredWorkflowInstanceIds = [],
+  enforceCpuAcceptance = true
 }) {
   const errors = response?.errors;
   requireCondition(errors == null || (Array.isArray(errors) && errors.length === 0),
@@ -1873,7 +1890,8 @@ function readAccountAnalytics(response, {
     cpuUntil,
     activationTimestamp,
     expectedCronSlots: expectedWorkflowCpuCronSlots,
-    verifiedHistoricalErroredWorkflowInstanceIds
+    verifiedHistoricalErroredWorkflowInstanceIds,
+    enforceCpuAcceptance
   });
   // Cloudflare may expose only Workflow-level analytics for this account.
   // Missing or sampled per-step CPU telemetry is NOT AVAILABLE, not a measured
@@ -1994,7 +2012,7 @@ function readAccountAnalytics(response, {
   }
   const workerInvocationCpuP95Ms = percentile(allInvocationCpuP95Us, 0.95) / 1000;
   const workerInvocationCpuP999MaxMs = Math.max(...allInvocationCpuP999Us) / 1000;
-  if (!allowLegacyCpuOverTarget && hasMeasuredScheduledSamples) {
+  if (enforceCpuAcceptance && !allowLegacyCpuOverTarget && hasMeasuredScheduledSamples) {
     requireCondition(p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs,
       `Rusty Cron CPU p95 ${p95Ms} ms is not below the owner-approved ${FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs} ms acceptance target.`);
     requireCondition(maxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs,
@@ -2229,7 +2247,8 @@ export function evaluateCloudflareFreeReserve({
   graphqlResponse, workflowResponse, workflowInstancesResponse = null,
   workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
   workflowActivatedOn = null,
-  verifiedHistoricalErroredWorkflowInstanceIds = []
+  verifiedHistoricalErroredWorkflowInstanceIds = [],
+  enforceCpuAcceptance = true
 }) {
   const from = Date.parse(since);
   const to = Date.parse(until);
@@ -2288,7 +2307,8 @@ export function evaluateCloudflareFreeReserve({
     workflowCpuStart,
     allowLegacyCpuOverTarget: !workflowIsActivated,
     workflowActivatedOn: workflowActivationCutover,
-    verifiedHistoricalErroredWorkflowInstanceIds
+    verifiedHistoricalErroredWorkflowInstanceIds,
+    enforceCpuAcceptance
   });
   requireCondition(aiNeurons < FREE_PLAN_LIMITS.workersAiWorkingLimit,
     `Account-wide Workers AI usage ${aiNeurons} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersAiWorkingLimit} neurons/day.`);
@@ -2379,6 +2399,7 @@ export async function runCloudflareFreeReserveCheck({
   fetchImpl = fetch,
   now = new Date(),
   workflowActivatedOn = null,
+  enforceCpuAcceptance = true,
   sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 } = {}) {
   requireCondition(typeof token === 'string' && token.trim(), 'CLOUDFLARE_API_TOKEN is required.');
@@ -2443,7 +2464,7 @@ export async function runCloudflareFreeReserveCheck({
       window,
       index + 1,
       response,
-      { sleep, adaptiveRecoveryBudget }
+      { sleep, adaptiveRecoveryBudget, enforceCpuAcceptance }
     ));
   }
   const graphqlResponse = mergeScheduledCpuAnalytics(
@@ -2519,7 +2540,8 @@ export async function runCloudflareFreeReserveCheck({
       workflowResponse: snapshotWorkflowResponse,
       workflowInstancesResponse: snapshotInstancesResponse,
       workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
-      workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds
+      workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds,
+      enforceCpuAcceptance
     });
     return workflowActiveCountReconciliation
       ? { ...result, workflowActiveCountReconciliation }

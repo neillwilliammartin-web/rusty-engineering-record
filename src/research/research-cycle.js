@@ -710,7 +710,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   for (const method of ['saveResearchRecord', 'listResearchRecords', 'setSchedule', 'getSchedule']) {
     if (typeof repository[method] !== 'function') throw new TypeError(`research repository missing ${method}`);
   }
-  const summary = { observedAt, jobIds: [], agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {},
+  const summary = { observedAt, jobIds: [], agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsReconciled: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {},
     initialCommentDraftEditorialScores: {
       attempts: 0,
       totalScoreSum: 0,
@@ -1564,44 +1564,81 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           summary.warnings.push('research-work-unit-not-found:' + workUnit.recordId);
           discussionCandidateDeferredReason = 'candidate-record-missing';
           discussions = [];
-        } else if (isDiscussionCandidateExpired(selected, Date.parse(observedAt), settings.discussionMaxAgeHours ?? DISCUSSION_MAX_AGE_HOURS)) {
-          await repository.saveResearchRecord({
-            ...selected,
-            status: 'expired',
-            terminalSkip: true,
-            lastDraftReason: 'discussion-expired',
-            expiredAt: observedAt,
-            nextAttemptAt: null,
-            skipUntil: null
-          });
-          summary.discussionCandidatesExpired += 1;
-          summary.warnings.push('discussion-candidate-expired:' + workUnit.recordId);
-          discussions = [];
-        } else if (isDiscussionCandidateTemporarilySkipped(selected, Date.parse(observedAt))) {
-          summary.warnings.push('research-work-unit-not-ready:' + workUnit.recordId);
-          discussionCandidateDeferredReason = 'candidate-already-deferred';
-          discussions = [];
         } else {
-          const evidence = selected.evidence ?? {};
-          discussions = [{
-            id: selected.subjectId,
-            title: selected.title,
-            summary: selected.summary,
-            url: selected.sourceUrl ?? selected.url ?? null,
-            authorId: selected.sourceAuthorId ?? null,
-            authorName: selected.sourceAuthorName ?? null,
-            createdAt: selected.sourceCreatedAt ?? selected.firstDiscoveredAt ?? selected.createdAt,
-            tags: Array.isArray(evidence.tags) ? evidence.tags : [],
-            matchedInterests: Array.isArray(evidence.matchedInterests) ? evidence.matchedInterests : [],
-            submolt: selected.submolt ?? null,
-            communityPrompt: evidence.communityPrompt === true,
-            communitySource: evidence.communitySource === true,
-            broadDiscovery: evidence.broadDiscovery === true,
-            activityScore: evidence.activityScore ?? null,
-            upvotes: evidence.upvotes ?? null,
-            commentCount: Number.isFinite(evidence.commentCount) ? evidence.commentCount : 0,
-            ageHours: evidence.ageHours ?? null
-          }];
+          // A previous wake may have saved the deterministic job and crashed
+          // before marking the candidate join-queued. The saved job is
+          // authoritative: reconcile the candidate instead of drafting again.
+          const expectedJobId = 'thread-' + selected.subjectId;
+          const existingJob = typeof repository.getJob === 'function'
+            ? await repository.getJob(expectedJobId) : null;
+          if (existingJob) {
+            const expectedIdempotencyKey = 'thread-participation:' + selected.subjectId;
+            if (existingJob.id !== expectedJobId ||
+                existingJob.kind !== 'thread-participation' ||
+                existingJob.sourceId !== selected.subjectId ||
+                existingJob.idempotencyKey !== expectedIdempotencyKey) {
+              throw new Error('discussion-candidate-existing-job-identity-conflict');
+            }
+            const latestCandidate = typeof repository.getResearchRecord === 'function'
+              ? await repository.getResearchRecord(selected.id) : selected;
+            if (!latestCandidate || latestCandidate.kind !== 'discussion-candidate' ||
+                latestCandidate.subjectId !== selected.subjectId ||
+                (latestCandidate.joinJobId && latestCandidate.joinJobId !== existingJob.id)) {
+              throw new Error('discussion-candidate-existing-job-record-conflict');
+            }
+            if (latestCandidate.status !== 'join-queued' || latestCandidate.joinJobId !== existingJob.id) {
+              await repository.saveResearchRecord({
+                ...latestCandidate,
+                status: 'join-queued',
+                joinJobId: existingJob.id,
+                terminalSkip: false,
+                nextAttemptAt: null,
+                skipUntil: null
+              });
+            }
+            selectedCandidateRecord = latestCandidate;
+            recordSavedJobId(existingJob);
+            summary.initialCommentsReconciled += 1;
+            discussions = [];
+          } else if (isDiscussionCandidateExpired(selected, Date.parse(observedAt), settings.discussionMaxAgeHours ?? DISCUSSION_MAX_AGE_HOURS)) {
+            await repository.saveResearchRecord({
+              ...selected,
+              status: 'expired',
+              terminalSkip: true,
+              lastDraftReason: 'discussion-expired',
+              expiredAt: observedAt,
+              nextAttemptAt: null,
+              skipUntil: null
+            });
+            summary.discussionCandidatesExpired += 1;
+            summary.warnings.push('discussion-candidate-expired:' + workUnit.recordId);
+            discussions = [];
+          } else if (isDiscussionCandidateTemporarilySkipped(selected, Date.parse(observedAt))) {
+            summary.warnings.push('research-work-unit-not-ready:' + workUnit.recordId);
+            discussionCandidateDeferredReason = 'candidate-already-deferred';
+            discussions = [];
+          } else {
+            const evidence = selected.evidence ?? {};
+            discussions = [{
+              id: selected.subjectId,
+              title: selected.title,
+              summary: selected.summary,
+              url: selected.sourceUrl ?? selected.url ?? null,
+              authorId: selected.sourceAuthorId ?? null,
+              authorName: selected.sourceAuthorName ?? null,
+              createdAt: selected.sourceCreatedAt ?? selected.firstDiscoveredAt ?? selected.createdAt,
+              tags: Array.isArray(evidence.tags) ? evidence.tags : [],
+              matchedInterests: Array.isArray(evidence.matchedInterests) ? evidence.matchedInterests : [],
+              submolt: selected.submolt ?? null,
+              communityPrompt: evidence.communityPrompt === true,
+              communitySource: evidence.communitySource === true,
+              broadDiscovery: evidence.broadDiscovery === true,
+              activityScore: evidence.activityScore ?? null,
+              upvotes: evidence.upvotes ?? null,
+              commentCount: Number.isFinite(evidence.commentCount) ? evidence.commentCount : 0,
+              ageHours: evidence.ageHours ?? null
+            }];
+          }
         }
       } else if (discussionDiscoveryWorkUnit) {
         const scanId = workUnit.recordId.slice('discussion-discovery:'.length);
@@ -1660,14 +1697,19 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           );
         }
       }
+      const nowMs = Date.parse(observedAt);
+      const discussionHistorySince = new Date(nowMs - DISCUSSION_MAX_AGE_HOURS * 60 * 60 * 1000).toISOString();
       let joinedThreadIds;
       let conversations;
       let mutedThreadIds;
       let candidates;
+      let discussionHistoryComplete = true;
+      let discussionHistoryOverflowKinds = [];
       if (typeof repository.listDiscussionDiscoveryContext === 'function') {
         const context = await repository.listDiscussionDiscoveryContext({
           limit: 2000,
-          includeCandidates: !candidateWorkUnit
+          includeCandidates: !candidateWorkUnit,
+          since: discussionHistorySince
         });
         joinedThreadIds = context.joinedDiscussionIds;
         conversations = context.conversations;
@@ -1675,17 +1717,45 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         candidates = candidateWorkUnit
           ? (selectedCandidateRecord ? [selectedCandidateRecord] : [])
           : context.candidates;
+        discussionHistoryComplete = context.historyComplete !== false;
+        discussionHistoryOverflowKinds = Array.isArray(context.historyOverflowKinds)
+          ? context.historyOverflowKinds : [];
       } else {
-        const joined = await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 });
-        conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
-        const muted = await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 });
-        candidates = candidateWorkUnit
-          ? (selectedCandidateRecord ? [selectedCandidateRecord] : [])
-          : await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 });
-        joinedThreadIds = joined.map(item => item.subjectId);
-        mutedThreadIds = muted.map(item => item.subjectId);
+        const filterRecentHistory = items => {
+          const ordered = [...items].sort((left, right) =>
+            Date.parse(right.createdAt ?? right.firstDiscoveredAt ?? '') -
+            Date.parse(left.createdAt ?? left.firstDiscoveredAt ?? ''));
+          const recent = ordered.filter(item =>
+            Date.parse(item.createdAt ?? item.firstDiscoveredAt ?? '') >= Date.parse(discussionHistorySince));
+          const oldestReturnedAt = Date.parse(ordered.at(-1)?.createdAt ?? ordered.at(-1)?.firstDiscoveredAt ?? '');
+          return {
+            records: recent,
+            overflow: ordered.length >= 2000 &&
+              (!Number.isFinite(oldestReturnedAt) || oldestReturnedAt >= Date.parse(discussionHistorySince))
+          };
+        };
+        const allHistory = items => ({ records: items, overflow: items.length >= 2000 });
+        const joinedWindow = allHistory(await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 }));
+        const conversationWindow = allHistory(await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 }));
+        const mutedWindow = allHistory(await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 }));
+        const candidateWindow = candidateWorkUnit
+          ? { records: selectedCandidateRecord ? [selectedCandidateRecord] : [], overflow: false }
+          : filterRecentHistory(await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 }));
+        conversations = conversationWindow.records;
+        candidates = candidateWindow.records;
+        joinedThreadIds = joinedWindow.records.map(item => item.subjectId);
+        mutedThreadIds = mutedWindow.records.map(item => item.subjectId);
+        if (joinedWindow.overflow) discussionHistoryOverflowKinds.push('joined-discussion');
+        if (conversationWindow.overflow) discussionHistoryOverflowKinds.push('joined-conversation');
+        if (mutedWindow.overflow) discussionHistoryOverflowKinds.push('muted-discussion');
+        if (candidateWindow.overflow) discussionHistoryOverflowKinds.push('discussion-candidate');
+        discussionHistoryComplete = discussionHistoryOverflowKinds.length === 0;
       }
-      const nowMs = Date.parse(observedAt);
+      if (!discussionHistoryComplete) {
+        summary.warnings.push('discussion-discovery-history-overflow:' +
+          (discussionHistoryOverflowKinds.join(',') || 'unknown') +
+          '; new thread actions safely held until the history can be scanned completely');
+      }
       const temporarilySkipped = candidates
         .filter(item => isDiscussionCandidateTemporarilySkipped(item, nowMs))
         .map(item => item.subjectId);
@@ -1815,6 +1885,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
         if (discussionDiscoveryWorkUnit) {
           summary.discussionCandidatesSaved += 1;
+          continue;
+        }
+        if (!discussionHistoryComplete) {
+          discussionCandidateDeferredReason = 'discussion-history-window-overflow';
+          summary.initialThreadsDeferredForSafety = (summary.initialThreadsDeferredForSafety ?? 0) + 1;
           continue;
         }
         const commentsOnlyReader = typeof sources.getFreshDiscussionComments === 'function' ||
@@ -2681,7 +2756,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // A no-progress candidate must save its bounded retry before the durable
   // Workflow loop can checkpoint it and select another eligible research unit.
   if (candidateWorkUnit && summary.initialCommentsQueued === 0 &&
-      summary.initialCommentsSkipped === 0 && summary.discussionCandidatesExpired === 0) {
+      summary.initialCommentsReconciled === 0 && summary.initialCommentsSkipped === 0 &&
+      summary.discussionCandidatesExpired === 0) {
     const deferredReason = discussionCandidateDeferredReason ??
       (aiBudgetUnavailable ? 'ai-budget-unavailable' :
         summary.initialThreadsDeferredForBudget > 0
@@ -2733,7 +2809,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       completed: workUnit.kind === 'conversation'
         ? summary.conversationsChecked > 0 || summary.conversationsDeferred > 0 || summary.conversationsClosedAtLimit > 0
         : workUnit.kind === 'discussion-candidate'
-          ? summary.initialCommentsQueued > 0 || summary.initialCommentsSkipped > 0 || summary.discussionCandidatesExpired > 0 || summary.discussionCandidatesDeferred > 0
+          ? summary.initialCommentsQueued > 0 || summary.initialCommentsReconciled > 0 || summary.initialCommentsSkipped > 0 || summary.discussionCandidatesExpired > 0 || summary.discussionCandidatesDeferred > 0
           : workUnit.kind === 'rss-feed'
             ? Boolean(rssFeedScan && (rssFeedScan.status !== 'deferred' || rssFeedDeferredForCheckpoint))
             : summary.discussionDiscoveryCompleted === true,

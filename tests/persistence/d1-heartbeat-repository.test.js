@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
-import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_REASONS, READBACK_RECOVERY_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
+import { createD1HeartbeatRepository, createD1HeartbeatReservationQueryCatalogue, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS, READBACK_RECOVERY_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
+import { createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
+
+// Repository integration fixtures run long offline histories; dedicated meter
+// tests verify production budgets. Keep these fixtures explicitly isolated.
+const createTestD1UsageMeter = () => createD1UsageMeter({
+  maxRowsRead: 10_000_000,
+  maxRowsWritten: 100_000
+});
 import { createLimitTable } from '../../src/domain/limits.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
@@ -23,6 +31,30 @@ function sqliteD1() {
     'migrations/0008_remaining_heartbeat_read_paths.sql',
     'migrations/0009_error_classification_public_readback_fix.sql',
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
+  // Mirror the separately reviewed production migration 0010 without adding
+  // that migration to the Worker release candidate.
+  // Mirror the separately reviewed production 0010/0011 indexes and the
+  // pending PR #1633 indexes in this offline fixture only. The Worker release
+  // candidate must not contain or apply migration files.
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS idx_rusty_research_kind_lane_created_id
+      ON rusty_research_records(kind,lane,created_at DESC,id DESC);
+    CREATE INDEX IF NOT EXISTS idx_rusty_learning_observed_id
+      ON rusty_learning_records(observed_at DESC,id DESC);
+    DROP INDEX IF EXISTS idx_rusty_learning_observed;
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_held_jobs_due
+      ON rusty_runtime_records(record_type,state,priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC)
+      WHERE record_type='job' AND state='held';
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_pending_action_submissions
+      ON rusty_runtime_records(record_type, created_at ASC, record_id ASC)
+      WHERE record_type='action_submission'
+        AND state IN ('prepared','started','receipt-saved');
+    -- Test-only mirror of supporting migration PR #1635; production apply is separate.
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_terminal_jobs_updated
+      ON rusty_runtime_records(updated_at DESC, record_id DESC)
+      WHERE record_type='job' AND state IN ('held','completed','failed');
+  `);
+  let batchTail = Promise.resolve();
   return {
     database,
     prepare(sql) {
@@ -30,33 +62,47 @@ function sqliteD1() {
       return {
         bind(...args) { if (args.length > 100) throw new Error('D1_ERROR: too many SQL variables'); values = args; return this; },
         async first() { return database.prepare(sql).get(...values) ?? null; },
-        async all() { return { results: database.prepare(sql).all(...values) }; },
+        async all() {
+          const results = database.prepare(sql).all(...values);
+          return { results, meta: { rows_read: results.length, rows_written: 0 } };
+        },
         async run() {
           const result = database.prepare(sql).run(...values);
-          return { meta: { changes: Number(result.changes) } };
+          const changes = Number(result.changes);
+          return { meta: { changes, rows_read: 0, rows_written: changes } };
         }
       };
     },
-    async batch(statements) {
-      database.exec('BEGIN');
-      try {
-        const results = [];
-        for (const statement of statements) results.push(await statement.run());
-        database.exec('COMMIT');
-        return results;
-      } catch (error) {
-        database.exec('ROLLBACK');
-        throw error;
-      }
+    batch(statements) {
+      const execute = async () => {
+        database.exec('BEGIN');
+        try {
+          const results = [];
+          for (const statement of statements) results.push(await statement.run());
+          database.exec('COMMIT');
+          return results;
+        } catch (error) {
+          database.exec('ROLLBACK');
+          throw error;
+        }
+      };
+      const pending = batchTail.then(execute, execute);
+      batchTail = pending.catch(() => {});
+      return pending;
     }
   };
 }
 function fixture() {
   const db = sqliteD1();
+  const admitted = createMeteredD1Database(db, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  db.batchAdmitted = admitted.batchAdmitted.bind(admitted);
   let current = '2026-12-07T12:00:00.000Z';
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
+    testUsage: { dailyLimit: 10_000, workingLimit: 10_000 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
@@ -65,6 +111,27 @@ function fixture() {
   const repository = createD1HeartbeatRepository(db, { limits, clock: () => current });
   return { db, ...db, repository: assertD1HeartbeatRepository(repository), limits, setNow(value) { current = value; } };
 }
+function captureDatabaseQueries(database, predicate) {
+  const queries = [];
+  const originalPrepare = database.prepare.bind(database);
+  database.prepare = sql => {
+    const statement = originalPrepare(sql);
+    return new Proxy(statement, {
+      get(target, property) {
+        if (property === 'all') {
+          return (...values) => {
+            if (predicate(sql)) queries.push({ sql, values: [...values] });
+            return target.all(...values);
+          };
+        }
+        const value = target[property];
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+    });
+  };
+  return queries;
+}
+
 function captureQueries(db) {
   const queries = [];
   const originalPrepare = db.prepare.bind(db);
@@ -115,7 +182,7 @@ test('durable research candidate lookup reads exact source creation evidence by 
 });
 
 
-test('exact mixed-state due-job selector uses the composite due index without a temporary ordering tree', async () => {
+test('exact mixed-state due-job selector uses a bounded candidate index and stable ordering', async () => {
   const f = fixture();
   const insertJob = f.database.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,state,priority,scheduled_at,next_attempt_at,created_at,updated_at,payload_json)
@@ -201,7 +268,7 @@ test('exact mixed-state due-job selector uses the composite due index without a 
   assert.equal(dueJobs.some(item => historicalIds.includes(item.id)), false);
 
   const dueQueries = statements.filter(item => item.sql.includes('job.next_attempt_at') &&
-    item.sql.includes('FROM rusty_runtime_records AS job'));
+    item.sql.includes('FROM candidate_jobs AS job'));
   assert.equal(dueQueries.length, 2, 'mixed fresh and recovery work should use two bounded lanes');
   assert.ok(dueQueries[0].sql.includes('AND NOT ('), 'the first bounded query must select only fresh work');
   assert.ok(dueQueries[1].sql.includes('AND ('), 'the second bounded query must select only recovery work');
@@ -211,7 +278,59 @@ test('exact mixed-state due-job selector uses the composite due index without a 
     assert.ok(query.values.length >= 8, 'all recovery-reason and freshness parameters must be bound');
     const plan = explainPlan(f.database, query);
     assert.match(plan, /idx_rusty_runtime_jobs_priority_due/u);
-    assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
+    assert.ok(query.sql.includes('LIMIT 5001'), 'the ordered result is materialized from a finite MAX+1 candidate set');
+  }
+});
+
+test('due-job recovery uses one indexed latest intent and outcome per candidate owner', async () => {
+  const f = fixture();
+  const owner = { ...job('due-job-latest-intent-owner', 'thread-participation', 2), state: 'completed' };
+  await f.repository.saveJob(owner);
+  const insertIntent = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,parent_id,attempt_number,created_at,updated_at,payload_json)
+    VALUES ('action_intent',?,?,?,?,?,?)`);
+  const insertOutcome = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json)
+    VALUES ('action_outcome',?,?,?,?)`);
+  for (let attempt = 1; attempt <= 1000; attempt += 1) {
+    const actionId = owner.id + ':attempt-' + String(attempt).padStart(4, '0');
+    const intent = {
+      intent: {
+        id: actionId,
+        idempotencyKey: owner.idempotencyKey + ':attempt-' + attempt,
+        kind: 'thread-participation',
+        sourceId: owner.sourceId,
+        payload: owner.payload
+      },
+      jobId: owner.id,
+      attemptNumber: attempt
+    };
+    const outcome = attempt === 1000
+      ? { transportOutcome: 'timeout', resolution: { state: 'uncertain', retryable: false } }
+      : { transportOutcome: 'not-visible', resolution: { state: 'not-visible', retryable: true } };
+    insertIntent.run(actionId, owner.id, attempt, '2026-12-07T12:00:00.000Z',
+      '2026-12-07T12:00:00.000Z', JSON.stringify(intent));
+    insertOutcome.run(actionId, '2026-12-07T12:00:00.000Z',
+      '2026-12-07T12:00:00.000Z', JSON.stringify(outcome));
+  }
+
+  const queries = captureQueries(f.db);
+  const dueJobs = await f.repository.listDueJobs('2026-12-07T12:00:00.000Z', 10);
+  assert.deepEqual(dueJobs.map(item => item.id), [owner.id]);
+  const dueQueries = queries.filter(item => item.sql.includes('job.next_attempt_at') &&
+    item.sql.includes('FROM candidate_jobs AS job'));
+  assert.equal(dueQueries.length, 2, 'the empty fresh lane and populated recovery lane share the bounded selector');
+  for (const query of dueQueries) {
+    assert.ok(query.sql.includes('WITH candidate_jobs AS MATERIALIZED'));
+    assert.ok(query.sql.includes('latest_intents AS MATERIALIZED'));
+    assert.ok(query.sql.includes('ORDER BY intent.attempt_number DESC'));
+    const plan = explainPlan(f.database, query);
+    assert.match(plan, /idx_rusty_runtime_jobs_priority_due/u);
+    assert.match(plan, /MATERIALIZE latest_intents/u);
+    assert.match(plan, /SEARCH intent USING INDEX idx_rusty_runtime_parent/u);
+    assert.match(plan, /SEARCH latest_outcome USING INDEX sqlite_autoindex_rusty_runtime_records_1/u);
+    assert.ok(!plan.includes('SCAN intent'), plan);
+    assert.ok(!plan.includes('SCAN latest_outcome'), plan);
   }
 });
 
@@ -276,7 +395,7 @@ test('due-job underfilled fresh lane cannot hide higher-priority recovery backlo
   const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 3);
   assert.deepEqual(due.map(item => item.id), recoveries.map(item => item.id),
     'three higher-priority recoveries must fill the limit before lower-priority fresh work');
-  const dueQueries = queries.filter(item => item.sql.includes('FROM rusty_runtime_records AS job') &&
+  const dueQueries = queries.filter(item => item.sql.includes('FROM candidate_jobs AS job') &&
     item.sql.includes('job.next_attempt_at'));
   assert.equal(dueQueries.length, 2);
   assert.equal(dueQueries[0].values.at(-1), 3);
@@ -309,7 +428,7 @@ test('due-job fresh-first lanes retain higher-priority recovery work', async () 
   const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 1);
   assert.deepEqual(due.map(item => item.id), [highPriorityRecovery.id],
     'priority must remain the primary ordering key across the fresh and recovery lanes');
-  const dueQueries = queries.filter(item => item.sql.includes('FROM rusty_runtime_records AS job') &&
+  const dueQueries = queries.filter(item => item.sql.includes('FROM candidate_jobs AS job') &&
     item.sql.includes('job.next_attempt_at'));
   assert.equal(dueQueries.length, 2);
   assert.equal(dueQueries[0].values.at(-1), 1, 'fresh lane is bounded by the requested limit');
@@ -665,6 +784,53 @@ test('open jobs schedule fresh same-priority work before readback-only recovery'
   );
 });
 
+test('open-job recovery uses one indexed latest intent and outcome per candidate owner', async () => {
+  const f = fixture();
+  const owner = { ...job('open-job-latest-intent-owner', 'thread-participation', 2), state: 'completed' };
+  await f.repository.saveJob(owner);
+  const insertIntent = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,parent_id,attempt_number,created_at,updated_at,payload_json)
+    VALUES ('action_intent',?,?,?,?,?,?)`);
+  const insertOutcome = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json)
+    VALUES ('action_outcome',?,?,?,?)`);
+  for (let attempt = 1; attempt <= 1000; attempt += 1) {
+    const actionId = owner.id + ':attempt-' + String(attempt).padStart(4, '0');
+    const intent = {
+      intent: {
+        id: actionId,
+        idempotencyKey: owner.idempotencyKey + ':attempt-' + attempt,
+        kind: 'thread-participation',
+        sourceId: owner.sourceId,
+        payload: owner.payload
+      },
+      jobId: owner.id,
+      attemptNumber: attempt
+    };
+    const outcome = attempt === 1000
+      ? { transportOutcome: 'timeout', resolution: { state: 'uncertain', retryable: false } }
+      : { transportOutcome: 'not-visible', resolution: { state: 'not-visible', retryable: true } };
+    insertIntent.run(actionId, owner.id, attempt, '2026-12-07T12:00:00.000Z',
+      '2026-12-07T12:00:00.000Z', JSON.stringify(intent));
+    insertOutcome.run(actionId, '2026-12-07T12:00:00.000Z',
+      '2026-12-07T12:00:00.000Z', JSON.stringify(outcome));
+  }
+
+  const queries = captureQueries(f.db);
+  const openJobs = await f.repository.listOpenJobs(10);
+  assert.deepEqual(openJobs.map(item => item.id), [owner.id]);
+  const query = queries.find(item => item.sql.includes('WITH candidate_jobs AS MATERIALIZED'));
+  assert.ok(query, 'the admitted open-job query must be captured');
+  assert.ok(query.sql.includes('LIMIT 5001'));
+  const plan = explainPlan(f.database, query);
+  assert.match(plan, /idx_rusty_runtime_jobs_priority_due/u);
+  assert.match(plan, /MATERIALIZE latest_intents/u);
+  assert.match(plan, /SEARCH intent USING INDEX idx_rusty_runtime_parent/u);
+  assert.match(plan, /SEARCH outcome USING INDEX sqlite_autoindex_rusty_runtime_records_1/u);
+  assert.ok(!plan.includes('SCAN intent'), plan);
+  assert.ok(!plan.includes('SCAN outcome'), plan);
+});
+
 test('due jobs schedule fresh same-priority work before held readback recovery', async () => {
   const { repository } = fixture();
   const heldRecovery = createJob({
@@ -934,11 +1100,98 @@ test('job equality ignores object key order but preserves array order', async ()
 });
 
 
+test('job idempotency lookup rejects unsafe keys before its provider prepare', async () => {
+  const { repository, db } = fixture();
+  const queries = captureQueries(db);
+  const invalid = { ...job('job-invalid-idempotency'), idempotencyKey: 'bad\u0000key' };
+
+  await assert.rejects(
+    repository.saveJob(invalid),
+    /d1-query-bindings-not-admitted:heartbeat-runtime-record-by-type-idempotency-read/u
+  );
+  assert.equal(queries.length, 1, 'only the admitted point lookup may reach provider prepare');
+  assert.match(queries[0].sql, /record_type=\? AND record_id=\? LIMIT 1/u);
+});
+
+
 test('job idempotency prevents a second conflicting job', async () => {
   const { repository } = fixture();
   const original = job('job-one');
   await repository.saveJob(original);
   await assert.rejects(repository.saveJob({ ...original, id: 'job-two', reason: 'different' }), /idempotency conflict/);
+});
+
+test('public action intent history admission rejects an invalid MAX+1 limit before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for an invalid history limit');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  assert.throws(
+    () => metered.prepareAdmitted(
+      'heartbeat-public-action-intent-history-read', 'action_intent', 'job-one', 1002
+    ),
+    /d1-query-bindings-not-admitted:heartbeat-public-action-intent-history-read/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'an invalid history window must be denied before provider prepare');
+});
+
+
+test('public action intent history uses the deployed parent-attempt index', async () => {
+  const { repository, db } = fixture();
+  const queries = captureQueries(db);
+  const owner = job('indexed-intent-history-job', 'post', 1);
+  await repository.saveJob(owner);
+  await repository.savePublicActionIntent({
+    id: 'indexed-intent-history-action',
+    idempotencyKey: 'indexed-intent-history-key',
+    kind: 'post',
+    sourceId: owner.sourceId,
+    payload: { text: 'bounded intent history' }
+  }, owner.id, 1);
+
+  const query = queries.find(item => item.sql.includes('ORDER BY attempt_number ASC LIMIT'));
+  assert.ok(query, 'the bounded intent-history query must be captured');
+  assert.deepEqual(query.values, ['action_intent', owner.id, 1001]);
+  assert.match(query.sql, /ORDER BY attempt_number ASC LIMIT \?/u);
+  const plan = explainPlan(db.database, query);
+  assert.match(plan, /idx_rusty_runtime_parent/u);
+  assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
+});
+
+test('public action intent history fails closed when the bounded parent window overflows', async () => {
+  const { db, repository } = fixture();
+  const owner = job('overflow-post-job', 'post', 1);
+  await repository.saveJob(owner);
+  const insert = db.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,parent_id,attempt_number,created_at,updated_at,payload_json)
+    VALUES ('action_intent',?,?,?,?,?,?)`);
+  for (let index = 0; index < 1001; index += 1) {
+    const id = `overflow-intent-${index}`;
+    insert.run(id, owner.id, 1, '2026-12-07T12:00:00.000Z', '2026-12-07T12:00:00.000Z',
+      JSON.stringify({ jobId: owner.id, attemptNumber: 1, intent: { id } }));
+  }
+  const attempted = {
+    id: 'overflow-new-intent',
+    idempotencyKey: 'overflow-new-intent-key',
+    actionType: 'post',
+    content: 'must not be saved when prior history is incomplete'
+  };
+  await assert.rejects(
+    repository.savePublicActionIntent(attempted, owner.id, 1000),
+    /public-action-intent-history-overflow/
+  );
+  const count = db.database.prepare(
+    "SELECT COUNT(*) AS count FROM rusty_runtime_records WHERE record_type='action_intent' AND parent_id=?"
+  ).get(owner.id).count;
+  assert.equal(Number(count), 1001, 'overflow must not write or discard any action history');
 });
 
 test('public action intents require a saved job and retry only after verified absence', async () => {
@@ -1349,6 +1602,46 @@ test('recent public comment history returns only verified visible comments, neve
   ]);
 });
 
+test('public action and recent comment history cap their D1 candidate scan at 2,000 intents', async () => {
+  const { db, repository } = fixture();
+  const statements = [];
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = sql => {
+    statements.push(sql);
+    return originalPrepare(sql);
+  };
+
+  await repository.listPublicActionHistory(10);
+  await repository.listRecentPublicComments(10);
+
+  assert.equal(statements.length, 2);
+  for (const sql of statements) {
+    assert.match(sql, /WITH recent_intents AS/u);
+    assert.match(sql, /WHERE record_type='action_intent'/u);
+    assert.match(sql, /LIMIT 2000/u);
+  }
+});
+
+test('held-job, pending-submission and usage-reservation recovery cap each D1 candidate scan at 2,000', async () => {
+  const { db, repository } = fixture();
+  const statements = [];
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = sql => {
+    statements.push(sql);
+    return originalPrepare(sql);
+  };
+
+  await repository.listRecoverableHeldJobs(10, '2026-12-30T04:00:00.000Z');
+  await repository.listPendingPublicActionSubmissions(9, '2026-12-30T04:00:00.000Z');
+  await repository.getPendingUsageReservationForJob('scan-bound-job', 'ordinaryComments');
+
+  assert.equal(statements.length, 3);
+  for (const sql of statements) {
+    assert.match(sql, /WITH (held_candidates|pending_candidates|open_candidates) AS/u);
+    assert.match(sql, /LIMIT 2000/u);
+  }
+});
+
 test('heartbeat lease is durable, prevents overlap and requires inspection after expiry', async () => {
   const f = fixture();
   const first = await f.repository.acquireHeartbeatLease('run-1', '2026-12-07T12:00:00.000Z', 60000);
@@ -1361,6 +1654,32 @@ test('heartbeat lease is durable, prevents overlap and requires inspection after
   const completed = await f.repository.completeHeartbeat('run-1', '2026-12-07T12:00:20.000Z', { status: 'completed' }, '2026-12-07T12:15:00.000Z');
   assert.equal(completed.status, 'completed');
   assert.equal((await f.repository.acquireHeartbeatLease('run-4', '2026-12-07T12:00:21.000Z', 60000)).acquired, true);
+});
+
+test('stale-run inspection fails closed when pending usage reservation candidates overflow', async () => {
+  const f = fixture();
+  await f.repository.acquireHeartbeatLease('reservation-overflow-run', '2026-12-07T12:00:00.000Z', 1000);
+  const insert = f.db.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?, 'ordinaryComments', '["commentReplyAttempts"]', 1, NULL, ?, '2026-12-07',
+      'pending', '2026-12-07T12:00:00.000Z', '2026-12-07T12:00:00.000Z', NULL)`);
+  for (let index = 0; index < 2001; index += 1) {
+    insert.run(`overflow-usage-${index}`, `overflow-job-${index}`);
+  }
+
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'overflow');
+  assert.equal(inspection.overflowSource, 'usage-reservations');
+  assert.equal(inspection.safeToReleaseLease, false);
+  assert.deepEqual(inspection.pendingReservations, []);
+  const release = await f.repository.releaseStaleLeaseAfterInspection(
+    'reservation-overflow-run',
+    '2026-12-07T12:02:00.000Z'
+  );
+  assert.equal(release.released, false);
+  assert.equal(f.db.database.prepare(
+    "SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE status='pending'"
+  ).get().count, 2001);
 });
 
 test('stale-run recovery joins community reservations to their owning job without loading every job', async () => {
@@ -1432,6 +1751,192 @@ test('stale lease cannot release while a held job still owns a pending community
   )).status, 'pending');
 });
 
+// The counter is monotonic: released/failed rows still consume the per-day candidate ceiling.
+// Each read-only aggregate must pass the bounded day-ledger check before its JSON or SUM query.
+test('daily usage aggregates stop at the 1,001-row sentinel before executing unbounded ledger SQL', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks','[]',1,NULL,?,'2026-12-07','released',?,?,NULL)`);
+  for (let index = 0; index < 1001; index += 1) {
+    insert.run(`legacy-overflow-usage-${index}`, `legacy-overflow-job-${index}`, at, at);
+  }
+  let unboundedAggregateQueries = 0;
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    if (sql.includes('FROM rusty_usage_reservations') &&
+        !sql.includes('INDEXED BY idx_rusty_usage_day_status')) {
+      unboundedAggregateQueries += 1;
+    }
+    return originalPrepare(sql);
+  };
+  await assert.rejects(f.repository.getBudgetSnapshots(at), /daily-usage-reservation-history-overflow/);
+  await assert.rejects(f.repository.getBudgetSnapshot('aiNeurons', at), /daily-usage-reservation-history-overflow/);
+  await assert.rejects(f.repository.getAiUsageReport(at), /daily-usage-reservation-history-overflow/);
+  await assert.rejects(f.repository.getSharedCommentReplyBudgetSnapshot(at), /daily-usage-reservation-history-overflow/);
+  assert.equal(unboundedAggregateQueries, 0, 'the sentinel must reject before any full-day aggregate executes');
+});
+
+test('daily usage aggregates reject oversized JSON chains before expanding the ledger', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks',?,1,NULL,?,'2026-12-07','released',?,?,NULL)`)
+    .run('legacy-oversized-chain', JSON.stringify(['a','b','c','d']), 'legacy-job', at, at);
+  await assert.rejects(f.repository.getBudgetSnapshots(at), /usage-reservation-chain-depth-exceeded/);
+});
+
+test('new usage reservations reject oversized legacy JSON chains before the aggregate INSERT', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks',?,1,NULL,?,'2026-12-07','released',?,?,NULL)`)
+    .run('legacy-oversized-reservation-chain', JSON.stringify(['a','b','c','d']), 'legacy-job', at, at);
+  let aggregateStatements = 0;
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    if (sql.includes('json_each(chain_json)') || sql.startsWith('INSERT INTO rusty_usage_reservations')) {
+      aggregateStatements += 1;
+    }
+    return originalPrepare(sql);
+  };
+  await assert.rejects(
+    f.repository.reserveUsage('aiVerificationChecks', 1, 'must-not-aggregate', at),
+    /usage-reservation-chain-depth-exceeded/
+  );
+  assert.equal(aggregateStatements, 0, 'legacy chain validation must run before reservation JSON aggregation or INSERT');
+  const rows = f.database.prepare('SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE job_id=?')
+    .get('must-not-aggregate');
+  assert.equal(rows.count, 0);
+});
+
+test('daily usage validation bounds legacy chain JSON bytes before parsing', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks',?,1,NULL,?,'2026-12-07','released',?,?,NULL)`)
+    .run('legacy-oversized-json', JSON.stringify(['x'.repeat(600)]), 'legacy-job', at, at);
+  await assert.rejects(f.repository.getBudgetSnapshots(at), /usage-reservation-chain-size-exceeded/);
+});
+
+test('open and due job selectors fail closed before filtering an oversized candidate set', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const insert = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,payload_json,state,priority,scheduled_at,created_at,updated_at)
+    VALUES ('job',?,?, 'queued',1,?,?,?)`);
+  for (let index = 0; index < 5_001; index += 1) {
+    insert.run(`candidate-job-${index}`, JSON.stringify({
+      id: `candidate-job-${index}`, kind: 'ordinary-comment', state: 'queued',
+      priority: 1, createdAt: at, scheduledAt: at
+    }), at, at, at);
+  }
+  await assert.rejects(f.repository.listOpenJobs(10), /job-candidate-history-overflow/);
+  await assert.rejects(f.repository.listDueJobs(at, 10), /job-candidate-history-overflow/);
+});
+
+test('daily usage reservation counter caps released history and zero-neuron settlements', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'testUsage','[]',1,NULL,?,'2026-12-07','released',?,?,NULL)`);
+  for (let index = 0; index < 999; index += 1) {
+    insert.run(`released-usage-${index}`, `released-job-${index}`, at, at);
+  }
+  const allowed = await f.repository.reserveUsage('testUsage', 1, 'last-allowed-usage', at);
+  assert.equal(allowed.ok, true);
+  const zeroSettlement = await f.repository.settleUsage(allowed.reservation.id, 0, { usageSource: 'measured' });
+  assert.equal(zeroSettlement.actual, 0);
+  assert.equal(zeroSettlement.status, 'settled');
+  const denied = await f.repository.reserveUsage('testUsage', 1, 'must-stay-denied', at);
+  assert.deepEqual(denied, { ok: false, reason: 'daily-usage-reservation-attempt-limit' });
+  const total = f.database.prepare(
+    "SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE day_utc='2026-12-07'"
+  ).get().count;
+  const counter = f.database.prepare(
+    "SELECT amount FROM rusty_runtime_records WHERE record_type='usage_reservation_daily_count' AND record_id='2026-12-07'"
+  ).get().amount;
+  assert.equal(Number(total), 1000);
+  assert.equal(Number(counter), 1000);
+});
+
+test('daily AI invocation counter is monotonic, concurrency-safe and independent of zero settlements', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  let usageWindowPreflights = 0;
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    if (sql.includes('SELECT id,substr(chain_json,1,513) AS chain_json_prefix')) usageWindowPreflights += 1;
+    return originalPrepare(sql);
+  };
+  const attempts = await Promise.all(Array.from({ length: 200 }, (_, index) =>
+    f.repository.reserveUsage('aiVerificationChecks', 1, `ai-call-${index}`, at)
+  ));
+  const allowed = attempts.filter(result => result.ok === true);
+  const denied = attempts.filter(result => result.ok !== true);
+  assert.equal(allowed.length, 179);
+  assert.equal(denied.length, 21);
+  assert.equal(usageWindowPreflights, 1, 'concurrent AI reservations share one bounded daily-chain preflight');
+  assert.ok(denied.every(result => result.reason === 'daily-ai-invocation-limit'));
+  for (const result of allowed) {
+    const settled = await f.repository.settleUsage(result.reservation.id, 0, { usageSource: 'measured' });
+    assert.equal(settled.actual, 0);
+    assert.equal(settled.status, 'settled');
+  }
+  const further = await f.repository.reserveUsage('aiVerificationChecks', 1, 'ai-call-after-zero-settlements', at);
+  assert.deepEqual(further, { ok: false, reason: 'daily-ai-invocation-limit' });
+  const counter = f.database.prepare(
+    "SELECT amount FROM rusty_runtime_records WHERE record_type='ai_invocation_daily_count' AND record_id='2026-12-07'"
+  ).get().amount;
+  const rows = f.database.prepare(
+    "SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE day_utc='2026-12-07' AND bucket >= 'ai' AND bucket < 'aj'"
+  ).get().count;
+  assert.equal(Number(counter), 179);
+  assert.equal(Number(rows), 179);
+});
+
+test('daily usage reservation counter initialises above the cap and fails closed', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'testUsage','[]',1,NULL,?,'2026-12-07','released',?,?,NULL)`);
+  for (let index = 0; index < 1001; index += 1) {
+    insert.run(`over-cap-released-usage-${index}`, `over-cap-job-${index}`, at, at);
+  }
+  const denied = await f.repository.reserveUsage('testUsage', 1, 'must-stay-denied', at);
+  assert.deepEqual(denied, { ok: false, reason: 'daily-usage-reservation-attempt-limit' });
+  const total = f.database.prepare(
+    "SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE day_utc='2026-12-07'"
+  ).get().count;
+  const counter = f.database.prepare(
+    "SELECT amount FROM rusty_runtime_records WHERE record_type='usage_reservation_daily_count' AND record_id='2026-12-07'"
+  ).get().amount;
+  assert.equal(Number(total), 1001);
+  assert.equal(Number(counter), 1001, 'the +1 sentinel must not truncate or reset existing history');
+});
+
+test('usage reservation rejects a resource chain deeper than the bounded JSON expansion', async () => {
+  const db = sqliteD1();
+  const limits = createLimitTable({
+    root: { dailyLimit: 100, workingLimit: 100 },
+    level1: { dailyLimit: 100, parent: 'root' },
+    level2: { dailyLimit: 100, parent: 'level1' },
+    level3: { dailyLimit: 100, parent: 'level2' },
+    level4: { dailyLimit: 100, parent: 'level3' }
+  });
+  const repository = createD1HeartbeatRepository(db, { limits, clock: () => '2026-12-07T12:00:00.000Z' });
+  await assert.rejects(
+    repository.reserveUsage('level4', 1, 'deep-chain-job', '2026-12-07T12:00:00.000Z'),
+    /usage-reservation-chain-depth-exceeded/
+  );
+});
+
 test('resource reservations enforce parent buckets and settle once', async () => {
   const { repository } = fixture();
   const a = await repository.reserveUsage('ordinaryComments', 30, 'comment-job-1', '2026-12-07T12:00:00.000Z');
@@ -1457,6 +1962,10 @@ test('resource reservations enforce parent buckets and settle once', async () =>
 
 test('combined comment budget snapshot reads uncertain joined actions and notification use consistently', async () => {
   const db = sqliteD1();
+  const admitted = createMeteredD1Database(db, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  db.batchAdmitted = admitted.batchAdmitted.bind(admitted);
   const limits = createLimitTable({
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
@@ -1588,6 +2097,29 @@ test('community writing pool accounts for same-day reservations created before t
   )).ok, true);
 });
 
+test('ordinary community admission rejects over-cap usage history before shared JSON aggregation', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'ordinaryComments','[]',1,NULL,?,'2026-12-07','released',?,?,NULL)`);
+  for (let index = 0; index < 1001; index += 1) {
+    insert.run(`community-admission-overflow-${index}`, `community-admission-job-${index}`, at, at);
+  }
+  await assert.rejects(
+    f.repository.reserveCommunityAction({
+      idempotencyKey: 'over-cap-ordinary-comment:community:comment',
+      actionType: 'thread-participation',
+      now: at
+    }),
+    /daily-usage-reservation-history-overflow/
+  );
+  const reservations = f.database.prepare(
+    'SELECT COUNT(*) AS count FROM rusty_community_action_reservations'
+  ).get().count;
+  assert.equal(Number(reservations), 0, 'over-cap shared usage history must block admission before writing');
+});
+
 test('community action budgets remain separate from notification and ordinary usage buckets', async () => {
   const { repository } = fixture();
   for (let i = 0; i < 3; i++) {
@@ -1603,6 +2135,156 @@ test('community action budgets remain separate from notification and ordinary us
   });
   assert.equal(blocked.ok, false);
   assert.equal((await repository.getBudgetSnapshot('notificationReplies', '2026-12-07T12:00:00.000Z')).used, 0);
+});
+
+test('community budget snapshots use the existing day/bucket/status index and ignore released history', async () => {
+  const f = fixture();
+  await f.repository.reserveCommunityAction({
+    idempotencyKey: 'community-released-follow:community:follow',
+    actionType: 'follow-agent',
+    now: '2026-12-07T12:00:00.000Z'
+  });
+  await f.repository.releaseCommunityAction('community-released-follow:community:follow', {
+    now: '2026-12-07T12:01:00.000Z', verifiedNotVisible: true
+  });
+  await f.repository.reserveCommunityAction({
+    idempotencyKey: 'community-active-follow:community:follow',
+    actionType: 'follow-agent',
+    now: '2026-12-07T12:02:00.000Z'
+  });
+
+  let snapshotSql = null;
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    if (sql.includes('FROM rusty_community_action_reservations') && sql.includes('day_utc=?') && sql.includes('GROUP BY bucket')) snapshotSql = sql;
+    return statement;
+  };
+  const snapshot = await f.repository.getCommunityActionBudgetSnapshot('2026-12-07T12:03:00.000Z');
+  assert.equal(snapshot.buckets.follow.used, 0);
+  assert.equal(snapshot.buckets.follow.pending, 1);
+  assert.equal(snapshot.buckets.follow.uncertain, 0);
+  assert.ok(snapshotSql);
+  const plan = f.database.prepare(`EXPLAIN QUERY PLAN ${snapshotSql}`).all(
+    '2026-12-07','2026-12-07'
+  );
+  const boundedBucketSeeks = plan.map(row => row.detail).join('\\n')
+    .split('idx_rusty_community_budget_day_bucket_status').length - 1;
+  assert.equal(boundedBucketSeeks, 2, plan.map(row => row.detail).join('\\n'));
+  assert.match(snapshotSql, /LIMIT 4/u);
+  assert.match(snapshotSql, /LIMIT 51/u);
+  assert.doesNotMatch(plan.map(row => row.detail).join('\\n'), /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
+});
+
+test('shared comment snapshot uses bounded day and owner indexes without temporary ordering', async () => {
+  const f = fixture();
+  let snapshotSql = null;
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    if (sql.includes('WITH comment_rows AS')) snapshotSql = sql;
+    return statement;
+  };
+  await f.repository.getSharedCommentReplyBudgetSnapshot('2026-12-07T12:00:00.000Z');
+  assert.ok(snapshotSql);
+  assert.match(snapshotSql, /status='settled'/u);
+  assert.match(snapshotSql, /status='pending'/u);
+  assert.match(snapshotSql, /status='uncertain'/u);
+  assert.ok(snapshotSql.includes('ORDER BY intent.attempt_number DESC LIMIT 1'));
+  assert.ok(!snapshotSql.includes('ORDER BY intent.attempt_number DESC,intent.record_id DESC'));
+
+  const plan = f.database.prepare(`EXPLAIN QUERY PLAN ${snapshotSql}`).all(
+    '2026-12-07','2026-12-07','2026-12-07','2026-12-07'
+  );
+  const details = plan.map(row => row.detail).join('\\n');
+  const exactStatusSeeks = plan.filter(row =>
+    row.detail.includes('SEARCH rusty_community_action_reservations USING INDEX idx_rusty_community_budget_day_bucket_status (day_utc=? AND bucket=? AND status=?)')
+  );
+  assert.equal(exactStatusSeeks.length, 3, details);
+  assert.ok(details.includes('SEARCH r USING INDEX idx_rusty_usage_day_bucket_status') ||
+    details.includes('SEARCH r USING INDEX idx_rusty_usage_day_status'), details);
+  assert.ok(details.includes('SEARCH job USING INDEX idx_rusty_runtime_idempotency'), details);
+  assert.ok(details.includes('SEARCH intent USING INDEX idx_rusty_runtime_parent (record_type=? AND parent_id=?)'), details);
+  assert.doesNotMatch(details, /USE TEMP B-TREE FOR (?:LAST TERM OF )?ORDER BY/u, details);
+  assert.doesNotMatch(details, /SCAN rusty_community_action_reservations(?! USING INDEX)/u, details);
+});
+
+test('public action retry attempt numbers are strictly increasing and unique', async () => {
+  const f = fixture();
+  const owner = job('profile-owner-attempt-order', 'ordinary-comment');
+  const at = '2026-12-07T12:00:00.000Z';
+  await f.repository.saveJob(owner);
+  const first = createPublicActionIntent({
+    id: owner.id + ':attempt-1',
+    idempotencyKey: owner.idempotencyKey + ':attempt-1',
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: at,
+    workProfile: 'a'
+  });
+  await f.repository.savePublicActionIntent(first, owner.id, 1);
+  await f.repository.recordOutcome({
+    actionId: first.id,
+    idempotencyKey: first.idempotencyKey,
+    transportOutcome: 'timeout',
+    publicReadback: 'not-visible',
+    resolution: { state: 'not-visible', retryable: true, reason: 'confirmed-not-visible' }
+  });
+  const duplicateAttempt = createPublicActionIntent({
+    id: owner.id + ':duplicate-attempt-1',
+    idempotencyKey: owner.idempotencyKey + ':duplicate-attempt-1',
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: '2026-12-07T12:01:00.000Z',
+    workProfile: 'a'
+  });
+  await assert.rejects(
+    f.repository.savePublicActionIntent(duplicateAttempt, owner.id, 1),
+    /public action intent attempt number conflict/u
+  );
+  const second = createPublicActionIntent({
+    id: owner.id + ':attempt-2',
+    idempotencyKey: owner.idempotencyKey + ':attempt-2',
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: '2026-12-07T12:02:00.000Z',
+    workProfile: 'a'
+  });
+  const saved = await f.repository.savePublicActionIntent(second, owner.id, 2);
+  assert.equal(saved.attemptNumber, 2);
+});
+
+test('a public action retry cannot change the owning work profile', async () => {
+  const f = fixture();
+  const owner = job('profile-owner-retry-conflict', 'ordinary-comment');
+  const at = '2026-12-07T12:00:00.000Z';
+  await f.repository.saveJob(owner);
+  const first = createPublicActionIntent({
+    id: owner.id + ':attempt-1',
+    idempotencyKey: owner.idempotencyKey + ':attempt-1',
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: at,
+    workProfile: 'a'
+  });
+  await f.repository.savePublicActionIntent(first, owner.id, 1);
+  const second = createPublicActionIntent({
+    id: owner.id + ':attempt-2',
+    idempotencyKey: owner.idempotencyKey + ':attempt-2',
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: '2026-12-07T12:01:00.000Z',
+    workProfile: 'b'
+  });
+  await assert.rejects(
+    f.repository.savePublicActionIntent(second, owner.id, 2),
+    /public action intent profile ownership conflict/u
+  );
 });
 
 test('post slots, notifications and acknowledgement survive restart', async () => {
@@ -1809,12 +2491,533 @@ test('daily AI usage report separates scheduled posts, comments, notifications a
 });
 
 
-test('joined conversation records are saved durably in the research history table', async () => {
-  const { repository } = fixture();
+test('joined conversation research-record writes validate bindings and prepare the exact admitted SQL', async () => {
+  const { repository, db } = fixture();
+  const originalPrepare = db.prepare.bind(db);
+  let providerPrepareCalls = 0;
+  let providerSql = null;
+  let providerBindings = null;
+  db.prepare = sql => {
+    providerPrepareCalls += 1;
+    providerSql = sql;
+    const statement = originalPrepare(sql);
+    return {
+      bind(...values) {
+        providerBindings = values;
+        return statement.bind(...values);
+      }
+    };
+  };
+  const invalid = {
+    id: 'conversation:invalid', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: {}, createdAt: '2026-12-07T12:00:00Z'
+  };
+  await assert.rejects(repository.saveResearchRecord(invalid), /bindings-not-admitted/);
+  assert.equal(providerPrepareCalls, 0, 'invalid research-record bindings must be rejected before provider prepare');
+
   const record = { id: 'conversation:thread-1', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'thread-1', threadId: 'thread-1', createdAt: '2026-12-07T12:00:00Z', status: 'active' };
   const saved = await repository.saveResearchRecord(record);
   assert.equal(saved.kind, 'joined-conversation');
   assert.ok(saved.updatedAt);
+  assert.equal(providerPrepareCalls, 1);
+  const admittedSql = createD1HeartbeatReservationQueryCatalogue().admit(
+    'heartbeat-research-record-save', providerBindings
+  );
+  assert.equal(providerSql, admittedSql,
+    'the fallback provider must receive the exact SQL string returned by catalogue admission');
+});
+
+
+test('generic runtime-record insert and replace writes validate all bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const payload = JSON.stringify({ id: 'job-1', state: 'queued' });
+  const insertValues = [
+    'job','job-1','key-job-1',null,null,null,0,'queued',2,null,null,null,null,null,
+    '2026-12-30T18:00:00.000Z','2026-12-30T18:00:00.000Z',payload
+  ];
+  const replaceValues = [
+    'key-job-1',null,null,null,0,'queued',2,null,null,null,null,null,
+    '2026-12-30T18:00:00.000Z',payload,'job','job-1'
+  ];
+  const invalidAttempts = [
+    () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.slice(0, 16)),
+    () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.map((value,index) => index === 1 ? 'bad\u0000id' : value)),
+    () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.map((value,index) => index === 14 ? 'not-a-time' : value)),
+    () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.map((value,index) => index === 16 ? '{bad-json' : value)),
+    () => metered.prepareAdmitted('heartbeat-runtime-record-replace', ...replaceValues.map((value,index) => index === 14 ? 'unknown-type' : value))
+  ];
+  invalidAttempts.forEach((attempt, index) => {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u, `invalid write case ${index + 1} must be denied before provider prepare`);
+  });
+  assert.equal(providerPrepareCalls, 0, 'invalid runtime-record writes must be rejected before provider prepare');
+  await metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues).run();
+  await metered.prepareAdmitted('heartbeat-runtime-record-replace', ...replaceValues).run();
+  assert.equal(providerPrepareCalls, 2, 'each valid fixed write shape should prepare exactly once');
+});
+
+test('runtime record point lookups validate bindings before provider prepare', async () => {
+  const { repository, db } = fixture();
+  const originalPrepare = db.prepare.bind(db);
+  let providerPrepareCalls = 0;
+  db.prepare = sql => {
+    providerPrepareCalls += 1;
+    return originalPrepare(sql);
+  };
+
+  await assert.rejects(
+    repository.getJob('bad\u0000job'),
+    /d1-query-bindings-not-admitted:heartbeat-runtime-record-by-type-id-read/u
+  );
+  assert.equal(providerPrepareCalls, 0, 'invalid runtime record IDs must be rejected before provider prepare');
+
+  assert.equal(await repository.getJob('missing-job'), null);
+  assert.equal(providerPrepareCalls, 1, 'a valid point lookup prepares exactly once');
+});
+
+
+test('usage reservation key reads reject unsafe IDs and action bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for invalid reservation bindings');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  const rejected = [
+    () => metered.prepareAdmitted('heartbeat-usage-reservation-by-id-read', 'bad\u0000id'),
+    () => metered.prepareAdmitted('heartbeat-usage-reservation-for-action-read', ''),
+    () => metered.prepareAdmitted(
+      'heartbeat-pending-usage-reservation-for-action-read',
+      'reservation-1', 'job-1', 'joinedDiscussionComments', 'pending'
+    ),
+    () => metered.prepareAdmitted(
+      'heartbeat-pending-usage-reservation-for-action-read',
+      'reservation-1', 'job-1', 'ordinaryComments', 'settled'
+    ),
+    () => metered.prepareAdmitted(
+      'heartbeat-usage-reservation-settle-write', -1, 'measured',
+      '2026-12-30T18:00:00.000Z', 'reservation-1'
+    ),
+    () => metered.prepareAdmitted(
+      'heartbeat-usage-reservation-settle-write', 1, 'unverified',
+      '2026-12-30T18:00:00.000Z', 'reservation-1'
+    ),
+    () => metered.prepareAdmitted(
+      'heartbeat-usage-reservation-mark-unknown-write', 'not-a-timestamp', 'reservation-1'
+    )
+  ];
+
+  for (const attempt of rejected) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid reservation IDs, buckets and states must be rejected before provider prepare');
+});
+
+test('job candidate sentinel is admitted before provider prepare with its fixed MAX+1 bound', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for an invalid candidate limit');
+    }
+  };
+  const catalogue = createD1HeartbeatReservationQueryCatalogue();
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: catalogue
+  });
+
+  assert.throws(
+    () => metered.prepareAdmitted('heartbeat-job-candidate-window-read', 5002),
+    /d1-query-bindings-not-admitted:heartbeat-job-candidate-window-read/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'an invalid job candidate window must be denied before provider prepare');
+
+  const { repository, db } = fixture();
+  const originalPrepare = db.prepare.bind(db);
+  const prepared = [];
+  db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    return {
+      bind(...values) {
+        prepared.push({ sql, values: [...values] });
+        return statement.bind(...values);
+      }
+    };
+  };
+
+  await repository.listOpenJobs(10);
+  assert.equal(prepared[0].sql.replace(/\s+/gu, ' ').trim(),
+    "SELECT record_id FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_jobs_priority_due WHERE record_type='job' LIMIT ?");
+  assert.deepEqual(prepared[0].values, [5001]);
+});
+
+test('stale recovery query catalogue rejects malformed owner arrays before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for invalid stale-recovery bindings');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const timestamp = '2026-12-30T18:00:00.000Z';
+  const tooManyIds = JSON.stringify(Array.from({ length: 2001 }, (_, index) => 'job-' + index));
+  const rejected = [
+    () => metered.prepareAdmitted('heartbeat-stale-running-jobs-read', 'unexpected'),
+    () => metered.prepareAdmitted('heartbeat-stale-usage-reservation-candidates-read', 'unexpected'),
+    () => metered.prepareAdmitted('heartbeat-stale-community-reservation-candidates-read', 'unexpected'),
+    () => metered.prepareAdmitted(
+      'heartbeat-stale-action-intent-owners-read', timestamp, '{bad-json', timestamp, '[]', '[]'
+    ),
+    () => metered.prepareAdmitted(
+      'heartbeat-stale-action-intent-owners-read', timestamp, tooManyIds, timestamp, '[]', '[]'
+    ),
+    () => metered.prepareAdmitted(
+      'heartbeat-stale-action-intent-owners-read',
+      timestamp, JSON.stringify(['bad\u0000id']), timestamp, '[]', '[]'
+    ),
+    () => metered.prepareAdmitted(
+      'heartbeat-stale-action-intent-owners-read', 'not-a-timestamp', '[]', 'not-a-timestamp', '[]', '[]'
+    )
+  ];
+  for (const attempt of rejected) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'all invalid stale-recovery query shapes must be denied before provider prepare');
+});
+
+test('recoverable held-job read requires its exact approved binding set before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for malformed held-job bindings');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  assert.throws(
+    () => metered.prepareAdmitted('heartbeat-recoverable-held-jobs-read', 'unexpected'),
+    /d1-query-bindings-not-admitted:heartbeat-recoverable-held-jobs-read/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'a malformed held-job binding set must be denied before provider prepare');
+});
+
+test('recoverable held-job catalogue prepares only its exact approved query and bindings', () => {
+  let providerPrepareCalls = 0;
+  let preparedSql = null;
+  const provider = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      preparedSql = sql;
+      const statement = {
+        bind() { return statement; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+      return statement;
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const timestamp = '2026-12-30T18:00:00.000Z';
+  const statement = metered.prepareAdmitted(
+    'heartbeat-recoverable-held-jobs-read',
+    ...RECOVERABLE_HELD_JOB_KINDS,
+    ...RECOVERABLE_HELD_JOB_REASONS,
+    timestamp, timestamp, 2000
+  );
+  assert.ok(statement);
+  assert.equal(providerPrepareCalls, 1);
+  assert.match(preparedSql, /idx_rusty_runtime_held_jobs_due/u);
+  assert.match(preparedSql, /LIMIT 2000/u);
+});
+test('heartbeat job-list reads reject malformed bindings before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for malformed job-list bindings');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const invalid = [
+    ['heartbeat-jobs-by-ids-read', '{bad-json'],
+    ['heartbeat-jobs-by-ids-read', JSON.stringify(Array.from({ length: 91 }, (_, i) => 'job-' + i))],
+    ['heartbeat-jobs-by-ids-read', JSON.stringify(['job-1', 'bad\u0000id'])],
+    ['heartbeat-outstanding-jobs-read', 0],
+    ['heartbeat-outstanding-jobs-read', 2001],
+    ['heartbeat-held-jobs-read', '200']
+  ];
+  for (const [queryId, value] of invalid) {
+    assert.throws(
+      () => metered.prepareAdmitted(queryId, value),
+      /d1-query-bindings-not-admitted:/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'all invalid job-list query shapes must be denied before provider prepare');
+});
+
+test('daily usage-reservation window admission rejects malformed UTC days before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for an invalid usage-window day');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  for (const day of ['2026-02-30', '2026-12-30T00:00:00.000Z', '2026-12-30\u0000']) {
+    assert.throws(
+      () => metered.prepareAdmitted('heartbeat-daily-usage-reservation-window-read', day),
+      /d1-query-bindings-not-admitted:heartbeat-daily-usage-reservation-window-read/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid usage-window dates must be denied before provider prepare');
+});
+
+test('daily usage-reservation window admission accepts one canonical UTC day', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      const statement = { bind() { return statement; }, async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } };
+      return statement;
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  assert.ok(metered.prepareAdmitted('heartbeat-daily-usage-reservation-window-read', '2026-12-30'));
+  assert.equal(providerPrepareCalls, 1);
+});
+
+test('heartbeat job-list catalogue accepts bounded valid bindings', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      const statement = { bind() { return statement; }, async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } };
+      return statement;
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  assert.ok(metered.prepareAdmitted('heartbeat-jobs-by-ids-read', JSON.stringify(['job-1', 'job-2'])));
+  assert.ok(metered.prepareAdmitted('heartbeat-outstanding-jobs-read', 500));
+  assert.ok(metered.prepareAdmitted('heartbeat-held-jobs-read', 200));
+  assert.equal(providerPrepareCalls, 3);
+});
+
+test('public-action recovery reads reject malformed bindings before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for malformed public-action recovery bindings');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const timestamp = '2026-12-30T18:00:00.000Z';
+  const invalid = [
+    ['heartbeat-pending-public-action-submissions-read', 'not-a-timestamp', 9],
+    ['heartbeat-pending-public-action-submissions-read', timestamp, 0],
+    ['heartbeat-pending-public-action-submissions-read', timestamp, 51],
+    ['heartbeat-public-action-states-for-jobs-read', '{bad-json'],
+    ['heartbeat-public-action-states-for-jobs-read',
+      JSON.stringify(Array.from({ length: 91 }, (_, i) => 'job-' + i))],
+    ['heartbeat-public-action-states-for-jobs-read', JSON.stringify(['bad\u0000id'])]
+  ];
+  for (const [queryId, ...values] of invalid) {
+    assert.throws(
+      () => metered.prepareAdmitted(queryId, ...values),
+      /d1-query-bindings-not-admitted:/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'all invalid public-action recovery query shapes must be denied before provider prepare');
+});
+
+test('public-action recovery catalogue accepts bounded valid bindings', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      const statement = { bind() { return statement; }, async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } };
+      return statement;
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  assert.ok(metered.prepareAdmitted('heartbeat-pending-public-action-submissions-read',
+    '2026-12-30T18:00:00.000Z', 9));
+  assert.ok(metered.prepareAdmitted('heartbeat-public-action-states-for-jobs-read',
+    JSON.stringify(['job-1', 'job-2'])));
+  assert.equal(providerPrepareCalls, 2);
+});
+
+test('submitted-post daily count catalogue rejects mismatched UTC boundaries before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for malformed daily count bindings');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const valid = [
+    '2026-12-30',
+    '2026-12-31',
+    '2026-12-30',
+    '2026-12-31',
+    '2026-12-30T00:00:00.000Z',
+    '2027-01-01T00:00:00.000Z'
+  ];
+  const invalid = [
+    [...valid.slice(0, 1), '2027-01-01', ...valid.slice(2)],
+    [...valid.slice(0, 4), '2026-12-30T00:00:00Z', valid[5]],
+    ['2026-02-30', ...valid.slice(1)]
+  ];
+  for (const values of invalid) {
+    assert.throws(
+      () => metered.prepareAdmitted('heartbeat-submitted-post-attempt-count-read', ...values),
+      /d1-query-bindings-not-admitted:heartbeat-submitted-post-attempt-count-read/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid UTC count boundaries must be rejected before provider prepare');
+});
+
+test('submitted-post daily count catalogue accepts exact UTC day boundaries', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      const statement = { bind() { return statement; }, async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } };
+      return statement;
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const statement = metered.prepareAdmitted(
+    'heartbeat-submitted-post-attempt-count-read',
+    '2026-12-30', '2026-12-31', '2026-12-30', '2026-12-31',
+    '2026-12-30T00:00:00.000Z', '2027-01-01T00:00:00.000Z'
+  );
+  assert.ok(statement);
+  assert.equal(providerPrepareCalls, 1);
+});
+
+test('runtime record type lists use one admitted indexed query with a bounded limit', async () => {
+  const { repository, db } = fixture();
+  const originalPrepare = db.prepare.bind(db);
+  let providerPrepareCalls = 0;
+  const preparedSql = [];
+  const preparedBindings = [];
+  db.prepare = sql => {
+    providerPrepareCalls += 1;
+    preparedSql.push(sql);
+    const statement = originalPrepare(sql);
+    return {
+      bind(...values) {
+        preparedBindings.push(values);
+        return statement.bind(...values);
+      }
+    };
+  };
+
+  assert.deepEqual(await repository.listIdeaHistory(2500), []);
+  assert.deepEqual(await repository.listPostDraftHistory(2500), []);
+  assert.deepEqual(await repository.listHeartbeatReports(2000), []);
+  assert.equal(providerPrepareCalls, 3);
+  assert.deepEqual(preparedBindings, [
+    ['idea_use', 2000],
+    ['post_draft', 2000],
+    ['heartbeat_report', 2000]
+  ]);
+  assert.ok(preparedSql.every(sql => sql.includes('INDEXED BY idx_rusty_runtime_type_created_id')));
+
+  const catalogue = createD1HeartbeatReservationQueryCatalogue();
+  assert.throws(
+    () => catalogue.admit('heartbeat-runtime-records-by-type-list', ['idea_use', 2001]),
+    /d1-query-bindings-not-admitted:heartbeat-runtime-records-by-type-list/u
+  );
+  await assert.rejects(repository.listIdeaHistory(5001), /limit must be an integer from 1 to 5000/u);
+  assert.equal(providerPrepareCalls, 3, 'over-limit and invalid catalogue bindings must not reach provider prepare');
+});
+
+
+test('heartbeat repository research record reads use the shared admitted query', async () => {
+  const { repository, db } = fixture();
+  const queries = captureQueries(db);
+
+  await assert.rejects(
+    repository.getResearchRecord('bad\u0000record'),
+    /d1-query-bindings-not-admitted:research-record-by-id-read/u
+  );
+  assert.equal(queries.length, 0, 'invalid research record IDs must be rejected before provider prepare');
+
+  assert.equal(await repository.getResearchRecord('missing-research-record'), null);
+  assert.equal(queries.length, 1);
+  assert.equal(queries[0].sql, 'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1');
+});
+
+
+test('secondary and tertiary runtime key reads use admitted indexed queries', async () => {
+  const { repository, db } = fixture();
+  const queries = captureQueries(db);
+
+  await assert.rejects(
+    repository.getPostDraftBySlot('bad\u0000slot'),
+    /d1-query-bindings-not-admitted:heartbeat-runtime-record-by-type-secondary-key-read/u
+  );
+  assert.equal(queries.length, 0, 'invalid secondary keys must be rejected before provider prepare');
+
+  assert.equal(await repository.getPostDraftBySlot('missing-slot'), null);
+  assert.equal(queries.length, 1);
+  assert.match(queries[0].sql, /INDEXED BY idx_rusty_runtime_secondary/u);
+
+  const catalogue = createD1HeartbeatReservationQueryCatalogue();
+  assert.throws(
+    () => catalogue.admit('heartbeat-runtime-record-by-type-tertiary-key-read', ['idea_use', 'bad\u0000slot']),
+    /d1-query-bindings-not-admitted:heartbeat-runtime-record-by-type-tertiary-key-read/u
+  );
 });
 
 
@@ -2308,6 +3511,12 @@ test('notification draft pacing rollback deletes only the reservation owned by t
 
 test('D1 preserves 1,000 notifications across bounded pending windows and batches ID lookups under the 100-bind limit', async () => {
   const f = fixture();
+  const preparedSql = [];
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    preparedSql.push(sql);
+    return originalPrepare(sql);
+  };
 
   const jobs = Array.from({ length: 100 }, (_, index) => job(`large-job-${index}`));
   for (const item of jobs) await f.repository.saveJob(item);
@@ -2343,6 +3552,13 @@ test('D1 preserves 1,000 notifications across bounded pending windows and batche
   const saved = await f.repository.recordHeartbeatEvents(events);
   assert.equal(saved.length, 26);
   assert.ok(saved.every(item => item.saved === true));
+  const bulkInsertSql = preparedSql.filter(sql =>
+    sql.includes('INSERT INTO rusty_runtime_records') &&
+    sql.includes('FROM json_each(?)') &&
+    sql.includes("ON CONFLICT(record_type,record_id) DO NOTHING")
+  );
+  assert.equal(bulkInsertSql.length, 2,
+    '26 events should be written as two fixed JSON-array chunks (18 + 8)');
   assert.equal((await f.repository.listHeartbeatEvents('large-heartbeat', 100)).length, 26);
 });
 
@@ -2440,61 +3656,306 @@ test('stale recovery batches action-intent lookups for more than 100 running job
   assert.equal(inspection.status, 'stale');
   assert.equal(inspection.runningJobs.length, count);
   assert.equal(inspection.actions.length, count);
+  assert.deepEqual(
+    inspection.actions.map(action => action.actionId),
+    Array.from({ length: count }, (_, index) => `large-running-action-${index}`).sort()
+  );
   assert.equal(inspection.unresolvedActions.length, count);
   assert.equal(inspection.safeToReleaseLease, false,
     'unresolved public intents must remain protected after batched lookup');
 });
 
-test('stale-run intent recovery probes the parent index from bounded owners instead of scanning intent history', async () => {
+// Keep the query-plan check beside the overflow regressions: the limit is only useful when the partial indexes drive the candidate windows.
+test('stale recovery candidate windows use the existing pending partial indexes', async () => {
   const f = fixture();
-  let capturedIntentLookup = null;
+  const captured = {};
   const originalPrepare = f.db.prepare.bind(f.db);
   f.db.prepare = sql => {
-    const prepared = originalPrepare(sql);
+    const statement = originalPrepare(sql);
     return {
-      bind(...params) {
-        if (sql.includes('WITH action_owners(record_id) AS')) {
-          capturedIntentLookup = { sql, params };
-        }
-        prepared.bind(...params);
+      bind(...values) {
+        if (sql.includes('WITH reservation_candidates AS')) captured.usage = sql;
+        if (sql.includes('WITH community_candidates AS')) captured.community = sql;
+        statement.bind(...values);
         return this;
       },
-      async first() { return prepared.first(); },
-      async all() { return prepared.all(); },
-      async run() { return prepared.run(); }
+      async first() { return statement.first(); },
+      async all() { return statement.all(); },
+      async run() { return statement.run(); }
     };
   };
+  await f.repository.acquireHeartbeatLease('candidate-index-plan-run', '2026-12-07T12:00:00.000Z', 1000);
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'stale');
+  assert.ok(captured.usage);
+  assert.ok(captured.community);
+  const usagePlan = f.database.prepare(`EXPLAIN QUERY PLAN ${captured.usage}`).all();
+  const communityPlan = f.database.prepare(`EXPLAIN QUERY PLAN ${captured.community}`).all();
+  assert.ok(usagePlan.some(row => row.detail.includes('idx_rusty_usage_pending_created')),
+    usagePlan.map(row => row.detail).join('\\n'));
+  assert.ok(communityPlan.some(row => row.detail.includes('idx_rusty_community_pending_created')),
+    communityPlan.map(row => row.detail).join('\\n'));
+});
+
+test('stale recovery fails closed when pending usage reservations exceed the candidate window', async () => {
+  const f = fixture();
+  await f.repository.acquireHeartbeatLease('usage-reservation-overflow-run', '2026-12-07T12:00:00.000Z', 1000);
+  const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at)
+    VALUES (?, 'ordinaryComments', '[]', 1, NULL, ?, '2026-12-07', 'pending', ?, ?)`);
+  for (let index = 0; index < 2001; index += 1) {
+    const at = '2026-12-07T11:00:00.000Z';
+    insert.run(`usage-overflow-${index}`, `missing-job-${index}`, at, at);
+  }
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'overflow');
+  assert.equal(inspection.overflowSource, 'usage-reservations');
+  assert.equal(inspection.safeToReleaseLease, false);
+  assert.deepEqual(inspection.pendingReservations, []);
+  const release = await f.repository.releaseStaleLeaseAfterInspection(
+    'usage-reservation-overflow-run', '2026-12-07T12:02:00.000Z'
+  );
+  assert.equal(release.released, false);
+});
+
+test('stale recovery fails closed when pending community reservations exceed the candidate window', async () => {
+  const f = fixture();
+  await f.repository.acquireHeartbeatLease('community-reservation-overflow-run', '2026-12-07T12:00:00.000Z', 1000);
+  const insert = f.database.prepare(`INSERT INTO rusty_community_action_reservations
+    (idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at)
+    VALUES (?, '2026-12-07', 'ordinary_comment', 'thread-participation', 1, 'pending', ?, ?)`);
+  for (let index = 0; index < 2001; index += 1) {
+    const at = '2026-12-07T11:00:00.000Z';
+    insert.run(`missing-job-${index}:community:comment`, at, at);
+  }
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'overflow');
+  assert.equal(inspection.overflowSource, 'community-reservations');
+  assert.equal(inspection.safeToReleaseLease, false);
+  assert.deepEqual(inspection.pendingCommunityReservations, []);
+  const release = await f.repository.releaseStaleLeaseAfterInspection(
+    'community-reservation-overflow-run', '2026-12-07T12:02:00.000Z'
+  );
+  assert.equal(release.released, false);
+});
+
+test('stale-run intent recovery probes the parent index from bounded owners instead of scanning intent history', async () => {
+  const f = fixture();
+  const runningOwner = { ...job('stale-intent-query-plan-running-owner', 'ordinary-comment', 2), state: 'running' };
+  const heldOwner = { ...job('stale-intent-query-plan-held-owner', 'ordinary-comment', 2), state: 'held' };
+  await f.repository.saveJob(runningOwner);
+  await f.repository.saveJob(heldOwner);
+  const runningIntent = {
+    id: 'stale-intent-query-plan-running-action',
+    idempotencyKey: 'stale-intent-query-plan-running-key',
+    kind: 'ordinary-comment', sourceId: runningOwner.id,
+    payload: { commentText: 'bounded running owner fixture' },
+    createdAt: '2026-12-07T12:00:00.000Z'
+  };
+  const heldIntent = {
+    id: 'stale-intent-query-plan-held-action',
+    idempotencyKey: 'stale-intent-query-plan-held-key',
+    kind: 'ordinary-comment', sourceId: heldOwner.id,
+    payload: { commentText: 'bounded held owner fixture' },
+    createdAt: '2026-12-07T12:00:00.000Z'
+  };
+  await f.repository.savePublicActionIntent(runningIntent, runningOwner.id, 1);
+  await f.repository.savePublicActionIntent(heldIntent, heldOwner.id, 1);
+  await f.repository.recordPublicOutcome(heldIntent.id, {
+    resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' },
+    publicReadback: 'unavailable',
+    publicReadbackEvidence: { staleRecoveryReadback: false }
+  });
+  const captured = captureDatabaseQueries(
+    f.database, sql => sql.includes('terminal_job_candidates AS MATERIALIZED')
+  );
 
   await f.repository.acquireHeartbeatLease(
     'stale-intent-query-plan-run', '2026-12-07T12:00:00.000Z', 1_000
   );
   const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
   assert.equal(inspection.status, 'stale');
+  const capturedIntentLookup = captured[0];
   assert.ok(capturedIntentLookup, 'the stale-run intent-owner query must execute');
 
   // EXPLAIN is evaluated against the repository's local in-memory SQLite
   // fixture and the exact captured SQL/parameters; no production D1 is queried.
-  const plan = f.db.database.prepare(
+  const plan = f.database.prepare(
     `EXPLAIN QUERY PLAN ${capturedIntentLookup.sql}`
-  ).all(...capturedIntentLookup.params);
+  ).all(...capturedIntentLookup.values);
   const details = plan.map(row => row.detail);
-  const parentLookups = details.filter(detail =>
-    detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_parent (record_type=? AND parent_id=?)')
+  const latestAttemptLookups = details.filter(detail =>
+    detail.includes('SEARCH candidate USING INDEX idx_rusty_runtime_parent (record_type=? AND parent_id=?)')
   );
-  assert.ok(parentLookups.length >= 2,
-    `both bounded owner lookups must use the parent index:\n${details.join('\n')}`);
-  assert.equal(details.some(detail =>
-    (detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_parent') ||
-      detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_type_created_id')) &&
-    detail.endsWith('(record_type=?)')
-  ), false, `no full action_intent index scan is allowed:\n${details.join('\n')}`);
-  assert.ok(details.some(detail => detail.includes('SCAN action_owners')),
-    `the bounded owner set must drive the outer lookup:\n${details.join('\n')}`);
+  assert.ok(latestAttemptLookups.length >= 3,
+    `each bounded owner path must seek the parent/attempt index:\n${details.join('\n')}`);
+  const exactIntentRows = details.filter(detail =>
+    detail.includes('SEARCH intent USING INDEX sqlite_autoindex_rusty_runtime_records_1 (record_type=? AND record_id=?)')
+  );
+  assert.ok(exactIntentRows.length >= 2,
+    `terminal and bounded-owner latest intent rows must use their exact primary key:\n${details.join('\n')}`);
   assert.ok(details.some(detail =>
     detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_type_created_id (record_type=? AND created_at>?)')
-  ), 'the separate recent queued/deferred-intent path should retain its selective time-range lookup');
+  ), `the current-run intent source must use its created-at range index:\n${details.join('\n')}`);
+  assert.ok(details.some(detail => detail.includes('MATERIALIZE terminal_job_candidates')),
+    `the terminal-job source window must be materialized once:\n${details.join('\n')}`);
+  assert.ok(details.some(detail =>
+    /USING (?:COVERING )?INDEX idx_rusty_runtime_terminal_jobs_updated \(updated_at>\?\)/u.test(detail)
+  ), `terminal jobs must use the partial updated-at index:\n${details.join('\n')}`);
+  assert.equal(details.some(detail =>
+    detail.includes('SEARCH intent USING INDEX sqlite_autoindex_rusty_runtime_records_1 (record_type=?)')
+  ), false, `owner-driven intent lookups must not scan the primary index by record type alone:\n${details.join('\n')}`);
+  assert.equal(details.some(detail =>
+    /SCAN (?:intent|candidate)\\b/u.test(detail)
+  ), false, `no full action_intent history scan is allowed:\n${details.join('\n')}`);
+  assert.ok(details.some(detail => detail.includes('SCAN latest_action_intents')),
+    `the materialized bounded latest-intent set must drive exact primary-key reads:\n${details.join('\n')}`);
 });
 
+test('stale recovery fails closed when the combined owner set exceeds 2,000', async () => {
+  const f = fixture();
+  await f.repository.acquireHeartbeatLease(
+    'action-owner-overflow-run', '2026-12-07T12:00:00.000Z', 1_000
+  );
+  const at = '2026-12-07T12:01:00.000Z';
+  const insertJob = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,state,priority,created_at,updated_at,payload_json)
+    VALUES ('job',?,'running',2,?,?,?)`);
+  for (let index = 0; index < 2000; index += 1) {
+    const id = `owner-overflow-running-${index}`;
+    const payload = {
+      id, idempotencyKey: `owner-overflow-key-${index}`,
+      kind: 'ordinary-comment', priority: 2, state: 'running',
+      createdAt: at, updatedAt: at, reason: 'owner overflow fixture'
+    };
+    insertJob.run(id, at, at, JSON.stringify(payload));
+  }
+  f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at)
+    VALUES ('owner-overflow-reservation','ordinaryComments','[]',1,NULL,
+      'additional-reservation-owner','2026-12-07','pending',?,?)`).run(at, at);
+
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'overflow');
+  assert.equal(inspection.overflowSource, 'action-intent-owners');
+  assert.equal(inspection.safeToReleaseLease, false);
+  const release = await f.repository.releaseStaleLeaseAfterInspection(
+    'action-owner-overflow-run', '2026-12-07T12:02:00.000Z'
+  );
+  assert.equal(release.released, false);
+});
+
+test('stale recovery fails closed when the terminal source window reaches 2,001 rows even if only one owner is uncertain', async () => {
+  const f = fixture();
+  await f.repository.acquireHeartbeatLease(
+    'terminal-owner-overflow-run', '2026-12-07T12:00:00.000Z', 1_000
+  );
+  const updatedAt = '2026-12-07T12:00:00.500Z';
+  const insertJob = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,state,priority,created_at,updated_at,payload_json)
+    VALUES ('job',?,'held',2,?,?,?)`);
+  const insertIntent = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,parent_id,attempt_number,created_at,updated_at,payload_json)
+    VALUES ('action_intent',?,?,1,?,?,?)`);
+  const insertOutcome = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json)
+    VALUES ('action_outcome',?,?,?,?)`);
+  for (let index = 0; index < 2001; index += 1) {
+    const jobId = `terminal-owner-overflow-${index}`;
+    const actionId = `terminal-owner-overflow-action-${index}`;
+    const jobPayload = {
+      id: jobId, idempotencyKey: `terminal-owner-overflow-key-${index}`,
+      kind: 'ordinary-comment', priority: 2, state: 'held',
+      createdAt: updatedAt, updatedAt, reason: 'terminal owner overflow fixture'
+    };
+    const intentPayload = {
+      intent: {
+        id: actionId, idempotencyKey: jobPayload.idempotencyKey,
+        kind: 'ordinary-comment', sourceId: jobId,
+        payload: { commentText: 'terminal owner overflow fixture' }, createdAt: updatedAt
+      },
+      jobId, attemptNumber: 1, savedAt: updatedAt
+    };
+    const outcomePayload = {
+      resolution: {
+        state: index === 0 ? 'uncertain' : 'visible',
+        retryable: false,
+        reason: index === 0 ? 'readback-pending' : 'already-resolved'
+      },
+      publicReadback: index === 0 ? 'unavailable' : 'visible',
+      publicReadbackEvidence: { staleRecoveryReadback: index !== 0 }
+    };
+    insertJob.run(jobId, updatedAt, updatedAt, JSON.stringify(jobPayload));
+    insertIntent.run(actionId, jobId, updatedAt, updatedAt, JSON.stringify(intentPayload));
+    insertOutcome.run(actionId, updatedAt, updatedAt, JSON.stringify(outcomePayload));
+  }
+
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'overflow');
+  assert.equal(inspection.overflowSource, 'action-intent-owners');
+  assert.equal(inspection.safeToReleaseLease, false);
+  const release = await f.repository.releaseStaleLeaseAfterInspection(
+    'terminal-owner-overflow-run', '2026-12-07T12:02:00.000Z'
+  );
+  assert.equal(release.released, false);
+});
+
+test('stale recovery reads only the latest intent for an owner with a long retry history', async () => {
+  const f = fixture();
+  const owner = { ...job('latest-action-intent-owner', 'ordinary-comment', 2), state: 'running' };
+  await f.repository.saveJob(owner);
+  const at = '2026-12-07T12:01:00.000Z';
+  const insertIntent = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,parent_id,attempt_number,created_at,updated_at,payload_json)
+    VALUES ('action_intent',?,?,?,?,?,?)`);
+  const insertOutcome = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json)
+    VALUES ('action_outcome',?,?,?,?)`);
+  for (let index = 1; index <= 1000; index += 1) {
+    const actionId = index === 1000 ? 'aaa-latest-attempt' : 'zzz-old-attempt-' + String(index).padStart(4, '0');
+    const intent = {
+      intent: {
+        id: actionId, idempotencyKey: 'latest-attempt-key-' + index,
+        kind: 'ordinary-comment', sourceId: owner.id,
+        payload: { commentText: 'bounded retry history fixture' }, createdAt: at
+      },
+      jobId: owner.id, attemptNumber: index, savedAt: at
+    };
+    const outcome = index === 1000
+      ? { resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' },
+          publicReadbackEvidence: { staleRecoveryReadback: false } }
+      : { resolution: { state: 'not-visible', retryable: true, reason: 'confirmed-not-visible' },
+          publicReadbackEvidence: { staleRecoveryReadback: false } };
+    insertIntent.run(actionId, owner.id, index, at, at, JSON.stringify(intent));
+    insertOutcome.run(actionId, at, at, JSON.stringify(outcome));
+  }
+  const queries = captureDatabaseQueries(
+    f.database, sql => sql.includes('terminal_job_candidates AS MATERIALIZED')
+  );
+  await f.repository.acquireHeartbeatLease(
+    'latest-action-intent-recovery-run', '2026-12-07T12:00:00.000Z', 1_000
+  );
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'stale');
+  assert.equal(inspection.actions.length, 1);
+  assert.equal(inspection.actions[0].actionId, 'aaa-latest-attempt');
+  assert.equal(inspection.actions[0].resolution.state, 'uncertain');
+  assert.equal(inspection.unresolvedActions.length, 1);
+  assert.equal(inspection.safeToReleaseLease, false,
+    'the latest uncertain action must keep the stale lease protected');
+  const query = queries.find(item => item.sql.includes('terminal_job_candidates AS MATERIALIZED'));
+  assert.ok(query, 'stale recovery must execute the bounded owner/intent query');
+  assert.match(query.sql, /ORDER BY candidate\.attempt_number DESC LIMIT 1/u);
+  assert.match(query.sql, /idx_rusty_runtime_parent/u);
+  const plan = explainPlan(f.database, query);
+  assert.match(plan, /idx_rusty_runtime_parent/u, plan);
+  assert.match(plan, /idx_rusty_runtime_terminal_jobs_updated/u, plan);
+  assert.match(plan, /SEARCH intent USING INDEX sqlite_autoindex_rusty_runtime_records_1/u, plan);
+  assert.match(plan, /SEARCH outcome USING INDEX sqlite_autoindex_rusty_runtime_records_1/u, plan);
+  assert.doesNotMatch(plan, /SCAN candidate/u, plan);
+  assert.doesNotMatch(plan, /SCAN intent/u, plan);
+  assert.doesNotMatch(plan, /SCAN outcome/u, plan);
+});
 test('stale-run inspection includes only terminal uncertain intents updated during the expired run', async () => {
   const f = fixture();
   const makeUncertainOwner = async (id, staleRecoveryReadback = false) => {
@@ -2641,6 +4102,43 @@ test('AI Neuron reservations start a fresh UTC-day allowance at midnight and ret
 });
 
 
+test('notification checkpoint catalogue admits only its two fixed singleton record types', () => {
+  const catalogue = createD1HeartbeatReservationQueryCatalogue();
+  const timestamp = '2026-12-07T12:00:00.000Z';
+  assert.doesNotThrow(() => catalogue.admit('heartbeat-notification-page-checkpoint', [
+    'notification_page_cursor', timestamp, timestamp, JSON.stringify({ cursor: 'page-1', updatedAt: timestamp })
+  ]));
+  assert.doesNotThrow(() => catalogue.admit('heartbeat-notification-scan-checkpoint', [
+    'notification_scan_cursor', timestamp, timestamp, JSON.stringify({ postId: null, updatedAt: timestamp })
+  ]));
+  assert.throws(() => catalogue.admit('heartbeat-notification-page-checkpoint', [
+    'notification_scan_cursor', timestamp, timestamp, JSON.stringify({ cursor: 'wrong-lane' })
+  ]), /d1-query-bindings-not-admitted/u);
+  assert.throws(() => catalogue.admit('heartbeat-notification-scan-checkpoint', [
+    'notification_scan_cursor', timestamp, '2026-12-07T12:00:01.000Z', JSON.stringify({ postId: null })
+  ]), /d1-query-bindings-not-admitted/u);
+});
+
+test('notification expiry catalogue admits bounded notification and reply-job updates only', () => {
+  const catalogue = createD1HeartbeatReservationQueryCatalogue();
+  const timestamp = '2026-12-07T12:00:00.000Z';
+  assert.doesNotThrow(() => catalogue.admit('heartbeat-notification-expiry-record', [
+    timestamp, JSON.stringify({ id: 'notification-1', state: 'expired' }), 'notification-1'
+  ]));
+  assert.doesNotThrow(() => catalogue.admit('heartbeat-notification-expiry-job', [
+    'reply-key', 'failed', 2, timestamp, timestamp,
+    JSON.stringify({ id: 'job-1', state: 'failed', reason: 'notification-reply-expired' }),
+    'job-1', 'queued', null
+  ]));
+  assert.throws(() => catalogue.admit('heartbeat-notification-expiry-job', [
+    'reply-key', 'queued', 2, timestamp, timestamp, JSON.stringify({ id: 'job-1' }),
+    'job-1', 'queued', null
+  ]), /d1-query-bindings-not-admitted/u);
+  assert.throws(() => catalogue.admit('heartbeat-notification-expiry-record', [
+    timestamp, '[]', 'notification-1'
+  ]), /d1-query-bindings-not-admitted/u);
+});
+
 test('notification page and post cursors commit as one durable checkpoint across repository restart', async () => {
   const f = fixture();
   await f.repository.setNotificationPageCursor('page-before');
@@ -2665,22 +4163,43 @@ test('notification page and post cursors commit as one durable checkpoint across
 });
 
 
-test('bulk public action state lookup joins saved intents and outcomes for the requested jobs', async () => {
-  const { repository } = fixture();
+test('bulk public action state lookup returns only the latest indexed intent and outcome per job', async () => {
+  const { repository, db, setNow } = fixture();
+  const queries = captureQueries(db);
   const owner = job('bulk-public-state-owner', 'ordinary-comment', 2);
   await repository.saveJob(owner);
-  const intent = createPublicActionIntent({
-    id: owner.id,
-    idempotencyKey: owner.idempotencyKey,
+
+  setNow('2026-12-07T12:00:00.000Z');
+  const olderIntent = createPublicActionIntent({
+    id: owner.id + ':z-old',
+    idempotencyKey: owner.idempotencyKey + ':z-old',
     kind: 'ordinary-comment',
     sourceId: 'bulk-public-state-thread',
     payload: owner.payload,
     createdAt: '2026-12-07T12:00:00.000Z'
   });
-  await repository.savePublicActionIntent(intent, owner.id, 1);
+  await repository.savePublicActionIntent(olderIntent, owner.id, 1);
   await repository.recordOutcome({
-    actionId: intent.id,
-    idempotencyKey: intent.idempotencyKey,
+    actionId: olderIntent.id,
+    idempotencyKey: olderIntent.idempotencyKey,
+    transportOutcome: 'timeout',
+    publicReadback: 'not-visible',
+    resolution: { state: 'not-visible', retryable: true, reason: 'first-attempt-not-visible' }
+  });
+
+  setNow('2026-12-07T12:00:00.000Z');
+  const latestIntent = createPublicActionIntent({
+    id: owner.id + ':a-new',
+    idempotencyKey: owner.idempotencyKey + ':a-new',
+    kind: 'ordinary-comment',
+    sourceId: 'bulk-public-state-thread',
+    payload: owner.payload,
+    createdAt: '2026-12-07T12:01:00.000Z'
+  });
+  await repository.savePublicActionIntent(latestIntent, owner.id, 2);
+  await repository.recordOutcome({
+    actionId: latestIntent.id,
+    idempotencyKey: latestIntent.idempotencyKey,
     transportOutcome: 'timeout',
     publicReadback: 'unavailable',
     resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' }
@@ -2689,10 +4208,17 @@ test('bulk public action state lookup joins saved intents and outcomes for the r
   const states = await repository.listPublicActionStatesForJobs([owner.id, 'job-without-intent']);
   assert.equal(states.length, 1);
   assert.equal(states[0].jobId, owner.id);
-  assert.deepEqual(states[0].intent, intent);
+  assert.deepEqual(states[0].intent, latestIntent);
   assert.equal(states[0].outcome.transportOutcome, 'timeout');
   assert.equal(states[0].outcome.resolution.state, 'uncertain');
   assert.equal(Object.hasOwn(states[0].outcome, '_history'), false);
+
+  const query = queries.find(item => item.sql.includes('WITH requested_jobs AS'));
+  assert.ok(query, 'bulk public action state lookup must use the parent/attempt index');
+  assert.deepEqual(JSON.parse(query.values[0]), [owner.id, 'job-without-intent']);
+  const plan = explainPlan(db.database, query);
+  assert.match(plan, /idx_rusty_runtime_parent/u);
+  assert.doesNotMatch(plan, /SCAN candidate/u);
 });
 
 test('pending usage reservation can be recovered by exact job, bucket and UTC day', async () => {
@@ -3095,7 +4621,10 @@ test('a transient submitted-post count read failure is marked unavailable, never
         if (sql.includes('COUNT(*) AS submitted_count')) throw new Error('temporary D1 read failure');
         return statement.first();
       },
-      async all() { return statement.all(); },
+      async all() {
+        if (sql.includes('COUNT(*) AS submitted_count')) throw new Error('temporary D1 read failure');
+        return statement.all();
+      },
       async run() { return statement.run(); }
     };
   };
@@ -3111,7 +4640,10 @@ test('a transient submitted-post count read failure is marked unavailable, never
         if (sql.includes('COUNT(*) AS submitted_count')) throw new Error('temporary D1 read failure');
         return statement.first();
       },
-      async all() { return statement.all(); },
+      async all() {
+        if (sql.includes('COUNT(*) AS submitted_count')) throw new Error('temporary D1 read failure');
+        return statement.all();
+      },
       async run() { return statement.run(); }
     };
   };
@@ -3183,7 +4715,7 @@ test('daily budget snapshot uses the day-scoped usage-reservation index', async 
     (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
     VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
   for (let index = 0; index < 3000; index += 1) {
-    const dayUtc = index < 1500 ? '2026-12-07' : '2026-12-06';
+    const dayUtc = index < 1000 ? '2026-12-07' : '2026-12-06';
     const createdAt = new Date(Date.parse(dayUtc + 'T12:00:00.000Z') + index * 10).toISOString();
     insert.run(`usage-fixture-${index}`, 'aiNeurons', JSON.stringify(['aiNeurons']),
       1, 1, `ai-writing:fixture-${index}`, dayUtc, 'settled', createdAt, createdAt, 'measured');
@@ -3193,11 +4725,1050 @@ test('daily budget snapshot uses the day-scoped usage-reservation index', async 
   const query = statements.find(item => item.sql.includes('json_each(chain_json)') &&
     item.sql.includes('FROM rusty_usage_reservations'));
   assert.ok(query, 'daily budget snapshot should issue one aggregated day-scoped query');
-  assert.equal(snapshots.aiNeurons.used, 1500);
-  assert.equal(snapshots.aiNeurons.publiclyVisible, 1500);
+  assert.equal(snapshots.aiNeurons.used, 1000);
+  assert.equal(snapshots.aiNeurons.publiclyVisible, 1000);
   const plan = explainPlan(f.database, query);
   assert.match(plan, /idx_rusty_usage_day_(?:status|bucket_status)/u);
   assert.doesNotMatch(plan, /SCAN rusty_usage_reservations(?! USING INDEX)/u);
 });
 
 
+
+
+test('pending notification comment-page retry lookup uses its exact partial index before LIMIT', async () => {
+  const f = fixture();
+  await f.repository.setNotificationCommentPageState('retry-plan-post', {
+    cursor: 'page-2',
+    processedCommentIds: ['comment-1'],
+    retry: true
+  });
+
+  const captured = captureQueries(f.db);
+  const rows = await f.repository.listPendingNotificationCommentPageStates(25);
+  assert.deepEqual(rows.map(item => item.postId), ['retry-plan-post']);
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].values.at(-1), 25);
+
+  const plan = explainPlan(f.db.database, captured[0]);
+  assert.match(plan, /idx_rusty_runtime_notification_retry_cursor/u,
+    `retry lookup must use its exact partial index before applying LIMIT:\\n${plan}`);
+  assert.doesNotMatch(plan, /SCAN rusty_runtime_records(?! USING INDEX)/u,
+    `retry lookup must not scan the runtime table:\\n${plan}`);
+});
+
+
+test('shared runtime-record insert and replace helpers use admitted fixed SQL templates', async () => {
+  const f = fixture();
+  const captured = captureQueries(f.db);
+  const saved = await f.repository.saveJob(job('admitted-runtime-write', 'ordinary-comment'));
+  assert.equal(saved.id, 'admitted-runtime-write');
+
+  const updated = { ...saved, state: 'held', reason: 'test-hold' };
+  assert.equal(await f.repository.updateJob(updated), true);
+
+  assert.ok(captured.some(entry =>
+    entry.sql.includes('INSERT INTO rusty_runtime_records') &&
+    entry.sql.includes('ON CONFLICT(record_type,record_id) DO NOTHING')),
+  'shared insert helper must use the fixed admitted insert statement');
+  assert.ok(captured.some(entry =>
+    entry.sql.includes('UPDATE rusty_runtime_records SET idempotency_key=?') &&
+    entry.sql.includes('WHERE record_type=? AND record_id=?')),
+  'shared replace helper must use the fixed admitted update statement');
+});
+
+test('runtime-record write catalogue rejects invalid bindings before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for invalid runtime-record writes');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  assert.throws(
+    () => metered.prepareAdmitted(
+      'heartbeat-runtime-record-insert',
+      'not-a-runtime-type', 'record-1', null, null, null, null, null, null, null,
+      null, null, null, null, '2026-12-30T18:00:00.000Z',
+      '2026-12-30T18:00:00.000Z', JSON.stringify({ ok: true })
+    ),
+    /d1-query-bindings-not-admitted:heartbeat-runtime-record-insert/u
+  );
+  assert.throws(
+    () => metered.prepareAdmitted(
+      'heartbeat-runtime-record-replace',
+      null, null, null, null, null, null, null, null, null, null, null, null,
+      '2026-12-30T18:00:00.000Z', '[]', 'job', 'record-1'
+    ),
+    /d1-query-bindings-not-admitted:heartbeat-runtime-record-replace/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'invalid record types and non-object payloads must be rejected before provider prepare');
+});
+
+
+test('post-slot and pending-notification reads reject invalid day and limits before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-post-slots-by-day-read', '2026-02-30'),
+    () => metered.prepareAdmitted('heartbeat-pending-notifications-read', 0),
+    () => metered.prepareAdmitted('heartbeat-pending-notifications-read', 501),
+    () => metered.prepareAdmitted('heartbeat-pending-notifications-with-jobs-read', 501)
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid UTC days and pending-notification windows must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-post-slots-by-day-read', '2026-02-28').all();
+  await metered.prepareAdmitted('heartbeat-pending-notifications-read', 500).all();
+  await metered.prepareAdmitted('heartbeat-pending-notifications-with-jobs-read', 500).all();
+  assert.equal(providerPrepareCalls, 3,
+    'each valid bounded read shape should prepare exactly once');
+});
+
+
+test('notification ID and heartbeat-event reads reject invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const preparedSql = [];
+  const provider = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      preparedSql.push(sql);
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  const invalidAttempts = [
+    ['NUL notification ID', () => metered.prepareAdmitted(
+      'heartbeat-notifications-by-ids-read', JSON.stringify(['bad\u0000id'])
+    )],
+    ['wrong notification cursor record type', () => metered.prepareAdmitted(
+      'heartbeat-notification-comment-page-states-by-ids-read',
+      'wrong_record_type', JSON.stringify(['post-1'])
+    )],
+    ['notification cursor ID list over 90', () => metered.prepareAdmitted(
+      'heartbeat-notification-comment-page-states-by-ids-read',
+      'notification_comment_page_cursor',
+      JSON.stringify(Array.from({ length: 91 }, (_, index) => `post-${index}`))
+    )],
+    ['heartbeat event limit below 1', () => metered.prepareAdmitted(
+      'heartbeat-events-by-parent-read', 'heartbeat-1', 0
+    )],
+    ['heartbeat event limit above 2000', () => metered.prepareAdmitted(
+      'heartbeat-events-by-parent-read', 'heartbeat-1', 2001
+    )]
+  ];
+  for (const [label, attempt] of invalidAttempts) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u, label);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid IDs, record types and event limits must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-notifications-by-ids-read', JSON.stringify(['notification-1'])
+  ).all();
+  await metered.prepareAdmitted(
+    'heartbeat-notification-comment-page-states-by-ids-read',
+    'notification_comment_page_cursor', JSON.stringify(['post-1'])
+  ).all();
+  await metered.prepareAdmitted('heartbeat-events-by-parent-read', 'heartbeat-1', 500).all();
+  await metered.prepareAdmitted('heartbeat-jobs-by-ids-read', JSON.stringify(['job-1'])).all();
+  await metered.prepareAdmitted('heartbeat-events-by-ids-read', JSON.stringify(['event-1'])).all();
+  assert.equal(providerPrepareCalls, 5,
+    'each valid fixed read shape should prepare exactly once');
+  assert.ok(preparedSql[0].endsWith('LIMIT 90'), 'notification ID reads must state their 90-ID cap');
+  assert.ok(preparedSql[1].endsWith('LIMIT 90'), 'notification cursor reads must state their 90-ID cap');
+  assert.ok(preparedSql[3].endsWith('LIMIT 90'), 'job ID reads must state their 90-ID cap');
+  assert.ok(preparedSql[4].endsWith('LIMIT 2000'), 'heartbeat event ID reads must state their 2000-ID cap');
+});
+
+
+test('pending notification comment-page state read rejects invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return { bind() { return this; }, async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-pending-notification-comment-page-states-read',
+      'wrong_record_type', 100),
+    () => metered.prepareAdmitted('heartbeat-pending-notification-comment-page-states-read',
+      'notification_comment_page_cursor', 0),
+    () => metered.prepareAdmitted('heartbeat-pending-notification-comment-page-states-read',
+      'notification_comment_page_cursor', 501),
+    () => metered.prepareAdmitted('heartbeat-pending-notification-comment-page-states-read',
+      'notification_comment_page_cursor', 1.5)
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid record types and limits must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-pending-notification-comment-page-states-read',
+    'notification_comment_page_cursor', 100
+  ).all();
+  assert.equal(providerPrepareCalls, 1,
+    'the valid bounded query should prepare exactly once');
+});
+
+
+test('public action history reads reject invalid result limits before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-public-action-history-read', 0),
+    () => metered.prepareAdmitted('heartbeat-public-action-history-read', 201),
+    () => metered.prepareAdmitted('heartbeat-recent-public-comments-read', 0),
+    () => metered.prepareAdmitted('heartbeat-recent-public-comments-read', 51)
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid public history limits must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-public-action-history-read', 200).all();
+  await metered.prepareAdmitted('heartbeat-recent-public-comments-read', 50).all();
+  assert.equal(providerPrepareCalls, 2,
+    'each valid bounded public history query should prepare exactly once');
+});
+
+
+test('notification cursor delete writes reject invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  const invalidAttempts = [
+    ['wrong draft-pacing singleton ID', () => metered.prepareAdmitted(
+      'heartbeat-notification-draft-pacing-release-write',
+      'notification_draft_pacing', 'wrong-singleton', '2026-12-30T19:00:00.000Z'
+    )],
+    ['invalid draft-pacing timestamp', () => metered.prepareAdmitted(
+      'heartbeat-notification-draft-pacing-release-write',
+      'notification_draft_pacing', 'singleton', 'not-a-timestamp'
+    )],
+    ['wrong notification cursor record type', () => metered.prepareAdmitted(
+      'heartbeat-notification-comment-page-state-delete-write',
+      'notification_page_cursor', 'post-1'
+    )],
+    ['NUL notification cursor ID', () => metered.prepareAdmitted(
+      'heartbeat-notification-comment-page-state-delete-write',
+      'notification_comment_page_cursor', 'bad\u0000id'
+    )]
+  ];
+  for (const [label, attempt] of invalidAttempts) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u, label);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid notification cursor delete bindings must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-notification-draft-pacing-release-write',
+    'notification_draft_pacing', 'singleton', '2026-12-30T19:00:00.000Z').run();
+  await metered.prepareAdmitted('heartbeat-notification-comment-page-state-delete-write',
+    'notification_comment_page_cursor', 'post-1').run();
+  assert.equal(providerPrepareCalls, 2,
+    'each valid notification cursor delete should prepare exactly once');
+});
+
+
+test('notification lifecycle writes reject invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const payload = JSON.stringify({ id: 'notification-1', state: 'pending' });
+  const at = '2026-12-30T19:00:00.000Z';
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-link-notification-reply-job-write',
+      '[]', at, 'notification-1', 'reply-1'),
+    () => metered.prepareAdmitted('heartbeat-link-notification-reply-job-write',
+      payload, 'not-a-timestamp', 'notification-1', 'reply-1'),
+    () => metered.prepareAdmitted('heartbeat-retire-notification-write',
+      payload, at, 'bad\u0000id'),
+    () => metered.prepareAdmitted('heartbeat-acknowledge-notification-write',
+      payload, at, '')
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid notification payloads, timestamps and IDs must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-link-notification-reply-job-write', payload, at, 'notification-1', 'reply-1'
+  ).run();
+  await metered.prepareAdmitted(
+    'heartbeat-retire-notification-write', payload, at, 'notification-1'
+  ).run();
+  await metered.prepareAdmitted(
+    'heartbeat-acknowledge-notification-write', payload, at, 'notification-1'
+  ).run();
+  assert.equal(providerPrepareCalls, 3,
+    'each valid notification lifecycle update should prepare exactly once');
+});
+
+
+test('pending usage reservation lookup validates job and bucket bindings before provider prepare', async () => {
+  const { repository, db } = fixture();
+  const originalPrepare = db.prepare.bind(db);
+  let providerPrepareCalls = 0;
+  db.prepare = sql => {
+    providerPrepareCalls += 1;
+    return originalPrepare(sql);
+  };
+
+  await assert.rejects(
+    repository.getPendingUsageReservationForJob('bad\u0000job', 'ordinaryComments'),
+    /d1-query-bindings-not-admitted:heartbeat-pending-usage-reservation-for-job-read/u
+  );
+  await assert.rejects(
+    repository.getPendingUsageReservationForJob('valid-job', 'bad bucket'),
+    /d1-query-bindings-not-admitted:heartbeat-pending-usage-reservation-for-job-read/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'invalid job IDs and bucket names must be rejected before provider prepare');
+
+  const result = await repository.getPendingUsageReservationForJob('valid-job', 'ordinaryComments');
+  assert.equal(result.status, 'not-found');
+  assert.equal(providerPrepareCalls, 1,
+    'the valid bounded reservation lookup should prepare exactly once');
+});
+
+
+test('single heartbeat event and report writes reject invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const at = '2026-12-30T19:00:00.000Z';
+  const event = JSON.stringify({ id: 'event-1', heartbeatId: 'heartbeat-1', at, type: 'test' });
+  const report = JSON.stringify({ heartbeatId: 'heartbeat-1', startedAt: at, updatedAt: at });
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-event-insert-returning',
+      'bad\u0000id', 'heartbeat-1', at, at, event),
+    () => metered.prepareAdmitted('heartbeat-event-insert-returning',
+      'event-1', 'heartbeat-1', at, '2026-12-30T19:01:00.000Z', event),
+    () => metered.prepareAdmitted('heartbeat-event-insert-returning',
+      'event-1', 'heartbeat-1', at, at, JSON.stringify({ id: 'wrong-id', heartbeatId: 'heartbeat-1', at })),
+    () => metered.prepareAdmitted('heartbeat-report-upsert-returning',
+      'heartbeat-1', 'different-parent', at, at, report),
+    () => metered.prepareAdmitted('heartbeat-report-upsert-returning',
+      'heartbeat-1', 'heartbeat-1', at, 'not-a-timestamp', report)
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid event/report identities and timestamps must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-event-insert-returning', 'event-1', 'heartbeat-1', at, at, event
+  ).all();
+  await metered.prepareAdmitted(
+    'heartbeat-report-upsert-returning', 'heartbeat-1', 'heartbeat-1', at, at, report
+  ).all();
+  assert.equal(providerPrepareCalls, 2,
+    'each valid single-record write should prepare exactly once');
+});
+
+
+test('heartbeat lease state writes reject invalid payloads and ownership before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const at = '2026-12-30T19:15:00.000Z';
+  const acquirePayload = JSON.stringify({
+    activeRun: { runId: 'heartbeat-1', startedAt: at, leaseExpiresAt: '2026-12-30T19:16:00.000Z' },
+    recoveryAlarm: '2026-12-30T19:16:00.000Z'
+  });
+  const completePayload = JSON.stringify({
+    activeRun: null,
+    lastRun: { runId: 'heartbeat-1', status: 'completed', finishedAt: at }
+  });
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-lease-acquire-write', '{}', at),
+    () => metered.prepareAdmitted('heartbeat-lease-acquire-write', acquirePayload, 'not-a-timestamp'),
+    () => metered.prepareAdmitted('heartbeat-lease-complete-write', completePayload, at, 'different-run'),
+    () => metered.prepareAdmitted('heartbeat-lease-complete-write', '[]', at, 'heartbeat-1'),
+    () => metered.prepareAdmitted('heartbeat-lease-complete-write', completePayload, 'not-a-timestamp', 'heartbeat-1')
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid lease payloads, timestamps and ownership must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-lease-acquire-write', acquirePayload, at).run();
+  await metered.prepareAdmitted('heartbeat-lease-complete-write', completePayload, at, 'heartbeat-1').run();
+  assert.equal(providerPrepareCalls, 2,
+    'each valid fixed lease write should prepare exactly once');
+});
+
+
+test('action submission receipt and readback updates reject invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const at = '2026-12-30T19:00:00.000Z';
+  const receiptPayload = JSON.stringify({ id: 'action-1', state: 'receipt-saved' });
+  const readbackPayload = JSON.stringify({ id: 'action-1', state: 'readback-saved' });
+  const receiptValues = ['receipt-saved', at, receiptPayload, 'action_submission', 'action-1', 'started'];
+  const readbackValues = ['readback-saved', at, readbackPayload, 'action_submission', 'action-1', 'receipt-saved'];
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-action-submission-state-update-write',
+      ...receiptValues.map((value, index) => index === 0 ? 'completed' : value)),
+    () => metered.prepareAdmitted('heartbeat-action-submission-state-update-write',
+      ...receiptValues.map((value, index) => index === 1 ? 'not-a-time' : value)),
+    () => metered.prepareAdmitted('heartbeat-action-submission-state-update-write',
+      ...receiptValues.map((value, index) => index === 2 ? '[]' : value)),
+    () => metered.prepareAdmitted('heartbeat-action-submission-state-update-write',
+      ...receiptValues.map((value, index) => index === 3 ? 'job' : value)),
+    () => metered.prepareAdmitted('heartbeat-action-submission-state-update-write',
+      ...receiptValues.map((value, index) => index === 4 ? 'bad' + String.fromCharCode(0) + 'id' : value)),
+    () => metered.prepareAdmitted('heartbeat-action-submission-state-update-write',
+      ...readbackValues.map((value, index) => index === 5 ? 'queued' : value))
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:heartbeat-action-submission-state-update-write/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid action-submission state, timestamp, payload, type, ID and prior state must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-action-submission-state-update-write', ...receiptValues).run();
+  await metered.prepareAdmitted('heartbeat-action-submission-state-update-write', ...readbackValues).run();
+  assert.equal(providerPrepareCalls, 2,
+    'valid receipt and readback updates should each prepare exactly once');
+});
+
+
+test('public action start claim rejects invalid owner and reservation bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const at = '2026-12-30T19:20:00.000Z';
+  const payload = JSON.stringify({
+    actionId: 'action-1',
+    jobId: 'job-1',
+    idempotencyKey: 'idem-1',
+    state: 'started',
+    startedAt: at,
+    usageReservationId: 'reservation-1'
+  });
+  const valid = [
+    'started', at, payload, 'action_submission', 'action-1', 'prepared',
+    'job-1', 'action-1', 'reservation-1', 'reservation-1', 'job-1', 'ordinaryComments'
+  ];
+
+  for (const bindings of [
+    [...valid.slice(0, 4), 'bad\u0000id', ...valid.slice(5)],
+    [...valid.slice(0, 6), 'different-job', ...valid.slice(7)],
+    [...valid.slice(0, 11), 'unsupportedBucket'],
+    [...valid.slice(0, 2), JSON.stringify({ ...JSON.parse(payload), state: 'prepared' }), ...valid.slice(3)],
+    [...valid.slice(0, 2), JSON.stringify({ ...JSON.parse(payload), usageReservationId: 'other-reservation' }), ...valid.slice(3)]
+  ]) {
+    assert.throws(
+      () => metered.prepareAdmitted('heartbeat-public-action-submission-start-write', ...bindings),
+      /d1-query-bindings-not-admitted:/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid action/job ownership and reservation bindings must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-public-action-submission-start-write', ...valid
+  ).run();
+  assert.equal(providerPrepareCalls, 1,
+    'the valid compare-and-set public-action start claim should prepare exactly once');
+});
+
+
+test('operation-mode versioned updates validate payload, timestamp and version before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return { bind() { return this; }, async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; } };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const payload = JSON.stringify({
+    mode: 'offline',
+    stopReason: 'allowance-exhausted',
+    resource: 'Cloudflare D1 daily row-read allowance',
+    version: 2
+  });
+  const invalidAttempts = [
+    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', '[]', '2026-12-30T19:00:00.000Z', 1),
+    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', payload, 'not-a-time', 1),
+    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', payload, '2026-12-30T19:00:00.000Z', -1),
+    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', payload, '2026-12-30T19:00:00.000Z', 1.5)
+  ];
+  invalidAttempts.forEach((attempt, index) => {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u,
+      `invalid operation-mode update case ${index + 1} must be denied before provider prepare`);
+  });
+  assert.equal(providerPrepareCalls, 0,
+    'invalid operation-mode update bindings must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-operation-mode-versioned-update-write',
+    payload, '2026-12-30T19:00:00.000Z', 1
+  ).run();
+  assert.equal(providerPrepareCalls, 1,
+    'the valid compare-and-set update should prepare exactly once');
+});
+
+test('open-job candidate query validates fixed recovery reasons and result limit before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return { bind() { return this; }, async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const valid = [...RECOVERABLE_HELD_JOB_REASONS, 200];
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-open-jobs-read',
+      ...valid.map((value, index) => index === 0 ? 'unknown-recovery-reason' : value)),
+    () => metered.prepareAdmitted('heartbeat-open-jobs-read',
+      ...RECOVERABLE_HELD_JOB_REASONS, 0),
+    () => metered.prepareAdmitted('heartbeat-open-jobs-read',
+      ...RECOVERABLE_HELD_JOB_REASONS, 2001),
+    () => metered.prepareAdmitted('heartbeat-open-jobs-read',
+      ...RECOVERABLE_HELD_JOB_REASONS, 1.5)
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:heartbeat-open-jobs-read/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'unknown recovery reasons and invalid limits must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-open-jobs-read', ...valid).all();
+  assert.equal(providerPrepareCalls, 1,
+    'the valid fixed candidate query should prepare exactly once');
+});
+
+
+test('public action submission start claim rejects invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const at = '2026-12-30T19:00:00.000Z';
+  const payload = JSON.stringify({
+    state: 'started', actionId: 'action-1', jobId: 'job-1',
+    startedAt: at, usageReservationId: null
+  });
+  const valid = [
+    'started', at, payload, 'action_submission', 'action-1', 'prepared',
+    'job-1', 'action-1', null, null, 'job-1', null
+  ];
+
+  const invalidAttempts = [
+    ['wrong target state', () => metered.prepareAdmitted(
+      'heartbeat-public-action-submission-start-write',
+      ...valid.map((value,index) => index === 0 ? 'completed' : value)
+    )],
+    ['invalid timestamp', () => metered.prepareAdmitted(
+      'heartbeat-public-action-submission-start-write',
+      ...valid.map((value,index) => index === 1 ? 'not-a-time' : value)
+    )],
+    ['payload identity mismatch', () => metered.prepareAdmitted(
+      'heartbeat-public-action-submission-start-write',
+      ...valid.map((value,index) => index === 2 ? JSON.stringify({ state: 'started', actionId: 'wrong', jobId: 'job-1', startedAt: at }) : value)
+    )],
+    ['wrong record type', () => metered.prepareAdmitted(
+      'heartbeat-public-action-submission-start-write',
+      ...valid.map((value,index) => index === 3 ? 'job' : value)
+    )],
+    ['invalid action ID', () => metered.prepareAdmitted(
+      'heartbeat-public-action-submission-start-write',
+      ...valid.map((value,index) => index === 4 ? 'bad' + String.fromCharCode(0) + 'id' : value)
+    )],
+    ['wrong prior state', () => metered.prepareAdmitted(
+      'heartbeat-public-action-submission-start-write',
+      ...valid.map((value,index) => index === 5 ? 'queued' : value)
+    )],
+    ['reservation and bucket mismatch', () => metered.prepareAdmitted(
+      'heartbeat-public-action-submission-start-write',
+      ...valid.map((value,index) => index === 8 ? 'reservation-1' : value)
+    )]
+  ];
+  for (const [label, attempt] of invalidAttempts) {
+    assert.throws(attempt,
+      /d1-query-bindings-not-admitted:heartbeat-public-action-submission-start-write/u,
+      label);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid action submission start claims must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-public-action-submission-start-write', ...valid).run();
+  assert.equal(providerPrepareCalls, 1,
+    'the valid single-writer start claim should prepare exactly once');
+});
+
+
+test('usage-ledger aggregate reads reject invalid day and bucket bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-budget-snapshots-read', '2026-02-30', '2026-02-30'),
+    () => metered.prepareAdmitted('heartbeat-budget-snapshots-no-legacy-read', '2026-02-30'),
+    () => metered.prepareAdmitted('heartbeat-budget-snapshot-read', '2026-02-28', 'bad bucket', '2026-02-28'),
+    () => metered.prepareAdmitted('heartbeat-budget-snapshot-no-legacy-read', '2026-02-28', 'bad bucket'),
+    () => metered.prepareAdmitted('heartbeat-ai-usage-report-read', '2026-02-30')
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid aggregate-read day and bucket bindings must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-budget-snapshots-read', '2026-02-28', '2026-02-28').all();
+  await metered.prepareAdmitted('heartbeat-budget-snapshots-no-legacy-read', '2026-02-28').all();
+  await metered.prepareAdmitted('heartbeat-budget-snapshot-read', '2026-02-28', 'aiCommunityWriting', '2026-02-28').all();
+  await metered.prepareAdmitted('heartbeat-budget-snapshot-no-legacy-read', '2026-02-28', 'aiNeurons').all();
+  await metered.prepareAdmitted('heartbeat-ai-usage-report-read', '2026-02-28').all();
+  assert.equal(providerPrepareCalls, 5,
+    'each valid usage-ledger aggregate variant should prepare exactly once');
+});
+
+
+test('shared comment-reply budget snapshot validates all UTC-day bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return { bind() { return this; }, async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const day = '2026-12-30';
+
+  for (const values of [
+    ['not-a-day', day, day, day],
+    [day, '2026-12-29', day, day],
+    [day, day, day, '2026-12-31'],
+    ['2026-02-30', '2026-02-30', '2026-02-30', '2026-02-30']
+  ]) {
+    assert.throws(
+      () => metered.prepareAdmitted('heartbeat-shared-comment-reply-budget-snapshot-read', ...values),
+      /d1-query-bindings-not-admitted:heartbeat-shared-comment-reply-budget-snapshot-read/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid and mismatched UTC-day bindings must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-shared-comment-reply-budget-snapshot-read', day, day, day, day
+  ).all();
+  assert.equal(providerPrepareCalls, 1,
+    'the valid four-binding aggregate read should prepare exactly once');
+});
+
+
+test('heartbeat event batch readback rejects malformed ID arrays before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  for (const ids of [
+    'not-json',
+    JSON.stringify(['bad' + String.fromCharCode(0) + 'id']),
+    JSON.stringify(Array.from({ length: 91 }, (_, index) => `event-${index}`))
+  ]) {
+    assert.throws(
+      () => metered.prepareAdmitted('heartbeat-events-by-ids-read', ids),
+      /d1-query-bindings-not-admitted:heartbeat-events-by-ids-read/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'malformed, unsafe and oversized event ID arrays must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-events-by-ids-read', JSON.stringify(['event-1', 'event-2'])
+  ).all();
+  assert.equal(providerPrepareCalls, 1,
+    'a valid bounded event ID array should prepare exactly once');
+});
+
+
+test('due-job selector query variants reject invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const at = '2026-12-30T19:00:00.000Z';
+  const common = [
+    ...READBACK_RECOVERY_HELD_JOB_REASONS,
+    at, at, at, at, at,
+    ...RECOVERABLE_HELD_JOB_REASONS
+  ];
+  const fresh = [...common, 200];
+  const priorityRecovery = [...common, 2, 200];
+
+  const invalidAttempts = [
+    ['fresh query readback reason', () => metered.prepareAdmitted(
+      'heartbeat-due-jobs-fresh-read',
+      ...fresh.map((value,index) => index === 0 ? 'unknown-readback-reason' : value)
+    )],
+    ['fresh query timestamp', () => metered.prepareAdmitted(
+      'heartbeat-due-jobs-fresh-read',
+      ...fresh.map((value,index) => index === READBACK_RECOVERY_HELD_JOB_REASONS.length ? 'not-a-time' : value)
+    )],
+    ['fresh query recovery reason', () => metered.prepareAdmitted(
+      'heartbeat-due-jobs-fresh-read',
+      ...fresh.map((value,index) => index === READBACK_RECOVERY_HELD_JOB_REASONS.length + 5 ? 'unknown-recovery-reason' : value)
+    )],
+    ['fresh query limit', () => metered.prepareAdmitted(
+      'heartbeat-due-jobs-fresh-read', ...common, 0
+    )],
+    ['recovery query limit', () => metered.prepareAdmitted(
+      'heartbeat-due-jobs-recovery-read', ...common, 501
+    )],
+    ['priority recovery boundary', () => metered.prepareAdmitted(
+      'heartbeat-due-jobs-higher-priority-recovery-read',
+      ...common, 1, 200
+    )],
+    ['priority recovery limit', () => metered.prepareAdmitted(
+      'heartbeat-due-jobs-higher-priority-recovery-read',
+      ...common, 2, 501
+    )]
+  ];
+  for (const [label, attempt] of invalidAttempts) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u, label);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid due-job selector bindings must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-due-jobs-fresh-read', ...fresh).all();
+  await metered.prepareAdmitted('heartbeat-due-jobs-recovery-read', ...fresh).all();
+  await metered.prepareAdmitted(
+    'heartbeat-due-jobs-higher-priority-recovery-read', ...priorityRecovery
+  ).all();
+  assert.equal(providerPrepareCalls, 3,
+    'all three valid due-job selector shapes should prepare exactly once');
+});
+
+
+test('usage reservation insert catalogue admits bounded chain and guard variants only', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const day = '2026-12-30';
+  const at = day + 'T19:23:00.000Z';
+  const makeValues = (depth, legacy, shared) => {
+    const chain = shared
+      ? ['ordinaryComments', 'commentReplyAttempts', 'sharedRoot'].slice(0, depth)
+      : Array.from({ length: depth }, (_, index) => `bucket${index + 1}`);
+    if (shared && depth === 1) chain[0] = 'commentReplyAttempts';
+    if (shared && depth === 2) chain[1] = 'commentReplyAttempts';
+    const capArgs = chain.flatMap((name, index) => [name, 100 - index * 10]);
+    return [
+      'usage-test-' + depth + '-' + Number(legacy) + '-' + Number(shared),
+      chain[0], JSON.stringify(chain), 2, 'job-test', day, at, at,
+      ...capArgs, day, ...(legacy ? [day] : []), 2,
+      ...(shared ? [day, day, day, day, 2, 50] : [])
+    ];
+  };
+
+  for (let depth = 1; depth <= 3; depth += 1) {
+    for (const legacy of [false, true]) {
+      for (const shared of [false, true]) {
+        const queryId = `heartbeat-usage-reservation-insert-${depth}-${Number(legacy)}-${Number(shared)}`;
+        const values = makeValues(depth, legacy, shared);
+        await metered.prepareAdmitted(queryId, ...values).run();
+      }
+    }
+  }
+  assert.equal(providerPrepareCalls, 12,
+    'all twelve bounded usage reservation insert variants should prepare exactly once');
+
+  const invalid = makeValues(2, false, true);
+  invalid[2] = JSON.stringify({ not: 'a chain' });
+  assert.throws(
+    () => metered.prepareAdmitted('heartbeat-usage-reservation-insert-2-0-1', ...invalid),
+    /d1-query-bindings-not-admitted:heartbeat-usage-reservation-insert-2-0-1/u
+  );
+  assert.equal(providerPrepareCalls, 12,
+    'an invalid usage chain must be rejected before provider prepare');
+});
+
+
+test('heartbeat event bulk insert rejects malformed JSON, IDs, timestamps and payload identity before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const at = '2026-12-30T19:00:00.000Z';
+  const makeEvent = (id = 'event-1', heartbeatId = 'heartbeat-1', eventAt = at) => ({
+    id, heartbeatId, at: eventAt,
+    payloadJson: JSON.stringify({ id, heartbeatId, at: eventAt, type: 'test' })
+  });
+  const valid = JSON.stringify([makeEvent()]);
+  const invalidId = JSON.stringify([makeEvent('bad' + String.fromCharCode(0) + 'id')]);
+  const invalidTimestamp = JSON.stringify([makeEvent('event-1', 'heartbeat-1', 'not-a-time')]);
+  const mismatchedPayload = JSON.stringify([{
+    ...makeEvent(),
+    payloadJson: JSON.stringify({ id: 'wrong-id', heartbeatId: 'heartbeat-1', at, type: 'test' })
+  }]);
+  const tooMany = JSON.stringify(Array.from({ length: 19 }, (_, index) => makeEvent(`event-${index}`)));
+
+  const invalidAttempts = [
+    ['malformed JSON', () => metered.prepareAdmitted('heartbeat-events-bulk-insert', 'not-json')],
+    ['NUL event ID', () => metered.prepareAdmitted('heartbeat-events-bulk-insert', invalidId)],
+    ['invalid timestamp', () => metered.prepareAdmitted('heartbeat-events-bulk-insert', invalidTimestamp)],
+    ['payload identity mismatch', () => metered.prepareAdmitted('heartbeat-events-bulk-insert', mismatchedPayload)],
+    ['event batch over 18', () => metered.prepareAdmitted('heartbeat-events-bulk-insert', tooMany)]
+  ];
+  for (const [label, attempt] of invalidAttempts) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:heartbeat-events-bulk-insert/u, label);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid heartbeat event batches must be rejected before provider prepare');
+
+  const fixedSql = `INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        SELECT 'heartbeat_event',
+          json_extract(value,'$.id'),
+          json_extract(value,'$.heartbeatId'),
+          json_extract(value,'$.at'),
+          json_extract(value,'$.at'),
+          json_extract(value,'$.payloadJson')
+        FROM json_each(?)
+        WHERE 1=1
+        ON CONFLICT(record_type,record_id) DO NOTHING`;
+  assert.throws(
+    () => metered.prepare(fixedSql + ' ').bind(valid),
+    /d1-sql-not-admitted/u,
+    'altered heartbeat event SQL must be rejected before provider prepare'
+  );
+  assert.equal(providerPrepareCalls, 0);
+
+  await metered.prepare(fixedSql).bind(valid).run();
+  await metered.prepareAdmitted('heartbeat-events-bulk-insert', valid).run();
+  assert.equal(providerPrepareCalls, 2,
+    'the exact fixed SQL and admitted-ID entry points should each prepare exactly once');
+});
+
+
+test('ordinary metered prepare admits only the exact heartbeat event bulk SQL shape', async () => {
+  let providerPrepareCalls = 0;
+  let providerRunCalls = 0;
+  const provider = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      assert.match(sql, /FROM json_each\(\?\)/u);
+      assert.match(sql, /ON CONFLICT\(record_type,record_id\) DO NOTHING/u);
+      return {
+        bind() { return this; },
+        async run() {
+          providerRunCalls += 1;
+          return { meta: { changes: 1, rows_read: 0, rows_written: 1 } };
+        }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const sql = `INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        SELECT 'heartbeat_event',
+          json_extract(value,'$.id'),
+          json_extract(value,'$.heartbeatId'),
+          json_extract(value,'$.at'),
+          json_extract(value,'$.at'),
+          json_extract(value,'$.payloadJson')
+        FROM json_each(?)
+        WHERE 1=1
+        ON CONFLICT(record_type,record_id) DO NOTHING`;
+  const at = '2026-12-30T19:00:00.000Z';
+  const payload = JSON.stringify([{
+    id: 'event-ordinary-prepare',
+    heartbeatId: 'heartbeat-ordinary-prepare',
+    at,
+    payloadJson: JSON.stringify({
+      id: 'event-ordinary-prepare',
+      heartbeatId: 'heartbeat-ordinary-prepare',
+      at,
+      type: 'test'
+    })
+  }]);
+
+  await metered.prepare(sql).bind(payload).run();
+  assert.equal(providerPrepareCalls, 1);
+  assert.equal(providerRunCalls, 1);
+
+  assert.throws(
+    () => metered.prepare(sql.replace('WHERE 1=1', 'WHERE 1=0')).bind(payload),
+    /d1-sql-not-admitted/u
+  );
+  assert.equal(providerPrepareCalls, 1,
+    'an altered SQL shape must be rejected before provider prepare');
+});

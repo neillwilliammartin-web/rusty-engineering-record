@@ -125,7 +125,7 @@ test('explicit work profile fails closed when it conflicts with the natural wake
   }, h.ports), /does not match its natural UTC schedule slot/);
 });
 
-test('legacy :45 Profile B can publish comments and replies but not original posts', async () => {
+test('natural :45 Profile B can publish comments and replies but not original posts', async () => {
   const now = '2026-12-22T00:45:00.000Z';
   for (const kind of ['ordinary-comment', 'notification-reply']) {
     const h = createHarness({ now });
@@ -2509,7 +2509,7 @@ test('heartbeat can defer research to a durable phase without releasing its leas
 });
 
 test('heartbeat research phase refuses to run after its lease expires', async () => {
-  const now = '2026-12-11T03:45:00.000Z';
+  const now = '2026-12-11T03:50:00.000Z';
   let researchCalls = 0;
   const input = {
     runId: 'expired-research-phase',
@@ -2517,7 +2517,7 @@ test('heartbeat research phase refuses to run after its lease expires', async ()
     heartbeatState: {
       activeRun: {
         runId: 'expired-research-phase',
-        leaseExpiresAt: '2026-12-11T03:44:59.999Z'
+        leaseExpiresAt: '2026-12-11T03:39:59.999Z'
       }
     }
   };
@@ -3034,7 +3034,7 @@ test('after its reserved notification reply, the same heartbeat can serve discus
 test('a recent community comment never delays a due original post', async () => {
   const now = '2026-12-09T09:15:00.000Z';
   const h = createHarness({ now, visibleIds: ['post-due-after-community-comment'] });
-  h.heartbeatState.lastPublicWriteAt = '2026-12-09T09:14:00.000Z';
+  h.heartbeatState.lastPublicWriteAt = '2026-12-09T09:06:00.000Z';
   h.heartbeatState.lastPostAttemptAt = null;
   const duePost = createJob({
     id: 'post-due-after-community-comment',
@@ -4867,7 +4867,7 @@ test('heartbeat fallback preserves retry count when notification sync throws', a
   };
   const result = await engine.runHeartbeat({
     runId: 'persist-notification-fallback-retries',
-    logicalHeartbeatId: 'rusty-online-20261213074500001',
+    logicalHeartbeatId: 'rusty-online-20261213074000001',
     wakeSlot: now,
     leaseMs: 60_000,
     jobs: [],

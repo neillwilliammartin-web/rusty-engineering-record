@@ -1401,10 +1401,10 @@ async function readNotificationReplyPublicActionState(repository, jobId) {
   } : null;
 }
 
-function isVerifiedRenderedNotificationReply(notification, job, outcome, checkedAt) {
+function isConfirmedVisibleNotificationReply(notification, job, outcome, checkedAt) {
   const evidence = outcome?.publicReadbackEvidence ?? {};
-  const badge = evidence.renderedBadgeEvidence ?? {};
-  const replyId = evidence.remoteId ?? outcome?.submissionEvidence?.remoteId ?? null;
+  const replyId = evidence.remoteId ?? null;
+  const submittedId = outcome?.submissionEvidence?.remoteId ?? null;
   const expectedParentId = notification?.commentId ?? null;
   const jobParentId = job?.payload?.parentCommentId ?? job?.payload?.parent_id ?? null;
   const jobPostId = job?.payload?.postId ?? job?.payload?.post_id ?? null;
@@ -1412,23 +1412,20 @@ function isVerifiedRenderedNotificationReply(notification, job, outcome, checked
   return outcome?.resolution?.state === 'visible' &&
     outcome?.publicReadback === 'visible' &&
     evidence.available === true &&
+    evidence.authoritative === true &&
     evidence.visible === true &&
     evidence.threadListed === true &&
-    evidence.verificationStatus === 'verified' &&
     [
       'anonymous-public-thread-comments+rendered-public-post-page',
       'anonymous-public-thread-comments-retry+rendered-public-post-page',
-      // Older durable outcomes used the same unauthenticated endpoint without
-      // the explicit "anonymous" source prefix; keep those verified receipts valid.
       'public-thread-comments+rendered-public-post-page',
       'public-thread-comments-retry+rendered-public-post-page'
     ].includes(evidence.readbackSource) &&
-    evidence.renderedVerificationStatus === 'verified' &&
-    badge.source === 'public-post-page-html' &&
-    badge.found === true &&
-    badge.verified === true &&
+    evidence.renderedBadgeEvidence?.source === 'public-post-page-html' &&
+    evidence.renderedBadgeEvidence?.found === true &&
+    evidence.renderedBadgeEvidence?.commentId === replyId &&
     typeof replyId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(replyId) &&
-    badge.commentId === replyId &&
+    (submittedId === null || submittedId === replyId) &&
     notification?.replyJobId === job?.id &&
     job?.payload?.notificationId === notification?.id &&
     jobPostId === notification?.postId &&
@@ -2817,7 +2814,7 @@ export function createMoltbookNotificationSynchronizer({
             /[\u0000-\u001f]/u.test(intent.id) ||
             intent.kind !== 'notification-reply' ||
             intent.payload?.notificationId !== notification.id ||
-            !isVerifiedRenderedNotificationReply(notification, notification.linkedReplyJob, outcome, at)) continue;
+            !isConfirmedVisibleNotificationReply(notification, notification.linkedReplyJob, outcome, at)) continue;
         return Object.freeze({
           status: 'available',
           notificationId: notification.id,
@@ -3096,8 +3093,8 @@ export function createMoltbookNotificationSynchronizer({
       const outcome = publicActionState?.outcome;
       if (!publicActionState || publicActionState.intent?.kind !== 'notification-reply' ||
           publicActionState.intent?.payload?.notificationId !== safeNotificationId ||
-          !isVerifiedRenderedNotificationReply(notification, job, outcome, at)) {
-        return Object.freeze({ status: 'held', reason: 'rendered-verified-public-readback-not-confirmed' });
+          !isConfirmedVisibleNotificationReply(notification, job, outcome, at)) {
+        return Object.freeze({ status: 'held', reason: 'exact-public-visible-readback-not-confirmed' });
       }
 
       const saved = await repository.acknowledgeNotification(

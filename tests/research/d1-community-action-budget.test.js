@@ -2,9 +2,134 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createD1CommunityActionBudgetRepository } from '../../src/research/d1-community-action-budget.js';
-import { createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
+import { createD1CommunityActionBudgetRepository, createD1CommunityActionBudgetQueryCatalogueEntries } from '../../src/research/d1-community-action-budget.js';
+import { createD1QueryCatalogue, createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
 
+
+test('community reservation window catalogue rejects invalid bindings before provider prepare', () => {
+  const queryCatalogue = createD1QueryCatalogue(createD1CommunityActionBudgetQueryCatalogueEntries());
+  let providerPrepareCalls = 0;
+  const preparedSql = [];
+  const db = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      preparedSql.push(sql);
+      return { bind() { return this; }, async all() { return { results: [] }; } };
+    }
+  };
+  const metered = createMeteredD1Database(db, createD1UsageMeter(), { queryCatalogue });
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-window-read', '2026-12-30', 'unknown-bucket', 2),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-window-read', '2026-02-30', 'ordinary_comment', 51),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('daily-usage-reservation-window-read', '2026-12-30', 'unexpected'),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-budget-snapshot-read', '2026-12-30', '2026-12-29'),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-reconciliation-read', JSON.stringify(['ok', 7])),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-mark-uncertain', 'not-a-time', 'key-1'),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-reconciliation-update',
+      JSON.stringify(['ok']), JSON.stringify([]), 'not-a-time',
+      JSON.stringify([]), 'not-a-time', JSON.stringify(['ok']), JSON.stringify([])),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-settle', '2026-12-30T00:00:00.000Z',
+      '2026-12-30T00:00:01.000Z', 'key-1'),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-release', 'not-a-time', 'key-1'),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-by-key-read', ''),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-by-key-read', 'x'.repeat(257)),
+    /bindings-not-admitted/
+  );
+  assert.equal(providerPrepareCalls, 0, 'invalid query bindings must be denied before provider prepare');
+  metered.prepareAdmitted('community-reservation-window-read', '2026-12-30', 'ordinary_comment', 51);
+  metered.prepareAdmitted('community-budget-snapshot-read', '2026-12-30', '2026-12-30');
+  metered.prepareAdmitted('community-reconciliation-read', JSON.stringify(['key-1']));
+  metered.prepareAdmitted('community-reservation-by-key-read', 'key-1');
+  assert.equal(providerPrepareCalls, 4, 'valid bindings should prepare exact catalogue statements');
+  assert.ok(preparedSql[2].endsWith('LIMIT 2000'),
+    'community reconciliation reads must state their 2000-key input cap');
+});
+
+
+test('community reservation INSERT and shared usage aggregate catalogue reject invalid bindings before provider prepare', () => {
+  const queryCatalogue = createD1QueryCatalogue(createD1CommunityActionBudgetQueryCatalogueEntries());
+  let providerPrepareCalls = 0;
+  const db = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      return { bind() { return this; }, async all() { return { results: [] }; } };
+    }
+  };
+  const metered = createMeteredD1Database(db, createD1UsageMeter(), { queryCatalogue });
+  const validInsert = [
+    'reservation-key', '2026-12-30', 'ordinary_comment', 'thread-participation',
+    '2026-12-30T14:00:00.000Z', '2026-12-30T14:00:00.000Z',
+    '2026-12-30', 'ordinary_comment', '2026-12-30', 'ordinary_comment',
+    '2026-12-30', 'ordinary_comment', 50, 'reservation-key',
+    'ordinary_comment', '2026-12-30', '2026-12-30', '2026-12-30', '2026-12-30', 50
+  ];
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-insert', ...validInsert.slice(0, 19)),
+    /bindings-not-admitted/
+  );
+  const wrongAction = [...validInsert];
+  wrongAction[3] = 'follow-agent';
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-insert', ...wrongAction),
+    /bindings-not-admitted/
+  );
+  const wrongIdentity = [...validInsert];
+  wrongIdentity[13] = 'different-key';
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-insert', ...wrongIdentity),
+    /bindings-not-admitted/
+  );
+  const wrongDay = [...validInsert];
+  wrongDay[18] = '2026-12-29';
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-insert', ...wrongDay),
+    /bindings-not-admitted/
+  );
+  const wrongLimit = [...validInsert];
+  wrongLimit[19] = 51;
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-insert', ...wrongLimit),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-shared-usage-aggregate-read', '2026-02-30'),
+    /bindings-not-admitted/
+  );
+  assert.equal(providerPrepareCalls, 0, 'invalid INSERT and aggregate bindings must be rejected before provider prepare');
+  metered.prepareAdmitted('community-reservation-insert', ...validInsert);
+  metered.prepareAdmitted('community-shared-usage-aggregate-read', '2026-12-30');
+  assert.equal(providerPrepareCalls, 2, 'valid bindings should prepare the exact admitted SQL');
+});
 
 function sqliteD1WithMigrations() {
   const database = new DatabaseSync(':memory:');
@@ -63,7 +188,10 @@ function fakeD1() {
           async first() {
             if (sql.startsWith('SELECT *')) return rows.get(values[0]) ?? null;
             if (sql.startsWith('INSERT INTO rusty_community_action_reservations')) {
-              const [key, dayUtc, bucket, actionType, createdAt, updatedAt, checkDay, checkBucket, limit, checkKey, sharedBucket, sharedDay, communityDay, sharedLimit] = values;
+              const [key, dayUtc, bucket, actionType, createdAt, updatedAt,
+                checkDay, checkBucket, _checkDay2, _checkBucket2, _checkDay3, _checkBucket3,
+                limit, checkKey, sharedBucket, sharedUsageDay, communityDay, _communityDay2,
+                _communityDay3, sharedLimit] = values;
               const sharedWouldOverflow = sharedBucket === 'ordinary_comment' && sharedCommitted + committed(communityDay, 'ordinary_comment') + 1 > sharedLimit;
               if (rows.has(checkKey) || committed(checkDay, checkBucket) + 1 > limit || sharedWouldOverflow) return null;
               const row = { idempotency_key: key, day_utc: dayUtc, bucket, action_type: actionType, amount: 1, status: 'pending', created_at: createdAt, updated_at: updatedAt, settled_at: null };
@@ -93,12 +221,19 @@ function fakeD1() {
             return { meta: { changes: 0 } };
           },
           async all() {
+            if (sql.includes('INDEXED BY idx_rusty_usage_day_status') ||
+                sql.includes('INDEXED BY idx_rusty_community_budget_day_bucket_status')) {
+              return { results: [], meta: { rows_read: 0, rows_written: 0 } };
+            }
             if (sql.startsWith('SELECT * FROM rusty_community_action_reservations')) {
               const row = rows.get(values[0]) ?? null;
               return { results: row ? [row] : [], meta: { rows_read: row ? 1 : 0, rows_written: 0 } };
             }
             if (sql.startsWith('INSERT INTO rusty_community_action_reservations')) {
-              const [key, dayUtc, bucket, actionType, createdAt, updatedAt, checkDay, checkBucket, limit, checkKey, sharedBucket, sharedDay, communityDay, sharedLimit] = values;
+              const [key, dayUtc, bucket, actionType, createdAt, updatedAt,
+                checkDay, checkBucket, _checkDay2, _checkBucket2, _checkDay3, _checkBucket3,
+                limit, checkKey, sharedBucket, sharedUsageDay, communityDay, _communityDay2,
+                _communityDay3, sharedLimit] = values;
               const sharedWouldOverflow = sharedBucket === 'ordinary_comment' &&
                 sharedCommitted + committed(communityDay, 'ordinary_comment') + 1 > sharedLimit;
               if (rows.has(checkKey) || committed(checkDay, checkBucket) + 1 > limit || sharedWouldOverflow) {
@@ -119,9 +254,13 @@ function fakeD1() {
               const dayUtc = values[0];
               const result = [];
               for (const bucket of ['follow', 'ordinary_comment']) {
-                const records = [...rows.values()].filter(row => row.day_utc === dayUtc && row.bucket === bucket);
+                const candidateLimit = bucket === 'follow' ? 4 : 51;
+                const records = [...rows.values()]
+                  .filter(row => row.day_utc === dayUtc && row.bucket === bucket &&
+                    ['settled', 'pending', 'uncertain'].includes(row.status))
+                  .slice(0, candidateLimit);
                 if (!records.length) continue;
-                result.push({ bucket,
+                result.push({ bucket, candidate_count: records.length,
                   used: records.filter(row => row.status === 'settled').reduce((sum, row) => sum + row.amount, 0),
                   pending: records.filter(row => row.status === 'pending').reduce((sum, row) => sum + row.amount, 0),
                   uncertain: records.filter(row => row.status === 'uncertain').reduce((sum, row) => sum + row.amount, 0) });
@@ -189,6 +328,24 @@ test('D1 adapter preserves pending and uncertain charges and only releases on co
   await repository.releaseCommunityAction('comment-1', { now, verifiedNotVisible: true });
   snapshot = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(snapshot.buckets.ordinary_comment.committed, 0);
+});
+
+test('D1 community snapshot fails closed when active rows exceed the hard candidate bound', async () => {
+  const db = fakeD1();
+  const repository = createD1CommunityActionBudgetRepository(db);
+  for (let index = 0; index < 51; index++) {
+    db.rows.set('overflow-' + index, {
+      idempotency_key: 'overflow-' + index, day_utc: '2026-12-07',
+      bucket: 'ordinary_comment', amount: 1, status: 'settled'
+    });
+  }
+  await assert.rejects(
+    () => repository.getCommunityActionBudgetSnapshot(now),
+    /community-action-ordinary_comment-history-overflow/u
+  );
+  const snapshotQuery = db.calls.at(-1);
+  assert.ok(snapshotQuery.sql.includes('LIMIT 4'));
+  assert.ok(snapshotQuery.sql.includes('LIMIT 51'));
 });
 
 test('D1 adapter settles once and retains settled use in the daily count', async () => {
@@ -259,7 +416,10 @@ test('community action allowance resets at UTC midnight without clearing an unce
 
 test('community action budget repository reports D1 usage through the shared meter adapter', async () => {
   const meter = createD1UsageMeter();
-  const repository = createD1CommunityActionBudgetRepository(createMeteredD1Database(fakeD1(), meter));
+  const queryCatalogue = createD1QueryCatalogue(createD1CommunityActionBudgetQueryCatalogueEntries());
+  const repository = createD1CommunityActionBudgetRepository(
+    createMeteredD1Database(fakeD1(), meter, { queryCatalogue })
+  );
   const reserved = await repository.reserveCommunityAction({
     idempotencyKey: 'metered-community-action',
     actionType: 'follow-agent',
@@ -271,14 +431,42 @@ test('community action budget repository reports D1 usage through the shared met
     version: 1,
     rowsRead: 2,
     rowsWritten: 1,
-    queryCount: 2,
+    queryCount: 3,
     unknownMetadataCount: 0,
     status: 'complete'
   });
 });
 
 
-test('community budget snapshot and reservation use day and idempotency indexes on large history', async () => {
+test('community reservation overflow fails closed before the aggregate INSERT', async () => {
+  const db = sqliteD1WithMigrations();
+  const insert = db.database.prepare(`INSERT INTO rusty_community_action_reservations
+    (idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at)
+    VALUES (?,'2026-12-07','ordinary_comment','thread-participation',1,'settled',?,?,?)`);
+  for (let index = 0; index < 51; index += 1) {
+    insert.run(`legacy-community-overflow-${index}`, now, now, now);
+  }
+  const repository = createD1CommunityActionBudgetRepository(db);
+  await assert.rejects(
+    repository.getCommunityActionBudgetSnapshot(now),
+    /community-action-ordinary_comment-history-overflow/u
+  );
+  await assert.rejects(
+    repository.reserveCommunityAction({
+      idempotencyKey: 'must-not-run-unbounded-community-aggregate',
+      actionType: 'thread-participation',
+      now
+    }),
+    /community-action-ordinary_comment-history-overflow/u
+  );
+  assert.equal(
+    db.queries.some(query => query.sql.startsWith('INSERT INTO rusty_community_action_reservations')),
+    false,
+    'the overflow sentinel must reject before the conditional aggregate INSERT executes'
+  );
+});
+
+test('community budget snapshot and reservation use existing composite indexes on large history', async () => {
   const db = sqliteD1WithMigrations();
   const insertCommunity = db.database.prepare(`INSERT INTO rusty_community_action_reservations
     (idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at)
@@ -286,16 +474,17 @@ test('community budget snapshot and reservation use day and idempotency indexes 
   const insertUsage = db.database.prepare(`INSERT INTO rusty_usage_reservations
     (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
     VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
-  for (let index = 0; index < 10000; index += 1) {
-    const day = index < 20 ? now.slice(0, 10) : `2026-11-${String(1 + (index % 28)).padStart(2, '0')}`;
-    const bucket = index % 2 === 0 ? 'ordinary_comment' : 'follow';
+  for (let index = 0; index < 10020; index += 1) {
+    const day = index < 10013 ? now.slice(0, 10) : '2026-12-06';
+    const bucket = index < 10003 ? 'follow' : 'ordinary_comment';
     const actionType = bucket === 'follow' ? 'follow-agent' : 'thread-participation';
-    const status = ['pending', 'uncertain', 'settled'][index % 3];
+    const status = index < 10000 ? 'released' : ['pending', 'uncertain', 'settled'][index % 3];
     const key = `history-${index}`;
     insertCommunity.run(key, day, bucket, actionType, status, now, now);
+    const usageDay = index < 20 ? day : `2026-11-${String(1 + (index % 28)).padStart(2, '0')}`;
     insertUsage.run(
       `usage-${index}`, 'ai', JSON.stringify(['commentReplyAttempts']), 1, null,
-      `job-${index}`, day, status === 'settled' ? 'settled' : 'pending', now, now, 'estimated'
+      `job-${index}`, usageDay, status === 'settled' ? 'settled' : 'pending', now, now, 'estimated'
     );
   }
 
@@ -311,7 +500,9 @@ test('community budget snapshot and reservation use day and idempotency indexes 
   assert.equal(snapshot.buckets.ordinary_comment.committed, 11);
 
   const idempotencyLookup = db.queries.find(query =>
-    query.sql.includes('FROM rusty_community_action_reservations WHERE idempotency_key = ?'));
+    /^SELECT \* FROM rusty_community_action_reservations\s+WHERE idempotency_key = \? LIMIT 1$/u.test(
+      query.sql.trim().replace(/\s+/gu, ' ')
+    ));
   const reservationInsert = db.queries.find(query =>
     query.sql.startsWith('INSERT INTO rusty_community_action_reservations'));
   const snapshotQuery = db.queries.find(query => query.sql.includes('GROUP BY bucket'));
@@ -329,6 +520,118 @@ test('community budget snapshot and reservation use day and idempotency indexes 
   assert.match(insertPlan, /idx_rusty_community_budget_day_bucket_status/u);
   assert.match(insertPlan, /idx_rusty_usage_day_bucket_status|idx_rusty_usage_day_status/u);
   assert.match(snapshotPlan, /idx_rusty_community_budget_day_bucket_status/u);
+  const activeBucketIndexSeeks = snapshotPlan.split('idx_rusty_community_budget_day_bucket_status').length - 1;
+  assert.equal(activeBucketIndexSeeks, 2,
+    'the two bounded bucket CTEs must use the existing composite index');
+  assert.match(snapshotQuery.sql, /LIMIT 4/u);
+  assert.match(snapshotQuery.sql, /LIMIT 51/u);
+  const insertBucketIndexSeeks = insertPlan.match(
+    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\? AND status=\?\)/gu
+  ) ?? [];
+  assert.ok(insertBucketIndexSeeks.length >= 2,
+    'both community aggregate branches must use the existing composite index; the planner may report repeated CTE seeks');
   assert.doesNotMatch(insertPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
   assert.doesNotMatch(snapshotPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
+
+
+});
+
+
+test('ordinary-comment admission fails closed before shared JSON aggregation when usage history exceeds 1,000 rows', async () => {
+  const db = sqliteD1WithMigrations();
+  const insertUsage = db.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks','["commentReplyAttempts"]',1,NULL,?,'2026-12-07','released',?,?,NULL)`);
+  for (let index = 0; index < 1001; index += 1) {
+    insertUsage.run(`legacy-usage-${index}`, `legacy-job-${index}`, now, now);
+  }
+  const repository = createD1CommunityActionBudgetRepository(db);
+  await assert.rejects(
+    repository.reserveCommunityAction({
+      idempotencyKey: 'must-not-aggregate-overflow-history',
+      actionType: 'thread-participation',
+      now
+    }),
+    /daily-usage-reservation-history-overflow/u
+  );
+  assert.equal(
+    db.queries.some(query => query.sql.startsWith('INSERT INTO rusty_community_action_reservations')),
+    false,
+    'the over-cap sentinel must reject before the conditional reservation insert and its shared JSON aggregate'
+  );
+  assert.equal(
+    db.queries.filter(query => query.sql.includes('INDEXED BY idx_rusty_usage_day_status')).length,
+    1,
+    'the only same-day usage scan is the indexed 1,001-row sentinel'
+  );
+});
+
+
+test('ordinary-comment admission rejects oversized usage JSON chains before aggregation', async () => {
+  const db = sqliteD1WithMigrations();
+  db.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks',?,1,NULL,?,'2026-12-07','released',?,?,NULL)`)
+    .run('legacy-oversized-chain', JSON.stringify(['a','b','c','d']), 'legacy-job', now, now);
+  const repository = createD1CommunityActionBudgetRepository(db);
+  await assert.rejects(
+    repository.reserveCommunityAction({
+      idempotencyKey: 'must-not-expand-oversized-chain',
+      actionType: 'thread-participation',
+      now
+    }),
+    /usage-reservation-chain-depth-exceeded/u
+  );
+  assert.equal(
+    db.queries.some(query => query.sql.startsWith('INSERT INTO rusty_community_action_reservations')),
+    false,
+    'the chain-depth guard must reject before the conditional shared JSON aggregate'
+  );
+});
+
+ 
+test('ordinary-comment admission rejects oversized legacy chain payloads before aggregation', async () => {
+  const db = sqliteD1WithMigrations();
+  db.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks',?,1,NULL,?,'2026-12-07','released',?,?,NULL)`)
+    .run('legacy-long-chain-payload', JSON.stringify(['x'.repeat(600)]), 'legacy-job', now, now);
+  const repository = createD1CommunityActionBudgetRepository(db);
+  await assert.rejects(
+    repository.reserveCommunityAction({
+      idempotencyKey: 'must-not-aggregate-long-chain-payload',
+      actionType: 'thread-participation',
+      now
+    }),
+    /usage-reservation-chain-size-exceeded/u
+  );
+  assert.equal(
+    db.queries.some(query => query.sql.startsWith('INSERT INTO rusty_community_action_reservations')),
+    false,
+    'oversized legacy chain payloads must fail before shared JSON aggregation'
+  );
+});
+
+ 
+test('concurrent ordinary-comment reservations share one community and usage history preflight', async () => {
+  const db = sqliteD1WithMigrations();
+  let communityPreflights = 0;
+  let usagePreflights = 0;
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = sql => {
+    if (sql.includes('SELECT idempotency_key FROM rusty_community_action_reservations')) communityPreflights += 1;
+    if (sql.includes('SELECT id,substr(chain_json,1,513) AS chain_json_prefix')) usagePreflights += 1;
+    return originalPrepare(sql);
+  };
+  const repository = createD1CommunityActionBudgetRepository(db);
+  const results = await Promise.all(Array.from({ length: 50 }, (_, index) =>
+    repository.reserveCommunityAction({
+      idempotencyKey: `parallel-comment-${index}`,
+      actionType: 'thread-participation',
+      now
+    })
+  ));
+  assert.equal(results.filter(result => result.ok).length, 50);
+  assert.equal(communityPreflights, 1);
+  assert.equal(usagePreflights, 1);
 });

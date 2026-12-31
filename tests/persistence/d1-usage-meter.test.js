@@ -1,9 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  createD1QueryCatalogue,
   createD1UsageMeter,
   createMeteredD1Database
 } from '../../src/persistence/d1-usage-meter.js';
+import { getD1QueryCostBound } from '../../src/persistence/d1-query-cost-policy.js';
+
+test('D1 query cost policy explicitly covers all reservation insert variants and refuses unknown IDs', () => {
+  for (let chainDepth = 1; chainDepth <= 3; chainDepth += 1) {
+    for (let legacy = 0; legacy <= 1; legacy += 1) {
+      for (let shared = 0; shared <= 1; shared += 1) {
+        const id = 'heartbeat-usage-reservation-insert-' + chainDepth + '-' + legacy + '-' + shared;
+        assert.deepEqual(getD1QueryCostBound(id), {
+          rowsRead: 5000,
+          rowsWritten: 5,
+          basis: 'bounded-daily-ledger-row-plus-primary-and-three-secondary-indexes'
+        });
+      }
+    }
+  }
+  assert.deepEqual(getD1QueryCostBound('heartbeat-events-by-ids-read'), {
+    rowsRead: 2000,
+    rowsWritten: 0,
+    basis: 'validated-2000-id-array'
+  });
+  assert.equal(getD1QueryCostBound('unclassified-read'), null,
+    'unknown query IDs must not inherit a generic fallback budget');
+});
 
 function providerResult(rowsRead, rowsWritten, results = []) {
   return {
@@ -12,7 +36,7 @@ function providerResult(rowsRead, rowsWritten, results = []) {
   };
 }
 
-function fakeD1({ all = [], run = [], batch = null } = {}) {
+function fakeD1({ all = [], run = [], first = [], batch = null } = {}) {
   const calls = [];
   return {
     calls,
@@ -37,9 +61,15 @@ function fakeD1({ all = [], run = [], batch = null } = {}) {
           if (next instanceof Error) throw next;
           return next;
         },
-        async first() {
-          calls.push({ method: 'first', sql, values: [...values] });
-          return { id: 'provider-first-must-not-be-used' };
+        async first(columnName) {
+          calls.push({ method: 'first', columnName, sql, values: [...values] });
+          if (first.length === 0) return null;
+          const next = first.shift();
+          if (next instanceof Error) throw next;
+          if (columnName !== undefined && next !== null && typeof next === 'object') {
+            return next[columnName] ?? null;
+          }
+          return next;
         }
       };
       return statement;
@@ -51,6 +81,235 @@ function fakeD1({ all = [], run = [], batch = null } = {}) {
     }
   };
 }
+
+test('strict D1 catalogues require an explicit defensible cost bound', () => {
+  assert.throws(() => createD1QueryCatalogue([{
+    id: 'unbounded-query',
+    sql: 'SELECT value FROM test_records',
+    validateBindings: values => values.length === 0
+  }], { requireCostBounds: true }), /d1 query cost bound is missing or invalid: unbounded-query/iu);
+});
+
+test('D1 cost budget rejects a query before provider prepare when its bound will not fit', () => {
+  const db = fakeD1();
+  const catalogue = createD1QueryCatalogue([{
+    id: 'heartbeat-runtime-record-by-type-id-read',
+    sql: 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1',
+    validateBindings: values => values.length === 2
+  }], { requireCostBounds: true });
+  const meter = createD1UsageMeter({ maxRowsRead: 0, maxRowsWritten: 0 });
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  assert.throws(() => metered.prepareAdmitted('heartbeat-runtime-record-by-type-id-read', 'job', 'job-1'),
+    /d1-query-cost-budget-exhausted/u);
+  assert.equal(db.calls.length, 0, 'budget rejection must happen before provider prepare');
+});
+
+test('D1 write execution verifies actual provider usage against its admitted cost bound', async () => {
+  const db = fakeD1({ run: [providerResult(0, 2)] });
+  const catalogue = createD1QueryCatalogue([{
+    id: 'heartbeat-lease-acquire-write',
+    sql: 'UPDATE rusty_runtime_records SET payload_json=? WHERE record_type=? AND record_id=?',
+    validateBindings: values => values.length === 3
+  }], { requireCostBounds: true });
+  const meter = createD1UsageMeter({ maxRowsRead: 1, maxRowsWritten: 1 });
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+  const statement = metered.prepareAdmitted('heartbeat-lease-acquire-write', '{}', 'lease', 'singleton');
+
+  await assert.rejects(statement.run(), /d1-query-cost-bound-violated/u);
+  assert.equal(db.calls.filter(call => call.method === 'run').length, 1);
+  assert.equal(meter.snapshot().unknownMetadataCount, 1);
+});
+
+test('D1 query catalogue rejects unknown IDs and invalid bindings before provider prepare', async () => {
+  const providerCalls = [];
+  const db = {
+    prepare(sql) {
+      providerCalls.push({ method: 'prepare', sql });
+      return {
+        bind(...values) {
+          providerCalls.push({ method: 'bind', values });
+          return this;
+        },
+        async all() {
+          providerCalls.push({ method: 'all' });
+          return providerResult(1, 0, [{ payload_json: '{}' }]);
+        }
+      };
+    }
+  };
+  const catalogue = createD1QueryCatalogue([{
+    id: 'operation-mode-preflight',
+    sql: 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1',
+    validateBindings: values => values.length === 2 &&
+      values[0] === 'operation_mode' && values[1] === 'singleton'
+  }]);
+  const meter = createD1UsageMeter();
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  assert.throws(() => metered.prepareAdmitted('unknown-query', 'x'),
+    /d1-query-not-admitted:unknown-query/u);
+  assert.throws(() => metered.prepareAdmitted('operation-mode-preflight', 'operation_mode'),
+    /d1-query-bindings-not-admitted:operation-mode-preflight/u);
+  assert.deepEqual(providerCalls, []);
+
+  const statement = metered.prepareAdmitted('operation-mode-preflight', 'operation_mode', 'singleton');
+  assert.throws(() => statement.bind('changed', 'binding'),
+    /d1-admitted-statement-already-bound/u);
+  const result = await statement.all();
+  assert.deepEqual(result.results, [{ payload_json: '{}' }]);
+  assert.deepEqual(providerCalls.map(call => call.method), ['prepare', 'bind', 'all']);
+  assert.equal(meter.snapshot().rowsRead, 1);
+});
+
+test('D1 query catalogue rejects a mixed unsafe batch before any provider call', async () => {
+  const providerCalls = [];
+  const db = {
+    prepare(sql) {
+      providerCalls.push({ method: 'prepare', sql });
+      return {
+        bind(...values) {
+          providerCalls.push({ method: 'bind', values });
+          return this;
+        }
+      };
+    },
+    async batch(statements) {
+      providerCalls.push({ method: 'batch', count: statements.length });
+      return statements.map(() => providerResult(0, 1));
+    }
+  };
+  const catalogue = createD1QueryCatalogue([
+    {
+      id: 'counter-init',
+      sql: 'INSERT OR IGNORE INTO rusty_runtime_records(record_type,record_id) VALUES (?,?)',
+      validateBindings: values => values.length === 2 && values.every(value => typeof value === 'string')
+    },
+    {
+      id: 'counter-increment',
+      sql: 'UPDATE rusty_runtime_records SET amount=amount+1 WHERE record_type=? AND record_id=?',
+      validateBindings: values => values.length === 2 && values.every(value => typeof value === 'string')
+    }
+  ]);
+  const meter = createD1UsageMeter();
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  await assert.rejects(metered.batchAdmitted([
+    { queryId: 'counter-init', values: ['usage', '2026-12-30'] },
+    { queryId: 'unlisted-write', values: ['usage', '2026-12-30'] }
+  ]), /d1-query-not-admitted:unlisted-write/u);
+  assert.deepEqual(providerCalls, []);
+
+  const results = await metered.batchAdmitted([
+    { queryId: 'counter-init', values: ['usage', '2026-12-30'] },
+    { queryId: 'counter-increment', values: ['usage', '2026-12-30'] }
+  ]);
+  assert.equal(results.length, 2);
+  assert.deepEqual(providerCalls.map(call => call.method),
+    ['prepare', 'bind', 'prepare', 'bind', 'batch']);
+  assert.equal(providerCalls.at(-1).count, 2);
+  assert.equal(meter.snapshot().rowsWritten, 2);
+});
+
+test('D1 query catalogue rejects malformed and duplicate entries', () => {
+  assert.throws(() => createD1QueryCatalogue([]), /entries are required/u);
+  assert.throws(() => createD1QueryCatalogue([
+    { id: 'same', sql: 'SELECT 1', validateBindings: values => values.length === 0 },
+    { id: 'same', sql: 'SELECT 2', validateBindings: values => values.length === 0 }
+  ]), /invalid or duplicated/u);
+});
+
+test('D1 cost-bound catalogue reserves worst-case cost before provider prepare', async () => {
+  const providerCalls = [];
+  const db = {
+    prepare(sql) {
+      providerCalls.push(sql);
+      return {
+        bind() { return this; },
+        async all() { return providerResult(1, 0, [{ payload_json: '{}' }]); }
+      };
+    }
+  };
+  const catalogue = createD1QueryCatalogue([{
+    id: 'operation-mode-preflight',
+    sql: 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1',
+    validateBindings: values => values.length === 2 &&
+      values[0] === 'operation_mode' && values[1] === 'singleton'
+  }], { requireCostBounds: true });
+  const meter = createD1UsageMeter({ maxRowsRead: 1, maxRowsWritten: 0 });
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  const statement = metered.prepareAdmitted('operation-mode-preflight', 'operation_mode', 'singleton');
+  assert.equal(providerCalls.length, 1, 'provider prepare occurs only after cost reservation');
+  await statement.all();
+  assert.deepEqual(meter.snapshot(), {
+    version: 1, rowsRead: 1, rowsWritten: 0, queryCount: 1,
+    unknownMetadataCount: 0, status: 'complete'
+  });
+
+  assert.throws(
+    () => metered.prepareAdmitted('operation-mode-preflight', 'operation_mode', 'singleton'),
+    error => error?.code === 'd1-query-cost-budget-exhausted'
+  );
+  assert.equal(providerCalls.length, 1, 'an over-budget query must be denied before provider prepare');
+});
+
+test('D1 cost-bound catalogue rejects a query without an explicit reviewed policy', () => {
+  assert.throws(() => createD1QueryCatalogue([{
+    id: 'unclassified-read',
+    sql: 'SELECT payload_json FROM rusty_runtime_records',
+    validateBindings: values => values.length === 0
+  }], { requireCostBounds: true }), /query cost bound is missing or invalid/u);
+});
+
+
+test('D1 read-window cost bounds require a real SQL LIMIT keyword', () => {
+  const costBound = { rowsRead: 10, rowsWritten: 0, basis: 'validated-catalogue-read-window' };
+  assert.doesNotThrow(() => createD1QueryCatalogue([{
+    id: 'bounded-read',
+    sql: 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? LIMIT ?',
+    validateBindings: values => values.length === 2,
+    costBound
+  }], { requireCostBounds: true }));
+  assert.throws(() => createD1QueryCatalogue([{
+    id: 'unbounded-read',
+    sql: 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=?',
+    validateBindings: values => values.length === 1,
+    costBound
+  }], { requireCostBounds: true }), /requires a SQL LIMIT/u);
+});
+
+test('metered D1 denies raw, exec and withSession before reaching provider methods', async () => {
+  const providerCalls = [];
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async raw() { providerCalls.push('raw'); return []; }
+      };
+    },
+    async exec() { providerCalls.push('exec'); return { count: 1 }; },
+    withSession() { providerCalls.push('withSession'); return this; }
+  };
+  const meter = createD1UsageMeter();
+  const metered = createMeteredD1Database(db, meter);
+
+  await assert.rejects(
+    metered.prepare('SELECT 1').raw(),
+    /d1-operation-not-admitted:raw/u
+  );
+  await assert.rejects(metered.exec('DELETE FROM items'), /d1-operation-not-admitted:exec/u);
+  assert.throws(() => metered.withSession('first-primary'), /d1-operation-not-admitted:withSession/u);
+  assert.deepEqual(providerCalls, []);
+  assert.deepEqual(meter.snapshot(), {
+    version: 1,
+    rowsRead: 0,
+    rowsWritten: 0,
+    queryCount: 0,
+    unknownMetadataCount: 0,
+    status: 'complete'
+  });
+});
 
 test('D1 usage meter adds provider row counters without conflating reads and writes', () => {
   const meter = createD1UsageMeter();
@@ -137,12 +396,12 @@ test('metered D1 all and run preserve provider results while counting metadata',
   });
 });
 
-test('metered D1 first preserves row and optional-column return shapes while collecting metadata', async () => {
+test('metered D1 first preserves native row, optional-column and null shapes without fetching all rows', async () => {
   const db = fakeD1({
-    all: [
-      providerResult(5, 0, [{ id: 'first', label: 'Rusty' }, { id: 'second', label: 'Other' }]),
-      providerResult(1, 0, [{ id: 'column-row', label: 'Neill' }]),
-      providerResult(0, 0, [])
+    first: [
+      { id: 'first', label: 'Rusty' },
+      { id: 'column-row', label: 'Neill' },
+      null
     ]
   });
   const meter = createD1UsageMeter();
@@ -155,9 +414,36 @@ test('metered D1 first preserves row and optional-column return shapes while col
   assert.deepEqual(row, { id: 'first', label: 'Rusty' });
   assert.equal(column, 'Neill');
   assert.equal(missing, null);
-  assert.equal(db.calls.filter(call => call.method === 'first').length, 0);
-  assert.equal(meter.snapshot().rowsRead, 6);
-  assert.equal(meter.snapshot().queryCount, 3);
+  assert.equal(db.calls.filter(call => call.method === 'first').length, 3);
+  assert.equal(db.calls.filter(call => call.method === 'all').length, 0);
+  assert.equal(db.calls[1].columnName, 'label');
+  assert.deepEqual(meter.snapshot(), {
+    version: 1,
+    rowsRead: 0,
+    rowsWritten: 0,
+    queryCount: 3,
+    unknownMetadataCount: 3,
+    status: 'unknown'
+  });
+});
+
+test('metered D1 native first errors are marked unknown and rethrown unchanged', async () => {
+  const failure = new Error('D1 first failed');
+  const db = fakeD1({ first: [failure] });
+  const meter = createD1UsageMeter();
+  const metered = createMeteredD1Database(db, meter);
+
+  await assert.rejects(metered.prepare('SELECT * FROM items').first(), error => error === failure);
+  assert.equal(db.calls.filter(call => call.method === 'first').length, 1);
+  assert.equal(db.calls.filter(call => call.method === 'all').length, 0);
+  assert.deepEqual(meter.snapshot(), {
+    version: 1,
+    rowsRead: 0,
+    rowsWritten: 0,
+    queryCount: 1,
+    unknownMetadataCount: 1,
+    status: 'unknown'
+  });
 });
 
 test('metered D1 records a failed statement as unknown and rethrows the original error', async () => {
@@ -263,4 +549,110 @@ test('D1 usage meter treats malformed durable-step snapshots as unknown', () => 
 
   assert.equal(meter.snapshot().status, 'unknown');
   assert.equal(meter.snapshot().unknownMetadataCount, 1);
+});
+
+
+test('catalogue SQL admission validates exact SQL and bindings', () => {
+  const sql = 'SELECT value FROM test_records WHERE record_id=?';
+  const catalogue = createD1QueryCatalogue([{
+    id: 'test-record-read',
+    sql,
+    validateBindings: values => values.length === 1 &&
+      typeof values[0] === 'string' && /^[a-z0-9-]{1,64}$/u.test(values[0])
+  }]);
+
+  assert.equal(catalogue.admitSql(sql, ['record-1']), sql);
+  assert.throws(() => catalogue.admitSql('SELECT 1', []), /d1-sql-not-admitted/u);
+  assert.throws(() => catalogue.admitSql(sql, ['bad id']), /d1-sql-bindings-not-admitted/u);
+});
+
+test('catalogued ordinary prepare defers provider prepare until exact SQL bindings are admitted', async () => {
+  const providerCalls = [];
+  const db = {
+    prepare(sql) {
+      providerCalls.push({ method: 'prepare', sql });
+      return {
+        bind(...values) {
+          providerCalls.push({ method: 'bind', values });
+          return this;
+        },
+        async all() {
+          providerCalls.push({ method: 'all' });
+          return providerResult(1, 0, [{ value: 'ok' }]);
+        },
+        async run() {
+          providerCalls.push({ method: 'run' });
+          return providerResult(0, 1);
+        }
+      };
+    },
+    async batch(statements) {
+      providerCalls.push({ method: 'batch', count: statements.length });
+      return statements.map(() => providerResult(0, 1));
+    }
+  };
+  const sql = 'SELECT value FROM test_records WHERE record_id=?';
+  const catalogue = createD1QueryCatalogue([{
+    id: 'test-record-read',
+    sql,
+    validateBindings: values => values.length === 1 &&
+      typeof values[0] === 'string' && /^[a-z0-9-]{1,64}$/u.test(values[0])
+  }]);
+  const metered = createMeteredD1Database(db, createD1UsageMeter(), { queryCatalogue: catalogue });
+
+  assert.throws(() => metered.prepare(sql).bind('bad id'),
+    /d1-sql-bindings-not-admitted/u);
+  await assert.rejects(metered.prepare('SELECT 1').all(),
+    /d1-sql-not-admitted/u);
+  assert.deepEqual(providerCalls, [],
+    'unknown SQL and invalid bindings must fail before provider prepare');
+
+  const result = await metered.prepare(sql).bind('record-1').all();
+  assert.deepEqual(result.results, [{ value: 'ok' }]);
+  assert.deepEqual(providerCalls.map(call => call.method), ['prepare', 'bind', 'all']);
+});
+
+test('catalogued ordinary batch rejects unbound or unadmitted statements before provider batch', async () => {
+  const providerCalls = [];
+  const db = {
+    prepare(sql) {
+      providerCalls.push({ method: 'prepare', sql });
+      return {
+        bind(...values) {
+          providerCalls.push({ method: 'bind', values });
+          return this;
+        }
+      };
+    },
+    async batch(statements) {
+      providerCalls.push({ method: 'batch', count: statements.length });
+      return statements.map(() => providerResult(0, 1));
+    }
+  };
+  const sql = 'UPDATE test_records SET value=? WHERE record_id=?';
+  const catalogue = createD1QueryCatalogue([{
+    id: 'test-record-update',
+    sql,
+    validateBindings: values => values.length === 2 &&
+      typeof values[0] === 'string' && typeof values[1] === 'string'
+  }]);
+  const metered = createMeteredD1Database(db, createD1UsageMeter(), { queryCatalogue: catalogue });
+
+  await assert.rejects(metered.batch([metered.prepare(sql)]),
+    /d1-batch-statement-not-admitted/u);
+  assert.deepEqual(providerCalls, []);
+
+  const statement = metered.prepare(sql).bind('value', 'record-1');
+  const results = await metered.batch([statement]);
+  assert.equal(results.length, 1);
+  assert.deepEqual(providerCalls.map(call => call.method), ['prepare', 'bind', 'batch']);
+});
+
+
+test('research discovery without candidates reserves all three 2,001-row source windows', () => {
+  assert.deepEqual(getD1QueryCostBound('research-discussion-discovery-context-without-candidates-read'), {
+    rowsRead: 6003,
+    rowsWritten: 0,
+    basis: 'three-bounded-2001-history-windows-including-overflow-sentinels'
+  });
 });

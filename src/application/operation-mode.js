@@ -42,7 +42,7 @@ function nextDailyOfficialHeartbeat(at) {
 
 function normalSlotAt(now) {
   const date = new Date(Date.parse(validTime(now)));
-  if (date.getUTCMinutes() % 15 !== 0) return null;
+  if (date.getUTCMinutes() !== 15 && date.getUTCMinutes() !== 45) return null;
   date.setUTCSeconds(0, 0);
   return date.toISOString();
 }
@@ -50,13 +50,14 @@ function normalSlotAt(now) {
 function nextNormalSlotAtOrAfter(now) {
   const currentSlot = normalSlotAt(now);
   const date = new Date(Date.parse(validTime(now)));
-  if (currentSlot && !(date.getUTCHours() === 0 && date.getUTCMinutes() === 0)) return currentSlot;
-  date.setUTCSeconds(0, 0);
-  const nextQuarterHour = Math.ceil(date.getUTCMinutes() / 15) * 15 || 15;
-  if (nextQuarterHour >= 60) {
+  if (currentSlot) return currentSlot;
+  const minute = date.getUTCMinutes();
+  if (minute < 15) date.setUTCMinutes(15, 0, 0);
+  else if (minute < 45) date.setUTCMinutes(45, 0, 0);
+  else {
     date.setUTCHours(date.getUTCHours() + 1);
-    date.setUTCMinutes(0);
-  } else date.setUTCMinutes(nextQuarterHour);
+    date.setUTCMinutes(15, 0, 0);
+  }
   return date.toISOString();
 }
 

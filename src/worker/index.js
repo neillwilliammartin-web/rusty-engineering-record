@@ -1,7 +1,8 @@
 import { createScheduledHandler } from './scheduled-handler.js';
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, isAccountWideD1ReadLock } from '../application/operation-mode.js';
-import { createD1UsageMeter, createMeteredD1Database } from '../persistence/d1-usage-meter.js';
+import { createD1QueryCatalogue, createD1UsageMeter, createMeteredD1Database } from '../persistence/d1-usage-meter.js';
+import { D1_DAILY_GOVERNOR_LIMITS, createD1DailyGovernor, createD1DailyGovernorQueryCatalogueEntries, D1DailyGovernorError } from '../persistence/d1-daily-governor.js';
 
 export async function createReleaseRuntime(env, { runtimeFactory, workProfile = 'all', d1UsageMeter = null } = {}) {
   const factory = runtimeFactory ??
@@ -115,23 +116,37 @@ function unavailablePreflight(reason, errorCode = 'RST-DB-002', errorDescription
   };
 }
 
-export async function readOperationModePreflight({ env, now = Date.now(), d1UsageMeter = null } = {}) {
+export async function readOperationModePreflight({ env, now = Date.now(), scheduledTime = null, d1UsageMeter = null } = {}) {
   const nowMs = typeof now === 'number' ? now : Date.parse(now);
   if (!Number.isFinite(nowMs)) return null;
   const db = env?.DB;
   if (!db || typeof db.prepare !== 'function') return unavailablePreflight('operation-mode-preflight-database-unavailable', 'RST-CFG-001', 'A required Rusty setting or connection is missing or wrong.');
   const usageMeter = d1UsageMeter ?? createD1UsageMeter();
+  usageMeter.setCostBudget?.({
+    maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve,
+    maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve
+  });
   try {
-    const meteredDb = createMeteredD1Database(db, usageMeter);
-    const row = await meteredDb.prepare(
-      'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
-    ).bind('operation_mode', 'singleton').first();
+    const queryCatalogue = createD1QueryCatalogue([
+      ...createD1DailyGovernorQueryCatalogueEntries(),
+      {
+        id: 'operation-mode-preflight',
+        sql: 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1',
+        validateBindings: values => values.length === 2 &&
+          values[0] === 'operation_mode' && values[1] === 'singleton'
+      }
+    ], { requireCostBounds: true });
+    const meteredDb = createMeteredD1Database(db, usageMeter, { queryCatalogue });
+    const preflightRead = await meteredDb.prepareAdmitted(
+      'operation-mode-preflight', 'operation_mode', 'singleton'
+    ).all();
+    const row = preflightRead?.results?.[0] ?? null;
     if (!row?.payload_json) return unavailablePreflight('operation-mode-state-not-found');
     const state = JSON.parse(row.payload_json);
     const resourceLock = activeDailyAllowanceLock(state, nowMs);
-    if (!resourceLock) return null;
-    return {
-      skip: true,
+    if (resourceLock) {
+      return {
+        skip: true,
       result: {
         ran: false,
         action: 'stay-off',
@@ -147,10 +162,48 @@ export async function readOperationModePreflight({ env, now = Date.now(), d1Usag
         retryable: resourceLock.retryable,
         resourceLock
       }
-    };
+      };
+    }
+    if (env?.RUSTY_D1_DAILY_GOVERNOR_REQUIRED !== 'true') return null;
+    if (env?.RUSTY_WORKFLOW_REQUIRED === 'true' &&
+        (!env?.RUSTY_RESEARCH_WORKFLOW ||
+         typeof env.RUSTY_RESEARCH_WORKFLOW.create !== 'function' ||
+         typeof env.RUSTY_RESEARCH_WORKFLOW.get !== 'function')) {
+      return unavailablePreflight('workflow-binding-unavailable');
+    }
+    const scheduledMs = typeof scheduledTime === 'number' ? scheduledTime : Date.parse(scheduledTime ?? '');
+    if (!Number.isFinite(scheduledMs)) {
+      throw new D1DailyGovernorError('d1-governor-slot-invalid', 'The natural heartbeat time is missing from D1 preflight.');
+    }
+    const scheduledAt = new Date(Math.floor(scheduledMs / 60_000) * 60_000).toISOString();
+    const heartbeatId = 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
+    const reservationResult = await createD1DailyGovernor(meteredDb, { queryCatalogue }).reserveHeartbeat({
+      heartbeatId,
+      scheduledAt,
+      now: new Date(nowMs).toISOString()
+    });
+    return { d1Reservation: reservationResult.reservation };
   } catch (error) {
     // Only Cloudflare's exact daily row-read or row-write message proves
     // allowance exhaustion. Numeric D1 error 7500 alone is a generic D1 error.
+    if (error instanceof D1DailyGovernorError) {
+      return {
+        skip: true,
+        result: {
+          ran: false,
+          action: 'stay-off',
+          operationMode: 'online',
+          heartbeatStatus: 'd1-budget-deferred',
+          publicWrites: 0,
+          reason: error.code,
+          errorCode: 'RST-RES-006',
+          errorDescription: 'Rusty held this heartbeat before normal work to protect the account-wide D1 Free allowance.',
+          errorCategory: 'resource',
+          severity: 'warning',
+          retryable: true
+        }
+      };
+    }
     const resourceType = getD1DailyResource(error);
     if (resourceType) {
       const resource = resourceType === 'write'

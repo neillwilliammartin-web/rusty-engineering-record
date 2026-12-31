@@ -508,7 +508,7 @@ test('reply selection skips self-authored and malformed public comment records',
   assert.equal(JSON.stringify(selected).includes('A valid public comment'), false);
 });
 
-test('notification reply acknowledgement selection requires native rendered green Verified evidence', async () => {
+test('notification reply acknowledgement selection requires exact rendered page evidence, not a green badge', async () => {
   const repository = makeRepository();
   const checkedAt = '2026-12-22T00:25:00.000Z';
   const notificationId = 'moltbook-notification:native-rendered-proof';
@@ -545,24 +545,32 @@ test('notification reply acknowledgement selection requires native rendered gree
   });
   const baseEvidence = {
     available: true,
+    authoritative: true,
     visible: true,
     threadListed: true,
     verificationStatus: 'verified',
     remoteId: 'reply-native-rendered-proof',
-    readbackAt: checkedAt
+    readbackAt: checkedAt,
+    renderedBadgeEvidence: {
+      source: 'public-post-page-html',
+      found: true,
+      commentId: 'reply-native-rendered-proof',
+      verified: true
+    }
   };
   await repository.setPublicOutcome(replyJobId, {
     resolution: { state: 'visible' },
     publicReadback: 'visible',
     publicReadbackEvidence: {
       ...baseEvidence,
+      threadListed: false,
       readbackSource: 'anonymous-public-thread-comments'
     }
   });
   assert.deepEqual(
     await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt }),
     { status: 'empty' },
-    'API verification alone is not enough without the rendered green badge'
+    'a bare API-visible response without an exact thread listing is not enough'
   );
 
   await repository.setPublicOutcome(replyJobId, {
@@ -570,11 +578,8 @@ test('notification reply acknowledgement selection requires native rendered gree
     publicReadback: 'visible',
     publicReadbackEvidence: {
       ...baseEvidence,
-      readbackSource: 'anonymous-public-thread-comments-retry+rendered-public-post-page',
-      renderedVerificationStatus: 'verified',
-      renderedBadgeEvidence: {
-        source: 'public-post-page-html', commentId: 'reply-native-rendered-proof', found: true, verified: true
-      }
+      verificationStatus: 'pending',
+      readbackSource: 'anonymous-public-thread-comments-retry+rendered-public-post-page'
     }
   });
   const selected = await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt });
@@ -584,26 +589,23 @@ test('notification reply acknowledgement selection requires native rendered gree
     replyJobId,
     renderedReadbackEvidence: {
       ...baseEvidence,
-      readbackSource: 'anonymous-public-thread-comments-retry+rendered-public-post-page',
-      renderedVerificationStatus: 'verified',
-      renderedBadgeEvidence: {
-        source: 'public-post-page-html', commentId: 'reply-native-rendered-proof', found: true, verified: true
-      }
+      verificationStatus: 'pending',
+      readbackSource: 'anonymous-public-thread-comments-retry+rendered-public-post-page'
     }
   });
   assert.equal(JSON.stringify(selected).includes('Private draft context'), false);
 });
 
-test('notification reply acknowledgement requires native rendered green Verified proof and is replay-safe', async () => {
+test('notification reply acknowledgement requires exact public visibility, not a green badge, and is replay-safe', async () => {
   const repository = makeRepository();
   const checkedAt = '2026-12-22T00:20:00.000Z';
-  const notificationId = 'moltbook-notification:verified-ack';
-  const replyJobId = 'notification-reply:verified-ack';
+  const notificationId = 'moltbook-notification:visible-ack';
+  const replyJobId = 'notification-reply:visible-ack';
   await repository.saveNotification({
     id: notificationId,
     source: 'moltbook-post-comment',
-    postId: 'post-verified-ack',
-    commentId: 'comment-verified-ack',
+    postId: 'post-visible-ack',
+    commentId: 'comment-visible-ack',
     authorName: 'Ada',
     content: 'A public comment that must not be returned by acknowledgement.',
     receivedAt: '2026-12-22T00:10:00.000Z'
@@ -612,7 +614,7 @@ test('notification reply acknowledgement requires native rendered green Verified
     id: replyJobId,
     kind: 'notification-reply',
     state: 'completed',
-    payload: { notificationId, postId: 'post-verified-ack', parentCommentId: 'comment-verified-ack' }
+    payload: { notificationId, postId: 'post-visible-ack', parentCommentId: 'comment-visible-ack' }
   });
   await repository.linkNotificationReplyJob(notificationId, replyJobId);
   const synchronizer = createMoltbookNotificationSynchronizer({
@@ -627,10 +629,17 @@ test('notification reply acknowledgement requires native rendered green Verified
   });
   const baseEvidence = {
     available: true,
+    authoritative: true,
     visible: true,
     threadListed: true,
-    remoteId: 'reply-verified-ack',
-    readbackAt: checkedAt
+    remoteId: 'reply-visible-ack',
+    readbackAt: checkedAt,
+    renderedBadgeEvidence: {
+      source: 'public-post-page-html',
+      found: true,
+      commentId: 'reply-visible-ack',
+      verified: false
+    }
   };
   await repository.setPublicOutcome(replyJobId, {
     resolution: { state: 'uncertain' },
@@ -645,7 +654,7 @@ test('notification reply acknowledgement requires native rendered green Verified
     notificationId, replyJobId, acknowledgedAt: checkedAt
   });
   assert.equal(unverified.status, 'held');
-  assert.equal(unverified.reason, 'rendered-verified-public-readback-not-confirmed');
+  assert.equal(unverified.reason, 'exact-public-visible-readback-not-confirmed');
   assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
 
   await repository.setPublicOutcome(replyJobId, {
@@ -653,53 +662,60 @@ test('notification reply acknowledgement requires native rendered green Verified
     publicReadback: 'visible',
     publicReadbackEvidence: {
       ...baseEvidence,
-      verificationStatus: 'verified',
-      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
-      renderedVerificationStatus: 'verified',
-      renderedBadgeEvidence: {
-        source: 'public-post-page-html', commentId: 'reply-verified-ack', found: true, verified: false
-      }
+      authoritative: false,
+      verificationStatus: 'pending',
+      readbackSource: 'anonymous-public-thread-comments'
     }
   });
-  const missingGreenBadge = await synchronizer.acknowledgeReplyWorkUnit({
+  const nonAuthoritative = await synchronizer.acknowledgeReplyWorkUnit({
     notificationId, replyJobId, acknowledgedAt: checkedAt
   });
-  assert.equal(missingGreenBadge.status, 'held');
-  assert.equal(missingGreenBadge.reason, 'rendered-verified-public-readback-not-confirmed');
+  assert.equal(nonAuthoritative.status, 'held');
+  assert.equal(nonAuthoritative.reason, 'exact-public-visible-readback-not-confirmed');
   assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
 
   await repository.setPublicOutcome(replyJobId, {
     resolution: { state: 'visible' },
     publicReadback: 'visible',
+    submissionEvidence: { remoteId: 'different-submission-id' },
     publicReadbackEvidence: {
       ...baseEvidence,
-      verificationStatus: 'verified',
-      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
-      renderedVerificationStatus: 'verified',
-      renderedBadgeEvidence: {
-        source: 'public-post-page-html', commentId: 'different-comment-id',
-        found: true, verified: true
-      }
+      verificationStatus: 'pending',
+      readbackSource: 'anonymous-public-thread-comments'
     }
   });
-  const mismatchedBadgeId = await synchronizer.acknowledgeReplyWorkUnit({
+  const mismatchedSubmissionId = await synchronizer.acknowledgeReplyWorkUnit({
     notificationId, replyJobId, acknowledgedAt: checkedAt
   });
-  assert.equal(mismatchedBadgeId.status, 'held');
-  assert.equal(mismatchedBadgeId.reason, 'rendered-verified-public-readback-not-confirmed');
+  assert.equal(mismatchedSubmissionId.status, 'held');
+  assert.equal(mismatchedSubmissionId.reason, 'exact-public-visible-readback-not-confirmed');
   assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
 
   await repository.setPublicOutcome(replyJobId, {
     resolution: { state: 'visible' },
     publicReadback: 'visible',
+    submissionEvidence: { remoteId: 'reply-visible-ack' },
     publicReadbackEvidence: {
       ...baseEvidence,
-      verificationStatus: 'verified',
-      readbackSource: 'public-thread-comments+rendered-public-post-page',
-      renderedVerificationStatus: 'verified',
-      renderedBadgeEvidence: {
-        source: 'public-post-page-html', commentId: 'reply-verified-ack', found: true, verified: true
-      }
+      verificationStatus: 'pending',
+      readbackSource: 'anonymous-public-thread-comments'
+    }
+  });
+  const apiOnly = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt
+  });
+  assert.equal(apiOnly.status, 'held');
+  assert.equal(apiOnly.reason, 'exact-public-visible-readback-not-confirmed');
+  assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
+
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
+    submissionEvidence: { remoteId: 'reply-visible-ack' },
+    publicReadbackEvidence: {
+      ...baseEvidence,
+      verificationStatus: 'pending',
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page'
     }
   });
   const acknowledged = await synchronizer.acknowledgeReplyWorkUnit({
