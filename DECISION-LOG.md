@@ -2242,3 +2242,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - Full Source CI run 52904238131 passed 2,836/2,837 tests. The only failure was the new negative test expecting `current-day Workflow instance is failed`; the evaluator correctly rejected the missing ID earlier with `active or errored instances`.
 - Updated only the expected error pattern to the actual fail-closed guard. No code, allowlist or release gate change.
+
+
+## 2026-12-31T04:55:24.371Z UTC — finish missing-ID negative test wording
+
+- Full suite identified a second assertion still expecting the narrower message. Updated it to the evaluator's actual earlier `active or errored instances` fail-closed guard. No runtime, allowlist or release-gate change.
+- Pre-change audit: `docs/evidence/2026-12-31-historical-error-second-negative-test-prechange.md`.

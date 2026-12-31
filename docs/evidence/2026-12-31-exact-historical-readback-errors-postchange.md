@@ -20,3 +20,8 @@ No production action was performed by this repository change. The controlled rel
 
 - The first full suite passed 2,836/2,837 tests. The sole failure was the new missing-ID negative test expecting a narrower error phrase than the evaluator's earlier inventory guard.
 - Updated only the expected regex to the actual fail-closed `active or errored instances` message. The missing-ID case still must throw; no production code or release rule changed.
+
+## 2026-12-31T04:55:24.371Z UTC — second missing-ID assertion correction
+
+- Full Source CI on the reopened PR identified that a second negative assertion still expected the narrower `current-day Workflow instance is failed` wording. The evaluator correctly fails earlier with the broader `active or errored instances` inventory guard.
+- Corrected that remaining expectation only. Missing one exact historical ID still must throw; no production or release-gate behavior changed.

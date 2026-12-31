@@ -3352,3 +3352,8 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 
 - Exact-head Source CI 52904238131: 2,836 passed, 1 failed. The one failure was only the new negative assertion's expected message; the evaluator correctly failed earlier with the broader active/errored inventory guard when one ID was omitted.
 - Test expectation corrected; rerun all exact-head checks. No production change.
+
+
+## 2026-12-31T04:55:24.371Z UTC — second negative-test assertion corrected
+
+- Source CI showed a second assertion in the new missing-ID test still expected the later error phrase. Updated it to match the earlier active/errored inventory guard. Re-run exact-head CI before merge.
