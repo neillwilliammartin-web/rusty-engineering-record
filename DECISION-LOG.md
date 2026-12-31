@@ -3063,3 +3063,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Offline regression commit `fcb6e04096ac33ebe65a6e68e01572ebe2e25db7` asserts no natural heartbeat performs more than one notifications-endpoint GET. The test still retains the full 48-slot workload and all original 35 ordinary-comment / 15 notification-reply completion requirements.
 - This change does not advance a cursor, change page sizes, weaken queue checks, raise public limits, or bypass rendered verification. The 10/15 reply failure is not considered fixed until the exact-head full replay proves all 15.
 - No production Worker, D1, KV, Durable Object, Cron, AI service, public Moltbook action, binding, budget, or secret was touched.
+
+
+## 2026-12-31T19:27:42Z UTC — same-wake duplicate inbox read guard added (post-change; validation pending)
+
+- Current candidate source passes the exact scheduled `payload.scheduledAt` as `wakeSlot` into `createWorkflowNotificationSyncSummary`. The helper now carries that wake identity alongside its availability/backlog signal.
+- The heartbeat engine compares the summary's `wakeSlot` with the current wake slot and suppresses a second inbox synchronisation in the same natural wake. A later natural :15/:45 wake still performs a fresh read; a continuation may re-read only when the persisted Workflow summary proves safe page/comment pagination remains.
+- The 48-slot test now counts inbox GETs by scheduled timestamp and asserts no natural heartbeat performs more than one. It also exposes the existing per-slot queue/defer/step diagnostics in the failure payload.
+- This is a bounded duplicate-read correction, not yet proof that all 15 notification replies complete. Exact-head Source CI and fast feedback are running; do not call the replay fixed until the full 48-slot test passes and the final-head checks complete.
+- No production Worker/Workflow/D1/KV/DO state, Cron, AI service, public Moltbook activity, binding, budget, secret or deployment was changed.
