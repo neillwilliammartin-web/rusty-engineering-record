@@ -808,7 +808,8 @@ async function runResearchWorkflowWork({
       now: payload.scheduledAt,
       homeActivityRows: [],
       currentPagePostIds: notificationOutcome.pagePostIds ?? [],
-      inboxPageCursor: notificationOutcome.pageCommit?.pageCursorAtStart ?? null,
+      inboxPageCursor: notificationOutcome.pageCommit?.pageCursorAtStart ??
+        notificationOutcome.envelope?.cursor?.notificationPageCursor ?? null,
       limit: payload.workProfile === 'b' ? 1 : 3,
       maxCommentWorkUnits: payload.workProfile === 'b' ? 3 : 12,
       runtimeFactory
