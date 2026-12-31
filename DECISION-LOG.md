@@ -1,3 +1,15 @@
+## 2026-12-31T21:10:40.294Z UTC — stale-D1 runtime boundary confirmed; no activity path yet
+
+- Re-read the exact candidate source at `e766de077091720119949ce5f83419bc4d93a84d`, the D1 governor, scheduled handler, durable Workflow entry and stale-snapshot regression tests.
+- Confirmed the current stale-admission branch is an unconditional early route in `runResearchWorkflowInstance`: when `payload.d1WorkAdmission.status === 'held'`, it calls `runD1StatusOnlyWorkflow` and returns before constructing the normal runtime. Its durable result explicitly records `workflowD1WorkStarted=false`, `publicActionsStarted=false`, `publicWrites=0`; the regression test asserts the runtime factory is never called on first run or replay. This is safe holding behaviour, but it cannot satisfy D1-independent public activity.
+- The funded status-report pool is isolated to the status report path (225 reads / 23 writes per natural slot including preflight); it does not authorise the normal queue, notification, AI or public-action work.
+- `RustyActivityControl` is present only as an offline-only SQLite Durable Object prototype. Its wrapper hard-codes `verifyBudgetGrant: () => false`; the isolated Wrangler config has no live namespace binding. The state machine refuses thread participation until the community-reservation port exists. It therefore cannot yet be used as the activity authority.
+- Exact-head normal-path validation remains green: current Source CI, fast PR feedback, offline verification, first-pass writing and CPU profile all passed on `e766de077091720119949ce5f83419bc4d93a84d`. The preceding recorded full-day offline replay on `593edfd8e5b0c7e3c09185ae565a78b9a944ee7b` proves 48 slots, 50 comments/replies and five posts with fake/offline dependencies only; it does not test stale-D1 operation.
+- Decision: keep the production hold. The next engineering unit is an offline D1-independent activity runtime/replay that uses one shared action authority and bounded reservations for discovery, notifications, Gemma drafting, comments/replies, thread participation and original posts. Do not route the held branch into the existing D1-backed runtime, do not borrow the status-report pool, do not open the DO budget verifier, and do not relax any public-action proof/cap.
+- No production Worker, D1/KV, Durable Object namespace/binding, live heartbeat, AI request, Moltbook action, secret, budget or deployment was changed.
+
+---
+
 ## 2026-12-31T21:10:14Z UTC — measure the complete replay against the three-shard Workflow budget
 
 - The full 48-slot replay already records each heartbeat's exact durable step count and the daily total, but only asserts the existing 48-work-step envelope and 2,250-step working ceiling. It does not expose the maximum slot count or include the proposed three-shard event-wait and handoff overhead in a visible diagnostic.
