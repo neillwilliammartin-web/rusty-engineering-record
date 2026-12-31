@@ -1329,7 +1329,7 @@ test('Profile B can draft saved notification replies while comment-page work rem
           },
           async commitInboxPageWorkUnit() {
             events.push('inbox-page-cursor-commit');
-            return { status: 'committed', pageCursorHasMore: false };
+            return { status: 'committed', pageCursorHasMore: true };
           },
           async selectPostQueueWorkUnit(input) {
             events.push('post-queue-selection');
