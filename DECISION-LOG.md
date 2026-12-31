@@ -1,3 +1,12 @@
+## 2027-01-01T00:46:00Z UTC — correct quarantined-thread release coverage finding
+
+- Re-read the complete unverified-thread regression after the initial excerpt ended before the final assertions.
+- The existing test already proves that after a failed rendered-verification result quarantines the action and marks the reservation uncertain, a release attempt with authoritative not-visible evidence and a permitted `rejected` transport is refused with `claimed-community-reservation-cannot-be-released`. The missing-test finding in the 00:45 note was incorrect; the assertion was present in the full file.
+- No test or source change was made. Keep the existing coverage; do not duplicate it.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2027-01-01T00:45:00Z UTC — add quarantined-thread release regression
 
 - Re-read the post-claim community reservation release guard and the atomic thread claim/result regressions at exact PR head 77bc2ab19eae39da3b790a60e79dc3d51c9d5c83.
