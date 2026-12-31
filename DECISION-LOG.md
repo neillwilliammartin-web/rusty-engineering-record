@@ -1,3 +1,13 @@
+## 2027-01-01T00:12:00Z UTC — pending community reservation now blocks competing action claims
+
+- Updated `claimAction` to use the same combined D1-seed + started-action + unclaimed-community-reservation snapshot used by reservation admission. If the snapshot is unknown, a comment/reply/thread claim now fails closed. This prevents an ordinary comment from taking a slot already reserved by a pending thread action.
+- Updated `getDayStatus` to report committed/reserved/remaining comment totals from that same snapshot; if the budget snapshot is unavailable, the totals are explicitly null and `commentReplyBudgetAvailable=false` rather than underreported.
+- Added an offline SQLite regression: seed 49, reserve one pending thread slot, verify status reports 50 and another comment claim is blocked; release only with verified not-visible plus not-sent transport, then verify the slot becomes available and the comment can claim.
+- Re-read the changed claim, status and regression at exact head 366ce606373eb0e970d31be271e9d54ffbb8e238. Exact-head CI pending; no pass claimed. Thread manifest/atomic reservation consumption remains unimplemented and disabled.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T00:11:00Z UTC — correct community reservation release test setup
 
 - Re-read the exact community reservation test helper, both lifecycle tests, and the updated owner-validated SQLite reservation method at PR head daf52b8da888341bafe7e672775d34d4472c06b0.
