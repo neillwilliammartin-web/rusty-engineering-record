@@ -311,7 +311,7 @@ function isExistingWorkflowInstanceError(error) {
 }
 
 function scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus = 'created', maxStepsPerCron, publicWriteGapMs }) {
-  const held = payload.d1WorkAdmission?.status === 'held';
+  const held = !duplicate && payload.d1WorkAdmission?.status === 'held';
   return {
     ran: false,
     action: duplicate ? 'workflow-already-exists' : 'workflow-started',
@@ -321,8 +321,13 @@ function scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus 
     status: duplicate ? 'workflow-already-exists' : held
       ? 'workflow-started-with-work-held' : 'workflow-started',
     workflowStarted: true,
-    statusOnly: held,
-    ...(held ? {
+    ...(duplicate ? {
+      d1WorkAdmissionStatus: 'existing-instance',
+      statusOnly: null,
+      workflowD1WorkStarted: null,
+      publicActionsStarted: null
+    } : held ? {
+      statusOnly: true,
       workflowD1WorkStarted: false,
       publicActionsStarted: false,
       d1WorkAdmissionStatus: 'held',
@@ -401,14 +406,15 @@ async function startScheduledWorkflow({
       workProfile: payload.workProfile,
       duplicate,
       workflowStatus,
-      d1WorkAdmissionStatus: payload.d1WorkAdmission?.status ?? 'not-supplied',
-      d1WorkAdmissionReason: payload.d1WorkAdmission?.reason ?? null,
-      statusOnly: payload.d1WorkAdmission?.status === 'held',
-      workflowD1WorkStarted: false,
-      publicActionsStarted: false,
-      reportDurability: payload.d1WorkAdmission?.status === 'held'
+      d1WorkAdmissionStatus: duplicate ? 'existing-instance'
+        : payload.d1WorkAdmission?.status ?? 'not-supplied',
+      d1WorkAdmissionReason: duplicate ? null : payload.d1WorkAdmission?.reason ?? null,
+      statusOnly: duplicate ? null : payload.d1WorkAdmission?.status === 'held',
+      workflowD1WorkStarted: duplicate ? null : false,
+      publicActionsStarted: duplicate ? null : false,
+      reportDurability: !duplicate && payload.d1WorkAdmission?.status === 'held'
         ? 'cloudflare-worker-observability' : null,
-      resumeCondition: payload.d1WorkAdmission?.resumeCondition ?? null
+      resumeCondition: duplicate ? null : payload.d1WorkAdmission?.resumeCondition ?? null
     });
   }
   return scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus, maxStepsPerCron, publicWriteGapMs });
