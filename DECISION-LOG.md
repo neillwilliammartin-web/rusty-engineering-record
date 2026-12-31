@@ -1,3 +1,13 @@
+## 2026-12-31T23:58:00Z UTC — review community reservation primitives and close ownership/release gaps
+
+- A prior DECISION-LOG write returned GitHub 409 because the branch advanced between read and update. No overwrite occurred. Refreshed the PR head and exact file SHA before continuing.
+- Re-read the newly added SQLite community reservation methods and wrapper at exact head 1871ceb702e7d04f3411ade9b5e2b5ddfd3b3b17. The methods now exist, but there are no focused community-reservation tests yet. Two safety gaps remain before this primitive can be accepted: (1) `reserveCommunityAction` accepts caller-supplied `jobId` without verifying the saved job's idempotency key and the stable `:community:<day>:<attempt>` reservation key; (2) `releaseCommunityAction` checks only `verifiedNotVisible`, not that the original transport was proven `not-sent` or `rejected`, so an accepted/unknown action could have its cap reservation released.
+- The implementation intentionally still rejects follow reservations and thread manifests. Do not loosen either gate. The exact reservation is not yet atomically tied to action claim/readback.
+- Decision: validate owner against the persisted thread job and exact expected reservation key; require safe transport outcome plus authoritative not-visible proof before release; add offline SQLite tests for shared-cap admission, replay/conflict, owner mismatch, UTC/day mismatch, uncertain/settled/released state transitions, and refusal to release accepted/unknown outcomes. Keep thread manifests rejected until atomic claim/result integration.
+- No live D1, Worker/Workflow dispatch, AI inference, Moltbook GET/POST, namespace/binding, production resource or deployment.
+
+---
+
 ## 2026-12-31T23:56:00Z UTC — add stale-lease inspection regression coverage
 
 - Added offline SQLite tests for the new Activity-Control stale-run inspection methods. The tests prove no-active and unexpired leases are not released; an expired lease is released only after a clean inspection; and release is refused while a running job, pending AI reservation, or prepared public action remains.
