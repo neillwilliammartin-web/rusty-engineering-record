@@ -1218,8 +1218,29 @@ export class RustyActivityControlStateMachine {
       let job;
       try { job = JSON.parse(row.payload_json); }
       catch { throw new Error('due-job-payload-corrupt'); }
+      const recoveryReasons = new Set([
+        'retrying-readback-only-recovery',
+        'reused-reservation-readback-unavailable-or-not-authoritative',
+        'reused-reservation-not-visible-after-accepted-or-unknown-transport',
+        'community-action-budget-transition-not-confirmed',
+        'community-action-outcome-save-not-confirmed',
+        'conversation-record-save-not-confirmed',
+        'community-action-recovery-could-not-be-confirmed',
+        'public-action-outcome-uncertain',
+        'public-action-intent-conflict',
+        'public-readback-unavailable',
+        'public-readback-not-confirmed',
+        'comment-visible-verification-pending',
+        'public-readback-confirmed-verification-pending',
+        'stale-action-public-outcome-could-not-be-confirmed',
+        'ai-post-ai-provider-error',
+        'ai-post-ai-response-output-limited',
+        'ai-post-writing-quality-rejected',
+        'scheduled-post-slot-expired'
+      ]);
       if (!job || typeof job !== 'object' || Array.isArray(job) ||
-          !['queued', 'deferred'].includes(row.state) || Number(row.has_action_intent) === 1) continue;
+          !['queued', 'deferred'].includes(row.state) ||
+          Number(row.has_action_intent) === 1 || recoveryReasons.has(job.reason)) continue;
       const createdAt = job.createdAt ?? row.created_at;
       const createdMs = isoTime(createdAt, 'due-job-created-at');
       const scheduledMs = job.scheduledAt == null
