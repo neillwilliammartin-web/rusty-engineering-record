@@ -1,3 +1,13 @@
+## 2026-12-31T23:59:40Z UTC — duplicate reservation ledger reconciled
+
+- Re-read the community reservation architecture, domain validation contract, D1 reservation semantics, DO constructor, state-machine methods, RPC wrapper and offline reservation regressions.
+- Removed the overlapping earlier reservation implementation and incompatible table declaration. Exactly one SQLite table remains, with the job-link column required by shared-budget reconciliation; exactly one reservation method set and one import remain.
+- Retained the richer reservation implementation: ordinary thread reservations share the 50/day comment/reply counter; follow reservations use their separate three/day ceiling; job linkage is optional to match the current D1 repository API; mismatched reuse is rejected; released reservations require a fresh attempt key; uncertain/settled capacity remains committed.
+- Reservation release now requires both authoritative not-visible evidence and a transport outcome of not-sent or rejected. Timeout/unknown outcomes cannot release capacity. Shared budget snapshot and generic budget snapshot RPC delegates are exposed once.
+- Existing offline tests cover idempotency, conflict, uncertainty, settlement, safe release, shared 50/day cap and separate three-follow cap. Exact-head CI is still required after this cleanup. No live D1, Worker, AI inference, Moltbook GET/POST, namespace/binding, deployment or public activity.
+
+---
+
 ## 2027-01-01T00:03:00Z UTC — stale lease tests now distinguish queued, started and quarantined actions
 
 - Updated the stale-run inspection regression after reviewing the manifest lifecycle and the claim-before-POST rule.
