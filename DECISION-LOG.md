@@ -1,3 +1,13 @@
+## 2027-01-01T00:38:00Z UTC — expose and validate bounded community reservation enumeration
+
+- Re-read the new `listCommunityActionReservations(dayUtc)` implementation, its query-catalogue bindings, D1 repository composition and existing SQLite-backed repository test fixtures at exact PR head 9e1d219aa3cd151c395f772f8ede4b925fb07461.
+- Finding: the new method exists on the nested community repository but is not delegated from `createD1HeartbeatRepository`, so the normal repository/seed adapter cannot call it. No test currently exercises the new enumeration method.
+- Integrity gap: the read validates the returned bucket against the allowed bucket set, but does not compare it to the bucket that produced each candidate key, nor validate the action-type/bucket mapping and canonical timestamps. Add key-to-bucket binding and strict row checks before returning decoded reservations.
+- Decision: expose the read-only method through the main D1 repository and add offline SQLite-backed tests for pending/uncertain/settled enumeration, empty day, bucket/action mismatch and MAX+1 overflow. No D1 writes are introduced by the listing method.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2027-01-01T00:36:00Z UTC — audit missing atomic claim at community executor handoff
 
 - Re-read `executeCommunityActionJob`, the isolated Activity-Control wrapper, `claimAction`, the community reservation transitions, manifest validation and the architecture's exact thread reservation contract at PR head f62438ad2ec7d93a6d38c6da418548cd6b1e4cdd.
