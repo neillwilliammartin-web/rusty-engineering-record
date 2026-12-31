@@ -66,6 +66,26 @@ export class RustyActivityControl {
   getJob(jobId) { return this.machine.getJob(jobId); }
   listJobsByIds(ids) { return this.machine.listJobsByIds(ids); }
   listOutstandingJobs(limit) { return this.machine.listOutstandingJobs(limit); }
+  savePublicActionIntent(intent, jobId, attemptNumber) {
+    return this.machine.savePublicActionIntent(intent, jobId, attemptNumber);
+  }
+
+  getPublicActionIntent(actionId) {
+    return this.machine.getPublicActionIntent(actionId);
+  }
+
+  recordPublicOutcome(actionId, outcome) {
+    return this.machine.recordPublicOutcome(actionId, outcome);
+  }
+
+  getPublicOutcome(actionId) {
+    return this.machine.getPublicOutcome(actionId);
+  }
+
+  getPublicOutcomeHistory(actionId) {
+    return this.machine.getPublicOutcomeHistory(actionId);
+  }
+
   listPublicActionStatesForJobs(jobIds) {
     return this.machine.listPublicActionStatesForJobs(jobIds);
   }
