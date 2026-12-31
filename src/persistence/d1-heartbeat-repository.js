@@ -468,7 +468,7 @@ const HEARTBEAT_STALE_COMMUNITY_RESERVATION_CANDIDATES_READ_SQL = `WITH communit
          ORDER BY r.created_at ASC,r.idempotency_key ASC`;
 // Only the latest intent for a job can be unresolved: savePublicActionIntent
 // permits a retry only after the previous attempt is confirmed not-visible and retryable.
-// Use the parent/created index for one reverse-ordered lookup per owner instead of
+// Use the parent/attempt index for one reverse-ordered lookup per owner instead of
 // joining every historical attempt before applying the final result limit.
 const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(record_id) AS (
            SELECT value FROM json_each(?)
@@ -519,18 +519,22 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(rec
          action_owners(record_id) AS (
            SELECT record_id FROM owner_candidates LIMIT 2001
          ),
+         latest_action_intents AS MATERIALIZED (
+           SELECT action_owners.record_id AS owner_id,
+             (
+               SELECT candidate.record_id FROM rusty_runtime_records AS candidate
+               INDEXED BY idx_rusty_runtime_parent
+               WHERE candidate.record_type='action_intent' AND candidate.parent_id=action_owners.record_id
+               ORDER BY candidate.attempt_number DESC LIMIT 1
+             ) AS intent_id
+           FROM action_owners
+         ),
          action_rows AS (
            SELECT intent.record_id,intent.parent_id,intent.payload_json,
                   owner.state AS owner_state,outcome.payload_json AS outcome_payload_json
-           FROM action_owners
-           JOIN rusty_runtime_records AS intent
-             ON intent.record_type='action_intent' AND intent.parent_id=action_owners.record_id
-            AND intent.record_id = (
-              SELECT candidate.record_id FROM rusty_runtime_records AS candidate
-              INDEXED BY idx_rusty_runtime_parent
-              WHERE candidate.record_type='action_intent' AND candidate.parent_id=action_owners.record_id
-              ORDER BY candidate.attempt_number DESC LIMIT 1
-            )
+           FROM latest_action_intents
+           JOIN rusty_runtime_records AS intent INDEXED BY sqlite_autoindex_rusty_runtime_records_1
+             ON intent.record_type='action_intent' AND intent.record_id=latest_action_intents.intent_id
            LEFT JOIN rusty_runtime_records AS owner
              ON owner.record_type='job' AND owner.record_id=intent.parent_id
            LEFT JOIN rusty_runtime_records AS outcome
