@@ -67,8 +67,15 @@ export function evaluateTerminalIndexMigrationPreflight({
   }
   const totalRuntimeRows = safeCount(counts?.totalRuntimeRows, 'runtime row count');
   const terminalJobs = safeCount(counts?.terminalJobs, 'terminal job count');
+  const maxTerminalRecordIdBytes = safeCount(
+    counts?.maxTerminalRecordIdBytes, 'maximum terminal-job record ID byte length'
+  );
   requireCondition(terminalJobs <= totalRuntimeRows,
     'The target D1 terminal-job count exceeds its runtime row count.');
+  requireCondition(terminalJobs === 0
+    ? maxTerminalRecordIdBytes === 0
+    : maxTerminalRecordIdBytes > 0,
+  'The target D1 maximum terminal-job record ID length is inconsistent with its terminal-job count.');
 
   const targetDatabase = databaseList.result.find(row => row?.uuid === PRIMARY_DATABASE_ID);
   requireCondition(targetDatabase, 'The Rusty production D1 database is missing from the complete account inventory.');
@@ -103,7 +110,13 @@ export function evaluateTerminalIndexMigrationPreflight({
   requireCondition(projectedRowsWritten < WORKING_WRITE_LIMIT,
     'The projected D1 migration write cost would breach the protected 25% Free-plan reserve.');
 
-  const estimatedIndexBytes = terminalJobs * 128;
+  // The index stores updated_at, record_id and the row locator. Use the
+  // actual maximum record_id byte length, plus 96 bytes of conservative
+  // timestamp/row-header/page overhead, with a 256-byte minimum per entry.
+  const estimatedIndexBytesPerEntry = Math.max(256, maxTerminalRecordIdBytes + 96);
+  const estimatedIndexBytes = terminalJobs * estimatedIndexBytesPerEntry;
+  requireCondition(Number.isSafeInteger(estimatedIndexBytes),
+    'The estimated terminal-job index size exceeds the safe integer range.');
   requireCondition(targetDatabaseBytes + estimatedIndexBytes < WORKING_DATABASE_LIMIT_BYTES,
     'The estimated terminal-job index would breach the protected per-database storage reserve.');
   requireCondition(reserve.accountStorageBytes + estimatedIndexBytes < WORKING_ACCOUNT_LIMIT_BYTES,
@@ -120,6 +133,8 @@ export function evaluateTerminalIndexMigrationPreflight({
     migration0013NotApplied: true,
     totalRuntimeRows,
     terminalJobs,
+    maxTerminalRecordIdBytes,
+    estimatedIndexBytesPerEntry,
     preflightRowsRead,
     estimatedIndexBuildReads,
     estimatedIndexBuildWrites,
