@@ -1513,6 +1513,8 @@ async function runResearchWorkflowWork({
     postQueuePostsProcessed: postQueueOutcome.postsProcessed,
     postQueueSelectedPostIds: Array.isArray(postQueueOutcome.selectedPostIds)
       ? postQueueOutcome.selectedPostIds : [],
+    postQueueSelectedPostDetails: Array.isArray(postQueueOutcome.selectedPostDetails)
+      ? postQueueOutcome.selectedPostDetails : [],
     postQueueCurrentPagePendingPostIds: Array.isArray(postQueueOutcome.currentPagePendingPostIds)
       ? postQueueOutcome.currentPagePendingPostIds : [],
     postQueueCurrentPageRemainingCount: Number.isInteger(postQueueOutcome.currentPageRemainingCount)
