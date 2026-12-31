@@ -36,7 +36,12 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   pollerRowsReadReserve: 100,
   pollerRowsWrittenReserve: 5,
   settlementRowsReadReserve: 100,
-  settlementRowsWrittenReserve: 5
+  settlementRowsWrittenReserve: 5,
+  statusReportPoolRowsRead: 624,
+  statusReportPoolRowsWritten: 384,
+  statusReportSlotRowsRead: 13,
+  statusReportSlotRowsWritten: 8,
+  statusReportSlotsPerDay: 48
 });
 
 export const D1_DAILY_GOVERNOR_ESTIMATION = Object.freeze({
@@ -274,6 +279,16 @@ export function createInitialD1DailyGovernorState(dayUtc, now = new Date().toISO
     preflightRowsReadReserve: D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve,
     reservations: [],
     carryoverReservations: [],
+    statusReportPool: {
+      version: 1,
+      dayUtc,
+      status: 'unfunded',
+      reservedRowsRead: 0,
+      reservedRowsWritten: 0,
+      claims: [],
+      createdAt: iso(now, 'status report pool creation time'),
+      expiresAt: nextUtcDay(dayUtc) + 'T00:00:00.000Z'
+    },
     createdAt: iso(now, 'governor creation time'),
     updatedAt: iso(now, 'governor update time')
   };
@@ -401,15 +416,86 @@ export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Dat
   });
 }
 
+function isValidStatusReportPool(pool, dayUtc) {
+  if (pool === undefined || pool === null) return true; // Legacy state: no funded pool.
+  const validIso = value => typeof value === 'string' &&
+    Number.isFinite(Date.parse(value)) && new Date(Date.parse(value)).toISOString() === value;
+  if (!pool || typeof pool !== 'object' || Array.isArray(pool) ||
+      pool.version !== 1 || pool.dayUtc !== dayUtc ||
+      !['unfunded', 'active'].includes(pool.status) ||
+      !Array.isArray(pool.claims) || pool.claims.length > D1_DAILY_GOVERNOR_LIMITS.statusReportSlotsPerDay ||
+      !validIso(pool.createdAt) ||
+      pool.expiresAt !== nextUtcDay(dayUtc) + 'T00:00:00.000Z') return false;
+  if (pool.status === 'unfunded') {
+    return pool.reservedRowsRead === 0 && pool.reservedRowsWritten === 0 && pool.claims.length === 0;
+  }
+  if (pool.reservedRowsRead !== D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead ||
+      pool.reservedRowsWritten !== D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsWritten) return false;
+  const heartbeatIds = new Set();
+  const slotIndexes = new Set();
+  for (const claim of pool.claims) {
+    if (!claim || typeof claim !== 'object' || Array.isArray(claim) ||
+        typeof claim.heartbeatId !== 'string' || !/^rusty-online-\d{17}$/u.test(claim.heartbeatId) ||
+        !Number.isInteger(claim.slotIndex) || claim.slotIndex < 0 ||
+        claim.slotIndex >= D1_DAILY_GOVERNOR_LIMITS.statusReportSlotsPerDay ||
+        claim.status !== 'claimed' || !validIso(claim.claimedAt) ||
+        heartbeatIds.has(claim.heartbeatId) || slotIndexes.has(claim.slotIndex)) return false;
+    heartbeatIds.add(claim.heartbeatId);
+    slotIndexes.add(claim.slotIndex);
+  }
+  return true;
+}
+
+function statusReportPoolAdmission(state, heartbeatId, slotIndex, now) {
+  if (!state || state.status !== 'active' || state.unknown || state.overdrawn ||
+      !isValidStatusReportPool(state.statusReportPool, state.dayUtc) ||
+      state.statusReportPool?.status !== 'active') {
+    return Object.freeze({ status: 'unavailable', reason: 'report-pool-not-funded' });
+  }
+  const pool = state.statusReportPool;
+  if (Date.parse(now) >= Date.parse(pool.expiresAt)) {
+    return Object.freeze({ status: 'unavailable', reason: 'report-pool-expired' });
+  }
+  const existing = pool.claims.find(item =>
+    item.heartbeatId === heartbeatId || item.slotIndex === slotIndex
+  );
+  if (existing) {
+    return Object.freeze({
+      status: existing.heartbeatId === heartbeatId && existing.slotIndex === slotIndex
+        ? 'consumed' : 'unknown',
+      reason: 'report-pool-slot-already-claimed',
+      dayUtc: state.dayUtc,
+      heartbeatId,
+      slotIndex
+    });
+  }
+  return Object.freeze({
+    status: 'available',
+    poolId: 'daily-status-report-v1',
+    dayUtc: state.dayUtc,
+    heartbeatId,
+    slotIndex,
+    reservedRowsRead: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead,
+    reservedRowsWritten: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten,
+    expiresAt: pool.expiresAt
+  });
+}
+
 function reservationTotals(state, field) {
+  if (!isValidStatusReportPool(state.statusReportPool, state.dayUtc)) return Number.MAX_SAFE_INTEGER;
   const pending = [...(state.reservations ?? []), ...(state.carryoverReservations ?? [])]
     .filter(item => ['pending', 'unknown'].includes(item.status))
     .reduce((total, item) => total + Number(item[field] ?? 0), 0);
-  return Number.isSafeInteger(pending) ? pending : Number.MAX_SAFE_INTEGER;
+  const reportPool = state.statusReportPool?.status === 'active'
+    ? Number(state.statusReportPool[field === 'reservedRowsRead' ? 'reservedRowsRead' : 'reservedRowsWritten'] ?? 0)
+    : 0;
+  const total = pending + reportPool;
+  return Number.isSafeInteger(total) ? total : Number.MAX_SAFE_INTEGER;
 }
 
 export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = new Date().toISOString() } = {}) {
-  if (!state || state.version !== VERSION || state.unknown || state.overdrawn || state.status !== 'active') {
+  if (!state || state.version !== VERSION || state.unknown || state.overdrawn || state.status !== 'active' ||
+      !isValidStatusReportPool(state.statusReportPool, state.dayUtc)) {
     return Object.freeze({ allowed: false, reason: 'governor-state-unknown' });
   }
   if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= 48) {
