@@ -1,3 +1,11 @@
+## 2026-12-31T22:41:27.878Z UTC — due-job selector safety review found saved-intent replay risk
+
+- **Finding:** the first SQLite due-job selector admitted queued/deferred jobs based only on state and due time. It did not check whether an `action_intent` already existed for the job. The D1 selector classifies any job with a saved intent as recovery work, not fresh work. If the SQLite selector were wired directly into an executor, this gap could let a previously prepared action enter the fresh lane.
+- **Decision:** until the full D1 GET-only recovery predicate is ported, exclude any job with any saved action intent from the SQLite fresh due list. Do not guess that missing/uncertain outcomes are retryable. Add a regression test proving intent-bearing jobs are held out of fresh selection.
+- **Safety:** this intentionally reduces availability rather than risking duplicate public submissions. Offline-only patch; no live activity or deployment.
+
+---
+
 ## 2026-12-31T22:40:50.982Z UTC — SQLite heartbeat lease primitives and regression added
 
 - Added `getHeartbeatLeaseState`, `acquireHeartbeatLease` and `completeHeartbeat` to the offline SQLite state machine and exposed them through the DO wrapper.
