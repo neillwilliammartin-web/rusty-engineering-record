@@ -1,3 +1,12 @@
+## 2027-01-01T00:45:00Z UTC — add quarantined-thread release regression
+
+- Re-read the post-claim community reservation release guard and the atomic thread claim/result regressions at exact PR head 77bc2ab19eae39da3b790a60e79dc3d51c9d5c83.
+- The source now rejects release while the linked thread action is started, verified or quarantined. Existing coverage proves a started action cannot release its pending reservation; the quarantined/uncertain result path proves the reservation remains charged but did not yet assert that release remains blocked there too.
+- Decision: add the missing offline assertion after a rendered-verification failure quarantines the action and marks its reservation uncertain. Preserve the rule that only a pre-claim pending reservation can be safely released after authoritative not-visible plus confirmed not-sent/rejected transport.
+- No source behaviour change, live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2027-01-01T00:40:00Z UTC — prevent post-claim thread reservation release
 
 - Re-read the final-cap claim pacing adjustment, reservation/action linkage, release transition and new offline regression at exact PR head b8e7a24cbc51764f7b23f01193a547ce7bd76be5.
