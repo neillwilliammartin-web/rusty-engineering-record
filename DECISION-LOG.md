@@ -1,3 +1,12 @@
+## 2026-12-31T22:52:00Z UTC — bound due-job selection to the same candidate population as D1
+
+- Re-read the activity-control architecture, the SQLite due-job selector, its tests, and the D1 repository's candidate-window and due-job query definitions.
+- The SQLite selector currently scans the first 5,001 job rows ordered by creation time, including all terminal completed jobs. D1 bounds only open states (queued, deferred, running, held) plus completed thread-participation jobs that may still need uncertainty recovery. A large history of unrelated completed jobs could therefore trigger a false job-candidate-history-overflow and hide newer due work in the SQLite lane.
+- Decision: make the SQLite candidate-window predicate match D1's bounded candidate population exactly, while retaining the 5,000-row overflow sentinel and all later due-time, freshness, intent, and recovery checks. Add a regression with more than 5,000 completed ordinary jobs and a newer queued job. Do not expand this patch into completed-thread recovery; that remains a separate parity gap requiring exact outcome-state handling.
+- Offline source/test change only. No production resources, D1, AI inference, public Moltbook actions, or deployment.
+
+---
+
 ## 2026-12-31T22:50:31.748Z UTC — diagnose repeated Source CI cancellation as PR concurrency interference
 
 - Re-read `.github/workflows/rusty-source-ci.yml`. Its concurrency group is keyed to the PR number and sets `cancel-in-progress: true`, so a newer run for the same PR cancels an older Source CI run.
