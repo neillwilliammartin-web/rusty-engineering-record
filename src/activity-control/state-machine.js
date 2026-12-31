@@ -521,7 +521,7 @@ export class RustyActivityControlStateMachine {
         }
         return true;
       }
-      const budget = one(this.sql, 'SELECT * FROM rusty_activity_ai_budget WHERE singleton=1');
+      const budget = one(this.sql, 'SELECT * FROM rusty_activity_ai_budget WHERE day_utc=?', reservation.day_utc);
       const totals = one(this.sql,
         "SELECT COALESCE(SUM(CASE WHEN status='settled' THEN actual_neurons ELSE estimated_neurons END),0) AS neurons, COALESCE(SUM(CASE WHEN bucket=? THEN CASE WHEN status='settled' THEN actual_neurons ELSE estimated_neurons END ELSE 0 END),0) AS bucket_neurons FROM rusty_activity_ai_reservations WHERE day_utc=?",
         reservation.bucket, reservation.day_utc);
