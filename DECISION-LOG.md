@@ -2743,3 +2743,9 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The two-shard 40-step calculator is too restrictive to serve as a realistic target without proving a 20% reduction. A three-shard/8-hour layout can allow 44 total steps per heartbeat, 16 event waits and four shard overhead steps: 724 per instance and 2,172 per day, under the 1,024 per-instance and 2,250 daily working ceilings. This still requires reducing the existing 50-step maximum by six and is only a planning target.
 - Decision: update the pure offline calculator and tests to the three-shard 44-step model. Keep the doc explicit that the 44-step cap is not proven for the full 50/5 workload; do not change the live workflow envelope or claim production readiness.
 - No production Workflow instance/event, Worker, DO, D1/KV, Cron, secret, model, public action or budget changed.
+
+## 2026-12-31T14:57:04.485Z UTC — three-shard budget test fixture correction (pre-fix)
+
+- Source CI on the three-shard budget calculator ran 2,913 tests: 2,912 passed, one failed. The failure is in the new instance-limit test: its fixture uses 40 steps/heartbeat, yielding 660 steps/shard, so an artificial 723-step instance limit is not exceeded. The test expectation, not the calculator, is wrong.
+- Change that fixture to 44 steps/heartbeat, yielding 724 steps/shard, so the 723-step limit is correctly exceeded. Keep the 44-step hard cap, 16 waits, four overhead steps, and 2,172/724 budget unchanged.
+- No production Workflow instance/event, Worker, DO, D1/KV, Cron, secret, model, public action or budget changed.
