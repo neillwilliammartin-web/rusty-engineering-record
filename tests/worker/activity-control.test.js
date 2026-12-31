@@ -1705,6 +1705,224 @@ test('SQLite heartbeat lease is owner-bound and never steals an expired run', ()
   assert.equal(staleRpc.getHeartbeatLeaseState().activeRun.runId, 'expired-run');
 });
 
+test('SQLite stale-run inspection distinguishes absent, live and expired heartbeat leases', () => {
+  const { storage, control } = machine();
+  seed(control, []);
+  const rpc = new RustyActivityControl({ storage });
+  assert.deepEqual(rpc.inspectStaleRun('2026-12-31T14:20:00.000Z'), {
+    status: 'no-active-run', inspectedAt: '2026-12-31T14:20:00.000Z'
+  });
+
+  rpc.acquireHeartbeatLease('inspect-live-run', '2026-12-31T14:20:00.000Z', 30_000);
+  const live = rpc.inspectStaleRun('2026-12-31T14:20:10.000Z');
+  assert.equal(live.status, 'running');
+  assert.equal(live.runId, 'inspect-live-run');
+  assert.equal(live.leaseExpiresAt, '2026-12-31T14:20:30.000Z');
+  assert.equal(live.safeToReleaseLease, undefined);
+
+  const stale = rpc.inspectStaleRun('2026-12-31T14:20:31.000Z');
+  assert.equal(stale.status, 'stale');
+  assert.equal(stale.runId, 'inspect-live-run');
+  assert.equal(stale.safeToReleaseLease, true);
+  assert.deepEqual(stale.runningJobs, []);
+  assert.deepEqual(stale.actions, []);
+  assert.deepEqual(stale.pendingAiReservations, []);
+  assert.deepEqual(stale.pendingPublicActions, []);
+  assert.equal(stale.threadReservationPortAvailable, false);
+});
+
+test('SQLite stale lease releases only after a clean inspection and only for its owner', () => {
+  const { storage, control } = machine();
+  seed(control, []);
+  const rpc = new RustyActivityControl({ storage });
+  rpc.acquireHeartbeatLease('clean-stale-run', '2026-12-31T14:20:00.000Z', 30_000);
+
+  const wrongOwner = rpc.releaseStaleLeaseAfterInspection(
+    'other-run', '2026-12-31T14:20:31.000Z'
+  );
+  assert.equal(wrongOwner.released, false);
+  assert.equal(wrongOwner.reason, 'stale-run-not-found');
+  assert.equal(rpc.getHeartbeatLeaseState().activeRun.runId, 'clean-stale-run');
+
+  const released = rpc.releaseStaleLeaseAfterInspection(
+    'clean-stale-run', '2026-12-31T14:20:31.000Z'
+  );
+  assert.equal(released.released, true);
+  assert.equal(released.lastRun.status, 'partial');
+  assert.equal(released.lastRun.reason, 'stale-run-inspected-no-inflight-work');
+  assert.equal(rpc.getHeartbeatLeaseState().activeRun, null);
+});
+
+test('SQLite stale-run inspection holds on running jobs and unresolved action intents', () => {
+  const runningFixture = machine();
+  seed(runningFixture.control, []);
+  const runningRpc = new RustyActivityControl({ storage: runningFixture.storage });
+  runningRpc.acquireHeartbeatLease('running-job-run', '2026-12-31T14:20:00.000Z', 30_000);
+  runningRpc.saveJob({
+    id: 'still-running-job', idempotencyKey: 'still-running-key',
+    kind: 'ordinary-comment', state: 'running', priority: 1,
+    createdAt: '2026-12-31T14:20:01.000Z',
+    scheduledAt: '2026-12-31T14:20:01.000Z', payload: {}
+  });
+  const running = runningRpc.inspectStaleRun('2026-12-31T14:20:31.000Z');
+  assert.deepEqual(running.runningJobs.map(job => job.id), ['still-running-job']);
+  assert.equal(running.safeToReleaseLease, false);
+
+  const actionFixture = machine();
+  seed(actionFixture.control, []);
+  const actionRpc = new RustyActivityControl({ storage: actionFixture.storage });
+  actionRpc.acquireHeartbeatLease('uncertain-action-run', '2026-12-31T14:20:00.000Z', 30_000);
+  actionRpc.saveJob({
+    id: 'uncertain-action-job', idempotencyKey: 'uncertain-action-key',
+    kind: 'ordinary-comment', state: 'held', reason: 'stale-action-public-outcome-could-not-be-confirmed',
+    priority: 1, createdAt: '2026-12-31T14:19:00.000Z',
+    scheduledAt: '2026-12-31T14:19:00.000Z', payload: {}
+  });
+  const intent = {
+    id: 'uncertain-action-job', idempotencyKey: 'uncertain-action-key',
+    kind: 'ordinary-comment', sourceId: 'source-post',
+    payload: { commentText: 'Saved content awaiting readback.' },
+    createdAt: '2026-12-31T14:20:01.000Z'
+  };
+  actionRpc.savePublicActionIntent(intent, intent.id, 1);
+  actionRpc.recordPublicOutcome(intent.id, {
+    actionId: intent.id, idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'accepted', publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' }
+  });
+  const unresolved = actionRpc.inspectStaleRun('2026-12-31T14:20:31.000Z');
+  assert.equal(unresolved.actions.length, 1);
+  assert.equal(unresolved.unresolvedActions.length, 1);
+  assert.equal(unresolved.unresolvedActions[0].actionId, intent.id);
+  assert.equal(unresolved.safeToReleaseLease, false);
+});
+
+test('SQLite stale-run inspection treats visible and not-visible outcomes as resolved', () => {
+  for (const resolution of ['visible', 'not-visible']) {
+    const { storage, control } = machine();
+    seed(control, []);
+    const rpc = new RustyActivityControl({ storage });
+    rpc.acquireHeartbeatLease('resolved-' + resolution, '2026-12-31T14:20:00.000Z', 30_000);
+    const job = {
+      id: 'resolved-' + resolution, idempotencyKey: 'resolved-key-' + resolution,
+      kind: 'ordinary-comment', state: 'held', reason: 'stale-action-public-outcome-could-not-be-confirmed',
+      priority: 1, createdAt: '2026-12-31T14:19:00.000Z',
+      scheduledAt: '2026-12-31T14:19:00.000Z', payload: {}
+    };
+    rpc.saveJob(job);
+    const intent = {
+      id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
+      sourceId: 'source-post', payload: { commentText: 'Already reconciled.' }
+    };
+    rpc.savePublicActionIntent(intent, job.id, 1);
+    rpc.recordPublicOutcome(job.id, {
+      actionId: job.id, idempotencyKey: job.idempotencyKey,
+      transportOutcome: 'accepted',
+      resolution: { state: resolution, retryable: false }
+    });
+    const inspection = rpc.inspectStaleRun('2026-12-31T14:20:31.000Z');
+    assert.equal(inspection.actions.length, 1);
+    assert.deepEqual(inspection.unresolvedActions, []);
+    assert.equal(inspection.safeToReleaseLease, true);
+  }
+});
+
+test('SQLite stale-run inspection honours prior stale-readback evidence for terminal uncertainty', () => {
+  const { storage, control } = machine();
+  seed(control, []);
+  const rpc = new RustyActivityControl({ storage });
+  rpc.acquireHeartbeatLease('already-read-back-run', '2026-12-31T14:20:00.000Z', 30_000);
+  const job = {
+    id: 'already-read-back-job', idempotencyKey: 'already-read-back-key',
+    kind: 'ordinary-comment', state: 'held', reason: 'stale-action-public-outcome-could-not-be-confirmed',
+    priority: 1, createdAt: '2026-12-31T14:19:00.000Z',
+    scheduledAt: '2026-12-31T14:19:00.000Z', payload: {}
+  };
+  rpc.saveJob(job);
+  const intent = {
+    id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
+    sourceId: 'source-post', payload: { commentText: 'Already checked by stale recovery.' }
+  };
+  rpc.savePublicActionIntent(intent, job.id, 1);
+  rpc.recordPublicOutcome(job.id, {
+    actionId: job.id, idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'accepted', publicReadback: 'visible',
+    publicReadbackEvidence: { staleRecoveryReadback: true },
+    resolution: { state: 'uncertain', retryable: false, reason: 'readback-evidence-saved' }
+  });
+  const inspection = rpc.inspectStaleRun('2026-12-31T14:20:31.000Z');
+  assert.deepEqual(inspection.unresolvedActions, []);
+  assert.equal(inspection.safeToReleaseLease, true);
+});
+
+test('SQLite stale-run inspection holds pending AI and prepared, started or quarantined public actions', () => {
+  const aiFixture = machine();
+  seed(aiFixture.control, []);
+  const aiRpc = new RustyActivityControl({ storage: aiFixture.storage });
+  aiRpc.acquireHeartbeatLease('pending-ai-run', '2026-12-31T14:20:00.000Z', 30_000);
+  aiFixture.storage.db.prepare(
+    "INSERT INTO rusty_activity_ai_reservations " +
+    "(reservation_id,day_utc,bucket,estimated_neurons,actual_neurons,purpose,reserved_at,settled_at,usage_source,status) " +
+    "VALUES(?,'2026-12-31','aiCommunityComments',100,NULL,'community-comments',?,NULL,NULL,'pending')"
+  ).run('pending-ai-reservation', '2026-12-31T14:20:01.000Z');
+  const pendingAi = aiRpc.inspectStaleRun('2026-12-31T14:20:31.000Z');
+  assert.equal(pendingAi.pendingAiReservations.length, 1);
+  assert.equal(pendingAi.safeToReleaseLease, false);
+
+  const actionFixture = machine();
+  seed(actionFixture.control, []);
+  const actionRpc = new RustyActivityControl({ storage: actionFixture.storage });
+  actionRpc.acquireHeartbeatLease('pending-public-actions-run', '2026-12-31T14:20:00.000Z', 30_000);
+  const prepared = manifest('prepared-stale-action');
+  const started = manifest('started-stale-action');
+  const quarantined = manifest('quarantined-stale-action');
+  actionRpc.prepareAction({ manifest: prepared, now: '2026-12-31T14:20:01.000Z' });
+  actionRpc.prepareAction({ manifest: started, now: '2026-12-31T14:20:01.000Z' });
+  const startedClaim = actionRpc.claimAction({
+    actionId: started.actionId, profile: 'a', heartbeatId: 'pending-public-actions-run',
+    now: '2026-12-31T14:20:21.000Z'
+  });
+  actionRpc.prepareAction({ manifest: quarantined, now: '2026-12-31T14:20:22.000Z' });
+  const quarantinedClaim = actionRpc.claimAction({
+    actionId: quarantined.actionId, profile: 'a', heartbeatId: 'pending-public-actions-run',
+    now: '2026-12-31T14:20:42.000Z'
+  });
+  actionRpc.recordActionResult({
+    actionId: quarantined.actionId, claimToken: quarantinedClaim.claimToken,
+    proof: validProof(quarantined, { verifiedBadge: false })
+  });
+  const pendingActions = actionRpc.inspectStaleRun('2026-12-31T14:20:43.000Z');
+  assert.deepEqual(pendingActions.pendingPublicActions.map(item => item.action_id).sort(), [
+    'prepared-stale-action', 'quarantined-stale-action', 'started-stale-action'
+  ]);
+  assert.equal(pendingActions.safeToReleaseLease, false);
+});
+
+test('SQLite stale-run inspection stops at the 2,001-row pending-reservation sentinel', () => {
+  const { storage, control } = machine();
+  seed(control, []);
+  const rpc = new RustyActivityControl({ storage });
+  rpc.acquireHeartbeatLease('stale-overflow-run', '2026-12-31T14:20:00.000Z', 30_000);
+  const insert = storage.db.prepare(
+    "INSERT INTO rusty_activity_ai_reservations " +
+    "(reservation_id,day_utc,bucket,estimated_neurons,actual_neurons,purpose,reserved_at,settled_at,usage_source,status) " +
+    "VALUES(?,'2026-12-31','aiCommunityComments',1,NULL,'community-comments',?,NULL,NULL,'pending')"
+  );
+  storage.transactionSync(() => {
+    for (let index = 0; index < 2001; index += 1) {
+      insert.run('pending-overflow-' + index, '2026-12-31T14:20:01.000Z');
+    }
+  });
+  const inspection = rpc.inspectStaleRun('2026-12-31T14:20:31.000Z');
+  assert.equal(inspection.status, 'overflow');
+  assert.equal(inspection.overflowSource, 'ai-reservations');
+  assert.equal(inspection.safeToReleaseLease, false);
+  assert.deepEqual(inspection.pendingAiReservations, []);
+  assert.equal(rpc.releaseStaleLeaseAfterInspection(
+    'stale-overflow-run', '2026-12-31T14:20:31.000Z'
+  ).released, false);
+});
+
 test('SQLite due-job candidate bound ignores terminal jobs outside the D1 candidate population', () => {
   const { storage, control } = machine();
   seed(control, []);
