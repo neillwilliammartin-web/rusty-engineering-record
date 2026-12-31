@@ -1,3 +1,9 @@
+## 2026-12-31T21:52:00Z UTC — strengthen deterministic reservation scope compaction
+
+- Review of the stable reservation implementation found that its first bounded scope compactor used four custom 32-bit rolling hashes. Although deterministic and bounded, this is weaker collision protection than is appropriate for a durable accounting identity: a collision could cause unrelated tasks to share a reservation and be held.
+- Decision: replace the custom compactor with Web Crypto SHA-256 over the validated durable caller scope, retaining a fixed-length lowercase hexadecimal identifier. This does not expose source IDs in reservation records and makes accidental collisions impractical. Update the exact replay regression to assert the SHA-256 form. No provider or public behaviour changes.
+- Latest observed checks before this correction: first-pass writing passed; offline verification passed; fast feedback and offline CPU profile still running; source CI was cancelled by workflow concurrency. Re-run status will be checked on the new exact head. No live AI inference, public activity or production resource changes.
+
 ## 2026-12-31T21:55:00Z UTC — AI adapter test must seed the offline day first
 
 - Review of the new Durable Object AI adapter test found it calls `seedAiAllowance` on a fresh wrapper without first creating the matching day row. The state machine correctly rejects this with `ai-allowance-day-not-seeded`; the production wrapper also intentionally keeps its budget verifier closed.
