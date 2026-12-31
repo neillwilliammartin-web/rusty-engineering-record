@@ -386,6 +386,15 @@ test('a stale day or expired prepared item cannot be claimed', () => {
 test('Durable Object AI adapter exposes the writer contract without a D1 fallback', async () => {
   const storage = createStorage();
   const control = new RustyActivityControl({ storage });
+  // Test-only verifier override seeds a local SQLite day; the production gate
+  // remains covered by the separate rejection test above.
+  control.machine.verifyBudgetGrant = () => true;
+  assert.deepEqual(control.seedDay({
+    dayUtc, fingerprint, seededAt, manifests: [], dailyCounts: dailyCounts(), heartbeatCounts: [],
+    pendingPublicActions: 0, unknownPublicActions: 0,
+    pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
+    lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
+  }), { status: 'seeded', dayUtc, actionCount: 0 });
   const adapter = createActivityControlAiRepository(control);
   const allowance = {
     dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
