@@ -2066,20 +2066,21 @@ test('shared comment snapshot uses bounded day and owner indexes without tempora
   assert.match(snapshotSql, /status='settled'/u);
   assert.match(snapshotSql, /status='pending'/u);
   assert.match(snapshotSql, /status='uncertain'/u);
-  assert.match(snapshotSql, /ORDER BY intent\\.attempt_number DESC LIMIT 1/u);
-  assert.doesNotMatch(snapshotSql, /ORDER BY intent\\.attempt_number DESC,intent\\.record_id DESC/u);
+  assert.ok(snapshotSql.includes('ORDER BY intent.attempt_number DESC LIMIT 1'));
+  assert.ok(!snapshotSql.includes('ORDER BY intent.attempt_number DESC,intent.record_id DESC'));
 
   const plan = f.database.prepare(`EXPLAIN QUERY PLAN ${snapshotSql}`).all(
     '2026-12-07','2026-12-07','2026-12-07','2026-12-07'
   );
   const details = plan.map(row => row.detail).join('\\n');
   const exactStatusSeeks = plan.filter(row =>
-    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \\(day_utc=\\? AND bucket=\\? AND status=\\?\\)/u.test(row.detail)
+    row.detail.includes('SEARCH rusty_community_action_reservations USING INDEX idx_rusty_community_budget_day_bucket_status (day_utc=? AND bucket=? AND status=?)')
   );
   assert.equal(exactStatusSeeks.length, 3, details);
-  assert.match(details, /SEARCH r USING INDEX idx_rusty_usage_day_(?:status|bucket_status)/u);
-  assert.match(details, /SEARCH job USING INDEX idx_rusty_runtime_idempotency/u);
-  assert.match(details, /SEARCH intent USING INDEX idx_rusty_runtime_parent \\(record_type=\\? AND parent_id=\\?\\)/u);
+  assert.ok(details.includes('SEARCH r USING INDEX idx_rusty_usage_day_bucket_status') ||
+    details.includes('SEARCH r USING INDEX idx_rusty_usage_day_status'), details);
+  assert.ok(details.includes('SEARCH job USING INDEX idx_rusty_runtime_idempotency'), details);
+  assert.ok(details.includes('SEARCH intent USING INDEX idx_rusty_runtime_parent (record_type=? AND parent_id=?)'), details);
   assert.doesNotMatch(details, /USE TEMP B-TREE FOR (?:LAST TERM OF )?ORDER BY/u, details);
   assert.doesNotMatch(details, /SCAN rusty_community_action_reservations(?! USING INDEX)/u, details);
 });
