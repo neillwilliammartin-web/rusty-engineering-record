@@ -2555,3 +2555,13 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The existing comment policy treats the 25/25 profile split as paced opportunities rather than hard daily per-profile caps. Reuse the existing getProfileCommentPacingHold policy rather than inventing a new hard split; preserve the shared 50/day cap and three-per-heartbeat cap.
 - Decision: keep the production budget verifier closed. Extend the offline seed contract to require a complete, fingerprinted D1 snapshot of committed, pending and uncertain comments, daily post attempts/readback status, current heartbeat counters, last public-write time and last post-attempt time. Enforce comment pacing, 21-second shared gap, 30-minute post cooldown, and explicit community-reservation proof for thread participation before any claim can be returned. Missing, malformed, ambiguous or over-cap seed state must fail closed.
 - No production Worker, Cloudflare namespace, live binding, D1/KV data, deployment, public action, Cron, secret, model or budget changed in this review.
+
+
+## 2026-12-31T14:30:06.854Z UTC — seeded counters and exact public-action policy added to offline DO prototype
+
+- Replaced the prototype's missing D1 carry-over state with mandatory seed inputs for the shared committed comment/reply total, daily post attempt count plus verified readback status, current-heartbeat comment/reply counts, last shared public-write time and last post attempt time.
+- Seeding now refuses any pending/unknown public-action submission or pending/uncertain community reservation; the DO cannot start from incomplete cutover state. Idempotent reseeding compares the fingerprint, counters, pacing timestamps, heartbeat counters and exact prepared manifest set.
+- The state machine now imports the existing :15/:45 shared comment pacing function and the existing 21-second shared public-write gap and 30-minute post cooldown. The fixed 21-second rule was retained as an existing production policy, not weakened.
+- Original posts may have no target ID. Manifest payloads with secret-like keys are rejected. Invalid calendar dates return the intended validation error.
+- Terminal verification now requires rendered-profile source, visible content, green Verified badge, matching profile/kind/target/content hash, HTTP 200, outcome reference and timestamp. Any incomplete or mismatched proof quarantines the action; it is never resent.
+- This is still offline-only. The production Durable Object budget verifier remains hard-locked to reject all grants; no live binding, Cloudflare namespace/resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed.

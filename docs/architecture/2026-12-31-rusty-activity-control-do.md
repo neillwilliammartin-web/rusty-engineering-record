@@ -187,3 +187,16 @@ A second, independent release blocker was confirmed against the current publishe
 
 A possible future approach is a conservative account-level pre-provisioned allocation backed by a fresh authoritative billing signal and an explicit bound for every other namespace. That signal and bound have not yet been identified. Until then, no production class, namespace, cross-script binding or public activity lane may be created.
 
+
+
+## Offline prototype checkpoint — 2026-12-31
+
+The repository now contains an offline-only `RustyActivityControlStateMachine` and an isolated Durable Object export. Its current tested responsibilities are:
+
+- One-time action claims with no second send permit after a claim has started.
+- Shared 50 comment/reply/thread cap across profiles A and B, five original posts per UTC day, and no more than three comment/reply starts per heartbeat.
+- Preservation of the existing 21-second shared public-write gap, 30-minute original-post cooldown, and the existing :15/:45 shared comment pacing policy.
+- Mandatory seed of D1's committed comment/reply count, daily post attempt count with verified readback status, current heartbeat attempt counts, last public write time and last post attempt time. Seeding refuses pending/unknown public actions or community reservations.
+- Strict terminal proof binding visible rendered-profile readback, green Verified badge, profile, action kind, target, content hash, outcome reference, HTTP 200 and readback timestamp. Uncertain outcomes remain quarantined and consume their slot.
+
+The class's production budget verifier remains hard-locked to `false`; the offline tests inject a verifier only into the pure state machine. The prototype does not yet implement a complete account-wide DO quota ledger or a D1-independent notification/research/AI activity runtime. Do not bind or deploy it until those are proven, the DO Free allowance has a reliable current usage source with the required 25% reserve, and full offline replay/concurrency tests pass.

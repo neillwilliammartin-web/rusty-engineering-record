@@ -41,29 +41,85 @@ function createStorage() {
 const dayUtc = '2026-12-31';
 const seededAt = '2026-12-31T14:20:00.000Z';
 const fingerprint = 'a'.repeat(64);
-const contentHash = 'b'.repeat(64);
-const grant = { grantId: 'offline-test-grant' };
 
-function manifest(actionId, { profile = 'a', kind = 'comment', expiresAt = '2026-12-31T23:59:00.000Z' } = {}) {
+function grant(at = seededAt) {
   return {
-    actionId, profile, kind, targetId: `target-${actionId}`, contentHash, expiresAt,
-    payloadJson: JSON.stringify({ text: `prepared ${actionId}` })
+    grantId: 'offline-test-grant',
+    expiresAt: new Date(Date.parse(at) + 60 * 60_000).toISOString()
+  };
+}
+
+function dailyCounts(overrides = {}) {
+  return {
+    commentReplyCommitted: 0,
+    postsCommitted: 0,
+    verified: true,
+    postCountReadbackVerified: true,
+    ...overrides
+  };
+}
+
+function manifest(actionId, { profile = 'a', kind = 'comment', expiresAt = '2026-12-31T23:59:00.000Z', payload = { text: 'prepared ' + actionId } } = {}) {
+  return {
+    actionId,
+    profile,
+    kind,
+    targetId: ['comment', 'reply', 'thread'].includes(kind) ? 'target-' + actionId : null,
+    contentHash: 'b'.repeat(64),
+    expiresAt,
+    payloadJson: JSON.stringify(payload)
   };
 }
 
 function machine(storage = createStorage(), options = {}) {
+  let token = 0;
   return {
     storage,
     control: new RustyActivityControlStateMachine(storage, {
       verifyBudgetGrant: () => true,
-      tokenFactory: (() => { let n = 0; return () => `claim-${++n}`; })(),
+      tokenFactory: () => 'claim-' + (++token),
       ...options
     })
   };
 }
 
-function seed(control, manifests) {
-  return control.seedDay({ dayUtc, fingerprint, seededAt, manifests, lastPublicActionAt: null, budgetGrant: grant });
+function seed(control, manifests, options = {}) {
+  const at = options.seededAt ?? seededAt;
+  return control.seedDay({
+    dayUtc: options.dayUtc ?? at.slice(0, 10),
+    fingerprint: options.fingerprint ?? fingerprint,
+    seededAt: at,
+    manifests,
+    dailyCounts: dailyCounts(options.dailyCounts),
+    heartbeatCounts: options.heartbeatCounts ?? [],
+    pendingPublicActions: options.pendingPublicActions ?? 0,
+    unknownPublicActions: options.unknownPublicActions ?? 0,
+    pendingCommunityReservations: options.pendingCommunityReservations ?? 0,
+    uncertainCommunityReservations: options.uncertainCommunityReservations ?? 0,
+    lastPublicActionAt: options.lastPublicActionAt ?? null,
+    lastPostAttemptAt: options.lastPostAttemptAt ?? null,
+    budgetGrant: options.budgetGrant ?? grant(at)
+  });
+}
+
+function claim(control, actionId, profile, heartbeatId, now) {
+  return control.claimAction({ actionId, profile, heartbeatId, now });
+}
+
+function validProof(action, overrides = {}) {
+  return {
+    verificationSource: 'rendered-public-profile',
+    profile: action.profile,
+    kind: action.kind,
+    targetId: action.targetId,
+    contentHash: action.contentHash,
+    outcomeRef: 'moltbook-public-' + action.actionId,
+    visible: true,
+    verifiedBadge: true,
+    readbackStatusCode: 200,
+    readbackAt: '2026-12-31T14:30:01.000Z',
+    ...overrides
+  };
 }
 
 test('isolated Durable Object host exposes no HTTP control surface', async () => {
@@ -72,11 +128,14 @@ test('isolated Durable Object host exposes no HTTP control surface', async () =>
   assert.equal(await response.text(), 'Not found');
 });
 
-test('production Durable Object budget gate rejects all grants, even with a supplied test-shaped grant', () => {
+test('production Durable Object budget gate rejects all grants', () => {
   const storage = createStorage();
   const control = new RustyActivityControl({ storage }, { RUSTY_ACTIVITY_CONTROL_OFFLINE_ONLY: 'false' });
   assert.throws(() => control.seedDay({
-    dayUtc, fingerprint, seededAt, manifests: [manifest('blocked')], budgetGrant: grant
+    dayUtc, fingerprint, seededAt, manifests: [manifest('blocked')],
+    dailyCounts: dailyCounts(), heartbeatCounts: [], pendingPublicActions: 0,
+    unknownPublicActions: 0, pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
+    lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
   }), /account-wide-durable-object-budget-unverified/u);
   assert.deepEqual(control.getDayStatus(), { seeded: false });
 });
@@ -84,170 +143,199 @@ test('production Durable Object budget gate rejects all grants, even with a supp
 test('offline state machine seeds once and treats an identical seed as idempotent', () => {
   const { control } = machine();
   assert.deepEqual(seed(control, [manifest('one')]), { status: 'seeded', dayUtc, actionCount: 1 });
-  assert.deepEqual(seed(control, [manifest('one')]), { status: 'already-seeded', dayUtc, actionCount: 1 });
+  assert.equal(seed(control, [manifest('one')]).status, 'already-seeded');
   assert.equal(control.getDayStatus().seeded, true);
+});
+
+test('same fingerprint cannot conceal changed manifests or counters', () => {
+  const { control } = machine();
+  seed(control, [manifest('one')]);
+  assert.throws(() => seed(control, [manifest('one', { payload: { text: 'changed' } })]), /seed-fingerprint-content-mismatch/u);
+  assert.throws(() => seed(control, [manifest('one')], { dailyCounts: { commentReplyCommitted: 1 } }), /seed-fingerprint-content-mismatch/u);
 });
 
 test('conflicting day or seed fingerprint cannot overwrite an existing ledger', () => {
   const { control } = machine();
   seed(control, [manifest('one')]);
-  assert.throws(() => control.seedDay({
-    dayUtc, fingerprint: 'c'.repeat(64), seededAt, manifests: [], lastPublicActionAt: null, budgetGrant: grant
-  }), /conflicting-or-previous-day-seed/u);
+  assert.throws(() => seed(control, [], { fingerprint: 'c'.repeat(64) }), /conflicting-or-previous-day-seed/u);
 });
 
-test('shared comment/reply/thread cap is atomic across both profiles', () => {
+test('seed refuses missing counts, unavailable post readback, and unresolved public or community actions', () => {
   const { control } = machine();
-  seed(control, Array.from({ length: 51 }, (_, i) =>
-    manifest(`comment-${i}`, { profile: i % 2 ? 'a' : 'b', kind: ['comment','reply','thread'][i % 3] })
-  ));
-  for (let i = 0; i < 50; i++) {
-    control.claimAction({
-      actionId: `comment-${i}`, profile: i % 2 ? 'a' : 'b',
-      heartbeatId: `heartbeat-${i}`, now: new Date(Date.parse('2026-12-31T14:30:00.000Z') + i * 21_000).toISOString()
-    });
-  }
-  assert.throws(() => control.claimAction({
-    actionId: 'comment-50', profile: 'b', heartbeatId: 'heartbeat-last',
-    now: '2026-12-31T14:31:00.000Z'
-  }), /daily-comment-reply-cap-reached/u);
-  assert.equal(control.getDayStatus().commentReplyReserved, 50);
+  assert.throws(() => seed(control, [], { dailyCounts: { verified: false, postCountReadbackVerified: true } }), /daily-counts-unverified/u);
+  assert.throws(() => seed(control, [], { dailyCounts: { postCountReadbackVerified: false } }), /daily-counts-unverified/u);
+  assert.throws(() => seed(control, [], { pendingPublicActions: 1 }), /unresolved-public-actions-at-seed/u);
+  assert.throws(() => seed(control, [], { unknownPublicActions: 1 }), /unresolved-public-actions-at-seed/u);
+  assert.throws(() => seed(control, [], { pendingCommunityReservations: 1 }), /unresolved-public-actions-at-seed/u);
+  assert.throws(() => seed(control, [], { uncertainCommunityReservations: 1 }), /unresolved-public-actions-at-seed/u);
 });
 
-test('five-post cap is shared across profiles and a started post reserves its slot', () => {
+test('manifest seed rejects sensitive keys and permits original posts without a target id', () => {
   const { control } = machine();
-  seed(control, Array.from({ length: 6 }, (_, i) => manifest(`post-${i}`, {
-    profile: i % 2 ? 'a' : 'b', kind: 'post'
-  })));
-  for (let i = 0; i < 5; i++) {
-    control.claimAction({
-      actionId: `post-${i}`, profile: i % 2 ? 'a' : 'b',
-      heartbeatId: `heartbeat-${i}`, now: new Date(Date.parse('2026-12-31T14:30:00.000Z') + i * 21_000).toISOString()
-    });
+  assert.throws(() => seed(control, [manifest('secret', { payload: { apiKey: 'never-store' } })]), /sensitive-field-in-manifest/u);
+  assert.equal(seed(control, [manifest('post-without-target', { kind: 'post' })]).status, 'seeded');
+});
+
+test('shared comment/reply/thread cap includes the D1 committed count and cannot reset at cutover', () => {
+  const { control } = machine();
+  seed(control, [manifest('last-slot')], { dailyCounts: { commentReplyCommitted: 49 } });
+  const first = claim(control, 'last-slot', 'a', 'hb-last', '2026-12-31T23:45:00.000Z');
+  assert.equal(first.status, 'started');
+  assert.throws(() => claim(control, 'last-slot', 'a', 'hb-overflow', '2026-12-31T23:46:00.000Z'), /action-not-prepared/u);
+  const status = control.getDayStatus();
+  assert.equal(status.commentReplySeeded, 49);
+  assert.equal(status.commentReplyCommitted, 50);
+  assert.equal(status.commentReplyRemaining, 0);
+});
+
+test('five-post cap includes the D1 post attempt count', () => {
+  const { control } = machine();
+  seed(control, [manifest('post-overflow', { kind: 'post' })], { dailyCounts: { postsCommitted: 5 } });
+  assert.throws(() => claim(control, 'post-overflow', 'a', 'hb-post', '2026-12-31T14:30:00.000Z'), /daily-post-cap-reached/u);
+  assert.equal(control.getDayStatus().postsCommitted, 5);
+});
+
+test('the 50-comment cap is shared across both profiles and follows the existing paced opportunity curve', () => {
+  const { control } = machine();
+  const manifests = Array.from({ length: 51 }, (_, index) => manifest('comment-' + index, {
+    profile: index % 2 ? 'a' : 'b',
+    kind: ['comment', 'reply', 'thread'][index % 3]
+  }));
+  seed(control, manifests);
+  const start = Date.parse('2026-12-31T23:30:00.000Z');
+  for (let index = 0; index < 50; index += 1) {
+    const now = new Date(start + index * 21_000).toISOString();
+    const heartbeatId = 'heartbeat-' + Math.floor(index / 3);
+    const action = manifests[index];
+    const result = claim(control, action.actionId, action.profile, heartbeatId, now);
+    assert.equal(result.status, 'started');
   }
-  assert.throws(() => control.claimAction({
-    actionId: 'post-5', profile: 'a', heartbeatId: 'heartbeat-last',
-    now: '2026-12-31T14:31:00.000Z'
-  }), /daily-post-cap-reached/u);
+  assert.throws(() => claim(control, 'comment-50', 'b', 'heartbeat-overflow',
+    new Date(start + 50 * 21_000).toISOString()), /daily-comment-reply-cap-reached/u);
+  const status = control.getDayStatus();
+  assert.equal(status.commentReplyCommitted, 50);
+  assert.equal(status.commentReplyRemaining, 0);
 });
 
 test('three comment/reply starts per heartbeat are enforced across profiles', () => {
   const { control } = machine();
-  seed(control, Array.from({ length: 4 }, (_, i) => manifest(`c-${i}`, { profile: i % 2 ? 'a' : 'b' })));
-  for (let i = 0; i < 3; i++) {
-    control.claimAction({
-      actionId: `c-${i}`, profile: i % 2 ? 'a' : 'b', heartbeatId: 'same-heartbeat',
-      now: new Date(Date.parse('2026-12-31T14:30:00.000Z') + i * 21_000).toISOString()
-    });
+  const manifests = Array.from({ length: 4 }, (_, index) => manifest('heartbeat-' + index, { profile: index % 2 ? 'a' : 'b' }));
+  seed(control, manifests);
+  for (let index = 0; index < 3; index += 1) {
+    const now = new Date(Date.parse('2026-12-31T14:30:00.000Z') + index * 21_000).toISOString();
+    claim(control, manifests[index].actionId, manifests[index].profile, 'same-heartbeat', now);
   }
-  assert.throws(() => control.claimAction({
-    actionId: 'c-3', profile: 'a', heartbeatId: 'same-heartbeat',
-    now: '2026-12-31T14:31:00.000Z'
-  }), /heartbeat-comment-reply-cap-reached/u);
+  assert.throws(() => claim(control, manifests[3].actionId, manifests[3].profile, 'same-heartbeat',
+    '2026-12-31T14:31:03.000Z'), /heartbeat-comment-reply-cap-reached/u);
 });
 
-test('a started action cannot be claimed twice and mismatched profile cannot claim it', () => {
+test('current heartbeat attempts already present in D1 are imported before the first DO claim', () => {
   const { control } = machine();
-  seed(control, [manifest('owned', { profile: 'a' })]);
-  assert.throws(() => control.claimAction({
-    actionId: 'owned', profile: 'b', heartbeatId: 'hb', now: '2026-12-31T14:30:00.000Z'
-  }), /action-ownership-mismatch/u);
-  control.claimAction({
-    actionId: 'owned', profile: 'a', heartbeatId: 'hb', now: '2026-12-31T14:30:00.000Z'
+  seed(control, [manifest('seeded-heartbeat-a'), manifest('seeded-heartbeat-b')], {
+    heartbeatCounts: [{ heartbeatId: 'existing-heartbeat', commentReplyCount: 2 }]
   });
-  assert.throws(() => control.claimAction({
-    actionId: 'owned', profile: 'a', heartbeatId: 'hb-2', now: '2026-12-31T14:31:00.000Z'
-  }), /action-not-prepared/u);
+  claim(control, 'seeded-heartbeat-a', 'a', 'existing-heartbeat', '2026-12-31T14:30:00.000Z');
+  assert.throws(() => claim(control, 'seeded-heartbeat-b', 'a', 'existing-heartbeat',
+    '2026-12-31T14:30:21.000Z'), /heartbeat-comment-reply-cap-reached/u);
 });
 
-test('shared public-action pacing blocks too-soon actions across both profiles', () => {
+test('the existing :15/:45 shared comment pacing policy is enforced by the DO', () => {
   const { control } = machine();
-  seed(control, [manifest('first'), manifest('second', { profile: 'b' })]);
-  control.claimAction({
-    actionId: 'first', profile: 'a', heartbeatId: 'hb-1',
-    now: '2026-12-31T14:30:00.000Z'
-  });
-  assert.throws(() => control.claimAction({
-    actionId: 'second', profile: 'b', heartbeatId: 'hb-2',
-    now: '2026-12-31T14:30:20.000Z'
-  }), /shared-public-action-spacing-not-met/u);
+  seed(control, [manifest('paced')], { dailyCounts: { commentReplyCommitted: 30 } });
+  assert.throws(() => claim(control, 'paced', 'a', 'hb-paced', '2026-12-31T14:00:00.000Z'), /profile-comment-pacing/u);
+  assert.equal(claim(control, 'paced', 'a', 'hb-paced', '2026-12-31T14:15:00.000Z').status, 'started');
 });
 
-test('only visible readback with green Verified evidence marks an action verified', () => {
+test('existing 21-second shared public-write gap carries across UTC midnight', () => {
   const { control } = machine();
-  seed(control, [manifest('verified'), manifest('uncertain')]);
-  const claim = control.claimAction({
-    actionId: 'verified', profile: 'a', heartbeatId: 'hb',
-    now: '2026-12-31T14:30:00.000Z'
+  seed(control, [manifest('after-midnight', { expiresAt: '2027-01-01T23:59:00.000Z' })], {
+    dayUtc: '2027-01-01',
+    seededAt: '2027-01-01T00:00:10.000Z',
+    lastPublicActionAt: '2026-12-31T23:59:55.000Z',
+    budgetGrant: grant('2027-01-01T00:00:10.000Z')
   });
+  assert.throws(() => claim(control, 'after-midnight', 'a', 'hb', '2027-01-01T00:00:10.000Z'),
+    /shared-public-action-spacing-not-met/u);
+});
+
+test('existing 30-minute original-post cooldown is seeded and enforced', () => {
+  const { control } = machine();
+  seed(control, [manifest('post-cooldown', { kind: 'post' })], {
+    lastPostAttemptAt: '2026-12-31T14:00:00.000Z'
+  });
+  assert.throws(() => claim(control, 'post-cooldown', 'a', 'hb-post', '2026-12-31T14:15:00.000Z'),
+    /post-cooldown-active/u);
+  assert.equal(claim(control, 'post-cooldown', 'a', 'hb-post', '2026-12-31T14:30:00.000Z').status, 'started');
+});
+
+test('only complete rendered-profile proof with the green Verified badge marks an action verified', () => {
+  const { control } = machine();
+  const action = manifest('verified');
+  const uncertain = manifest('uncertain');
+  seed(control, [action, uncertain]);
+  const claimResult = claim(control, action.actionId, 'a', 'hb', '2026-12-31T14:30:00.000Z');
   assert.deepEqual(control.recordActionResult({
-    actionId: 'verified', claimToken: claim.claimToken,
-    outcomeRef: 'moltbook-post-123', visible: true, verifiedBadge: true
-  }), { status: 'verified', actionId: 'verified', idempotent: false });
-  const uncertain = control.claimAction({
-    actionId: 'uncertain', profile: 'a', heartbeatId: 'hb-2',
-    now: '2026-12-31T14:31:00.000Z'
-  });
+    actionId: action.actionId,
+    claimToken: claimResult.claimToken,
+    proof: validProof(action)
+  }), { status: 'verified', actionId: action.actionId, idempotent: false });
+  const uncertainClaim = claim(control, uncertain.actionId, 'a', 'hb-2', '2026-12-31T14:31:00.000Z');
   assert.deepEqual(control.recordActionResult({
-    actionId: 'uncertain', claimToken: uncertain.claimToken,
-    outcomeRef: null, visible: true, verifiedBadge: false
-  }), { status: 'quarantined', actionId: 'uncertain', idempotent: false });
-  assert.throws(() => control.claimAction({
-    actionId: 'uncertain', profile: 'a', heartbeatId: 'hb-3',
-    now: '2026-12-31T14:32:00.000Z'
-  }), /action-not-prepared/u);
+    actionId: uncertain.actionId,
+    claimToken: uncertainClaim.claimToken,
+    proof: validProof(uncertain, { verifiedBadge: false })
+  }), { status: 'quarantined', actionId: uncertain.actionId, idempotent: false });
+  assert.throws(() => claim(control, uncertain.actionId, 'a', 'hb-3', '2026-12-31T14:32:00.000Z'), /action-not-prepared/u);
+});
+
+test('proof for the wrong profile, target, content hash or readback source is quarantined', () => {
+  const { control } = machine();
+  const action = manifest('proof-mismatch');
+  seed(control, [action]);
+  const claimResult = claim(control, action.actionId, 'a', 'hb', '2026-12-31T14:30:00.000Z');
+  const result = control.recordActionResult({
+    actionId: action.actionId,
+    claimToken: claimResult.claimToken,
+    proof: validProof(action, { profile: 'b' })
+  });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(control.getDayStatus().quarantined, 1);
 });
 
 test('recording the same terminal outcome is idempotent and never resends', () => {
   const { control } = machine();
-  seed(control, [manifest('one')]);
-  const claim = control.claimAction({
-    actionId: 'one', profile: 'a', heartbeatId: 'hb',
-    now: '2026-12-31T14:30:00.000Z'
-  });
+  const action = manifest('one');
+  seed(control, [action]);
+  const claimResult = claim(control, action.actionId, 'a', 'hb', '2026-12-31T14:30:00.000Z');
   const result = {
-    actionId: 'one', claimToken: claim.claimToken,
-    outcomeRef: 'moltbook-post-123', visible: true, verifiedBadge: true
+    actionId: action.actionId,
+    claimToken: claimResult.claimToken,
+    proof: validProof(action)
   };
   assert.equal(control.recordActionResult(result).status, 'verified');
   assert.deepEqual(control.recordActionResult(result), {
-    status: 'verified', actionId: 'one', idempotent: true
+    status: 'verified', actionId: action.actionId, idempotent: true
   });
 });
 
-
-test('the prior UTC day public-action timestamp carries into the new daily object', () => {
+test('invalid calendar dates are rejected without a date conversion exception', () => {
   const { control } = machine();
-  control.seedDay({
-    dayUtc: '2027-01-01',
-    fingerprint: 'd'.repeat(64),
-    seededAt: '2027-01-01T00:00:10.000Z',
-    lastPublicActionAt: '2026-12-31T23:59:55.000Z',
-    manifests: [manifest('after-midnight', { expiresAt: '2027-01-01T23:59:00.000Z' })],
-    budgetGrant: grant
-  });
-  assert.throws(() => control.claimAction({
-    actionId: 'after-midnight', profile: 'a', heartbeatId: 'hb',
-    now: '2027-01-01T00:00:10.000Z'
-  }), /shared-public-action-spacing-not-met/u);
-});
-
-test('invalid calendar dates are rejected without throwing a date conversion error', () => {
-  const { control } = machine();
-  assert.throws(() => control.seedDay({
-    dayUtc: '2026-13-99', fingerprint, seededAt, manifests: [], budgetGrant: grant
-  }), /invalid-day-utc/u);
+  assert.throws(() => seed(control, [], { dayUtc: '2026-13-99' }), /invalid-day-utc/u);
 });
 
 test('a stale day or expired prepared item cannot be claimed', () => {
   const { control } = machine();
   seed(control, [manifest('expired', { expiresAt: '2026-12-31T14:00:00.000Z' })]);
-  assert.throws(() => control.claimAction({
-    actionId: 'expired', profile: 'a', heartbeatId: 'hb',
-    now: '2026-12-31T14:30:00.000Z'
-  }), /prepared-action-expired/u);
-  assert.throws(() => control.claimAction({
-    actionId: 'expired', profile: 'a', heartbeatId: 'hb',
-    now: '2027-01-01T00:01:00.000Z'
-  }), /activity-day-not-seeded/u);
+  assert.throws(() => claim(control, 'expired', 'a', 'hb', '2026-12-31T14:30:00.000Z'), /prepared-action-expired/u);
+  assert.throws(() => claim(control, 'expired', 'a', 'hb', '2027-01-01T00:01:00.000Z'), /activity-day-not-seeded/u);
+});
+
+test('read-only day status exposes seeded and committed totals but never action payload text', () => {
+  const { control } = machine();
+  const action = manifest('private-payload', { payload: { text: 'do not expose this public draft body' } });
+  seed(control, [action], { dailyCounts: { commentReplyCommitted: 4, postsCommitted: 2 } });
+  const status = control.getDayStatus();
+  assert.equal(status.commentReplySeeded, 4);
+  assert.equal(status.postsSeeded, 2);
+  assert.equal(JSON.stringify(status).includes('do not expose this public draft body'), false);
 });

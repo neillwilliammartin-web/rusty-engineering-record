@@ -3,7 +3,7 @@ import { createPublicActionSubmissionReceipt, safePublicSubmissionResult } from 
 import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
-import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
+import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS, POST_COOLDOWN_MS } from '../domain/public-actions.js';
 import { canPublishPost, POST_DRAFT_RECOVERY_VERSION } from '../domain/post-slots.js';
 import { acquireHeartbeatLease, completeHeartbeat, isHeartbeatLeaseContinuationValid } from '../domain/heartbeat.js';
 import { getBudgetDecision, reserveUsage, settleUsage, holdUnknownUsage } from '../domain/resource-ledger.js';
@@ -23,7 +23,6 @@ import { DISCUSSION_MAX_AGE_HOURS } from '../research/discussion-candidate-polic
 import { hasUnverifiedCryptoPaymentInstruction } from '../content/moltbook-comment-draft.js';
 import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
 
-const POST_COOLDOWN_MS = 30 * 60_000;
 const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 // Keep a missed scheduled slot recoverable through the same-day window and
 // for less than 24 hours into the next London day; never publish stale slots.

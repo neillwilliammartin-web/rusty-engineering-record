@@ -1,25 +1,32 @@
+import { PUBLIC_ACTION_MIN_GAP_MS, POST_COOLDOWN_MS } from '../domain/public-actions.js';
+import { getProfileCommentPacingHold } from '../domain/profile-comment-pacing.js';
+
 const COMMENT_KINDS = new Set(['comment', 'reply', 'thread']);
 const ACTION_KINDS = new Set([...COMMENT_KINDS, 'post']);
 const MAX_MANIFESTS = 100;
-const PUBLIC_ACTION_MIN_SPACING_MS = 21_000;
 
 function validDay(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
-  const timestamp = Date.parse(`${value}T00:00:00.000Z`);
-  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
+  const timestamp = Date.parse(value + 'T00:00:00.000Z');
+  if (!Number.isFinite(timestamp)) return false;
+  try {
+    return new Date(timestamp).toISOString().slice(0, 10) === value;
+  } catch {
+    return false;
+  }
 }
 
 function isoTime(value, field) {
   const time = Date.parse(value ?? '');
   if (!Number.isFinite(time) || new Date(time).toISOString() !== value) {
-    throw new Error(`invalid-${field}`);
+    throw new Error('invalid-' + field);
   }
   return time;
 }
 
 function requiredString(value, field, max = 256) {
   if (typeof value !== 'string' || value.length < 1 || value.length > max || value.trim() !== value) {
-    throw new Error(`invalid-${field}`);
+    throw new Error('invalid-' + field);
   }
   return value;
 }
@@ -32,6 +39,14 @@ function one(sql, statement, ...bindings) {
   return rows(sql, statement, ...bindings)[0] ?? null;
 }
 
+function containsSensitiveField(value) {
+  if (Array.isArray(value)) return value.some(containsSensitiveField);
+  if (!value || typeof value !== 'object') return false;
+  return Object.entries(value).some(([key, child]) =>
+    /(?:api[_-]?key|token|secret|authorization|password|credential)/iu.test(key) ||
+    containsSensitiveField(child));
+}
+
 function validateManifest(manifest, dayUtc) {
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     throw new Error('invalid-action-manifest');
@@ -41,11 +56,16 @@ function validateManifest(manifest, dayUtc) {
   if (!['a', 'b'].includes(profile)) throw new Error('invalid-profile');
   const kind = requiredString(manifest.kind, 'action-kind', 16);
   if (!ACTION_KINDS.has(kind)) throw new Error('invalid-action-kind');
-  const targetId = requiredString(manifest.targetId, 'target-id', 256);
+  const targetId = COMMENT_KINDS.has(kind)
+    ? requiredString(manifest.targetId, 'target-id', 256)
+    : (manifest.targetId == null ? null : requiredString(manifest.targetId, 'target-id', 256));
   if (typeof manifest.contentHash !== 'string' || !/^[a-f0-9]{64}$/u.test(manifest.contentHash)) {
     throw new Error('invalid-content-hash');
   }
   const expiresAtMs = isoTime(manifest.expiresAt, 'expires-at');
+  const dayStart = Date.parse(dayUtc + 'T00:00:00.000Z');
+  const dayEnd = dayStart + 24 * 60 * 60 * 1000;
+  if (expiresAtMs <= dayStart || expiresAtMs > dayEnd) throw new Error('manifest-expiry-outside-utc-day');
   if (typeof manifest.payloadJson !== 'string' || manifest.payloadJson.length > 16_384) {
     throw new Error('invalid-payload');
   }
@@ -54,16 +74,56 @@ function validateManifest(manifest, dayUtc) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new Error('invalid-payload-shape');
   }
+  if (containsSensitiveField(payload)) throw new Error('sensitive-field-in-manifest');
   return {
-    actionId, profile, kind, targetId, contentHash: manifest.contentHash,
-    expiresAt: manifest.expiresAt, expiresAtMs, payloadJson: manifest.payloadJson, dayUtc
+    actionId,
+    profile,
+    kind,
+    targetId,
+    contentHash: manifest.contentHash,
+    expiresAt: manifest.expiresAt,
+    expiresAtMs,
+    payloadJson: manifest.payloadJson,
+    dayUtc
   };
+}
+
+function validateHeartbeatCounts(heartbeatCounts) {
+  if (!Array.isArray(heartbeatCounts) || heartbeatCounts.length > 48) {
+    throw new Error('invalid-heartbeat-counts');
+  }
+  const seen = new Set();
+  return heartbeatCounts.map(item => {
+    const heartbeatId = requiredString(item?.heartbeatId, 'heartbeat-id', 128);
+    const commentReplyCount = item?.commentReplyCount;
+    if (!Number.isSafeInteger(commentReplyCount) || commentReplyCount < 0 || commentReplyCount > 3) {
+      throw new Error('invalid-heartbeat-comment-count');
+    }
+    if (seen.has(heartbeatId)) throw new Error('duplicate-heartbeat-count');
+    seen.add(heartbeatId);
+    return { heartbeatId, commentReplyCount };
+  }).sort((a, b) => a.heartbeatId.localeCompare(b.heartbeatId));
+}
+
+function sameManifestBatch(existingActions, validated) {
+  if (existingActions.length !== validated.length) return false;
+  return validated.every(item => {
+    const existing = existingActions.find(row => row.action_id === item.actionId);
+    return Boolean(existing &&
+      existing.day_utc === item.dayUtc &&
+      existing.profile === item.profile &&
+      existing.kind === item.kind &&
+      existing.target_id === item.targetId &&
+      existing.content_hash === item.contentHash &&
+      existing.expires_at === item.expiresAt &&
+      existing.payload_json === item.payloadJson);
+  });
 }
 
 /**
  * Synchronous SQLite state machine. Production Durable Object construction
  * always supplies a rejecting budget verifier. Tests may inject a verifier to
- * exercise the state transitions without provisioning a Cloudflare namespace.
+ * exercise state transitions without provisioning a Cloudflare namespace.
  */
 export class RustyActivityControlStateMachine {
   constructor(storage, {
@@ -78,93 +138,123 @@ export class RustyActivityControlStateMachine {
     this.sql = storage.sql;
     this.verifyBudgetGrant = verifyBudgetGrant;
     this.tokenFactory = tokenFactory;
-    this.sql.exec(`
-      CREATE TABLE IF NOT EXISTS rusty_activity_day (
-        singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
-        day_utc TEXT NOT NULL,
-        fingerprint TEXT NOT NULL,
-        seeded_at TEXT NOT NULL
-      )
-    `);
-    this.sql.exec(`
-      CREATE TABLE IF NOT EXISTS rusty_activity_actions (
-        action_id TEXT PRIMARY KEY,
-        day_utc TEXT NOT NULL,
-        profile TEXT NOT NULL CHECK(profile IN ('a','b')),
-        kind TEXT NOT NULL CHECK(kind IN ('comment','reply','thread','post')),
-        target_id TEXT NOT NULL,
-        content_hash TEXT NOT NULL,
-        expires_at TEXT NOT NULL,
-        payload_json TEXT NOT NULL,
-        status TEXT NOT NULL CHECK(status IN ('prepared','started','verified','quarantined')),
-        claim_token TEXT,
-        heartbeat_id TEXT,
-        started_at TEXT,
-        outcome_ref TEXT,
-        verified_badge INTEGER NOT NULL DEFAULT 0
-      )
-    `);
-    this.sql.exec(`
-      CREATE INDEX IF NOT EXISTS idx_rusty_activity_day_kind_status
-        ON rusty_activity_actions(day_utc, kind, status)
-    `);
-    this.sql.exec(`
-      CREATE INDEX IF NOT EXISTS idx_rusty_activity_heartbeat_kind_status
-        ON rusty_activity_actions(day_utc, heartbeat_id, kind, status)
-    `);
-    this.sql.exec(`
-      CREATE TABLE IF NOT EXISTS rusty_activity_pacing (
-        singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
-        last_started_at TEXT NOT NULL
-      )
-    `);
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_day (singleton INTEGER PRIMARY KEY CHECK(singleton=1), day_utc TEXT NOT NULL, fingerprint TEXT NOT NULL, seeded_at TEXT NOT NULL, comment_reply_seeded INTEGER NOT NULL, posts_seeded INTEGER NOT NULL, seed_last_public_action_at TEXT, last_post_attempt_at TEXT, seed_last_post_attempt_at TEXT, budget_grant_id TEXT NOT NULL, budget_grant_expires_at TEXT NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_actions (action_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, profile TEXT NOT NULL CHECK(profile IN ('a','b')), kind TEXT NOT NULL CHECK(kind IN ('comment','reply','thread','post')), target_id TEXT, content_hash TEXT NOT NULL, expires_at TEXT NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('prepared','started','verified','quarantined')), claim_token TEXT, heartbeat_id TEXT, started_at TEXT, outcome_ref TEXT, verified_badge INTEGER NOT NULL DEFAULT 0, readback_json TEXT)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_day_kind_status ON rusty_activity_actions(day_utc, kind, status)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_heartbeat_kind_status ON rusty_activity_actions(day_utc, heartbeat_id, kind, status)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_pacing (singleton INTEGER PRIMARY KEY CHECK(singleton=1), last_started_at TEXT NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_heartbeat_counts (day_utc TEXT NOT NULL, heartbeat_id TEXT NOT NULL, comment_reply_count INTEGER NOT NULL, PRIMARY KEY(day_utc, heartbeat_id))");
   }
 
-  seedDay({ dayUtc, fingerprint, seededAt, manifests, lastPublicActionAt = null, budgetGrant }) {
+  seedDay({
+    dayUtc,
+    fingerprint,
+    seededAt,
+    manifests,
+    dailyCounts,
+    heartbeatCounts = [],
+    pendingPublicActions,
+    unknownPublicActions,
+    pendingCommunityReservations,
+    uncertainCommunityReservations,
+    lastPublicActionAt = null,
+    lastPostAttemptAt = null,
+    budgetGrant
+  }) {
     if (!validDay(dayUtc)) throw new Error('invalid-day-utc');
-    isoTime(seededAt, 'seeded-at');
+    const seededAtMs = isoTime(seededAt, 'seeded-at');
+    if (seededAt.slice(0, 10) !== dayUtc) throw new Error('seed-day-mismatch');
     if (typeof fingerprint !== 'string' || !/^[a-f0-9]{64}$/u.test(fingerprint)) {
       throw new Error('invalid-seed-fingerprint');
     }
     if (!Array.isArray(manifests) || manifests.length > MAX_MANIFESTS) {
       throw new Error('invalid-manifest-batch');
     }
+    if (!dailyCounts || dailyCounts.verified !== true || dailyCounts.postCountReadbackVerified !== true) {
+      throw new Error('daily-counts-unverified');
+    }
+    const commentReplySeeded = Math.ceil(Number(dailyCounts.commentReplyCommitted));
+    const postsSeeded = Number(dailyCounts.postsCommitted);
+    if (!Number.isFinite(commentReplySeeded) || commentReplySeeded < 0 || commentReplySeeded > 50 ||
+        !Number.isSafeInteger(postsSeeded) || postsSeeded < 0 || postsSeeded > 5) {
+      throw new Error('daily-counts-out-of-range');
+    }
+    if (pendingPublicActions !== 0 || unknownPublicActions !== 0 ||
+        pendingCommunityReservations !== 0 || uncertainCommunityReservations !== 0) {
+      throw new Error('unresolved-public-actions-at-seed');
+    }
+    const seededHeartbeatCounts = validateHeartbeatCounts(heartbeatCounts);
+    if (lastPublicActionAt !== null) {
+      const lastActionMs = isoTime(lastPublicActionAt, 'last-public-action-at');
+      if (lastActionMs > seededAtMs) throw new Error('invalid-last-public-action-at');
+    }
+    if (lastPostAttemptAt !== null) {
+      const lastPostMs = isoTime(lastPostAttemptAt, 'last-post-attempt-at');
+      if (lastPostMs > seededAtMs) throw new Error('invalid-last-post-attempt-at');
+    }
+    const grantId = requiredString(budgetGrant?.grantId, 'budget-grant-id', 128);
+    const grantExpiresAtMs = isoTime(budgetGrant?.expiresAt, 'budget-grant-expires-at');
+    if (grantExpiresAtMs <= seededAtMs) throw new Error('expired-budget-grant');
     // The production class's verifier always rejects. No environment flag,
     // request parameter or test mode can open this gate.
     if (this.verifyBudgetGrant(budgetGrant) !== true) {
       throw new Error('account-wide-durable-object-budget-unverified');
     }
-    if (lastPublicActionAt !== null) {
-      const lastActionMs = isoTime(lastPublicActionAt, 'last-public-action-at');
-      if (lastActionMs > Date.parse(seededAt)) throw new Error('invalid-last-public-action-at');
-    }
     const validated = manifests.map(item => validateManifest(item, dayUtc));
     const ids = new Set(validated.map(item => item.actionId));
     if (ids.size !== validated.length) throw new Error('duplicate-action-id');
+
     return this.storage.transactionSync(() => {
-      const current = one(this.sql,
-        'SELECT day_utc, fingerprint FROM rusty_activity_day WHERE singleton=1');
+      const current = one(this.sql, 'SELECT * FROM rusty_activity_day WHERE singleton=1');
       if (current) {
-        if (current.day_utc === dayUtc && current.fingerprint === fingerprint) {
-          return { status: 'already-seeded', dayUtc, actionCount: one(this.sql,
-            'SELECT COUNT(*) AS count FROM rusty_activity_actions WHERE day_utc=?', dayUtc)?.count ?? 0 };
+        if (current.day_utc !== dayUtc || current.fingerprint !== fingerprint) {
+          throw new Error('conflicting-or-previous-day-seed');
         }
-        throw new Error('conflicting-or-previous-day-seed');
+        const existingPacing = one(this.sql, 'SELECT last_started_at FROM rusty_activity_pacing WHERE singleton=1');
+        const existingHeartbeatCounts = rows(this.sql,
+          'SELECT heartbeat_id, comment_reply_count FROM rusty_activity_heartbeat_counts WHERE day_utc=? ORDER BY heartbeat_id',
+          dayUtc);
+        const existingActions = rows(this.sql,
+          'SELECT action_id, day_utc, profile, kind, target_id, content_hash, expires_at, payload_json FROM rusty_activity_actions WHERE day_utc=? ORDER BY action_id',
+          dayUtc);
+        const seedMatches = current.comment_reply_seeded === commentReplySeeded &&
+          current.posts_seeded === postsSeeded &&
+          current.seed_last_public_action_at === lastPublicActionAt &&
+          current.seed_last_post_attempt_at === lastPostAttemptAt &&
+          (existingPacing?.last_started_at ?? null) === lastPublicActionAt &&
+          JSON.stringify(existingHeartbeatCounts) === JSON.stringify(seededHeartbeatCounts) &&
+          sameManifestBatch(existingActions, validated);
+        if (!seedMatches) throw new Error('seed-fingerprint-content-mismatch');
+        if (grantExpiresAtMs > Date.parse(current.budget_grant_expires_at)) {
+          this.sql.exec('UPDATE rusty_activity_day SET budget_grant_id=?, budget_grant_expires_at=? WHERE singleton=1',
+            grantId, budgetGrant.expiresAt);
+        }
+        return {
+          status: 'already-seeded',
+          dayUtc,
+          actionCount: existingActions.length,
+          budgetGrantRefreshed: grantExpiresAtMs > Date.parse(current.budget_grant_expires_at)
+        };
       }
+
       this.sql.exec(
-        'INSERT INTO rusty_activity_day(singleton,day_utc,fingerprint,seeded_at) VALUES(1,?,?,?)',
-        dayUtc, fingerprint, seededAt
+        'INSERT INTO rusty_activity_day(singleton,day_utc,fingerprint,seeded_at,comment_reply_seeded,posts_seeded,seed_last_public_action_at,last_post_attempt_at,seed_last_post_attempt_at,budget_grant_id,budget_grant_expires_at) VALUES(1,?,?,?,?,?,?,?,?,?,?)',
+        dayUtc, fingerprint, seededAt, commentReplySeeded, postsSeeded,
+        lastPublicActionAt, lastPostAttemptAt, lastPostAttemptAt, grantId, budgetGrant.expiresAt
       );
       if (lastPublicActionAt !== null) {
         this.sql.exec('INSERT INTO rusty_activity_pacing(singleton,last_started_at) VALUES(1,?)', lastPublicActionAt);
       }
+      for (const item of seededHeartbeatCounts) {
+        this.sql.exec('INSERT INTO rusty_activity_heartbeat_counts(day_utc,heartbeat_id,comment_reply_count) VALUES(?,?,?)',
+          dayUtc, item.heartbeatId, item.commentReplyCount);
+      }
       for (const item of validated) {
-        this.sql.exec(`
-          INSERT INTO rusty_activity_actions
-          (action_id,day_utc,profile,kind,target_id,content_hash,expires_at,payload_json,status)
-          VALUES(?,?,?,?,?,?,?,?, 'prepared')
-        `, item.actionId, item.dayUtc, item.profile, item.kind, item.targetId,
-        item.contentHash, item.expiresAt, item.payloadJson);
+        this.sql.exec(
+          "INSERT INTO rusty_activity_actions(action_id,day_utc,profile,kind,target_id,content_hash,expires_at,payload_json,status) VALUES(?,?,?,?,?,?,?,?,'prepared')",
+          item.actionId, item.dayUtc, item.profile, item.kind, item.targetId,
+          item.contentHash, item.expiresAt, item.payloadJson
+        );
       }
       return { status: 'seeded', dayUtc, actionCount: validated.length };
     });
@@ -176,49 +266,73 @@ export class RustyActivityControlStateMachine {
     if (!['a', 'b'].includes(profile)) throw new Error('invalid-profile');
     const nowMs = isoTime(now, 'now');
     return this.storage.transactionSync(() => {
-      const day = one(this.sql, 'SELECT day_utc FROM rusty_activity_day WHERE singleton=1');
+      const day = one(this.sql, 'SELECT * FROM rusty_activity_day WHERE singleton=1');
       if (!day || day.day_utc !== now.slice(0, 10)) throw new Error('activity-day-not-seeded');
-      const action = one(this.sql,
-        'SELECT * FROM rusty_activity_actions WHERE action_id=?', actionId);
+      if (Date.parse(day.budget_grant_expires_at) <= nowMs) throw new Error('account-wide-durable-object-budget-grant-expired');
+      const action = one(this.sql, 'SELECT * FROM rusty_activity_actions WHERE action_id=?', actionId);
       if (!action || action.status !== 'prepared') throw new Error('action-not-prepared');
       if (action.day_utc !== day.day_utc || action.profile !== profile) throw new Error('action-ownership-mismatch');
       if (Date.parse(action.expires_at) <= nowMs) throw new Error('prepared-action-expired');
 
       const commentAction = COMMENT_KINDS.has(action.kind);
-      const countKinds = commentAction ? ['comment','reply','thread'] : ['post'];
+      const countKinds = commentAction ? ['comment', 'reply', 'thread'] : ['post'];
       const placeholders = countKinds.map(() => '?').join(',');
-      const daily = one(this.sql,
-        `SELECT COUNT(*) AS count FROM rusty_activity_actions
-         WHERE day_utc=? AND kind IN (${placeholders}) AND status IN ('started','verified','quarantined')`,
-        day.day_utc, ...countKinds)?.count ?? 0;
+      const dailyActions = Number(one(this.sql,
+        'SELECT COUNT(*) AS count FROM rusty_activity_actions WHERE day_utc=? AND kind IN (' +
+        placeholders + ") AND status IN ('started','verified','quarantined')",
+        day.day_utc, ...countKinds)?.count ?? 0);
+      const dailyCommitted = Number(commentAction ? day.comment_reply_seeded : day.posts_seeded) + dailyActions;
       const dailyLimit = commentAction ? 50 : 5;
-      if (daily >= dailyLimit) throw new Error(commentAction ? 'daily-comment-reply-cap-reached' : 'daily-post-cap-reached');
-
-      if (commentAction) {
-        const perHeartbeat = one(this.sql,
-          `SELECT COUNT(*) AS count FROM rusty_activity_actions
-           WHERE day_utc=? AND heartbeat_id=? AND kind IN ('comment','reply','thread')
-             AND status IN ('started','verified','quarantined')`,
-          day.day_utc, heartbeatId)?.count ?? 0;
-        if (perHeartbeat >= 3) throw new Error('heartbeat-comment-reply-cap-reached');
+      if (dailyCommitted >= dailyLimit) {
+        throw new Error(commentAction ? 'daily-comment-reply-cap-reached' : 'daily-post-cap-reached');
       }
 
-      const pacing = one(this.sql,
-        'SELECT last_started_at FROM rusty_activity_pacing WHERE singleton=1');
-      if (pacing && nowMs - Date.parse(pacing.last_started_at) < PUBLIC_ACTION_MIN_SPACING_MS) {
-        throw new Error('shared-public-action-spacing-not-met');
+      if (commentAction) {
+        const seededHeartbeatCount = Number(one(this.sql,
+          'SELECT comment_reply_count FROM rusty_activity_heartbeat_counts WHERE day_utc=? AND heartbeat_id=?',
+          day.day_utc, heartbeatId)?.comment_reply_count ?? 0);
+        const heartbeatActions = Number(one(this.sql,
+          "SELECT COUNT(*) AS count FROM rusty_activity_actions WHERE day_utc=? AND heartbeat_id=? AND kind IN ('comment','reply','thread') AND status IN ('started','verified','quarantined')",
+          day.day_utc, heartbeatId)?.count ?? 0);
+        if (seededHeartbeatCount + heartbeatActions >= 3) throw new Error('heartbeat-comment-reply-cap-reached');
+        const pacingHold = getProfileCommentPacingHold({
+          now,
+          actionProfile: action.profile,
+          currentWorkProfile: profile,
+          sharedCommitted: dailyCommitted
+        });
+        if (pacingHold) {
+          const error = new Error(pacingHold.reason);
+          error.code = pacingHold.reason;
+          error.nextAttemptAt = pacingHold.nextAttemptAt;
+          throw error;
+        }
+      } else if (day.last_post_attempt_at !== null &&
+          nowMs - Date.parse(day.last_post_attempt_at) < POST_COOLDOWN_MS) {
+        const error = new Error('post-cooldown-active');
+        error.nextAttemptAt = new Date(Date.parse(day.last_post_attempt_at) + POST_COOLDOWN_MS).toISOString();
+        throw error;
+      }
+
+      const pacing = one(this.sql, 'SELECT last_started_at FROM rusty_activity_pacing WHERE singleton=1');
+      if (pacing && nowMs - Date.parse(pacing.last_started_at) < PUBLIC_ACTION_MIN_GAP_MS) {
+        const error = new Error('shared-public-action-spacing-not-met');
+        error.nextAttemptAt = new Date(Date.parse(pacing.last_started_at) + PUBLIC_ACTION_MIN_GAP_MS).toISOString();
+        throw error;
       }
 
       const claimToken = requiredString(this.tokenFactory(), 'claim-token', 128);
-      this.sql.exec(`
-        UPDATE rusty_activity_actions
-        SET status='started', claim_token=?, heartbeat_id=?, started_at=?
-        WHERE action_id=? AND status='prepared'
-      `, claimToken, heartbeatId, now, actionId);
-      this.sql.exec(`
-        INSERT INTO rusty_activity_pacing(singleton,last_started_at) VALUES(1,?)
-        ON CONFLICT(singleton) DO UPDATE SET last_started_at=excluded.last_started_at
-      `, now);
+      this.sql.exec(
+        "UPDATE rusty_activity_actions SET status='started', claim_token=?, heartbeat_id=?, started_at=? WHERE action_id=? AND status='prepared'",
+        claimToken, heartbeatId, now, actionId
+      );
+      this.sql.exec(
+        'INSERT INTO rusty_activity_pacing(singleton,last_started_at) VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET last_started_at=excluded.last_started_at',
+        now
+      );
+      if (action.kind === 'post') {
+        this.sql.exec('UPDATE rusty_activity_day SET last_post_attempt_at=? WHERE singleton=1', now);
+      }
       return {
         status: 'started',
         actionId,
@@ -232,46 +346,80 @@ export class RustyActivityControlStateMachine {
     });
   }
 
-  recordActionResult({ actionId, claimToken, outcomeRef = null, visible = false, verifiedBadge = false }) {
+  recordActionResult({ actionId, claimToken, proof = null }) {
     actionId = requiredString(actionId, 'action-id', 128);
     claimToken = requiredString(claimToken, 'claim-token', 128);
-    if (outcomeRef !== null) outcomeRef = requiredString(outcomeRef, 'outcome-ref', 256);
-    if (typeof visible !== 'boolean' || typeof verifiedBadge !== 'boolean') {
-      throw new Error('invalid-readback-proof');
-    }
     return this.storage.transactionSync(() => {
-      const action = one(this.sql, 'SELECT status,claim_token FROM rusty_activity_actions WHERE action_id=?', actionId);
+      const action = one(this.sql,
+        'SELECT status, claim_token, profile, kind, target_id, content_hash FROM rusty_activity_actions WHERE action_id=?',
+        actionId);
       if (!action || action.claim_token !== claimToken) throw new Error('action-claim-mismatch');
       if (action.status === 'verified') return { status: 'verified', actionId, idempotent: true };
       if (action.status === 'quarantined') return { status: 'quarantined', actionId, idempotent: true };
       if (action.status !== 'started') throw new Error('action-not-started');
-      const confirmed = visible === true && verifiedBadge === true && outcomeRef !== null;
+
+      let readbackAt = null;
+      try { readbackAt = isoTime(proof?.readbackAt, 'readback-at'); } catch { readbackAt = null; }
+      const safeOutcomeRef = typeof proof?.outcomeRef === 'string' &&
+        proof.outcomeRef.length > 0 && proof.outcomeRef.length <= 256 ? proof.outcomeRef : null;
+      const confirmed = proof?.visible === true &&
+        proof?.verifiedBadge === true &&
+        proof?.verificationSource === 'rendered-public-profile' &&
+        proof?.profile === action.profile &&
+        proof?.kind === action.kind &&
+        (proof?.targetId ?? null) === (action.target_id ?? null) &&
+        proof?.contentHash === action.content_hash &&
+        proof?.readbackStatusCode === 200 &&
+        readbackAt !== null &&
+        safeOutcomeRef !== null;
       const status = confirmed ? 'verified' : 'quarantined';
-      this.sql.exec(`
-        UPDATE rusty_activity_actions
-        SET status=?, outcome_ref=?, verified_badge=?
-        WHERE action_id=? AND status='started' AND claim_token=?
-      `, status, outcomeRef, verifiedBadge ? 1 : 0, actionId, claimToken);
+      const proofSummary = {
+        verificationSource: proof?.verificationSource === 'rendered-public-profile' ? proof.verificationSource : null,
+        visible: proof?.visible === true,
+        verifiedBadge: proof?.verifiedBadge === true,
+        profile: ['a', 'b'].includes(proof?.profile) ? proof.profile : null,
+        kind: ACTION_KINDS.has(proof?.kind) ? proof.kind : null,
+        targetId: typeof proof?.targetId === 'string' ? proof.targetId : null,
+        contentHash: typeof proof?.contentHash === 'string' ? proof.contentHash : null,
+        readbackStatusCode: Number.isInteger(proof?.readbackStatusCode) ? proof.readbackStatusCode : null,
+        readbackAt: readbackAt === null ? null : proof.readbackAt,
+        outcomeRef: safeOutcomeRef
+      };
+      this.sql.exec(
+        'UPDATE rusty_activity_actions SET status=?, outcome_ref=?, verified_badge=?, readback_json=? WHERE action_id=? AND status=\\'started\\' AND claim_token=?',
+        status, safeOutcomeRef, proof?.verifiedBadge === true ? 1 : 0,
+        JSON.stringify(proofSummary), actionId, claimToken
+      );
       return { status, actionId, idempotent: false };
     });
   }
 
   getDayStatus() {
-    const day = one(this.sql, 'SELECT day_utc FROM rusty_activity_day WHERE singleton=1');
+    const day = one(this.sql, 'SELECT * FROM rusty_activity_day WHERE singleton=1');
     if (!day) return { seeded: false };
-    const counts = one(this.sql, `
-      SELECT
-        SUM(CASE WHEN kind IN ('comment','reply','thread') AND status IN ('started','verified','quarantined') THEN 1 ELSE 0 END) AS comment_reply_reserved,
-        SUM(CASE WHEN kind='post' AND status IN ('started','verified','quarantined') THEN 1 ELSE 0 END) AS posts_reserved,
-        SUM(CASE WHEN status='quarantined' THEN 1 ELSE 0 END) AS quarantined
-      FROM rusty_activity_actions WHERE day_utc=?
-    `, day.day_utc);
+    const counts = one(this.sql,
+      "SELECT SUM(CASE WHEN kind IN ('comment','reply','thread') AND status IN ('started','verified','quarantined') THEN 1 ELSE 0 END) AS comment_reply_reserved, SUM(CASE WHEN kind='post' AND status IN ('started','verified','quarantined') THEN 1 ELSE 0 END) AS posts_reserved, SUM(CASE WHEN status='quarantined' THEN 1 ELSE 0 END) AS quarantined FROM rusty_activity_actions WHERE day_utc=?",
+      day.day_utc);
+    const pacing = one(this.sql, 'SELECT last_started_at FROM rusty_activity_pacing WHERE singleton=1');
+    const commentReplyReserved = Number(counts?.comment_reply_reserved ?? 0);
+    const postsReserved = Number(counts?.posts_reserved ?? 0);
+    const commentReplyCommitted = Number(day.comment_reply_seeded) + commentReplyReserved;
+    const postsCommitted = Number(day.posts_seeded) + postsReserved;
     return {
       seeded: true,
       dayUtc: day.day_utc,
-      commentReplyReserved: Number(counts?.comment_reply_reserved ?? 0),
-      postsReserved: Number(counts?.posts_reserved ?? 0),
-      quarantined: Number(counts?.quarantined ?? 0)
+      commentReplySeeded: Number(day.comment_reply_seeded),
+      commentReplyReserved,
+      commentReplyCommitted,
+      commentReplyRemaining: Math.max(0, 50 - commentReplyCommitted),
+      postsSeeded: Number(day.posts_seeded),
+      postsReserved,
+      postsCommitted,
+      postsRemaining: Math.max(0, 5 - postsCommitted),
+      quarantined: Number(counts?.quarantined ?? 0),
+      lastPublicActionAt: pacing?.last_started_at ?? null,
+      lastPostAttemptAt: day.last_post_attempt_at,
+      budgetGrantExpiresAt: day.budget_grant_expires_at
     };
   }
 }
