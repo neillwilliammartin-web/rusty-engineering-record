@@ -1,3 +1,20 @@
+## 2026-12-31T03:56:30Z UTC — migration 0013 independently verified in production
+
+- Owner manually dispatched the separate read-only verification workflow at 03:51:54Z. Workflow run **52896942002**, attempt 1, succeeded; job **163762258297** completed successfully.
+- The workflow checked the production D1 migration ledger and `sqlite_master`, confirming exactly one `0013_rusty_terminal_job_updated_index.sql` ledger entry, the expected index name, and the exact reviewed partial-index SQL definition.
+- Its separate `EXPLAIN QUERY PLAN` readback named `idx_rusty_runtime_terminal_jobs_updated`. The verifier emitted `definitionMatches: true` and `queryPlanUsesIndex: true`.
+- This confirms the migration and index are present and the intended terminal-job query uses the index. The original migration-apply workflow's compound jq failure remains unexplained; it is no longer a production-state uncertainty.
+- PR #1640 (read-only verifier and regression tests) merged to main at 03:50:20Z, merge commit `a854adbf4cf9d812443fbdca2ea95749ad7534c7`. Main evidence update: `docs/evidence/2026-12-31-terminal-index-0013-postapply-verification-audit.md`.
+- PR #1611 remains **OPEN / DRAFT / UNMERGED / UNDEPLOYED**, exact head `a596405365a0f31b35fa066608036e53e8f5cb23`. All six required exact-head workflows pass: Source CI, fast feedback, offline CPU profile (diagnostic only), offline verification, first-pass writing and independent Cron watchdog.
+- The next release gate is a full fresh review of the exact candidate, controlled release workflow and account-wide estimated D1 headroom, followed by **separate fresh explicit owner approval for Worker deployment**. Merging PR #1611 triggers the controlled Worker deployment; migration approval does not authorise deployment.
+- Do not rerun migrations 0012 or 0013. Do not deploy or perform public Moltbook actions without their separate approvals. No automatic rollback; manual repair-forward only.
+- No Worker deployment, runtime Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook action occurred in the read-only verification.
+- Preserve £0 spend, Cloudflare Free, Gemma 4 26B, public-only behaviour and all existing safety gates.
+
+---
+
+[Previous status history follows unchanged]
+
 ## 2026-12-29T22:13:50.536Z UTC — D1 candidate prompt-version mismatch fixed
 
 - Found D1 selector hard-coded v5 while shared policy current version is v6; retry eligibility was inverted for writing-quality-rejected candidates.
