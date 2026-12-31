@@ -1,3 +1,12 @@
+## 2026-12-31T23:29:55.184Z — expose the community executor's intent/outcome RPC contract
+
+- Re-read the D1 `saveIntent` / `recordOutcome` repository contract, community-action-executor call sites, SQLite state-machine intent/outcome methods and current DO wrapper at exact head b6fb21ef466bdaa67c420524a6f0fa17180eaced.
+- The state machine has `saveIntent(intent)`, but the public `RustyActivityControl` wrapper does not expose it. The state machine's `recordOutcome` signature also takes two arguments, while the executor passes one outcome object; the wrapper exposes neither alias. The executor therefore fails its required-method check or cannot persist an outcome through the DO RPC surface.
+- Decision: align the SQLite alias with the D1 shape `recordOutcome(outcome)` and expose exactly one `saveIntent` and `recordOutcome` delegate on the wrapper. This only completes the repository call contract; it does not authorise bypassing the separate Activity-Control atomic action claim, exact seed import, rendered verification, or any live public action.
+- Offline code and regression only. No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or public activity.
+
+---
+
 ## 2027-01-01T00:13:00Z UTC — add stale community-reservation ownership regressions
 
 - Added offline tests proving the stale inspector derives a reservation owner from the prefix before `:community:` and the persisted job idempotency key, not the optional SQLite `job_id` field. The test deliberately creates the owner intent before the stale run; the reservation owner still pulls that intent into the bounded action scan.
