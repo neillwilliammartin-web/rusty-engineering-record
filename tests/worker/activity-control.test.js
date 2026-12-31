@@ -117,6 +117,36 @@ function seed(control, manifests, options = {}) {
   });
 }
 
+function saveCommunityReservationOwner(control, {
+  jobId, idempotencyKey, actionType = 'thread-participation', now = '2026-12-31T14:30:00.000Z',
+  intentSourceId
+}) {
+  const reservationKey = `${idempotencyKey}:community:${now.slice(0, 10)}:first-attempt`;
+  const sourceId = 'source-' + jobId;
+  control.saveJob({
+    id: jobId, idempotencyKey, priority: 1, state: 'queued',
+    reason: 'offline community reservation owner fixture', nextAttemptAt: null,
+    kind: actionType, sourceId, payload: { communityReservationKey: reservationKey },
+    scheduledAt: now, createdAt: now
+  });
+  control.savePublicActionIntent({
+    id: jobId, idempotencyKey, kind: actionType,
+    sourceId: intentSourceId ?? sourceId, payload: {}, createdAt: now, state: 'intent-saved'
+  }, jobId, 1);
+  return { jobId, reservationKey, actionType, now };
+}
+
+function reserveOwnedCommunityAction(control, options) {
+  const owner = saveCommunityReservationOwner(control, options);
+  return {
+    ...owner,
+    result: control.reserveCommunityAction({
+      idempotencyKey: owner.reservationKey, actionType: owner.actionType,
+      jobId: owner.jobId, now: owner.now
+    })
+  };
+}
+
 function claim(control, actionId, profile, heartbeatId, now) {
   return control.claimAction({ actionId, profile, heartbeatId, now });
 }
@@ -677,49 +707,75 @@ test('follow seed count is mandatory, bounded and immutable on idempotent reseed
   assert.equal(control.getDayStatus().followCommitted, 2);
 });
 
-test('SQLite community reservation ledger preserves idempotency and guarded state transitions', () => {
+test('SQLite community reservation ledger preserves owner binding, idempotency and guarded state transitions', () => {
   const { control } = machine();
   seed(control, []);
-  const owner = prepareCommunityAction(control, { id: 'thread-job' });
-  const key = owner.reservationKey;
+  const owner = saveCommunityReservationOwner(control, {
+    jobId: 'thread-job', idempotencyKey: 'thread-job-key'
+  });
   const reserved = control.reserveCommunityAction({
-    jobId: owner.job.id, idempotencyKey: key,
-    actionType: 'thread-participation', now: '2026-12-31T14:30:00.000Z'
+    idempotencyKey: owner.reservationKey, actionType: owner.actionType,
+    jobId: owner.jobId, now: owner.now
   });
   assert.equal(reserved.ok, true);
   assert.equal(reserved.reused, false);
   assert.equal(reserved.reservation.status, 'pending');
+  assert.equal(reserved.reservation.jobId, owner.jobId);
   assert.deepEqual(control.reserveCommunityAction({
-    jobId: owner.job.id, idempotencyKey: key,
-    actionType: 'thread-participation', now: '2026-12-31T14:31:00.000Z'
+    idempotencyKey: owner.reservationKey, actionType: owner.actionType,
+    jobId: owner.jobId, now: '2026-12-31T14:31:00.000Z'
   }), { ok: true, reservation: reserved.reservation, reused: true });
+
   assert.throws(() => control.reserveCommunityAction({
-    jobId: owner.job.id, idempotencyKey: key,
-    actionType: 'follow-agent', now: '2026-12-31T14:31:00.000Z'
+    idempotencyKey: owner.reservationKey, actionType: owner.actionType,
+    now: '2026-12-31T14:31:00.000Z'
+  }), /community-reservation-job-id/u);
+  assert.throws(() => control.reserveCommunityAction({
+    idempotencyKey: owner.reservationKey, actionType: owner.actionType,
+    jobId: 'missing-owner', now: '2026-12-31T14:31:00.000Z'
+  }), /community-action-reservation-owner-job-not-found/u);
+
+  const otherOwner = saveCommunityReservationOwner(control, {
+    jobId: 'other-thread-job', idempotencyKey: 'other-thread-key'
+  });
+  assert.throws(() => control.reserveCommunityAction({
+    idempotencyKey: owner.reservationKey, actionType: owner.actionType,
+    jobId: otherOwner.jobId, now: '2026-12-31T14:31:00.000Z'
   }), /community-action-reservation-owner-key-mismatch/u);
 
-  const uncertain = control.markCommunityActionUncertain(key, '2026-12-31T14:32:00.000Z');
+  const badIntent = saveCommunityReservationOwner(control, {
+    jobId: 'bad-intent-job', idempotencyKey: 'bad-intent-key',
+    intentSourceId: 'different-source'
+  });
+  assert.throws(() => control.reserveCommunityAction({
+    idempotencyKey: badIntent.reservationKey, actionType: badIntent.actionType,
+    jobId: badIntent.jobId, now: badIntent.now
+  }), /community-action-reservation-owner-intent-mismatch/u);
+
+  const uncertain = control.markCommunityActionUncertain(owner.reservationKey, '2026-12-31T14:32:00.000Z');
   assert.equal(uncertain.status, 'uncertain');
-  assert.equal(control.markCommunityActionUncertain(key, '2026-12-31T14:33:00.000Z').status, 'uncertain');
+  assert.equal(control.markCommunityActionUncertain(owner.reservationKey, '2026-12-31T14:33:00.000Z').status, 'uncertain');
   const snapshot = control.getCommunityActionBudgetSnapshot('2026-12-31T14:34:00.000Z');
   assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1);
   assert.equal(snapshot.buckets.ordinary_comment.committed, 1);
 
-  assert.throws(() => control.releaseCommunityAction(key, {
+  assert.throws(() => control.releaseCommunityAction(owner.reservationKey, {
     now: '2026-12-31T14:35:00.000Z', verifiedNotVisible: true, transportOutcome: 'timeout'
   }), /release-requires-confirmed-unsent-or-rejected-transport/u);
-  const settled = control.settleCommunityAction(key, {
+  const settled = control.settleCommunityAction(owner.reservationKey, {
     now: '2026-12-31T14:36:00.000Z', verifiedVisible: true
   });
   assert.equal(settled.status, 'settled');
-  assert.equal(control.settleCommunityAction(key, {
+  assert.equal(control.settleCommunityAction(owner.reservationKey, {
     now: '2026-12-31T14:37:00.000Z', verifiedVisible: true
   }).status, 'settled');
 
-  const releasable = prepareCommunityAction(control, { id: 'thread-job-2', now: '2026-12-31T14:38:00.000Z' });
+  const releasable = saveCommunityReservationOwner(control, {
+    jobId: 'thread-job-2', idempotencyKey: 'thread-job-2-key', now: '2026-12-31T14:38:00.000Z'
+  });
   control.reserveCommunityAction({
-    jobId: releasable.job.id, idempotencyKey: releasable.reservationKey,
-    actionType: 'thread-participation', now: '2026-12-31T14:38:00.000Z'
+    idempotencyKey: releasable.reservationKey, actionType: releasable.actionType,
+    jobId: releasable.jobId, now: releasable.now
   });
   const released = control.releaseCommunityAction(releasable.reservationKey, {
     now: '2026-12-31T14:39:00.000Z', verifiedNotVisible: true, transportOutcome: 'not-sent'
@@ -728,73 +784,37 @@ test('SQLite community reservation ledger preserves idempotency and guarded stat
   assert.equal(control.getCommunityActionBudgetSnapshot('2026-12-31T14:40:00.000Z')
     .buckets.ordinary_comment.committed, 1);
   assert.throws(() => control.reserveCommunityAction({
-    jobId: releasable.job.id, idempotencyKey: releasable.reservationKey,
-    actionType: 'thread-participation', now: '2026-12-31T14:41:00.000Z'
+    idempotencyKey: releasable.reservationKey, actionType: releasable.actionType,
+    jobId: releasable.jobId, now: '2026-12-31T14:41:00.000Z'
   }), /released-reservation-requires-new-attempt-key/u);
-});
-
-test('SQLite community reservation requires an exact persisted job and action-intent owner', () => {
-  const { control } = machine();
-  seed(control, []);
-  const valid = prepareCommunityAction(control, { id: 'owner-valid' });
-  assert.throws(() => control.reserveCommunityAction({
-    idempotencyKey: valid.reservationKey, actionType: 'thread-participation',
-    now: seededAt
-  }), /invalid-community-reservation-job-id/u);
-  assert.throws(() => control.reserveCommunityAction({
-    jobId: 'missing-job', idempotencyKey: valid.reservationKey,
-    actionType: 'thread-participation', now: seededAt
-  }), /community-action-reservation-owner-job-not-found/u);
-  assert.throws(() => control.reserveCommunityAction({
-    jobId: valid.job.id,
-    idempotencyKey: valid.job.idempotencyKey + ':community:' + dayUtc + ':forged-attempt',
-    actionType: 'thread-participation', now: seededAt
-  }), /community-action-reservation-owner-key-mismatch/u);
-
-  const badIntent = prepareCommunityAction(control, {
-    id: 'owner-bad-intent', intentIdempotencyKey: 'different-job-key'
-  });
-  assert.throws(() => control.reserveCommunityAction({
-    jobId: badIntent.job.id, idempotencyKey: badIntent.reservationKey,
-    actionType: 'thread-participation', now: seededAt
-  }), /community-action-reservation-owner-intent-mismatch/u);
 });
 
 test('SQLite community reservations share the 50-action cap and retain a separate three-follow cap', () => {
   const { control } = machine();
   seed(control, [], { dailyCounts: { commentReplyCommitted: 49 } });
-  const firstOwner = prepareCommunityAction(control, { id: 'last-thread-slot' });
-  const first = control.reserveCommunityAction({
-    jobId: firstOwner.job.id, idempotencyKey: firstOwner.reservationKey,
-    actionType: 'thread-participation', now: '2026-12-31T14:30:00.000Z'
-  });
+  const first = reserveOwnedCommunityAction(control, {
+    jobId: 'last-thread-job', idempotencyKey: 'last-thread-job-key'
+  }).result;
   assert.equal(first.ok, true);
-  const overflowOwner = prepareCommunityAction(control, { id: 'thread-overflow' });
-  const overflow = control.reserveCommunityAction({
-    jobId: overflowOwner.job.id, idempotencyKey: overflowOwner.reservationKey,
-    actionType: 'thread-participation', now: '2026-12-31T14:31:00.000Z'
-  });
+  const overflow = reserveOwnedCommunityAction(control, {
+    jobId: 'overflow-thread-job', idempotencyKey: 'overflow-thread-job-key',
+    now: '2026-12-31T14:31:00.000Z'
+  }).result;
   assert.equal(overflow.ok, false);
   assert.equal(overflow.reason, 'shared-daily-limit-reached');
   assert.equal(overflow.committed, 50);
 
   const followControl = machine().control;
   seed(followControl, [], { dailyCounts: { followCommitted: 2 } });
-  const followOwner = prepareCommunityAction(followControl, {
-    id: 'follow-last-slot', actionType: 'follow-agent'
-  });
-  const lastFollowSlot = followControl.reserveCommunityAction({
-    jobId: followOwner.job.id, idempotencyKey: followOwner.reservationKey,
-    actionType: 'follow-agent', now: '2026-12-31T14:30:00.000Z'
-  });
+  const lastFollowSlot = reserveOwnedCommunityAction(followControl, {
+    jobId: 'last-follow-job', idempotencyKey: 'last-follow-job-key',
+    actionType: 'follow-agent'
+  }).result;
   assert.equal(lastFollowSlot.ok, true);
-  const followOverflowOwner = prepareCommunityAction(followControl, {
-    id: 'follow-overflow', actionType: 'follow-agent'
-  });
-  const followOverflow = followControl.reserveCommunityAction({
-    jobId: followOverflowOwner.job.id, idempotencyKey: followOverflowOwner.reservationKey,
+  const followOverflow = reserveOwnedCommunityAction(followControl, {
+    jobId: 'overflow-follow-job', idempotencyKey: 'overflow-follow-job-key',
     actionType: 'follow-agent', now: '2026-12-31T14:31:00.000Z'
-  });
+  }).result;
   assert.equal(followOverflow.ok, false);
   assert.equal(followOverflow.reason, 'daily-limit-reached');
   assert.equal(followOverflow.committed, 3);
