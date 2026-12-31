@@ -8,9 +8,9 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   workingRowsWritten: 75_000,
   naturalSlotsPerDay: 48,
   maxRowsReadPerHeartbeat: 200_000,
-  maxRowsWrittenPerHeartbeat: 4_008,
+  maxRowsWrittenPerHeartbeat: 4_258,
   maxHeartbeatExecutionRowsRead: 200_000,
-  maxHeartbeatExecutionRowsWritten: 4_008,
+  maxHeartbeatExecutionRowsWritten: 4_258,
   maxSingleStepRowsRead: 150_000,
   maxSingleStepRowsWritten: 2_000,
   maxWorkUnitRowsRead: 15_000,
@@ -414,15 +414,18 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
   const remainingRead = D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - estimatedRead;
   const remainingWrite = D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - estimatedWrite;
   const remainingSlots = D1_DAILY_GOVERNOR_LIMITS.naturalSlotsPerDay - slotIndex;
-  // Pace the remaining working allowance evenly over the remaining natural
-  // slots, with a bounded burst ceiling. The reservation includes preflight,
-  // work, finalization and settlement so no slot can spend tomorrow's budget.
+  // Only one heartbeat reservation may be in flight. Reserve a bounded burst
+  // for that heartbeat, then replace the reservation with measured usage at
+  // settlement before admitting the next natural slot. Dividing by all future
+  // slots would reject reviewed worst-case steps even when daily headroom is
+  // sufficient; the daily working ceiling and provider reserve remain the hard
+  // limits, and unused reservation is released at settlement.
   const reservedRowsRead = Math.min(
-    Math.floor(Math.max(0, remainingRead) / remainingSlots),
+    Math.max(0, remainingRead),
     D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat
   );
   const reservedRowsWritten = Math.min(
-    Math.floor(Math.max(0, remainingWrite) / remainingSlots),
+    Math.max(0, remainingWrite),
     D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat
   );
   const minimumRowsRead = D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve +
@@ -545,12 +548,14 @@ export function evaluateD1StepBudget({
 
   const currentHeartbeatRead = usageSnapshot.rowsRead;
   const currentHeartbeatWrite = usageSnapshot.rowsWritten;
-  const finalizationTailRead = ['initialization', 'work-unit'].includes(stepClass)
-    ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead
-    : stepClass === 'finalization' ? D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve : 0;
-  const finalizationTailWrite = ['initialization', 'work-unit'].includes(stepClass)
-    ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
-    : stepClass === 'finalization' ? D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve : 0;
+  const finalizationTailRead = stepClass === 'initialization'
+    ? D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead + D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead
+    : stepClass === 'work-unit' ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead
+      : stepClass === 'finalization' ? D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve : 0;
+  const finalizationTailWrite = stepClass === 'initialization'
+    ? D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten + D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
+    : stepClass === 'work-unit' ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
+      : stepClass === 'finalization' ? D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve : 0;
   const projectedHeartbeatRowsRead = currentHeartbeatRead + bound.rowsRead + finalizationTailRead;
   const projectedHeartbeatRowsWritten = currentHeartbeatWrite + bound.rowsWritten + finalizationTailWrite;
   if (latestAccountWideRowsRead !== undefined && !safeCount(latestAccountWideRowsRead)) {
