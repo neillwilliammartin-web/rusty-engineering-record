@@ -1,3 +1,11 @@
+## 2026-12-31T23:19:00Z UTC — malformed outcome fixture now bypasses only the validated writer
+
+- Updated the negative test to insert one deliberately mismatched actionId outcome directly into the offline SQLite fixture. All valid outcomes and other negative cases still use the public state-machine writer.
+- This keeps the writer's fail-closed validation intact while allowing the selector's identity checks to be tested against corrupted persisted data. No production code was changed.
+- Test-only correction; exact-head CI is required. No D1, AI inference, public Moltbook action, live Worker, production resource, or deployment.
+
+---
+
 ## 2026-12-31T23:18:00Z UTC — correct malformed-outcome regression fixture
 
 - Re-read the exact-head completed-thread selector test and the SQLite `recordPublicOutcome` writer.
