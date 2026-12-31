@@ -322,9 +322,9 @@ function scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus 
       ? 'workflow-started-with-work-held' : 'workflow-started',
     workflowStarted: true,
     statusOnly: held,
-    workflowD1WorkStarted: !held,
-    publicActionsStarted: !held,
     ...(held ? {
+      workflowD1WorkStarted: false,
+      publicActionsStarted: false,
       d1WorkAdmissionStatus: 'held',
       d1WorkAdmissionReason: payload.d1WorkAdmission.reason,
       reportDurability: 'cloudflare-worker-observability',
@@ -404,8 +404,8 @@ async function startScheduledWorkflow({
       d1WorkAdmissionStatus: payload.d1WorkAdmission?.status ?? 'not-supplied',
       d1WorkAdmissionReason: payload.d1WorkAdmission?.reason ?? null,
       statusOnly: payload.d1WorkAdmission?.status === 'held',
-      workflowD1WorkStarted: payload.d1WorkAdmission?.status !== 'held',
-      publicActionsStarted: payload.d1WorkAdmission?.status !== 'held',
+      workflowD1WorkStarted: false,
+      publicActionsStarted: false,
       reportDurability: payload.d1WorkAdmission?.status === 'held'
         ? 'cloudflare-worker-observability' : null,
       resumeCondition: payload.d1WorkAdmission?.resumeCondition ?? null
