@@ -3001,3 +3001,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The engine exposes the actual notification synchroniser result as `outcome.notificationSync`. The replay fixture was recording `outcome.notificationSyncSummary`, a field that is not returned, so the new per-slot detail remained null even though the engine had the evidence.
 - Decision: correct only the offline fixture to capture `outcome.notificationSync` under its diagnostic label. Do not change the production return shape or notification logic. Re-run the exact full-workload test and inspect the first page hold reason before any runtime fix.
 - No production or live service, public activity, AI request, D1/KV/DO, Cron, binding, budget or secret was touched.
+
+## 2026-12-31T19:39:00Z UTC — notification diagnostic source field corrected (post-fix)
+
+- Updated only `tests/worker/workflow-48-slot-full-workload.test.js` in commit `4153c272e0772400485fbaf73dba83c897e18d6e`.
+- The per-slot diagnostic now captures the synchroniser result from `outcome.notificationSync`, the field actually returned by the heartbeat engine. No runtime behaviour or pass condition changed.
+- The 10/15 replay failure remains unresolved until a fresh exact-head run exposes the page-completion flags and pending-work reasons.
+- No production or live service, public activity, AI request, D1/KV/DO, Cron, binding, budget or secret was touched.
