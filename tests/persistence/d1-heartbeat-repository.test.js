@@ -4222,7 +4222,8 @@ test('notification page and post cursors commit as one durable checkpoint across
 
   const saved = await f.repository.setNotificationContinuationCheckpoint({
     pageCursor: 'page-after',
-    scanCursor: null
+    scanCursor: null,
+    expectedPageCursor: 'page-before'
   });
   assert.deepEqual(saved, {
     pageCursor: 'page-after',
@@ -4239,6 +4240,15 @@ test('notification page and post cursors commit as one durable checkpoint across
   assert.equal(clearedScan.postId, null);
   assert.equal(clearedScan.pageCursor, null);
   assert.deepEqual(clearedScan.pagePostIds, []);
+
+  const stale = await reopened.setNotificationContinuationCheckpoint({
+    pageCursor: 'stale-page',
+    scanCursor: null,
+    expectedPageCursor: 'page-before'
+  });
+  assert.equal(stale, false, 'a stale page cursor must not overwrite a newer checkpoint');
+  assert.equal(await reopened.getNotificationPageCursor(), 'page-after');
+  assert.equal((await reopened.getNotificationScanCursor()).postId, null);
 });
 
 
