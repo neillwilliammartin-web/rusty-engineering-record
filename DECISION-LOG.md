@@ -1,3 +1,13 @@
+## 2027-01-01T00:33:00Z UTC — repository alias parity patch and regression
+
+- Re-read the exact D1 repository contract, Activity-Control wrapper, SQLite state machine and offline test file at PR head 94ac3266c4d66524686d2d68324da5ae48e27811 after the patch.
+- Added exactly one wrapper delegate each for `saveIntent(intent)` and `recordOutcome(outcome)`. The SQLite `saveIntent` now asserts a seeded day, validates existing intent identity and payload, returns false for terminal/non-retryable outcomes, returns true only for explicitly retryable not-visible outcomes or queued/deferred work, and persists a new intent against its existing owner job. The one-object outcome method stores by `outcome.actionId` and returns the D1-compatible boolean.
+- Added offline wrapper regression for first save, idempotent repeat, payload conflict, uncertain hold, retryable not-visible outcome and subsequent retry permission. Verified there is exactly one wrapper method for each alias and the seed assertion is present.
+- Earlier inspection found duplicate wrapper delegates. Removed the second definitions; no shadowed duplicate remains.
+- Exact-head CI is required. No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2026-12-31T23:33:18.710Z — wrapper cleanup update conflict
 
 - The attempted removal of the second `saveIntent` / `recordOutcome` delegate pair returned GitHub HTTP 409 because `src/activity-control/index.js` changed after it was read. No overwrite occurred.
