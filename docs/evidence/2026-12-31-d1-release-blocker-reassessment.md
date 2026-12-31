@@ -81,3 +81,20 @@ Official Cloudflare D1 documentation was rechecked:
 - The GraphQL analytics dataset records a point only when a request successfully reaches SQL execution. It therefore cannot alone account for calls failing before SQL starts. The billing-aligned database usage endpoint remains the best account-wide reconciliation source, but its documented delay is not a hard completeness guarantee.
 
 Decision unchanged: report measured historical windows as provider totals, current/incomplete windows as estimates with explicit uncertainty, and never call the live account-wide snapshot complete without a published guarantee or an independently proven mechanism. Query cost declarations must bound scanned rows before execution; observed post-execution metadata is validation evidence, not a pre-execution guard.
+
+
+## 2026-12-31T01:58:34.527Z UTC — superseding completeness and cost-policy clarification
+
+### Account-wide reporting: coverage vs. temporal completeness
+
+The reconciler already calls Cloudflare's account-wide `GET /accounts/{account_id}/d1/insights/databases` endpoint with `limit=1000`, an exact `since`/`until` window and `order_by=rows_read`. It checks `result_info.count`, the exact returned `query_window`, and rejects responses with 1,000 rows because the API does not paginate and truncation cannot be ruled out. Cloudflare documents that this endpoint includes every batch in the window (queries, imports, exports, successes and failures), and includes deleted databases that had usage. This resolves database-coverage/truncation handling for account-wide usage below the 1,000-database cap.
+
+Cloudflare documents that usage is available "a few minutes" after a batch completes, but publishes no maximum delay or completeness watermark. Therefore temporal completeness remains unprovable; the stored snapshot must stay `estimated`. The five-minute end offset is a lag allowance, not a watermark. Source: https://developers.cloudflare.com/api/d1/insights/methods/databases/
+
+### Per-query bounds: implementation now present
+
+The earlier statement that no uniform per-query policy existed is superseded by `docs/evidence/2026-12-31-d1-query-cost-contract.md`. The production catalogues now require explicit read/write bounds for 128 exact IDs plus 12 generated reservation-insert variants. Unknown IDs have no fallback. The metered wrapper reserves worst-case costs before provider prepare and validates returned counters afterward. Exact-head CI remains required; query-plan/index evidence remains part of final verification.
+
+### Paging migration
+
+PR #1634 is merged to `main` as `4f408f9d0248446e25ec386ffdc1b3215f2ee626`. Migration 0012 is not applied to production. Its manual-only workflow has not been dispatched. Fresh explicit approval and current account-wide headroom evidence remain mandatory.
