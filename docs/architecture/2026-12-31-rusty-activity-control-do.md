@@ -369,3 +369,17 @@ Per shard: 16 × 44 + 16 waits + 4 overhead = **724**, below the 1,024-step inst
 
 **This is still a planning guard, not an end-to-end proof.** The full 50 comment/reply plus five post workload, notifications, three fresh thread reads, discovery, 189 AI invocations, 6,748-Neuron reserve, community reservations, immediate rendered readback, handoff and rollover must all fit the 44-step cap. The calculator does not yet simulate or execute those operations. If a heartbeat would exceed 44, the workflow must batch safe reads or carry the remaining work forward; it must not start a public action unless all four completion steps remain. The existing per-heartbeat 50-step envelope is not changed in production.
 
+### Full 48-slot workload step measurement — 2026-12-31 22:35 UTC
+
+The offline 48-slot full-workload regression now reports the measured durable-step count for every natural slot. It completed the full fixture of **50 comments/replies plus five original posts** across all 48 slots:
+
+| Measure | Observed | Proposed ceiling |
+| --- | ---: | ---: |
+| Maximum steps in one heartbeat | **28** | 44 |
+| Daily steps including one extra per-slot overhead | **1,068** | 2,250 |
+| Completed comments/replies | **50** | 50 |
+| Completed original posts | **5** | 5 |
+
+This is useful evidence that the three-shard 44-step target has room for the tested full public workload. It is not a worst-case proof: the fixture does not yet cover every protected research/discovery lane, all thread/community reservation states, every bounded repair/failure/recovery combination, event duplication/reordering, cross-shard handoff failure, or UTC rollover. The existing source still creates one Workflow per heartbeat; no three-shard event-wait/event-send coordinator has been implemented.
+
+**Next proof:** extend the offline simulator to add the omitted lanes and worst-case retries while preserving one authority for action caps, AI reservations and exact-once public POST/readback. Keep the 44-step and 2,250-step ceilings as hard planning limits; if the full scenario exceeds either, carry safe work forward or redesign the schedule rather than increasing the allowance. Production Workflow, Cron, D1, Durable Object bindings and public activity remain unchanged.
