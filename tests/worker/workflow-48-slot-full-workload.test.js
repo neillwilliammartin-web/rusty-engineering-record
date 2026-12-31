@@ -97,7 +97,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
       const prompt = JSON.stringify(input);
-      const sourceMatch = prompt.match(/Case\\s+(\\d+):/i);
+      const sourceMatch = prompt.match(/Case\s+(\d+):/i);
       if (sourceMatch) {
         notificationDraft += 1;
         return {
