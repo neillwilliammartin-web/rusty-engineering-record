@@ -3324,3 +3324,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The advancing-page D1 exhaustion assertion remains intact, so real page transitions still prove that row-write exhaustion propagates rather than being hidden.
 - These are test-only expectation corrections. The terminal no-write guard and public-action safeguards are unchanged. Exact-head focused tests, 48-slot workload replay, Source CI, fast feedback and CPU profile are now running; no result is treated as passed until reported by GitHub.
 - No production Worker, D1 data, KV, Durable Object, Cron, AI service, live Moltbook action, binding, budget, secret or deployment was touched.
+
+
+## 2026-12-31T20:21:38Z UTC — exact-head cursor test contract reconciliation
+
+- Re-read the exact-head notification-sync CPU job logs and the four named failing tests at candidate `cb0ce4ef1363ef32aa9109b0abe268663fa0a2a9`.
+- Three failures are assertion fixtures that still omit the repository's now-required `expectedPageCursor` compare-and-set field. The implementation correctly supplies the expected current cursor; the tests must assert it rather than remove the guard.
+- The fourth failure is the D1 row-write propagation test. The failure output shows the error is raised during the test's async assertion path; inspect and retain the D1 exception propagation contract while updating the expected compare-and-set arguments. Do not relax D1 exhaustion handling.
+- Decision: update only the three stale expected call objects to include `expectedPageCursor`, then rerun the focused test and exact-head CI. Preserve the terminal-page no-write behaviour and the paired atomic reset for genuinely advancing pages.
+- Offline tests only; no live Worker, D1, KV, Durable Object, public Moltbook activity, budget, binding or deployment changed.
