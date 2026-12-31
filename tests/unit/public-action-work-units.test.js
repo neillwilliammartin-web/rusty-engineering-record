@@ -90,6 +90,66 @@ test('public submission checkpoint excludes challenge answers and raw response b
   assert.equal(JSON.stringify(observed).includes(privateResponseBody), false);
 });
 
+test('ordinary comment reads the exact source post before its public POST', async () => {
+  const events = [];
+  const intent = {
+    id: 'workflow-source-post-preflight',
+    idempotencyKey: 'moltbook:workflow-source-post-preflight',
+    kind: 'ordinary-comment',
+    sourceId: 'post-source-1',
+    payload: { postId: 'post-source-1', text: 'A source-grounded comment.' }
+  };
+  const platform = {
+    async readSourcePost(postId) {
+      events.push(['source-read', postId]);
+      return { available: true, postId, contentLength: 48 };
+    },
+    async submit() {
+      events.push(['POST']);
+      return { accepted: true, status: 201, remoteId: 'comment-source-1' };
+    }
+  };
+
+  const result = await submitPublicActionWorkUnit({ platform, intent });
+
+  assert.deepEqual(events, [
+    ['source-read', 'post-source-1'],
+    ['POST']
+  ]);
+  assert.equal(result.transportOutcome, 'accepted');
+});
+
+test('ordinary comment source-read failure is definitively not-sent and never POSTs', async () => {
+  let publicPosts = 0;
+  const platform = {
+    async readSourcePost() {
+      const error = new Error('source post unavailable');
+      error.code = 'SOURCE_POST_READ_FAILED';
+      error.notSent = true;
+      throw error;
+    },
+    async submit() {
+      publicPosts += 1;
+      return { accepted: true, status: 201, remoteId: 'must-not-exist' };
+    }
+  };
+  const result = await submitPublicActionWorkUnit({
+    platform,
+    intent: {
+      id: 'workflow-source-post-failure',
+      idempotencyKey: 'moltbook:workflow-source-post-failure',
+      kind: 'ordinary-comment',
+      sourceId: 'post-unavailable',
+      payload: { postId: 'post-unavailable', text: 'A comment.' }
+    }
+  });
+
+  assert.equal(result.transportOutcome, 'not-sent');
+  assert.equal(result.submissionResult?.notSent, true);
+  assert.equal(result.submissionResult?.reason, 'SOURCE_POST_READ_FAILED');
+  assert.equal(publicPosts, 0);
+});
+
 test('public submission checkpoint redacts bearer and API-key rejection details', async () => {
   const platform = {
     async submit() {
