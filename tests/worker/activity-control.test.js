@@ -409,7 +409,7 @@ test('AI settlement is idempotent and measured overage locks further inference',
   assert.equal(control.settleUsage(reservation.reservation.id, 1_100, { usageSource: 'measured' }), true);
   assert.equal(control.settleUsage(reservation.reservation.id, 1_100, { usageSource: 'measured' }), true);
   assert.throws(() => control.settleUsage(reservation.reservation.id, 100, { usageSource: 'estimated' }), /conflicting-ai-settlement/u);
-  assert.equal(control.getAiQuotaLock(dayUtc).reason, 'measured-ai-usage-exceeded-working-reserve');
+  assert.equal(control.getAiQuotaLock(dayUtc).reason, 'measured-ai-usage-exceeded-bucket-reserve');
   assert.deepEqual(control.reserveUsage('aiCommunityWriting', 1, 'ai-community-comment:after-lock', seededAt),
     { ok: false, reason: 'ai-daily-quota-locked' });
 });
