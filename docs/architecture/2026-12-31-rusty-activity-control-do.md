@@ -4,7 +4,7 @@
 
 ## Decision
 
-Evaluate a new SQLite-backed Durable Object class named `RustyActivityControl` as the strongly consistent authority for Rusty's public-action claims and shared daily caps. It must be a new class on the live `rusty-moltbook-live` Worker. Do not reuse, transfer, inspect, or write the retired `RustyCoordination` namespace or the retired `rustybollocks-moltbook-agent` Worker.
+Evaluate a new, separate Cloudflare Worker script named `rusty-activity-control` to host a SQLite-backed Durable Object class named `RustyActivityControl`. The live `rusty-moltbook-live` Worker will call it through a cross-script Durable Object binding using `script_name`. Do not add the class lifecycle to the live Worker, and do not reuse, transfer, inspect, or write the retired `RustyCoordination` namespace or the retired `rustybollocks-moltbook-agent` Worker.
 
 Use one deterministic object per Rusty account per UTC day, named from a versioned prefix and the validated UTC date (for example, `rusty-public-activity-v1:2026-12-31`). This is one coordination object for the single shared daily activity ledger, not a permanent global object for unrelated workloads. It must coordinate both profiles because the 50-comment/reply and five-post caps are shared across them. Keep unrelated research and high-volume work outside this object.
 
@@ -52,8 +52,11 @@ A separate public-activity runtime is required. It must use the Durable Object a
 ## Deployment and rollout blockers
 
 - The production config `wrangler.production-live.jsonc` currently has no Durable Object binding or class lifecycle declaration. The offline config is separate and must remain network/public-action disabled.
-- The project pins Wrangler 4.172.1. Cloudflare now supports declarative `exports` class lifecycle, mutually exclusive with legacy `migrations`. A lifecycle change is applied by `wrangler deploy`; `wrangler versions upload` does not apply it. Gradual deployment is not supported for an `exports` lifecycle change, and rollback cannot cross that lifecycle change. Inspect the exact controlled release workflow before changing production config or choosing the lifecycle mechanism.
-- Do not create the namespace, add a production binding, run a deployment, seed production state, or enable public actions as part of this design step.
+- The exact controlled release workflow was inspected. It uploads the live candidate with `wrangler versions upload` and promotes it with `wrangler versions deploy`.
+- Cloudflare documents cross-script Durable Object bindings using `durable_objects.bindings[].script_name`. Use this to keep class lifecycle management out of the live Worker's version-upload pipeline.
+- The separate `rusty-activity-control` host Worker would declare the new class with the current declarative `exports` lifecycle and be provisioned through its own `wrangler deploy`. It must have `workers_dev: false`, no routes, no Cron, no secrets, and a deny-all 404 fetch handler; its Durable Object is reached only by the live Worker's binding. This is a separate one-time Cloudflare resource deployment and is not approved/performed by this design step.
+- Cloudflare's `exports` lifecycle is mutually exclusive with legacy `migrations`; `wrangler versions upload` does not apply class lifecycle changes. Gradual deployment is not supported for an `exports` lifecycle change, and rollback cannot cross that lifecycle change. Keeping `exports` on the isolated host script avoids that lifecycle operation in the live Worker's normal versioned release path.
+- Do not create the host Worker or namespace, add a production binding, run either deployment, seed production state, or enable public actions as part of this design step.
 - If a future controlled deployment creates the class, the first live seed must happen on a natural heartbeat while D1 is fresh and fully reserved. Until seed and verification are confirmed, both profiles remain held. Do not use a manual test heartbeat or manual public action.
 - No automatic rollback. Any later release must retain the existing repair-forward/manual-emergency policy.
 
