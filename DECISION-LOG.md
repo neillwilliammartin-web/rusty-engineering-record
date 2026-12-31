@@ -1,3 +1,14 @@
+## 2027-01-01T00:43:00Z UTC — correct the paced reservation-release fixture
+
+- Re-read the exact modified shared-cap test and profile pacing policy at PR head fbbf1b5716152e4dbcd8dd78c599718b0839892e.
+- Moved only the pending-reservation release regression from 14:30 to 23:45. The first ordinary-comment claim is still rejected because the 50/day shared cap is full; after verified not-visible plus not-sent release, the committed count falls to 49 and the ordinary comment is claimed at 23:45:22, when the paced allowance is 50 and the 21-second gap is satisfied.
+- No production source or pacing rule changed. The source still blocks premature actions; the test now distinguishes daily-cap enforcement from pacing enforcement accurately.
+- A previous audit write returned HTTP 409 after branch movement; no overwrite occurred. This entry uses the refreshed file SHA.
+- Exact-head fast feedback, offline verification, Source CI and CPU profile must complete for this updated source/test head. No pass is claimed yet.
+- No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2026-12-31T23:43:09Z UTC — correction to future-dated audit entries
 
 - Correction: the immediately preceding syntax-fix and claim-wiring audit entries were mistakenly timestamped `2027-01-01T00:42–00:47Z`, ahead of the actual time. The verified UTC time for this correction is `2026-12-31T23:43:09Z`.
