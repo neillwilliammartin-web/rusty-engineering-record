@@ -1,3 +1,13 @@
+## 2026-12-31T23:35:00Z UTC — next stale-D1 runtime gap: community reservation port
+
+- Re-read the activity-control architecture, D1 community reservation repository, shared-comment budget policy, community-action executor, SQLite state machine and current PR head fca17aaec70d1a950b698aa894362596d101dcff.
+- The D1-free SQLite class already persists jobs, action intents/outcomes, notification state and AI reservations, but it does not implement the community-action repository contract required by thread participation: get/reserve/mark-uncertain/settle/release reservation, plus the combined shared-comment budget snapshot. The executor explicitly fails closed when these methods are missing. The public-action manifest validator also still rejects thread actions with thread-community-reservation-port-required.
+- The current action claim counter already protects the shared 50-comment/reply cap. Any community reservation port must avoid double-counting a thread reservation after its action is durably started, while keeping an unclaimed pending reservation counted. It must also preserve the separate three-follow daily bucket and idempotency/release/uncertain semantics.
+- Decision: implement the missing community reservation repository methods in the offline SQLite state machine and expose the narrow RPC contract, with exact idempotency, UTC-day scoping, fail-closed bounds and tests for pending/uncertain/settled/released transitions, shared cap interaction and duplicate reservation behaviour. Do not enable thread manifests or any live lane until the reservation is tied atomically to the DO action claim and rendered-profile readback lifecycle.
+- This is an offline-only component step. No production D1, Worker call, DO namespace/binding creation, AI inference, Moltbook GET/POST, public action or deployment.
+
+---
+
 ## 2026-12-31T23:46:00Z UTC — exact-head regression suite green after model-order fix
 
 - Re-fetched PR #1675 and all five workflow results at source/test head f4522fd8e1e8dcb7b3cb0e166e38d2cc4ddd5180. Source CI, fast PR feedback, first-pass writing regression, offline verification regression and offline CPU profile all completed successfully.
