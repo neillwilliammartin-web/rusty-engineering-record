@@ -589,7 +589,8 @@ export function createD1HeartbeatRuntime({
         }
         if (job.kind === 'thread-participation') {
           await saveConfirmedConversationRecord({
-            job, now: at, readback: publicReadback, storage: repository
+            job, now: at, readback: publicReadback,
+            storage: researchCycleRepository, preserveExisting: true
           });
         } else if (job.kind === 'follow-agent') {
           const agentId = String(job.payload?.agentId ?? '');
