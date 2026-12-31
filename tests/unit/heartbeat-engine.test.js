@@ -60,6 +60,112 @@ test('ordinary comments and notification replies cannot bypass the crypto paymen
   }
 });
 
+test('ordinary comments require an exact current source-post GET before intent and submission', async () => {
+  const now = '2026-12-22T00:45:00.000Z';
+  const h = createHarness({ now });
+  const candidate = job('source-post-ordinary', 'ordinary-comment', 2, now, now);
+  const order = [];
+  h.ports.discussionSourceReader = {
+    async getFullPost(postId) {
+      order.push(['source-get', postId]);
+      return { post: { id: postId, content: 'The current public source post has useful discussion context.' } };
+    }
+  };
+  const saveIntent = h.storage.saveIntent.bind(h.storage);
+  h.storage.saveIntent = async intent => {
+    order.push(['save-intent', intent.id]);
+    return saveIntent(intent);
+  };
+  const submit = h.platform.submit.bind(h.platform);
+  h.platform.submit = async action => {
+    order.push(['submit', action.id]);
+    return submit(action);
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'source-preflight-success',
+    logicalHeartbeatId: 'source-preflight-success',
+    scheduledTime: Date.parse(now),
+    leaseMs: 60_000,
+    jobs: [candidate],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true
+  }, h.ports);
+
+  assert.deepEqual(order.map(item => item[0]), ['source-get', 'save-intent', 'submit']);
+  assert.equal(order[0][1], 'source-post-ordinary');
+  assert.equal(h.platform.writes.length, 1);
+  assert.notEqual(result.job.state, 'held');
+});
+
+test('ordinary comments fail closed when the exact source post is missing or mismatched', async () => {
+  const now = '2026-12-22T00:45:00.000Z';
+  for (const [label, response] of [
+    ['mismatch', { post: { id: 'different-post', content: 'Not the requested source.' } }],
+    ['missing-content', { post: { id: 'source-post-' + label, content: '   ' } }]
+  ]) {
+    const h = createHarness({ now });
+    const postId = label === 'mismatch' ? 'source-post-mismatch' : 'source-post-missing-content';
+    const candidate = createJob({
+      id: postId, idempotencyKey: 'moltbook:' + postId, priority: 2,
+      reason: 'source post preflight regression', kind: 'ordinary-comment',
+      sourceId: postId, payload: { text: 'A source-grounded contribution.', postId },
+      scheduledAt: now, createdAt: now
+    });
+    h.ports.discussionSourceReader = { async getFullPost() {
+      return label === 'mismatch' ? response : { post: { id: postId, content: '   ' } };
+    } };
+    const result = await engine.runHeartbeat({
+      runId: 'source-preflight-' + label,
+      logicalHeartbeatId: 'source-preflight-' + label,
+      scheduledTime: Date.parse(now),
+      leaseMs: 60_000,
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState,
+      isContinuation: true,
+      profileCheckSummary: { available: true },
+      deferResearchToCoordinator: true
+    }, h.ports);
+    assert.equal(result.job.state, 'held', label);
+    assert.equal(result.publicWrites, 0, label);
+    assert.equal(h.platform.writes.length, 0, label);
+    assert.equal(h.events.includes('save-intent'), false, label);
+  }
+});
+
+test('ordinary comments defer to the next natural slot when the protected source-read lane is unavailable', async () => {
+  const now = '2026-12-22T00:15:00.000Z';
+  const h = createHarness({ now });
+  const candidate = job('source-post-budget', 'ordinary-comment', 2, now, now);
+  h.ports.discussionSourceReader = {
+    async getFullPost() {
+      const error = new Error('protected source-read lane exhausted');
+      error.code = 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
+      error.notSent = true;
+      throw error;
+    }
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'source-preflight-budget',
+    logicalHeartbeatId: 'source-preflight-budget',
+    scheduledTime: Date.parse(now),
+    leaseMs: 60_000,
+    jobs: [candidate],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true
+  }, h.ports);
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.reason, 'ordinary-comment-source-read-budget-exhausted');
+  assert.equal(result.nextAttemptAt, '2026-12-22T00:45:00.000Z');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.events.includes('save-intent'), false);
+});
+
 test('stale unsubmitted discussion jobs are retired before the public-action selector can publish them', async () => {
   const now = '2026-12-27T01:20:00.000Z';
   const h = createHarness({ now });
