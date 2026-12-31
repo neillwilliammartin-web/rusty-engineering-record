@@ -2483,3 +2483,14 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - **Implementation scope for this step:** build only an offline SQLite state-machine prototype and tests. The production-facing host must have a hard-closed budget grant gate: every attempted seed/grant rejects while account-wide headroom is unverified. No test flag or environment variable may open that gate in the deployable Worker.
 - Keep the prototype unbound from `rusty-moltbook-live`, with no production config edits, host deployment, namespace provisioning, D1/KV writes, public requests or actions. Existing retired namespace and Worker remain untouched.
 - At pre-change PR head `c64ffcbb0a77ae76d9209fb35092a177554a9621`, all four current checks passed (Source CI, fast PR feedback, offline CPU profile and first-pass writing regression). This does not cover the new prototype; all source checks must rerun on the exact changed head.
+
+
+## 2026-12-31T14:20:44.850Z UTC — offline control-plane prototype source added
+
+- Added `src/activity-control/state-machine.js`: SQLite-backed day seed, exact prepared-action manifest, atomic action claim, shared 50/day comment/reply/thread cap, five/day post cap, three comment/reply starts per heartbeat, fixed 21-second per-profile spacing, and readback result/quarantine state.
+- Added `src/activity-control/index.js`: isolated `RustyActivityControl` class with a permanently rejecting budget-grant verifier and a default Worker fetch handler that returns 404. There is no environment flag or HTTP route to open the gate.
+- Added `tests/worker/activity-control.test.js` covering the closed production grant gate, idempotent/conflicting seed, cross-profile shared caps, per-heartbeat cap, profile ownership/pacing, verified vs quarantined outcome, no-resend replay, expiry and invalid date rejection.
+- Added `wrangler.activity-control-offline.jsonc` with a separate offline-only script name, SQLite export declaration, `workers_dev:false`, no route/Cron/secret/DB/AI/Moltbook binding. It is not deployed and is not bound to production.
+- Added an explicit dry-run build of that config to Source CI. No isolated or production deployment step was added.
+- No local test result is claimed: the exact final-head GitHub Actions checks are required. The first status poll returned no run records; check again before describing validation. The current prototype has no D1-independent runtime, no AI accounting, no notification/community adapters, no account-wide DO quota verifier, no production binding and no public-action capability. It is not ready for deployment or merging.
+- No Cloudflare resource/namespace, production config, D1/KV data, Cron, secret, model, budget or public activity changed. The retired `RustyCoordination` namespace remains untouched.
