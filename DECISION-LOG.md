@@ -1,3 +1,12 @@
+## 2026-12-31T20:xx:00Z UTC — retain the terminal inbox cursor for new arrivals
+
+- Re-read the latest exact-head 48-slot replay, the inbox-page trace, `commitNotificationInboxPageWorkUnit`, `runNotificationInboxPageCursorCommitStep` and the paired cursor tests.
+- The replay completed only 5 of 15 notification replies. Profile B advances to inbox cursor `5` using its five-item limit. Profile A then reads from cursor `5` with a larger limit and reaches the end of the current inbox; because the API returns no `next_cursor`, the commit helper clears the saved cursor. Profile B consequently starts again at offset zero, so notifications appended later remain behind the first page.
+- Decision: for a fully processed terminal page, retain the page cursor used to read that page when it is non-null. If the starting cursor is null, keep null. This polls the known tail on the next natural heartbeat without inventing an opaque cursor. Keep the complete-page persistence gate, expected-start validation, paired scan-cursor reset and fail-closed behavior for a missing next cursor when `hasMore=true`.
+- Propagate the retained cursor into the Workflow envelope and add a regression proving a terminal page at cursor `5` remains at `5` while a terminal first page remains null. Re-run the full 48-slot replay and exact-head CI. No production/live activity or resource was touched.
+
+---
+
 ## 2026-12-31T20:02:43Z UTC — decouple inbox cursor from comment-page scanning
 
 - Re-read the exact-head 48-slot replay trace, `runNotificationInboxPageWorkflow`, `runNotificationInboxPageCursorCommitStep`, D1 `commitNotificationInboxPageWorkUnit`, the post/comment queue coordinator and the current workflow-order regression tests.
