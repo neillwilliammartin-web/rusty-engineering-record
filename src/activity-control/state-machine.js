@@ -1282,8 +1282,8 @@ export class RustyActivityControlStateMachine {
         throw new Error('due-job-action-recovery-payload-corrupt');
       }
       const latestIntent = latestIntentRecord?.intent;
-      // D1's completed thread-participation exception is recovery-only. Match
-      // the intent, submission and outcome to the exact job/idempotency key.
+      // D1's held stale-outcome exception is recovery-only. Match the intent,
+      // submission and outcome to the exact job/idempotency key.
       const heldThreadRecovery = row.state === 'held' &&
         job.reason === 'stale-action-public-outcome-could-not-be-confirmed' &&
         job.kind === 'thread-participation' &&
