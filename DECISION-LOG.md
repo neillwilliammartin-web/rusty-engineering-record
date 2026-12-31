@@ -1,3 +1,13 @@
+## 2026-12-31T23:35:25.769Z — add a bounded D1 read for exact community reservation seed import
+
+- Re-read the D1 community reservation query catalogue/repository, existing bounded per-bucket reservation-window query, reconciliation-by-key query, SQLite seed contract and stale-D1 architecture at exact head 2189a696da3a1ec2596f3a52772effbb2c1f6559.
+- Finding: the D1 repository exposes per-key lookup and aggregate snapshots, but no bounded method to enumerate the exact active reservation records. `seedDay` currently refuses pending/uncertain community reservations, so the DO cannot import a pending thread reservation together with its owning job/intent and prepared action manifest. Aggregate counts alone are not sufficient for safe readback or atomic claim.
+- Decision: add a read-only `listCommunityActionReservations(dayUtc)` repository method that reuses the indexed per-bucket MAX+1 windows and the existing bounded reconciliation-by-key query. It must return exact records in bounded order, fail on overflow/missing/mismatched rows, and perform no writes. This is a preparatory D1 read only; it does not alter reservation status or seed/enable thread actions.
+- Add D1 SQLite regressions for exact pending/uncertain/settled enumeration, empty windows and over-limit fail-closed behaviour. Keep production D1 access disabled; validate only against the offline SQLite-backed D1 harness.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or public activity.
+
+---
+
 ## 2027-01-01T00:16:00Z UTC — diagnose seven offline stale-inspection and owner-fixture failures
 
 - Re-read the D1 `inspectStaleRun` / `releaseStaleLeaseAfterInspection` implementation, the Activity-Control architecture and seed contract, SQLite `inspectStaleRun` / lease release / `prepareAction`, and all seven exact failing test traces from fast PR feedback at source/test commit ff94ddbbbcbdf7f8d4a51e48754b90be9a4ec33f.
