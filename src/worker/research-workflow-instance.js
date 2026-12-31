@@ -22,10 +22,9 @@ import {
   evaluateD1StepBudget
 } from '../persistence/d1-daily-governor.js';
 import {
-  createD1HeartbeatReservationQueryCatalogue,
+  createD1HeartbeatStatusReportQueryCatalogue,
   saveD1HeartbeatStatusReport
 } from '../persistence/d1-heartbeat-repository.js';
-import { createD1ResearchQueryCatalogueEntries } from '../research/d1-research-repository.js';
 export const createMeteredD1GovernorDatabase = (db, meter) =>
   createMeteredD1Database(db, meter, {
     queryCatalogue: createD1QueryCatalogue(
@@ -2504,9 +2503,7 @@ function createStatusReportPoolQueryCatalogue() {
   const governorCatalogue = createD1QueryCatalogue(
     createD1DailyGovernorQueryCatalogueEntries(), { requireCostBounds: true }
   );
-  const heartbeatCatalogue = createD1HeartbeatReservationQueryCatalogue(
-    createD1ResearchQueryCatalogueEntries()
-  );
+  const heartbeatCatalogue = createD1HeartbeatStatusReportQueryCatalogue();
   return Object.freeze({
     admit(id, values) {
       return id.startsWith('daily-governor-')
@@ -2634,8 +2631,12 @@ async function persistD1StatusReportFromPool({
   }
 
   const measured = usage();
+  const overBoundCount = Array.isArray(measured.queryCosts)
+    ? measured.queryCosts.reduce((total, item) => total + item.overBoundCount, 0)
+    : null;
   if (measured.status !== 'complete' || measured.unknownMetadataCount !== 0 ||
-      measured.overBoundCount !== 0 ||
+      measured.queryCostSummaryIncomplete !== false ||
+      !Number.isSafeInteger(overBoundCount) || overBoundCount !== 0 ||
       measured.rowsRead > D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead ||
       measured.rowsWritten > D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten) {
     const poisonResult = await poison('status-report-usage-unknown');
