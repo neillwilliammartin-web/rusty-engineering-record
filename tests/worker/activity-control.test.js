@@ -1552,7 +1552,7 @@ test('SQLite notification reply lifecycle requires a saved reply job and keeps t
   assert.equal(control.acknowledgeNotification(notification.id, job.id, at).acknowledgedAt, at,
     'same reply acknowledgement is idempotent');
   assert.throws(() => control.acknowledgeNotification(notification.id, 'different-job', at),
-    /notification reply job must be saved before acknowledgement/u);
+    /notification already acknowledged by a different reply/u);
   assert.deepEqual(control.listPendingNotifications(), []);
 
   const noReply = { ...notification, id: 'notification-retire', commentId: 'comment-2' };
