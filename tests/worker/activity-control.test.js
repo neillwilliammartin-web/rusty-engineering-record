@@ -140,12 +140,12 @@ function seed(control, manifests, options = {}) {
 
 function saveCommunityReservationOwner(control, {
   jobId, idempotencyKey, actionType = 'thread-participation', now = '2026-12-31T14:30:00.000Z',
-  intentSourceId, workProfile = 'a'
+  intentSourceId, workProfile = 'a', jobState = 'queued'
 }) {
   const reservationKey = `${idempotencyKey}:community:${now.slice(0, 10)}:first-attempt`;
   const sourceId = 'source-' + jobId;
   control.saveJob({
-    id: jobId, idempotencyKey, priority: 1, state: 'queued',
+    id: jobId, idempotencyKey, priority: 1, state: jobState,
     reason: 'offline community reservation owner fixture', nextAttemptAt: null,
     kind: actionType, sourceId, payload: { communityReservationKey: reservationKey },
     scheduledAt: now, createdAt: now
@@ -1032,11 +1032,13 @@ test('SQLite seed imports exact settled community reservation tombstones and reu
   assert.equal(seed(control, [], options).status, 'seeded');
   const threadOwner = saveCommunityReservationOwner(control, {
     jobId: 'seeded-thread-job', idempotencyKey: threadIdempotencyKey,
-    now: '2026-12-31T14:00:00.000Z'
+    now: '2026-12-31T14:00:00.000Z',
+    jobState: 'completed'
   });
   const followOwner = saveCommunityReservationOwner(control, {
     jobId: 'seeded-follow-job', idempotencyKey: followIdempotencyKey,
-    actionType: 'follow-agent', now: '2026-12-31T14:00:00.000Z'
+    actionType: 'follow-agent', now: '2026-12-31T14:00:00.000Z',
+    jobState: 'completed'
   });
   assert.equal(control.getCommunityActionReservation(threadOwner.reservationKey).seeded, true);
   assert.equal(control.getCommunityActionReservation(followOwner.reservationKey).seeded, true);
@@ -1209,7 +1211,7 @@ test('thread reservation releases its daily slot only after authoritative not-vi
   });
   assert.deepEqual(control.recordActionResult({
     actionId: action.actionId, claimToken: claimed.claimToken,
-    proof: initialUnavailableProof, now: '2026-12-31T14:30:02.000Z'
+    proof: initialUnavailableProof, now: '2026-12-31T23:45:02.000Z'
   }), { status: 'quarantined', actionId: action.actionId, idempotent: false });
   assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'uncertain');
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 50);
@@ -1217,7 +1219,7 @@ test('thread reservation releases its daily slot only after authoritative not-vi
   const authoritativeRecoveryProof = validProof(action, {
     visible: false, authoritative: true, verifiedBadge: false,
     transportOutcome: 'not-sent',
-    readbackAt: '2026-12-31T14:30:22.000Z',
+    readbackAt: '2026-12-31T23:45:22.000Z',
     outcomeRef: 'authoritative-not-visible-readback'
   });
   assert.deepEqual(control.recordActionResult({
@@ -1242,7 +1244,7 @@ test('thread reservation releases its daily slot only after authoritative not-vi
   });
   assert.throws(() => claim(
     control, action.actionId, 'a', 'heartbeat-unsent-thread-no-resend',
-    '2026-12-31T14:30:30.000Z'
+    '2026-12-31T23:45:30.000Z'
   ), /action-not-prepared/u);
 });
 
