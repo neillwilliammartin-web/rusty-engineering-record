@@ -2634,7 +2634,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }
         }
         const drafted = recommendation.lane === 'rusty_self'
-          ? await runImprovementCouncil({ draftRecommendation: writing.draftRecommendation, recommendation, source: councilSource })
+          ? await runImprovementCouncil({ draftRecommendation: writing.draftRecommendation, recommendation, source: councilSource,
+              reservationScopeId: recommendationInput.reservationScopeId })
           : await writing.draftRecommendation(recommendationInput);
         if (drafted?.accepted === true && typeof drafted.text === 'string' && drafted.text.trim() && drafted.text.trim() !== '[SKIP]') {
           const structured = parseStructuredRecommendation(drafted.text);
