@@ -1,3 +1,13 @@
+## 2026-12-31T23:29:00Z UTC — exact-head CI passed for both D1 thread recovery lanes
+
+- Re-fetched PR #1675 and confirmed exact head 9ec72bc36d9dd87f06aa3c20920e25f93d13279a; PR remains open and draft.
+- Fast PR feedback passed all 2,997 tests (zero failures). Full Source CI passed: targeted research/editorial checks, workflow YAML validation, release-validator fixtures, full 2,997-test offline suite, 11 exact-commit offline acceptance-proof checks, reproducible production builds, candidate archive/hash checks, artifact/evidence packaging, and isolated Worker/D1/KV/Activity-Control Durable Object dry-runs.
+- Offline verification regression checks passed. First-pass writing regression passed. Offline CPU profile passed.
+- All CI ran against the exact PR head. These were CI/build artefact operations only; no Cloudflare deployment, live D1 query/migration, namespace/binding creation, Worker execution, AI inference, or Moltbook public action occurred.
+- PR remains draft/unmerged. Stale-D1 full public activity runtime and production budget proof remain release blockers.
+
+---
+
 ## 2026-12-31T23:31:00Z UTC — exact-head offline validation completed
 
 - Re-fetched PR #1675 and validated exact head 33501ea485adf7cf69e23abbada077c2426110c8. The source CI workflow completed successfully: full offline test suite, exact-commit acceptance proof generation, production build dry-run, byte-for-byte reproducibility, deployable-asset/archive hashing, exact prebuilt upload dry-run, proof/artifact attachment, isolated build, isolated D1/KV runtime build, and isolated RustyActivityControl Durable Object host build all passed.
