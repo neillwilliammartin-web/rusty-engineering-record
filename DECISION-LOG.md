@@ -2595,3 +2595,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Replaced the malformed single-quoted JavaScript SQL literal in `recordActionResult` with a double-quoted JavaScript string. The SQL predicate remains exactly `status='started'` and still requires the matching claim token.
 - No state transition, proof requirement, cap, pacing, quarantine or budget gate changed. Exact-head Source CI, fast feedback, offline CPU and writing regression must all rerun before the prototype can be called validated.
 - No production Worker, Cloudflare resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
+
+
+## 2026-12-31T14:32:24.541Z UTC — correction to prototype replay check and thread fail-closed boundary
+
+- Re-inspected the stored source after the prior audit note: the terminal-result SQL statement is correctly quoted in the committed file; the apparent backslashes came from escaped tool output, so no SQL quoting change was needed.
+- Removed the mutable live pacing timestamp from the idempotent seed comparison. The original seed timestamp is already stored separately; repeat seeding after a public action must compare immutable seed fields, not the updated live last-write time.
+- Extended the offline test grant to cover late-day cap tests, corrected the daily-cap test to use a second prepared action, and excluded thread actions from the generic comment/reply lane.
+- Thread participation now fails closed until a committed community reservation can be imported and claimed atomically. No production change or deployment.

@@ -56,6 +56,7 @@ function validateManifest(manifest, dayUtc) {
   if (!['a', 'b'].includes(profile)) throw new Error('invalid-profile');
   const kind = requiredString(manifest.kind, 'action-kind', 16);
   if (!ACTION_KINDS.has(kind)) throw new Error('invalid-action-kind');
+  if (kind === 'thread') throw new Error('thread-community-reservation-port-required');
   const targetId = COMMENT_KINDS.has(kind)
     ? requiredString(manifest.targetId, 'target-id', 256)
     : (manifest.targetId == null ? null : requiredString(manifest.targetId, 'target-id', 256));
@@ -210,7 +211,6 @@ export class RustyActivityControlStateMachine {
         if (current.day_utc !== dayUtc || current.fingerprint !== fingerprint) {
           throw new Error('conflicting-or-previous-day-seed');
         }
-        const existingPacing = one(this.sql, 'SELECT last_started_at FROM rusty_activity_pacing WHERE singleton=1');
         const existingHeartbeatCounts = rows(this.sql,
           'SELECT heartbeat_id, comment_reply_count FROM rusty_activity_heartbeat_counts WHERE day_utc=? ORDER BY heartbeat_id',
           dayUtc);
@@ -221,7 +221,6 @@ export class RustyActivityControlStateMachine {
           current.posts_seeded === postsSeeded &&
           current.seed_last_public_action_at === lastPublicActionAt &&
           current.seed_last_post_attempt_at === lastPostAttemptAt &&
-          (existingPacing?.last_started_at ?? null) === lastPublicActionAt &&
           JSON.stringify(existingHeartbeatCounts) === JSON.stringify(seededHeartbeatCounts) &&
           sameManifestBatch(existingActions, validated);
         if (!seedMatches) throw new Error('seed-fingerprint-content-mismatch');

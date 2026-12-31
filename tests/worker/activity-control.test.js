@@ -45,7 +45,7 @@ const fingerprint = 'a'.repeat(64);
 function grant(at = seededAt) {
   return {
     grantId: 'offline-test-grant',
-    expiresAt: new Date(Date.parse(at) + 60 * 60_000).toISOString()
+    expiresAt: new Date(Date.parse(at) + 12 * 60 * 60_000).toISOString()
   };
 }
 
@@ -147,6 +147,14 @@ test('offline state machine seeds once and treats an identical seed as idempoten
   assert.equal(control.getDayStatus().seeded, true);
 });
 
+test('replaying the original seed after a claim does not compare against mutable live pacing', () => {
+  const { control } = machine();
+  const action = manifest('seed-replay-after-start');
+  seed(control, [action]);
+  claim(control, action.actionId, 'a', 'hb', '2026-12-31T14:30:00.000Z');
+  assert.equal(seed(control, [action]).status, 'already-seeded');
+});
+
 test('same fingerprint cannot conceal changed manifests or counters', () => {
   const { control } = machine();
   seed(control, [manifest('one')]);
@@ -174,14 +182,16 @@ test('manifest seed rejects sensitive keys and permits original posts without a 
   const { control } = machine();
   assert.throws(() => seed(control, [manifest('secret', { payload: { apiKey: 'never-store' } })]), /sensitive-field-in-manifest/u);
   assert.equal(seed(control, [manifest('post-without-target', { kind: 'post' })]).status, 'seeded');
+  const threadControl = machine().control;
+  assert.throws(() => seed(threadControl, [manifest('thread-without-reservation', { kind: 'thread' })]), /thread-community-reservation-port-required/u);
 });
 
 test('shared comment/reply/thread cap includes the D1 committed count and cannot reset at cutover', () => {
   const { control } = machine();
-  seed(control, [manifest('last-slot')], { dailyCounts: { commentReplyCommitted: 49 } });
+  seed(control, [manifest('last-slot'), manifest('overflow-slot')], { dailyCounts: { commentReplyCommitted: 49 } });
   const first = claim(control, 'last-slot', 'a', 'hb-last', '2026-12-31T23:45:00.000Z');
   assert.equal(first.status, 'started');
-  assert.throws(() => claim(control, 'last-slot', 'a', 'hb-overflow', '2026-12-31T23:46:00.000Z'), /action-not-prepared/u);
+  assert.throws(() => claim(control, 'overflow-slot', 'a', 'hb-overflow', '2026-12-31T23:46:00.000Z'), /daily-comment-reply-cap-reached/u);
   const status = control.getDayStatus();
   assert.equal(status.commentReplySeeded, 49);
   assert.equal(status.commentReplyCommitted, 50);
@@ -199,7 +209,7 @@ test('the 50-comment cap is shared across both profiles and follows the existing
   const { control } = machine();
   const manifests = Array.from({ length: 51 }, (_, index) => manifest('comment-' + index, {
     profile: index % 2 ? 'a' : 'b',
-    kind: ['comment', 'reply', 'thread'][index % 3]
+    kind: index % 2 ? 'reply' : 'comment'
   }));
   seed(control, manifests);
   const start = Date.parse('2026-12-31T23:30:00.000Z');

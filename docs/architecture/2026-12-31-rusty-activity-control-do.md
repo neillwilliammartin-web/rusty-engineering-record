@@ -200,3 +200,8 @@ The repository now contains an offline-only `RustyActivityControlStateMachine` a
 - Strict terminal proof binding visible rendered-profile readback, green Verified badge, profile, action kind, target, content hash, outcome reference, HTTP 200 and readback timestamp. Uncertain outcomes remain quarantined and consume their slot.
 
 The class's production budget verifier remains hard-locked to `false`; the offline tests inject a verifier only into the pure state machine. The prototype does not yet implement a complete account-wide DO quota ledger or a D1-independent notification/research/AI activity runtime. Do not bind or deploy it until those are proven, the DO Free allowance has a reliable current usage source with the required 25% reserve, and full offline replay/concurrency tests pass.
+
+
+### Community/thread participation remains held
+
+The offline control-plane prototype deliberately rejects `kind=thread` manifests with `thread-community-reservation-port-required`. A thread action must carry a previously committed, exact community reservation and have that reservation claimed atomically in the same control plane; a generic comment/reply claim is not sufficient. Until that reservation state, its daily shared-usage accounting, and its replay/poison path are ported and tested, thread-participation work remains on the existing D1-controlled path and is not admitted by the stale-D1 activity lane. Its committed usage is still included in the D1 shared comment/reply seed count.
