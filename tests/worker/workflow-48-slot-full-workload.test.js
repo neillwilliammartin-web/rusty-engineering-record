@@ -4,6 +4,7 @@ import { createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
 import { runResearchWorkflowInstance } from '../../src/worker/research-workflow-instance.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
 import { createJob } from '../../src/domain/jobs.js';
+import { selectRunnablePublicActionJob } from '../../src/application/heartbeat-engine.js';
 import { createD1 } from '../helpers/d1.js';
 import { createFakeClock, createFakePlatform, makePremiseAlignedPost } from '../helpers/fakes.js';
 
@@ -31,6 +32,55 @@ function durableStepStore(clock) {
     }
   };
 }
+
+test('aged notification replies yield into the discussion band and alternate fairly', () => {
+  const nowMs = Date.parse('2026-12-09T00:45:00.000Z');
+  const ordinary = {
+    id: 'ordinary-comment',
+    kind: 'ordinary-comment',
+    priority: 2,
+    state: 'queued',
+    createdAt: '2026-12-09T00:45:00.000Z',
+    scheduledAt: '2026-12-09T00:45:00.000Z'
+  };
+  const agedNotification = {
+    id: 'aged-notification-reply',
+    kind: 'notification-reply',
+    priority: 1,
+    state: 'queued',
+    createdAt: '2026-12-09T00:15:00.000Z',
+    scheduledAt: '2026-12-09T00:15:00.000Z'
+  };
+  const isRunnableNow = () => true;
+  const isReadbackRecoveryJob = () => false;
+
+  // A fresh notification remains urgent and keeps priority 1.
+  const freshNotification = { ...agedNotification, id: 'fresh-notification-reply', createdAt: '2026-12-09T00:30:00.000Z' };
+  assert.equal(selectRunnablePublicActionJob({
+    jobs: [ordinary, freshNotification],
+    nowMs,
+    isRunnableNow,
+    isReadbackRecoveryJob,
+    lastServedLane: 'discussion'
+  })?.id, 'fresh-notification-reply');
+
+  // Once 30 minutes old, a priority-1 reply moves to priority 2. The lane
+  // alternation can then give the next opportunity to ordinary discussion.
+  assert.equal(selectRunnablePublicActionJob({
+    jobs: [ordinary, agedNotification],
+    nowMs,
+    isRunnableNow,
+    isReadbackRecoveryJob,
+    lastServedLane: 'notification'
+  })?.id, 'ordinary-comment');
+  assert.equal(selectRunnablePublicActionJob({
+    jobs: [ordinary, agedNotification],
+    nowMs,
+    isRunnableNow,
+    isReadbackRecoveryJob,
+    lastServedLane: 'discussion'
+  })?.id, 'aged-notification-reply');
+});
 
 test('current durable Workflow completes the full 50 comment/reply cap and five posts across 48 natural slots', async () => {
   const db = createD1();
