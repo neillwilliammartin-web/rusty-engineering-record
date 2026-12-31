@@ -1,3 +1,10 @@
+## 2026-12-31T22:37:22.000Z UTC — add notification job reconciliation read tests
+
+- Added bounded SQLite `listOutstandingJobs` and `listPublicActionStatesForJobs` methods and exposed both through the offline Durable Object wrapper. The latter selects the highest attempt number for each requested job and returns the latest outcome without its private history array.
+- Added nullable indexed `parent_id` and `attempt_number` columns to the notification record table, with additive startup migration for existing offline SQLite instances. Added regression coverage for queued/deferred/running/held ordering, exclusion of completed jobs, limits, latest intent selection and outcome history removal.
+- The method is a storage-level reconciliation read only; no rendered-profile visibility or retry decision is inferred. It is not yet connected to the production D1 synchronizer or a live Workflow.
+- Exact-head CI has not started for this commit yet. No live Moltbook, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed.
+
 ## 2026-12-31T22:37:04.000Z UTC — enforce and test unique reply-job idempotency
 
 - Added a partial unique SQLite expression index for job records on their persisted `idempotencyKey`, closing the check-then-insert race in the offline store.
