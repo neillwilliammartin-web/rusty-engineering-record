@@ -1704,7 +1704,7 @@ test('isolated DO action intent and outcome writers are replay-safe and reconcil
   const firstOutcome = rpc.recordPublicOutcome(intentOne.id, retryable);
   assert.deepEqual(rpc.recordPublicOutcome(intentOne.id, retryable), firstOutcome);
   assert.equal(rpc.getPublicOutcomeHistory(intentOne.id).length, 1);
-  assert.deepEqual(rpc.getPublicOutcome(intentOne.id), retryable);
+  assert.deepEqual(rpc.getPublicOutcome(intentOne.id), firstOutcome);
 
   const intentTwo = {
     ...intentOne, id: 'intent-action-2', idempotencyKey: 'intent-key-2',
@@ -1721,17 +1721,17 @@ test('isolated DO action intent and outcome writers are replay-safe and reconcil
     actionId: intentTwo.id, transportOutcome: 'accepted',
     resolution: { state: 'uncertain', reason: 'rendered-profile-readback-pending' }
   };
-  rpc.recordPublicOutcome(intentTwo.id, laterReadback);
+  const laterOutcome = rpc.recordPublicOutcome(intentTwo.id, laterReadback);
   assert.deepEqual(rpc.recordPublicOutcome(intentTwo.id, uncertain), uncertainOutcome);
   assert.equal(rpc.getPublicOutcomeHistory(intentTwo.id).length, 2);
-  assert.deepEqual(rpc.getPublicOutcome(intentTwo.id), laterReadback);
+  assert.deepEqual(rpc.getPublicOutcome(intentTwo.id), laterOutcome);
   assert.equal(rpc.getPublicOutcome(intentTwo.id).resolution.state, 'uncertain');
   assert.throws(() => rpc.savePublicActionIntent({
     ...intentTwo, id: 'intent-action-3', idempotencyKey: 'intent-key-3'
   }, 'intent-parent-job', 3), /previous public action outcome is unresolved or not retryable/u);
 
   assert.deepEqual(rpc.listPublicActionStatesForJobs(['intent-parent-job']), [{
-    jobId: 'intent-parent-job', intent: intentTwo, outcome: laterReadback
+    jobId: 'intent-parent-job', intent: intentTwo, outcome: laterOutcome
   }]);
 });
 
