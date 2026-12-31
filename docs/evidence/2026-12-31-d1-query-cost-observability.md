@@ -39,35 +39,9 @@
 These are explicit pre-execution upper bounds, not historical averages or measured per-action totals.
 
 
-## Implementation and test checkpoint — 2026-12-31T10:21:18Z
+## Audit correction — 2026-12-31T10:23:58Z
 
-Further inspection found that the current production-release source already contains the core per-query instrumentation and PostHog fields; this candidate does not need to duplicate that implementation.
-
-Existing source behaviour verified:
-- The query catalogue attaches the reviewed fixed cost bound and query ID to every admitted query.
-- The meter reserves the worst-case cost before provider prepare, records actual provider rows, and flags missing metadata or actual usage above the bound.
-- The meter aggregates query costs by sanitized Workflow phase, work-unit kind and query ID. It retains total call/reservation/actual counts, maxima and error counts.
-- Durable Workflow result envelopes carry the per-step cost snapshot. Replay restores the stored snapshot without re-running the callback, so actual costs are not lost or counted twice.
-- PostHog already has a safe projection for up to 32 query-cost entries, plus the total distinct-entry count and an incomplete-summary flag. SQL, bindings and content fields are not copied into that projection.
-- The aggregate row counters remain separate and authoritative. This is worker-bound usage, not a substitute for account-wide D1 Insights.
-
-New candidate-only regression tests committed:
-- `eb107dcdb91a578656d95db011ba2863992eb41a`: meter reservation-vs-actual accounting, missing metadata and over-bound evidence, aggregation and legacy-detail incompleteness.
-- `906e06f1fb43458f26d180f2e9e427c2f09a8582`: step phase/work-unit tagging and exact durable replay restoration.
-- `6b4c2931598502d019545b80dee884096c5b54b9`: PostHog bounded content-free query-cost projection and truncation indicator.
-
-The new tests have not yet run. Exact-head CI is still required. No production change, deployment, manual Workflow or heartbeat, D1/KV write, migration, or public Moltbook action has occurred.
-
-Important interpretation: these readings are measured query costs and per-query worst-case bounds, not guaranteed end-to-end job budgets. The per-query maximum reservation remains authoritative. We must not lower it from average historical readings. A job/work-unit cost estimate can only be composed from the complete set of queries and repeat ceilings on every reachable path; if any path or legacy replay lacks detail, mark its cost coverage incomplete and retain the conservative full-step/heartbeat reservation.
-
-## Implementation plan
-
-1. Extend the in-memory D1 usage meter to retain per-query reserved and actual row counts, calls, unknown metadata and over-bound counts.
-2. Tag each per-step record with only the sanitized Workflow phase and work-unit kind; never retain heartbeat IDs, job IDs, SQL, bindings or public content.
-3. Carry the small bounded summary through durable step envelopes and aggregate it on replay without changing the existing aggregate counters.
-4. Include the bounded summary in the existing PostHog event, retaining one request per heartbeat and no extra D1 work.
-5. Add deterministic tests for reservation-before-prepare, actual-vs-bound accounting, batch sums, durable replay aggregation, truncation/legacy coverage and PostHog content filtering.
-
+An earlier draft paragraph incorrectly described the per-query instrumentation as already present on the production-release base. Comparing the base commit `0321f9409484816a26a87e89d6c9eb95ece80007` with this candidate confirms the base retained aggregate D1 meter counts only. Per-query IDs, phase/work-unit attribution, durable per-query summaries and PostHog fields are new candidate changes described below. No such instrumentation is claimed to be live.
 
 ## Candidate implementation checkpoint — 2026-12-31T10:22:45Z
 
