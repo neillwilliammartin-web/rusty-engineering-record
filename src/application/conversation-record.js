@@ -1,11 +1,11 @@
 import { createCreativeUseRecord } from '../content/inspiration-context.js';
 
 /** Persist a conversation only after an authoritative public readback confirms the comment. */
-export async function saveConfirmedConversationRecord({ job, now, readback, storage }) {
+export async function saveConfirmedConversationRecord({ job, now, readback, storage, preserveExisting = false }) {
   if (job?.kind !== 'thread-participation' || typeof storage?.saveResearchRecord !== 'function') return true;
   const payload = job.payload ?? {};
   const threadId = payload.threadId ?? job.sourceId;
-  const existing = typeof storage.getResearchRecord === 'function'
+  const existing = preserveExisting && typeof storage.getResearchRecord === 'function'
     ? await storage.getResearchRecord(`conversation:${threadId}`)
     : null;
   // A retry after public confirmation may arrive after the conversation row
