@@ -1,3 +1,12 @@
+## 2026-12-31T23:47:41Z UTC — after-fix audit: prior visibility cannot release a slot
+
+- Updated the release predicate so a quarantined action can only be released on later GET-only recovery when the saved earlier result did not report it visible, the persisted original transport exactly matches `not-sent` or `rejected`, and the new authoritative not-visible proof passes exact identity/profile/hash/status/time checks.
+- Added the `prior-visible` regression case: even if a later GET says not-visible, an earlier visible result keeps the slot charged. Source commit `cc8b2932a9f74c95e78f38a2aa79e769514385b5`; test commit `c1f89b1bc1f7ae698dc08c15c0e9b206105c4dab`.
+- Refreshed PR head c1f89b1bc1f7ae698dc08c15c0e9b206105c4dab; source blob ec8a16652220638834ba56dd5ae49919625adee0 and test blob 7594e16073a4943b37d5c20065248d867257996f contain both changes. Exact-head CI is pending; no pass is claimed yet.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, DO namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T00:54:00Z UTC — remove duplicate heartbeat report formatting
 
 - Re-read Stage 19 reporting contract, on-demand reporting procedure, report builder/formatter, save-progress path and focused unit test at exact PR head 837e7e27a0e6e9c9bb85aa3877c2b287d3587b77.
