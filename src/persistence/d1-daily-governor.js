@@ -1170,5 +1170,53 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
     throw new D1DailyGovernorError('d1-governor-settlement-conflict', 'The D1 usage settlement could not be confirmed after concurrent updates.');
   }
 
-  return Object.freeze({ readLatestSnapshot, reserveHeartbeat, settleHeartbeat });
+  async function claimStatusReportSlot({
+    heartbeatId, scheduledAt, poolId = 'daily-status-report-v1', now = new Date().toISOString()
+  } = {}) {
+    const at = iso(scheduledAt, 'status report scheduled time');
+    const nowIso = iso(now, 'status report claim time');
+    const dayUtc = at.slice(0, 10);
+    const slotIndex = d1GovernorSlotIndex(at);
+    const expectedId = 'rusty-online-' + at.replace(/[-:.TZ]/gu, '');
+    if (heartbeatId !== expectedId || poolId !== 'daily-status-report-v1') {
+      throw new D1DailyGovernorError('d1-governor-report-pool-admission-invalid', 'The status report claim does not match its natural heartbeat slot.');
+    }
+    const nextDayUtc = nextUtcDay(dayUtc);
+    for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt += 1) {
+      const rows = await readRecords(dayUtc, nextDayUtc);
+      if (!rows.currentRaw) {
+        return Object.freeze({ status: 'unavailable', reason: 'report-pool-state-missing' });
+      }
+      const currentState = parseJson(rows.currentRaw, 'D1 status report pool state');
+      const admission = statusReportPoolAdmission(currentState, heartbeatId, slotIndex, nowIso);
+      if (admission.status !== 'available') return admission;
+      const pool = currentState.statusReportPool;
+      pool.claims.push({
+        heartbeatId,
+        slotIndex,
+        status: 'claimed',
+        claimedAt: nowIso
+      });
+      pool.claims.sort((left, right) => left.slotIndex - right.slotIndex);
+      if (!await saveState(dayUtc, rows.currentRaw, currentState, nowIso)) continue;
+      return Object.freeze({
+        status: 'claimed',
+        poolId,
+        dayUtc,
+        heartbeatId,
+        slotIndex,
+        reservedRowsRead: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead,
+        reservedRowsWritten: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten,
+        claimedAt: nowIso
+      });
+    }
+    return Object.freeze({ status: 'unknown', reason: 'report-pool-claim-conflict' });
+  }
+
+  return Object.freeze({
+    readLatestSnapshot,
+    reserveHeartbeat,
+    settleHeartbeat,
+    claimStatusReportSlot
+  });
 }
