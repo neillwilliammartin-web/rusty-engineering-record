@@ -727,12 +727,6 @@ test('fresh public-action preparation accepts a valid UTC date and preserves its
           kind: 'notification-reply',
           reservationId,
           utcDate: '2026-12-22',
-          sourcePostReadback: {
-            status: 'available',
-            postId: commentJob.sourceId,
-            contentLength: 32,
-            checkedAt: now
-          }
         },
         publicWrites: 0
       };
