@@ -51,8 +51,8 @@ test('notification reply queue snapshot counts active jobs and excludes held/rea
 test('notification post queue prioritises home activity and interleaves durable retries', () => {
   const result = planNotificationPostQueueWorkUnit({
     now: '2026-12-21T22:45:00.000Z',
-    limit: 3,
-    lastPostId: 'post-old',
+    limit: 6,
+    lastPostId: null,
     homeActivityRows: [{
       postId: 'post-home', newNotificationCount: 2, latestAt: '2026-12-21T22:40:00.000Z'
     }],
@@ -63,17 +63,54 @@ test('notification post queue prioritises home activity and interleaves durable 
     retryStates: [{ postId: 'post-retry', cursor: 'cursor-2', processedCommentIds: ['comment-done'], retry: true }],
     currentPagePostIds: ['post-old', 'post-new']
   });
-  assert.deepEqual(result.posts.map(item => item.postId), ['post-home', 'post-new', 'post-retry']);
+  assert.deepEqual(result.posts.map(item => item.postId), ['post-home', 'post-old', 'post-new', 'post-retry']);
   assert.equal(result.posts[0].homeReportedCount, 2);
-  assert.equal(result.posts[0].isPrioritizedRetry, true);
+  assert.equal(result.posts[0].isPrioritizedRetry, false,
+    'home activity is priority forward-scan work, not a retry that can pin the cursor');
   assert.equal(result.posts[1].isPrioritizedRetry, false);
-  assert.equal(result.posts[2].isPrioritizedRetry, true);
-  assert.deepEqual(result.posts[1].postNotifiedCommentIds, ['comment-new']);
-  assert.equal(result.posts[2].pageCursor, 'cursor-2');
-  assert.deepEqual(result.posts[2].processedCommentIds, ['comment-done']);
-  assert.equal(result.hasMore, true);
+  assert.equal(result.posts[2].isPrioritizedRetry, false);
+  assert.equal(result.posts[3].isPrioritizedRetry, true);
+  assert.deepEqual(result.posts[2].postNotifiedCommentIds, ['comment-new']);
+  assert.equal(result.posts[3].pageCursor, 'cursor-2');
+  assert.deepEqual(result.posts[3].processedCommentIds, ['comment-done']);
+  assert.equal(result.hasMore, false);
   assert.equal(result.nextScanCursor, 'post-new',
-    'the forward scan cursor must advance only to the last non-prioritised post');
+    'the forward scan cursor must advance through completed home/current-page work but not durable retries');
+});
+
+test('home activity priority rotates across natural wakes using the durable scan cursor', () => {
+  const homeActivityRows = [
+    { postId: 'home-post-1', newNotificationCount: 1, latestAt: '2026-12-21T22:40:00.000Z' },
+    { postId: 'home-post-2', newNotificationCount: 1, latestAt: '2026-12-21T22:41:00.000Z' },
+    { postId: 'home-post-3', newNotificationCount: 1, latestAt: '2026-12-21T22:42:00.000Z' }
+  ];
+  const first = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T22:45:00.000Z',
+    homeActivityRows,
+    lastPostId: null,
+    limit: 1
+  });
+  assert.deepEqual(first.posts.map(item => item.postId), ['home-post-1']);
+  assert.equal(first.posts[0].isPrioritizedRetry, false);
+  assert.equal(first.nextScanCursor, 'home-post-1');
+
+  const second = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:15:00.000Z',
+    homeActivityRows,
+    lastPostId: first.nextScanCursor,
+    limit: 1
+  });
+  assert.deepEqual(second.posts.map(item => item.postId), ['home-post-2']);
+  assert.equal(second.nextScanCursor, 'home-post-2');
+
+  const third = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:45:00.000Z',
+    homeActivityRows,
+    lastPostId: second.nextScanCursor,
+    limit: 1
+  });
+  assert.deepEqual(third.posts.map(item => item.postId), ['home-post-3']);
+  assert.equal(third.nextScanCursor, 'home-post-3');
 });
 
 test('post queue does not guess a missing scan cursor after a repository read failure', async () => {
