@@ -151,6 +151,37 @@ test('production Durable Object budget gate rejects all grants', () => {
   assert.deepEqual(control.getDayStatus(), { seeded: false });
 });
 
+test('Durable Object exposes the AI writer ledger RPCs without opening the production budget gate', () => {
+  const storage = createStorage();
+  const control = new RustyActivityControl({ storage });
+  // Test-only override exercises the same offline SQLite transitions. The
+  // separate production-gate test above proves the shipped constructor rejects grants.
+  control.machine.verifyBudgetGrant = () => true;
+  assert.deepEqual(control.seedDay({
+    dayUtc, fingerprint, seededAt, manifests: [],
+    dailyCounts: dailyCounts(), heartbeatCounts: [], pendingPublicActions: 0,
+    unknownPublicActions: 0, pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
+    lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
+  }), { status: 'seeded', dayUtc, actionCount: 0 });
+  assert.deepEqual(control.seedAiAllowance({
+    dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
+    invocationLimit: 189,
+    bucketLimits: { aiCommunityWriting: 400, aiCommunityComments: 400 }
+  }), { status: 'seeded', dayUtc });
+  const reservationId = 'ai-writing:community-comment:scope-rpc-test:attempt-0';
+  const reserved = control.reserveUsage('aiCommunityComments', 120, reservationId, seededAt);
+  assert.deepEqual(reserved, { ok: true, reservation: { id: reservationId, status: 'pending' } });
+  assert.equal(control.settleUsage(reservationId, 80, { usageSource: 'measured' }), true);
+  assert.equal(control.settleUsage(reservationId, 80, { usageSource: 'measured' }), true);
+  assert.equal(control.getAiQuotaLock(dayUtc), null);
+  assert.deepEqual(control.listRecentPublicComments(5), []);
+  assert.equal(control.saveAiQuotaLock({
+    dayUtc, lockedAt: '2026-12-31T14:21:00.000Z',
+    resetAt: '2027-01-01T00:00:00.000Z', reason: 'offline-test-lock', model: null
+  }).saved, true);
+  assert.equal(control.getAiQuotaLock(dayUtc).reason, 'offline-test-lock');
+});
+
 test('offline state machine seeds once and treats an identical seed as idempotent', () => {
   const { control } = machine();
   assert.deepEqual(seed(control, [manifest('one')]), { status: 'seeded', dayUtc, actionCount: 1 });
