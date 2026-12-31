@@ -2464,3 +2464,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Decision: do not loosen the existing DB guard or add a Durable Object binding alone. Build a distinct public-activity runtime and narrow port, with one atomic DO claim before every POST and a single DO-backed AI/request reservation authority. D1 research/reporting remains separately gated.
 - Mapped the first RPC contract and staged build order in `docs/architecture/2026-12-31-rusty-activity-control-do.md`. No runtime source, test, Wrangler config, Cloudflare resource, deployment, public action, D1/KV data, secret, model, budget or Cron changed.
 - Current PR head had all four existing checks green, but these checks do not test the not-yet-implemented DO runtime. PR remains draft/open/unmerged.
+
+
+## 2026-12-31T14:18:05.222Z UTC — offline Durable Object state-machine prototype (pre-change)
+
+- Re-read the Durable Object architecture record, production Wrangler config, Source CI workflow, test runner and current exact-head validation. Checked Cloudflare's current Wrangler `exports` syntax, cross-script binding support, SQLite cursor accounting and synchronous transaction API.
+- **Decision:** begin a strictly offline prototype in a separate `rusty-activity-control` Worker host. Add a SQLite-backed `RustyActivityControl` state machine and Node SQLite tests for seed integrity, exact prepared manifests, one-time claims, cross-profile caps, per-heartbeat caps, profile pacing, readback proof and quarantine/no-resend.
+- The host's budget-grant verifier will be hard-locked to reject every grant. No authoritative current account-wide DO quota source has been identified, so the prototype must remain unseedable and incapable of public activity until that budget gate is implemented and independently verified.
+- The host config will have `workers_dev: false`, no routes, no Cron, no secrets, no D1/AI/Moltbook bindings and a deny-all 404 fetch handler. Do not add a binding to `rusty-moltbook-live`, do not deploy the host, and do not create any Cloudflare namespace in this step.
+- This is an offline implementation step only. The existing nine namespaces, live Worker, D1/KV data, Cron, public actions, secrets, model and budgets remain untouched.
