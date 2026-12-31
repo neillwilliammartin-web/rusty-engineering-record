@@ -274,11 +274,18 @@ export function planNotificationPostQueueWorkUnit({
   );
   const cursorIndex = lastPostId === null ? -1 : orderedPostIds.indexOf(lastPostId);
   const afterCursor = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
-  const retryPrioritySet = new Set([...homeIds, ...retryIds, ...notificationIds]);
+  // Home activity is a priority forward-scan lane, not a retry lane. Only
+  // choose home posts still after the durable scan cursor; otherwise a
+  // persistent home snapshot would reselect its first post on every wake.
+  const retryPrioritySet = new Set([...retryIds, ...notificationIds]);
   const currentPagePostIdSet = new Set(currentPagePostIds
     .filter(id => typeof id === 'string' && id.trim())
     .map(id => id.trim()));
-  const retryPostIds = [...new Set([...homeIds, ...retryIds, ...notificationIds])]
+  const retryPostIds = [...new Set([
+    ...homeIds.filter(id => afterCursor.includes(id)),
+    ...retryIds,
+    ...notificationIds
+  ])]
     .filter(id => orderedPostIds.includes(id))
     .slice(0, limit > 2 ? Math.floor(limit / 3) : 1);
   const retryPriority = new Set(retryPostIds);
