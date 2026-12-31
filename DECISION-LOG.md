@@ -1,3 +1,8 @@
+## 2026-12-31T21:56:00Z UTC — duplicate AI RPC delegates removed
+
+- Removed the second duplicate set of AI RPC methods from `RustyActivityControl`. The class now has one documented delegate for each of seed, reserve, settle, quota-lock read/write and verified-comment history.
+- No method behaviour, budget verifier, SQL, adapter contract or HTTP surface changed. Exact-head CI remains the validation gate; this cleanup itself is not treated as a test pass.
+
 ## 2026-12-31T21:55:00Z UTC — duplicate Durable Object AI RPC delegates found before validation
 
 - Exact-head source review found that two concurrent edits had inserted the same six AI RPC delegates twice in `src/activity-control/index.js`: once with the intended explanatory comment and once again after `getDayStatus`. JavaScript permits duplicate class method names, so this was not a parser failure, but it is unnecessary ambiguity and could hide later edits.
