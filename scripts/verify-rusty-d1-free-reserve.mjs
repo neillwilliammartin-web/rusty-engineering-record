@@ -1050,7 +1050,51 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     resolution: 'Exact first post-release natural-heartbeat regression on the Phase 1 metering release. Hotfix PR #1594 merged as b2fd1087cf9ea1f39157d5012416898bf839838f and is included in deployed release commit b5e0248095ff46fc4933b48b5b759b023c206d50 (Worker version 8f5275e9-20aa-4721-89b1-2a339e3a837c; Workflow version 48986623-1e17-47c2-87a5-c4cc902e58e3). The next natural heartbeat at 01:15 completed successfully with 36 steps. The exact 00:15 failure remains in the historical allowlist solely to reconcile retained Cloudflare history; the repair is confirmed.'
   }),
 
-
+  Object.freeze({
+    id: 'rusty-online-20261231054500000',
+    versionId: 'da65d955-0d89-409b-89d5-fac30d2faa50',
+    scheduledAt: '2026-12-31T05:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-31T05:45:50.647Z',
+    endedAt: '2026-12-31T05:45:52.654Z',
+    errorName: 'Error',
+    errorMessage: 'D1DailyGovernorError: Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
+    stepCount: 4,
+    failedStepName: 'rusty-research:rusty-online-20261231054500000:initialize-1',
+    failedStepErrorName: 'D1DailyGovernorError',
+    failedStepErrorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
+    resolution: 'Exact Cloudflare-read-back Workflow failure caused by the D1 governor rejecting the actual three-part initialization step name as an unknown step class. The missing classification prevented the initialization callback and heartbeat lease acquisition from running; the later lease-not-owned diagnostic was secondary. PR #1664 adds exact-name classification without changing any D1 budget or lease rule. This historical instance remains errored and conservatively charged at the 49-step reserve.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231064500000',
+    versionId: 'da65d955-0d89-409b-89d5-fac30d2faa50',
+    scheduledAt: '2026-12-31T06:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-31T06:45:52.212Z',
+    endedAt: '2026-12-31T06:45:55.077Z',
+    errorName: 'Error',
+    errorMessage: 'D1DailyGovernorError: Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
+    stepCount: 4,
+    failedStepName: 'rusty-research:rusty-online-20261231064500000:initialize-1',
+    failedStepErrorName: 'D1DailyGovernorError',
+    failedStepErrorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
+    resolution: 'Exact Cloudflare-read-back Workflow failure caused by the D1 governor rejecting the actual three-part initialization step name as an unknown step class. The missing classification prevented the initialization callback and heartbeat lease acquisition from running; the later lease-not-owned diagnostic was secondary. PR #1664 adds exact-name classification without changing any D1 budget or lease rule. This historical instance remains errored and conservatively charged at the 49-step reserve.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231081500000',
+    versionId: 'da65d955-0d89-409b-89d5-fac30d2faa50',
+    scheduledAt: '2026-12-31T08:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-31T08:15:52.129Z',
+    endedAt: '2026-12-31T08:15:54.827Z',
+    errorName: 'Error',
+    errorMessage: 'D1DailyGovernorError: Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
+    stepCount: 4,
+    failedStepName: 'rusty-research:rusty-online-20261231081500000:initialize-1',
+    failedStepErrorName: 'D1DailyGovernorError',
+    failedStepErrorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
+    resolution: 'Exact Cloudflare-read-back Workflow failure caused by the D1 governor rejecting the actual three-part initialization step name as an unknown step class. The missing classification prevented the initialization callback and heartbeat lease acquisition from running; the later lease-not-owned diagnostic was secondary. PR #1664 adds exact-name classification without changing any D1 budget or lease rule. This historical instance remains errored and conservatively charged at the 49-step reserve.'
+  })
 ]);
 
 function safeWorkflowDiagnosticText(value, maxLength = 320) {
