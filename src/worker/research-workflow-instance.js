@@ -1769,6 +1769,14 @@ export function workflowHeartbeatReportStatus(result, envelope, completionStatus
 
 function workflowPendingWork(result, envelope, reportStatus) {
   const pending = [];
+  if (typeof result?.budgetHoldReason === 'string' &&
+      /^[a-z][a-z0-9-]{0,95}$/u.test(result.budgetHoldReason)) {
+    const stepClass = typeof result.budgetHoldStepClass === 'string' &&
+      /^[a-z][a-z0-9-]{0,63}$/u.test(result.budgetHoldStepClass)
+      ? result.budgetHoldStepClass : 'next';
+    pending.push('The next D1 ' + stepClass + ' step was held before it started (' +
+      result.budgetHoldReason + '); saved work remains available for a later natural heartbeat.');
+  }
   if (result?.postScheduling && !['complete', 'not-applicable'].includes(result.postScheduling.status)) {
     pending.push('Original post-slot scheduling remains ' + result.postScheduling.status +
       ' (' + (result.postScheduling.reason ?? 'no-reason-recorded') + '); scheduled slots were not confirmed.');
