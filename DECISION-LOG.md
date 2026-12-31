@@ -1,3 +1,13 @@
+## 2027-01-01T00:36:00Z UTC — audit missing atomic claim at community executor handoff
+
+- Re-read `executeCommunityActionJob`, the isolated Activity-Control wrapper, `claimAction`, the community reservation transitions, manifest validation and the architecture's exact thread reservation contract at PR head f62438ad2ec7d93a6d38c6da418548cd6b1e4cdd.
+- Confirmed a critical integration gap: the shared community executor reserves a community slot, saves the job as running, and calls `communityActions.submit(intent)` directly. It does not call `claimAction` or any atomic reservation-to-action claim. The DO wrapper currently exposes `claimAction` but not an atomic community claim. Its manifest validator still rejects `thread`.
+- Decision: immediately fail closed in the shared executor when a storage implementation advertises the Activity-Control claim API but does not expose the dedicated atomic community claim. Add a regression proving the submit port is never called. Keep the D1-backed path unchanged; this is a safety interlock, not thread enablement.
+- A complete atomic DO claim still needs manifest preparation, exact owner/reservation validation, one-transaction pending-to-started transition, shared-cap/pacing enforcement and matching result/uncertainty settlement. Do not claim this is solved by the guard.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, production resource, deployment or public action.
+
+---
+
 ## 2026-12-31T23:37:02.305Z — bounded community reservation enumeration implemented
 
 - Added read-only `listCommunityActionReservations(dayUtc)` to the D1 community repository. It reads the indexed MAX+1 window for each bucket, rejects per-bucket overflow, fetches the bounded exact rows through the existing reconciliation-by-key query, and validates each key's expected bucket/action type, day, status, unit amount and timestamps. It returns exact active rows in window order; released rows are excluded by the existing indexed window query.
