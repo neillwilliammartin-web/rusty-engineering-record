@@ -116,7 +116,7 @@ test('pre-execution D1 budget holds are durable and replay without running the b
     stepMeter.recordResult(providerResult(7, 0));
     const error = Object.assign(new Error('reserved step budget exhausted'), { code: reason });
     Object.defineProperty(error, 'd1PreExecutionHold', {
-      value: { version: 1, reason, stepName, stepClass }
+      value: { version: 1, reason, stepName, stepClass: 'work-unit' }
     });
     throw error;
   };
