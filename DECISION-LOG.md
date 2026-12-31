@@ -1,3 +1,13 @@
+## 2026-12-31T23:12:25.254Z UTC — port bounded stale-heartbeat inspection and safe lease release
+
+- **D1 contract re-read:** `inspectStaleRun(at)` returns no-active-run/running/stale/overflow; for an expired lease it reads bounded running jobs, pending/unknown usage reservations, pending/uncertain community reservations, and latest action-intent/outcome owners. It marks visible/not-visible outcomes resolved, keeps uncertain outcomes unresolved unless terminal stale-recovery readback is already recorded, and releases only when no running jobs, unresolved actions, pending usage reservations, pending community reservations or orphaned community reservations remain. `releaseStaleLeaseAfterInspection` re-inspects and completes only the matching active run as partial.
+- **DO source reviewed:** current SQLite store has bounded job records, action intents/outcomes, public-action manifests with prepared/started/verified/quarantined states, AI reservations and heartbeat lease state. It has no separate D1 community-reservation table; for this offline port, prepared/started action manifests are the community reservation authority. Thread participation remains unsupported by the action-manifest gate and any unresolved thread intent must hold the lease.
+- **Decision:** add bounded SQLite `inspectStaleRun` and `releaseStaleLeaseAfterInspection`. Cap each candidate family at 2,000 with a 2,001 overflow sentinel; overflow always means unsafe-to-release. Include every pending AI reservation conservatively, all relevant prepared/started public action manifests, running jobs, and latest intent/outcome owners. Only release through the existing matching-owner `completeHeartbeat`; never clear a lease merely because its timestamp expired.
+- **Tests planned:** no active run, unexpired lease, clean expired run, running job, unresolved/uncertain action, visible/not-visible resolution, stale-recovery-readback marker, pending AI reservation, prepared/started/orphaned action, candidate overflow, wrong run ID, and successful matching release.
+- **Boundary:** offline SQLite/DO wrapper only. No D1 query, Worker/Workflow dispatch, AI inference, Moltbook GET/POST, Cloudflare resource creation or deployment. This does not implement the full D1-independent public runtime or prove account-wide Free headroom.
+
+---
+
 ## 2026-12-31T23:37:00Z UTC — define next Activity-Control integration gate
 
 - Re-read docs/architecture/2026-12-31-rusty-activity-control-do.md and the Activity-Control manifest/seed code at exact head 931fcf917fff89f4b6c98a001b1b848c2ea29f9f.
