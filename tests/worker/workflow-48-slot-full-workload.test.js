@@ -420,6 +420,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     const workProfile = scheduledAt.slice(14, 16) === '15' ? 'a' : 'b';
     const step = durableStepStore(clock);
     const writesBeforeSlot = writeEvents.length;
+    const profileChecksBeforeSlot = platform.profileChecks.length;
     const outcome = await runResearchWorkflowInstance({
       event: {
         payload: {
@@ -447,6 +448,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     perSlotSteps.push({
       heartbeatId,
       workProfile,
+      profileChecks: platform.profileChecks.length - profileChecksBeforeSlot,
       envelopeSteps: outcome.envelope.stepCount,
       durableCalls: step.calls.length,
       status: outcome.heartbeatReportStatus ?? outcome.status,
@@ -680,7 +682,13 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   assert.equal(platform.writes.length, 55,
     'the full daily workload is 50 comments/replies plus five original posts');
   assert.equal(platform.profileChecks.length, 48,
-    'both profiles must be checked on every natural :15/:45 slot');
+    'both profiles must be checked on every natural :15/:45 slot: ' +
+      JSON.stringify(perSlotSteps.map(slot => ({
+        heartbeatId: slot.heartbeatId,
+        workProfile: slot.workProfile,
+        profileChecks: slot.profileChecks,
+        continuation: slot.continuation
+      }))));
   assert.equal(postDraft, 5);
   assert.equal(notificationDraft, 15);
   assert.equal(aiCalls.length, 20);
