@@ -55,8 +55,7 @@ import {
 import {
   runPublicActionPreparationStep,
   runPublicActionSubmissionStep,
-  runPublicActionReadbackStep,
-  checkIdleNaturalSlotProfile
+  runPublicActionReadbackStep
 } from './public-action-workflow-coordinator.js';
 
 function safePostSchedulingFailureClass(error) {
@@ -925,40 +924,6 @@ async function runResearchWorkflowWork({
   let publicActionRecoveryEvidenceCarry = [];
   let publicActionEvidenceHistory = [];
   let researchDeferredWorkUnit = null;
-
-  // When the public-action step reserve has been consumed, retain the
-  // natural-slot profile check without opening the public-action lane. This
-  // lightweight GET does not select work, acquire a lease or submit anything.
-  if (publicActionWorkflowAvailable &&
-      workflowEnvelope.stepCount === HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
-    const profileRuntime = runtimeFactory(env, {
-      workProfile: workflowEnvelope.workProfile,
-      budgetScopeId: workflowEnvelope.scopeId,
-      subrequestBudgetSnapshot: workflowEnvelope.subrequestBudgetSnapshot
-    });
-    const profileCheckSummary = await checkIdleNaturalSlotProfile(
-      profileRuntime,
-      workflowEnvelope,
-      profileRuntime.ports.clock.now()
-    );
-    const profileBudgetSnapshot = profileRuntime.getSubrequestBudgetSnapshot?.() ?? null;
-    if (profileBudgetSnapshot) {
-      workflowEnvelope = Object.freeze({
-        ...workflowEnvelope,
-        subrequestBudgetSnapshot: profileBudgetSnapshot
-      });
-    }
-    publicActionOutcome = {
-      status: 'profile-check-only',
-      reason: 'workflow-step-reserve-profile-check-only',
-      job: null,
-      publicWrites: 0,
-      pendingHeartbeatCompletion: null,
-      heartbeatState: null,
-      profileCheckSummary,
-      subrequestBudgetSnapshot: profileBudgetSnapshot ?? workflowEnvelope.subrequestBudgetSnapshot
-    };
-  }
 
   // Leave enough durable steps for a public submission, its separate GET-only
   // readback, at least one research unit, and heartbeat completion. When the
