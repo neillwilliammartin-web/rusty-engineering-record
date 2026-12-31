@@ -9171,3 +9171,19 @@ Five live source refs and their existing archive aliases were independently read
 - `rusty-notification-retry-attempt-diagnostics-20261213` — no matching PR found; existing register records this as a historical test-only diagnostic branch with 4 commits ahead / 3,693 behind production. Exact source/archive SHA match verified. **Protect as historical diagnostic evidence, not a release candidate.**
 
 No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action in this batch.
+
+
+## 2026-12-31T09:35:45.677Z UTC — 31 December merged-release branch snapshots (batch 1)
+
+Three branches associated with merged production fixes were archived as exact-SHA snapshots. Each source ref was read before archiving; each new archive ref was independently read back and matched the exact source/merged PR head. The original source refs remain unchanged.
+
+| Original branch | Merged PR | Exact source / PR-head SHA | Recycle-bin archive ref | Result |
+|---|---:|---|---|---|
+| `fix/rusty-d1-initialize-current-20261231` | #1668 | `87e623e3812ef08cfb7b2138aee62984dbe565ff` | `archive/recycle-bin/2026-12/branch-fix-rusty-d1-initialize-current-20261231-87e623e3` | PASS — exact SHA verified |
+| `fix/rusty-exact-preworkflow-deferrals-20261231` | #1670 | `de9778b3e99cd50b9bebb9f40155eeb22cc57960` | `archive/recycle-bin/2026-12/branch-fix-rusty-exact-preworkflow-deferrals-20261231-de9778b3` | PASS — exact SHA verified |
+| `fix/rusty-workflow-initialize-step-attempt-suffix-20261231` | #1672 | `165d51a67504b4c7b690b0ed9a405c9b2798ab4d` | `archive/recycle-bin/2026-12/branch-fix-rusty-workflow-initialize-step-attempt-suffix-20261231-165d51a6` | PASS — exact SHA verified |
+
+- Archive refs created at 2026-12-31T09:35:45.677Z; all three exact-SHA readbacks passed.
+- Source refs were not deleted, moved, rewritten, or force-updated.
+- These are historical snapshots of merged work, not active candidates. The production release branch and main documentation branch remain untouched by this archive operation.
+- No runtime, Cloudflare, D1/KV, Worker, Workflow, Cron, secret, model, or public Moltbook action was performed.
