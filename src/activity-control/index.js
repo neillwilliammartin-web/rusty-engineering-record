@@ -231,6 +231,14 @@ export class RustyActivityControl {
     return this.machine.getCommunityActionBudgetSnapshot(now);
   }
 
+  getSharedCommentReplyBudgetSnapshot(now) {
+    return this.machine.getSharedCommentReplyBudgetSnapshot(now);
+  }
+
+  getBudgetSnapshot(bucket, now) {
+    return this.machine.getBudgetSnapshot(bucket, now);
+  }
+
   getDayStatus() {
     return this.machine.getDayStatus();
   }
