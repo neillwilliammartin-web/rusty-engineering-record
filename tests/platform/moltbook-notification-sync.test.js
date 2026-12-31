@@ -5987,7 +5987,43 @@ test('notification inbox cursor commit reports a partial legacy fallback without
   assert.equal(result.status, 'partial');
   assert.equal(result.pageCursorPersisted, true);
   assert.equal(result.scanCursorReset, false);
-  assert.deepEqual(calls, [['page', null], ['scan', null]]);
+  assert.deepEqual(calls, [['page', 'current-page'], ['scan', null]]);
+});
+
+test('terminal inbox pages retain their starting cursor so later notifications can be discovered', async () => {
+  const calls = [];
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint(value) { calls.push(value); return true; }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'tail-page',
+    nextPageCursor: null,
+    hasMore: false
+  });
+  assert.equal(result.status, 'committed');
+  assert.equal(result.pageCursorPersisted, true);
+  assert.equal(result.pageCursorAdvanced, false);
+  assert.equal(result.pageCursorHasMore, true,
+    'the retained tail cursor remains available for the next inbox poll');
+  assert.deepEqual(calls, [{ pageCursor: 'tail-page', scanCursor: null }]);
+});
+
+test('a terminal first inbox page keeps a null cursor without inventing an offset', async () => {
+  const calls = [];
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint(value) { calls.push(value); return true; }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: null,
+    nextPageCursor: null,
+    hasMore: false
+  });
+  assert.equal(result.status, 'committed');
+  assert.equal(result.pageCursorAdvanced, false);
+  assert.equal(result.pageCursorHasMore, false);
+  assert.deepEqual(calls, [{ pageCursor: null, scanCursor: null }]);
 });
 
 test('notification inbox page work unit reads and classifies one page without writing or advancing its cursor', async () => {
