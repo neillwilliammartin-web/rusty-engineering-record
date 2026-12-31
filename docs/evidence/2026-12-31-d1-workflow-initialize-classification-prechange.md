@@ -1,34 +1,47 @@
-# D1 Workflow initialisation step classification — pre-change audit
+# D1 Workflow initialization step classification — production-confirmed pre-change audit
 
-**Recorded:** 2026-12-31T08:40:51.660Z UTC  
-**Production observation:** 2026-12-31 05:45 UTC  
-**Production Workflow:** `rusty-online-20261231054500000`  
-**Production Worker version:** `8f5275e9-20aa-4721-89b1-2a339e3a837c`  
-**Source baseline:** PR #1611 merge `48170e90ad8e813b96bd565d10c91461ec95a318`
+**Recorded:** 2026-12-31T08:45:13.569Z UTC  
+**Production Worker:** `rusty-moltbook-live`  
+**Active Worker version:** `d9035d8e-8cb4-4d2d-844d-a649979ecad5` (Worker v502, 100% traffic)  
+**Active Workflow version:** `da65d955-0d89-409b-89d5-fac30d2faa50`  
+**Source baseline:** deployed commit `d99593ebd07ab1d795d753768df62f68b95d1f8f`
 
-## Evidence
+## Production evidence
 
-- Cloudflare's exact Workflow instance is `errored`; its first durable step `rusty-research:rusty-online-20261231054500000:initialize-1` failed with `D1DailyGovernorError`.
-- The failure message is the governor's generic step-admission denial: “Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.”
-- The Workflow payload contained a complete D1 preflight usage snapshot (2 rows read, 10 written) and a pending reservation created at 05:45:46.986Z.
-- The reservation recorded an account-wide estimate of 1,329,047 rows read and 20,014 rows written, below the 3.75m/75k working ceilings. Its snapshot was retrieved at 05:29:40.454Z and was within the configured 35-minute freshness limit at initialisation.
-- The failure-report step completed and recorded `heartbeat-lease-not-owned-or-expired`; this is a consequence of initialisation failing before normal heartbeat lease completion, not evidence that the D1 reservation was absent.
-- The controlled release run 52900426640 stopped before any production upload or promotion because the new errored Workflow instance was not in the exact historical-failure allowlist.
+Three natural Workflow instances on 31 December 2026 failed at the same first durable step:
+
+| Natural slot | Profile | Instance start | Instance end | Result |
+|---|---|---|---|---|
+| 05:45 UTC | B | 05:45:50.647 | 05:45:52.654 | errored |
+| 06:45 UTC | B | 06:45:52.212 | 06:45:55.077 | errored |
+| 08:15 UTC | A | 08:15:52.129 | 08:15:54.827 | errored |
+
+All three used Workflow version `da65d955-0d89-409b-89d5-fac30d2faa50`, had four durable steps, and failed on the exact step name `rusty-research:<heartbeatId>:initialize-1`. The outer Workflow error was `Error` with message `D1DailyGovernorError: Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.`; the failed step's inner cause was `D1DailyGovernorError` with message `Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.`.
+
+The 05:45 preflight carried a complete usage meter (2 rows read, 10 written) and pending D1 reservation. Its estimated account-wide usage was 1,329,047 rows read and 20,014 written against working ceilings of 3.75 million / 75,000. Its usage snapshot was current within the configured freshness window. The 06:45 and 08:15 records also carried complete preflight usage and 200,000/18,440 row reservations.
+
+Each failed instance ran its failure-report, governor settlement and PostHog summary steps successfully. The failure report recorded `heartbeat-lease-not-owned-or-expired`. This is secondary: the governor's pre-step admission hook rejected initialization before its callback could acquire the heartbeat lease. It is not evidence of a separate lease-expiry defect.
 
 ## Root cause
 
-The first Workflow step is created as `rusty-research:<heartbeatId>:initialize`. The D1 governor classifier `d1StepClassForName()` only parses generic `rusty-research:` names with at least four colon-separated parts. The real initialisation name has three parts, so the classifier returns `null`; `evaluateD1StepBudget()` then rejects the unknown step class.
+The production code creates the first durable step as `rusty-research:<heartbeatId>:initialize` (three colon-separated parts). The D1 governor's `d1StepClassForName()` only recognised a special legacy alias and generic `rusty-research` names with at least four parts. It returned `null` for the actual three-part initialization name. `evaluateD1StepBudget()` correctly failed closed on that unknown step class, and the Workflow surfaced a generic D1 governor denial.
 
-The failure is therefore a source-level step-name classification defect, not evidence that the account-wide D1 working allowance was exhausted.
+This was a step-name classification defect, not proof that the account-wide daily working allowance had been exhausted. The lease diagnostic followed because the initialization callback never ran.
+
+A separate **05:15 UTC** scheduled heartbeat is absent from both the Workflow instance inventory and the heartbeat-specific production event readback. No manual or synthetic heartbeat was used to fill that gap; its missing scheduled invocation remains a separate investigation item.
+
+## User-provided public activity evidence
+
+Screenshots supplied on 31 December 2026 show the Rusty public profile with **20 posts** and **50 comments**. The comments view includes visible green **Verified** labels and comments marked approximately four hours old at the screenshot time (08:36). The posts view shows verified posts dated 30 December 2026 and 28 December 2026. These screenshots confirm recent public activity and contradict an interpretation that Rusty has been entirely inactive; they do not, on their own, map a particular comment to a specific heartbeat.
 
 ## Planned correction
 
-1. Recognise only the exact three-part `rusty-research:<valid heartbeat id>:initialize` shape as an `initialization` step.
-2. Keep all other unknown/short step names fail-closed.
-3. Add a regression for the exact production name shape and a negative unknown-phase case.
-4. Run the complete exact-head source CI, fast feedback, first-pass writing, offline CPU profile and independent Cron watchdog.
-5. Re-run the controlled release only after exact-head checks pass and the release's independent Cloudflare safety checks pass. No historical-error allowlist bypass.
+1. Recognise only the exact three-part `rusty-research:rusty-online-<17 digits>:initialize` name as an initialization step.
+2. Keep malformed IDs and all other unknown/short names fail-closed.
+3. Record the three exact already-failed Workflow instances using their exact IDs, version, slot, profile, start/end, outer error and failed-step name/cause. No broad error-message exception.
+4. Preserve all D1 row ceilings, the 25% Cloudflare Free provider reserve, reservation logic, heartbeat lease rules, retry rules, public-action safeguards and the natural `15,45 * * * *` schedule.
+5. Run exact-head offline source CI, fast PR feedback, first-pass writing, offline CPU profile and the controlled release's independent safety checks. Verify future behaviour only through natural heartbeats and existing production observations.
 
 ## Safety boundary
 
-No D1 query or migration, Cloudflare production mutation, Workflow dispatch, manual heartbeat, synthetic heartbeat, challenge replay, public Moltbook action, secret access or production restart was performed for this audit.
+No manual or synthetic heartbeat, Workflow dispatch, challenge replay, public Moltbook action, D1 query/migration, secret read, Worker restart, Cron change or direct Cloudflare production mutation was performed for this audit. The three failed Workflow instances remain untouched and are conservatively charged at the 49-step reserve by the release verifier.
