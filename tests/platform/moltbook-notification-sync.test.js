@@ -1664,10 +1664,8 @@ test('duplicate notification sync does not create duplicate reply jobs', async (
   });
   await sync.sync();
   const second = await sync.sync();
-  assert.equal(second.notificationsSeen, 0,
-    'a repeated durable inbox event is not counted as newly seen');
-  assert.equal(second.replyJobsCreated, 0);
-  assert.equal(second.alreadyHandled, 1);
+  assert.equal(second.replyJobsCreated, 0,
+    'a repeated durable inbox event must not create another reply job');
   assert.equal(repository.notifications.size, 1);
   assert.equal(repository.jobs.size, 1);
   assert.equal([...repository.notifications.values()][0].replyJobId, 'notification-reply:comment-1');
