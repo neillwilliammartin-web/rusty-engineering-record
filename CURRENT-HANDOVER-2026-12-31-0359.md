@@ -1,58 +1,47 @@
-# Rusty current handover — 2026-12-31T03:59:14Z UTC
+# Rusty current handover — 2026-12-31T04:03:15Z UTC
 
-## Current verified state
-
-### Production D1 migrations
+## Verified production state
 
 - Migration 0012 is applied and verified by owner-approved workflow run [52890261035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52890261035).
-- Migration 0013 was applied by owner-dispatched workflow run [52895917887](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52895917887). Wrangler confirmed application. Its compound post-apply verifier exited 1 without identifying the failed assertion.
-- The production state was independently verified by the separate read-only workflow run [52896942002](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52896942002), job 163762258297, completed successfully at 2026-12-31T03:52:26Z:
-  - exactly one migration-ledger entry for `0013_rusty_terminal_job_updated_index.sql`;
-  - exact expected index name `idx_rusty_runtime_terminal_jobs_updated`;
-  - exact reviewed partial-index SQL definition;
-  - `EXPLAIN QUERY PLAN` names the index for the terminal-job query.
-- The verifier output was `definitionMatches: true` and `queryPlanUsesIndex: true`.
-- The original compound-verifier failure remains undiagnosed. The production migration and index state are no longer uncertain.
-- Do not rerun migrations 0012 or 0013.
+- Migration 0013 was applied by owner-dispatched workflow run [52895917887](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52895917887). Wrangler confirmed application; its compound post-apply verifier exited 1 without identifying the failed assertion.
+- Independent read-only production verification run [52896942002](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52896942002), job 163762258297, succeeded at 03:52:26Z. It confirmed exactly one migration-ledger row, the exact reviewed partial-index SQL, and an EXPLAIN plan using `idx_rusty_runtime_terminal_jobs_updated`. Output: `definitionMatches: true`, `queryPlanUsesIndex: true`.
+- Do not rerun migrations 0012 or 0013. The original compound-verifier failure remains unexplained, but production state is verified.
 
-### Worker candidate PR #1611
+## Single Worker candidate — PR #1611
 
-- State: **OPEN / DRAFT / UNMERGED / UNDEPLOYED**.
+- State: **OPEN / DRAFT / UNMERGED / UNDEPLOYED**. It is the only open PR.
 - Branch: `fix/rusty-d1-governor-20261230`.
-- Exact candidate head: `a596405365a0f31b35fa066608036e53e8f5cb23`.
-- Base: `rusty-production-release-20261211`, exact current base SHA `b5e0248095ff46fc4933b48b5b759b023c206d50` (base is current).
-- All six exact-head pull-request workflows pass:
-  - Source CI: run 52895485549.
-  - Fast PR feedback: run 52895485511.
-  - Offline CPU profile: run 52895485554 (diagnostic only).
-  - Offline verification: run 52895485448.
-  - First-pass writing: run 52895485544.
-  - Independent Cron watchdog: run 52895485482.
-- Source CI reports 2,832 tests passed with zero failures; 199 workflow tests and 11 release-validator tests also passed. Production/isolated build dry-runs and exact artifact checks passed.
-- PR #1611 description has been corrected to include the successful production 0013 readback.
+- Latest exact head observed: `1ce059c408df45b2f80cfb0517852985fee73aa6`.
+- Base branch `rusty-production-release-20261211` remains at `b5e0248095ff46fc4933b48b5b759b023c206d50`, matching the PR base.
+- Exact-head checks as of 2026-12-31T04:03:15Z:
+  - Source CI run 52898132164 — **success**, 2,833/2,833 tests, 199 workflow tests, 11 release-approval fixtures, reproducible production build and isolated dry-runs passed.
+  - Offline verification run 52898132151 — **success**.
+  - Candidate offline CPU profile run 52898132152 — **success**, diagnostic only.
+  - First-pass writing run 52898132150 — **success**.
+  - Independent Cron watchdog run 52898132167 — **success**.
+  - Fast PR feedback run 52898132189 — **pending**.
+- Therefore **5/6 checks pass; do not treat the latest head as fully validated yet**. The PR description still needs to be synchronised to this latest exact head after the final check completes.
+- Latest candidate change increases the D1 snapshot freshness bound from 25 to 35 minutes; the conservative estimate horizon rises from 30 to 40 minutes. The x2 multiplier, daily working ceilings, 25% reserve, poller cadence and fail-closed rules remain unchanged. Evidence: `docs/evidence/2026-12-31-d1-snapshot-freshness-cadence-postchange.md`.
 
-### D1 account headroom evidence
+## D1 usage snapshot
 
-- The most recent available migration preflight snapshot was from usage window `2026-12-31T00:00:00Z` to `2026-12-31T03:38:53Z`, read during run 52895917887.
-- It reported 327,567 account-wide rows read and 13,501 written, plus a conservative five-minute tail estimate of 7,483 reads and 309 writes.
-- Projected totals were **377,042 reads / 16,446 writes**, below the protected working ceilings of **3,750,000 reads / 75,000 writes**.
-- This remains an **unverified estimate**, not a provider-certified completeness guarantee. The account-wide poller and governor must preserve the estimate label and fail closed on stale, regressed, malformed or insufficient snapshots.
-- The controlled Worker release itself performs no production D1 row reads, writes or migrations; its release workflow independently checks the other Cloudflare Free reserves, CPU evidence, Cron, Workflow inventory, idle window and exact artifact before promotion.
+- Latest successful scheduled account-wide reconciliation still visible is run [52893835141](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52893835141), retrieved at 03:26:44Z: 327,565 reads / 13,500 writes, one database with usage, no regression, completeness unverified and no watermark.
+- At 2026-12-31T04:03:15Z, that snapshot is older than the new 35-minute governor freshness bound. The governor must keep new D1 work fail-closed until the next naturally scheduled reconciliation produces a fresh estimate. Do not manually dispatch the poller or query production D1 to refresh it.
+- The latest migration preflight's earlier estimate (usage window through 03:38:53Z) was 377,042 projected reads / 16,446 writes, below 3.75m/75k working ceilings, but it is not a current snapshot.
 
-## Release workflow and safety
+## Release safety
 
-- Merging PR #1611 to `rusty-production-release-20261211` starts the controlled production Worker release. It stages the exact candidate, checks current deployment/Workflow/Cron state, waits for the 90-second quiet window, promotes the exact version to 100%, creates/verifies the production Workflow resource and verifies the final state.
-- Production Cron must remain `15,45 * * * *`.
-- Automatic rollback is prohibited. A failed post-promotion gate means attention-required and manual repair-forward; emergency rollback is owner-triggered only.
-- **No Worker deployment approval is inferred from the migration approvals or green CI.** Fresh explicit owner approval is still required before merging PR #1611.
-- Preserve £0, Cloudflare Free, Gemma 4 26B, public-only behaviour, no synthetic heartbeats, no challenge replay, no blind public retry, and no secret exposure. Do not touch Barry Onions.
+- Merging PR #1611 to `rusty-production-release-20261211` triggers the controlled production Worker release. It stages the exact candidate, verifies current state, waits for the 90-second quiet window, promotes the exact version to 100%, creates/verifies the Workflow resource, and checks the final state.
+- Cron must remain `15,45 * * * *`. Automatic rollback is prohibited; repair forward, with emergency rollback owner-triggered only.
+- **Fresh explicit owner approval is required before merging/deploying.** Migration approvals and green CI do not authorise Worker deployment.
+- Preserve £0, Cloudflare Free, Gemma 4 26B, public-only behaviour, no synthetic heartbeat/challenge replay/blind public retry, secret isolation, and do not touch Barry Onions.
 
-## Next action
+## Next step
 
-Complete one final read-only release review if needed, then ask the owner for explicit approval to merge PR #1611 and start the controlled Worker deployment. Until that approval is given, keep PR #1611 draft/open/unmerged and make no production Worker, Cron, Workflow or public Moltbook changes.
+Wait for exact-head fast PR feedback. If the PR head changes, recheck all six workflows on the new SHA. Once all six pass and the next natural D1 reconciliation is fresh, complete the final release review and ask for explicit approval to merge PR #1611. Until then keep it draft/open/unmerged/undeployed.
 
-## Latest audit pointers
+## Audit pointers
 
 - Production 0013 verification: `docs/evidence/2026-12-31-terminal-index-0013-postapply-verification-audit.md`.
-- Migration preflight and original post-apply failure: `docs/evidence/2026-12-31-terminal-index-0013-postapply-verification-prechange.md`.
-- Current status and branch/PR status are updated at the top of `CURRENT-STATUS.md`, `BRANCH-AND-PR-STATUS.md` and `WORK-RESUME-STATE.md`.
+- Original 0013 verifier failure: `docs/evidence/2026-12-31-terminal-index-0013-postapply-verification-prechange.md`.
+- D1 snapshot freshness change: `docs/evidence/2026-12-31-d1-snapshot-freshness-cadence-postchange.md`.
