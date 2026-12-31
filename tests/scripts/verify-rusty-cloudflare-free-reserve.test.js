@@ -231,35 +231,61 @@ test('Gate 15 repair-forward accepts only a window fully covered by exact verifi
   }), /failed Workflow event|missing the successful Workflow event/);
 });
 
-test('the 05:15 pre-Workflow deferral allowlist preserves exact Worker evidence', () => {
-  assert.deepEqual(KNOWN_HISTORICAL_PRE_WORKFLOW_DEFERRED_HEARTBEATS, [{
-    id: 'rusty-online-20261231051500000',
-    scheduledAt: '2026-12-31T05:15:00.000Z',
-    workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
-    cron: '15,45 * * * *',
-    scheduledTime: 1798694146000,
-    eventTimestamp: 1798694147939,
-    eventId: '01MB58D5V30000000000000007',
-    requestId: '316ccda1f459a78f9ed0802de11e7b9f',
-    status: 'd1-budget-deferred',
-    reason: 'd1-account-usage-snapshot-stale',
-    errorCode: 'RST-RES-006',
-    preflight: true,
-    ran: false,
-    stepCount: 0,
-    publicWrites: 0,
-    workflowInstanceLookup: '404 workflows.api.error.instance.not_found',
-    workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:05:00Z'
-  }]);
+test('the exact pre-Workflow deferral allowlist preserves both verified Worker events', () => {
+  assert.deepEqual(KNOWN_HISTORICAL_PRE_WORKFLOW_DEFERRED_HEARTBEATS, [
+    {
+      id: 'rusty-online-20261231051500000',
+      scheduledAt: '2026-12-31T05:15:00.000Z',
+      workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+      cron: '15,45 * * * *',
+      scheduledTime: 1798694146000,
+      eventTimestamp: 1798694147939,
+      eventId: '01MB58D5V30000000000000007',
+      requestId: '316ccda1f459a78f9ed0802de11e7b9f',
+      status: 'd1-budget-deferred',
+      reason: 'd1-account-usage-snapshot-stale',
+      errorCode: 'RST-RES-006',
+      preflight: true,
+      ran: false,
+      stepCount: 0,
+      publicWrites: 0,
+      workflowInstanceLookup: '404 workflows.api.error.instance.not_found',
+      workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:05:00Z'
+    },
+    {
+      id: 'rusty-online-20261231061500000',
+      scheduledAt: '2026-12-31T06:15:00.000Z',
+      workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+      cron: '15,45 * * * *',
+      scheduledTime: 1798697746000,
+      eventTimestamp: 1798697747166,
+      eventId: '01MB5BV0PY0000000000000007',
+      requestId: '82fe81cee2e2a417a63159e198f2f20b',
+      status: 'd1-budget-deferred',
+      reason: 'd1-account-usage-snapshot-stale',
+      errorCode: 'RST-RES-006',
+      preflight: true,
+      ran: false,
+      stepCount: 0,
+      publicWrites: 0,
+      workerCpuUs: 8980,
+      workflowInstanceLookup: '404 workflows.api.error.instance.not_found',
+      workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:15:33Z'
+    }
+  ]);
 });
 
-test('a verified pre-Workflow deferral accounts for only its exact natural slot', () => {
-  const deferredId = 'rusty-online-20261231051500000';
+test('two exact pre-Workflow deferrals account for only their natural slots', () => {
+  const deferredIds = [
+    'rusty-online-20261231051500000',
+    'rusty-online-20261231061500000'
+  ];
   const workflowCpuStart = '2026-12-31T05:15:00.000Z';
-  const cpuUntil = '2026-12-31T06:00:00.000Z';
+  const cpuUntil = '2026-12-31T06:30:00.000Z';
   const expectedCronSlots = new Set([
     Math.floor(Date.parse('2026-12-31T05:15:00.000Z') / 60_000),
-    Math.floor(Date.parse('2026-12-31T05:45:00.000Z') / 60_000)
+    Math.floor(Date.parse('2026-12-31T05:45:00.000Z') / 60_000),
+    Math.floor(Date.parse('2026-12-31T06:15:00.000Z') / 60_000)
   ]);
   const events = buildWorkflowStepEvents({
     workflowCpuStart: '2026-12-31T05:45:00.000Z',
@@ -273,10 +299,10 @@ test('a verified pre-Workflow deferral accounts for only its exact natural slot'
     cpuUntil,
     activationTimestamp: Date.parse(workflowCpuStart),
     expectedCronSlots,
-    verifiedPreWorkflowDeferredInstanceIds: [deferredId]
+    verifiedPreWorkflowDeferredInstanceIds: deferredIds
   });
   assert.equal(result.instanceCount, 1);
-  assert.equal(result.preWorkflowDeferredInstanceCount, 1);
+  assert.equal(result.preWorkflowDeferredInstanceCount, 2);
   assert.equal(result.perStepCpuTargetMet, true);
   assert.equal(result.workflowCpuEvidenceUnavailableDueToVerifiedDeferrals, false);
 });
