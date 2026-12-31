@@ -770,6 +770,62 @@ export class RustyActivityControlStateMachine {
     return structuredClone(value);
   }
 
+  getResearchRecord(id) {
+    this._assertNotificationStateDay();
+    const recordId = requiredString(id, 'research-record-id', 200);
+    const record = this._getNotificationState('research_record', recordId);
+    return record ? structuredClone(record) : null;
+  }
+
+  saveResearchRecord(record) {
+    this._assertNotificationStateDay();
+    if (!record || typeof record !== 'object' || Array.isArray(record) ||
+        JSON.stringify(record).length > 32_768 || containsSensitiveField(record)) {
+      throw new Error('invalid-research-record');
+    }
+    const id = requiredString(record.id, 'research-record-id', 200);
+    requiredString(record.kind, 'research-record-kind', 100);
+    const lane = record.lane ?? 'moltbook';
+    requiredString(lane, 'research-record-lane', 100);
+    if (record.subjectId !== undefined && record.subjectId !== null) {
+      requiredString(record.subjectId, 'research-record-subject-id', 200);
+    }
+    isoTime(record.createdAt, 'research-record-created-at');
+    return this.storage.transactionSync(() => {
+      const timestamp = new Date().toISOString();
+      const stored = { ...structuredClone(record), lane, updatedAt: timestamp };
+      this._putNotificationState('research_record', id, stored, {
+        state: 'saved',
+        createdAt: record.createdAt,
+        updatedAt: timestamp
+      });
+      return structuredClone(this._getNotificationState('research_record', id));
+    });
+  }
+
+  listResearchRecords(options = {}) {
+    this._assertNotificationStateDay();
+    if (!options || typeof options !== 'object' || Array.isArray(options)) {
+      throw new Error('invalid-research-record-list-options');
+    }
+    const kind = options.kind == null ? null : requiredString(options.kind, 'research-record-kind', 100);
+    const limit = options.limit ?? 100;
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      throw new Error('invalid-research-record-list-limit');
+    }
+    const selected = kind === null
+      ? rows(this.sql,
+        "SELECT payload_json FROM rusty_activity_notification_records WHERE record_type='research_record' ORDER BY created_at DESC, record_id DESC LIMIT ?",
+        limit)
+      : rows(this.sql,
+        "SELECT payload_json FROM rusty_activity_notification_records WHERE record_type='research_record' AND json_extract(payload_json,'$.kind')=? ORDER BY created_at DESC, record_id DESC LIMIT ?",
+        kind, limit);
+    return selected.map(row => {
+      try { return JSON.parse(row.payload_json); }
+      catch { throw new Error('research-record-payload-corrupt'); }
+    });
+  }
+
   getNotificationDraftPacing() {
     this._assertNotificationStateDay();
     return this._getNotificationState('notification_draft_pacing', 'singleton');
