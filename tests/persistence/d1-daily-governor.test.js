@@ -43,6 +43,36 @@ test('D1 daily governor catalogue admits only bounded record keys and matching s
   ]), /d1-query-bindings-not-admitted/u);
 });
 
+test('protected report-pool daily amount covers claim, upsert and poison worst-case query bounds', () => {
+  const readRecords = getD1QueryCostBound('daily-governor-read-records');
+  const updateState = getD1QueryCostBound('daily-governor-update-state-cas');
+  const reportUpsert = getD1QueryCostBound('heartbeat-report-upsert-returning');
+  assert.equal(readRecords.rowsRead, 3);
+  assert.equal(readRecords.rowsWritten, 0);
+  assert.equal(updateState.rowsRead, 1);
+  assert.equal(updateState.rowsWritten, 1);
+  assert.equal(reportUpsert.rowsRead, 1);
+  assert.equal(reportUpsert.rowsWritten, 5);
+
+  const claimRowsRead = 3 * (readRecords.rowsRead + updateState.rowsRead);
+  const claimRowsWritten = 3 * updateState.rowsWritten;
+  const poisonRowsRead = 3 * (readRecords.rowsRead + updateState.rowsRead);
+  const poisonRowsWritten = 3 * updateState.rowsWritten;
+  const perSlotRowsRead = claimRowsRead + reportUpsert.rowsRead + poisonRowsRead;
+  const perSlotRowsWritten = claimRowsWritten + reportUpsert.rowsWritten + poisonRowsWritten;
+
+  assert.equal(perSlotRowsRead, 25);
+  assert.equal(perSlotRowsWritten, 11);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead, perSlotRowsRead);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten, perSlotRowsWritten);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead,
+    perSlotRowsRead * D1_DAILY_GOVERNOR_LIMITS.statusReportSlotsPerDay);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsWritten,
+    perSlotRowsWritten * D1_DAILY_GOVERNOR_LIMITS.statusReportSlotsPerDay);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead, 1_200);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsWritten, 528);
+});
+
 test('D1 daily governor rejects an unadmitted query before provider prepare is called', async () => {
   let providerPrepareCalls = 0;
   const provider = {
