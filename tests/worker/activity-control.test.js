@@ -1215,6 +1215,14 @@ test('thread reservation releases its daily slot only after authoritative not-vi
   }), { status: 'quarantined', actionId: action.actionId, idempotent: false });
   assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'uncertain');
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 50);
+  const persistedAction = control.storage.db.prepare(
+    'SELECT status, slot_released, readback_json FROM rusty_activity_actions WHERE action_id=?'
+  ).get(action.actionId);
+  assert.equal(persistedAction.status, 'quarantined');
+  assert.equal(persistedAction.slot_released, 0);
+  const persistedProof = JSON.parse(persistedAction.readback_json);
+  assert.equal(persistedProof.visible, false);
+  assert.equal(persistedProof.transportOutcome, 'not-sent');
 
   const authoritativeRecoveryProof = validProof(action, {
     visible: false, authoritative: true, verifiedBadge: false,
@@ -1222,6 +1230,16 @@ test('thread reservation releases its daily slot only after authoritative not-vi
     readbackAt: '2026-12-31T23:45:22.000Z',
     outcomeRef: 'authoritative-not-visible-readback'
   });
+  assert.equal(authoritativeRecoveryProof.authoritative, true);
+  assert.equal(authoritativeRecoveryProof.visible, false);
+  assert.equal(authoritativeRecoveryProof.transportOutcome, 'not-sent');
+  assert.equal(authoritativeRecoveryProof.verificationSource, 'rendered-public-post-page');
+  assert.equal(authoritativeRecoveryProof.profile, 'a');
+  assert.equal(authoritativeRecoveryProof.kind, 'thread');
+  assert.equal(authoritativeRecoveryProof.targetId, action.targetId);
+  assert.equal(authoritativeRecoveryProof.contentHash, action.contentHash);
+  assert.equal(authoritativeRecoveryProof.readbackStatusCode, 200);
+  assert.ok(Date.parse(authoritativeRecoveryProof.readbackAt) <= Date.parse('2026-12-31T23:45:23.000Z'));
   assert.deepEqual(control.recordActionResult({
     actionId: action.actionId, claimToken: claimed.claimToken,
     proof: authoritativeRecoveryProof, now: '2026-12-31T23:45:23.000Z'
