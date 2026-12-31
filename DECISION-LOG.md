@@ -1,3 +1,9 @@
+## 2026-12-31T22:18:00Z UTC — preserve the original scope through recursive writing repairs
+
+- Review of the SHA-256 implementation found that the first draft passed its already-hashed scope into recursive repair calls. Re-hashing remained deterministic, but changed the scope at each recursion depth and no longer represented one stable task identity with only the attempt number changing.
+- Decision: recursive repairs must carry the original caller-provided scope; each draft invocation hashes it exactly once, then adds the bounded repair-attempt number. Add a regression that the initial draft and repair share the same SHA-256 scope component and differ only by attempt number.
+- This is an identity-correctness fix only; no prompt, model, repair allowance, provider call or budget limit changes. No live AI, public action or production resource was touched.
+
 ## 2026-12-31T22:15:00Z UTC — add malformed AI RPC response fail-closed regression
 
 - The retained writer-to-Durable-Object integration test now uses the actual isolated host wrapper and an explicitly test-only machine seed, with no D1 repository. It verifies measured settlement and a structured replay hold before a second inference. The weaker duplicate integration fixture has been removed.
