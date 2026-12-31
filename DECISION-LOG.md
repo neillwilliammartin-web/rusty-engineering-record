@@ -1,3 +1,12 @@
+## 2026-12-31T23:45:03Z UTC — refreshed pre-change audit: post-claim release
+
+- Re-read the exact current state-machine source, test suite, architecture lifecycle and decision log at PR head 70889da50129853a30f7182e6ffa6aaac97c8915; source blob 3f794bfe5ee93114a8c6ba96953d0c2fd0285cd7, test blob 25b068466b11c2f083085830b751f4ea1277cc95.
+- The gap remains on this refreshed head: thread claims transition the reservation to `started`; verified green proof settles it; incomplete proof moves it to `uncertain`. There is no safe release transition after a subsequent authoritative rendered readback proves not-visible and the original transport is exactly `not-sent` or `rejected`.
+- Implement only a fail-closed, one-way cap-release marker. It must not reset `started` to `prepared`, reopen the action, or permit a second POST. All ambiguous, accepted, timeout and unknown outcomes stay charged. Verify the shared cap snapshot and day scorecard exclude only the exact reservation atomically released under complete proof; add migration compatibility for existing offline SQLite schema.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, DO namespace/binding, production resource or deployment.
+
+---
+
 ## 2026-12-31T23:44:29Z UTC — pre-change audit: safe post-claim thread release
 
 - Re-read the current community reservation schema, `claimAction`, `recordActionResult`, shared daily-cap snapshot, `getDayStatus`, stale-run accounting, thread lifecycle tests and architecture contract at exact PR head 0004fae82d2de220f6f928069dae401e16c06442.
