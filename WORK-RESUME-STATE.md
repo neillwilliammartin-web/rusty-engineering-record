@@ -3374,3 +3374,12 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - Code-path diagnosis: `runPublicActionPreparationStep` force-adds one readback-recovery lane request whenever a `publicReadback` object is returned, even if the runtime's budget snapshot did not increase because a GET was blocked before network send. Reconcile the snapshot only; do not synthesize usage. Preserve public-write accounting unchanged.
 - Next: add regression in `tests/worker/public-action-workflow-coordinator.test.js`, patch `src/worker/public-action-workflow-coordinator.js`, run exact-head CI and then rerun the guarded production release via the approved owner PR route. No direct Cloudflare calls, manual Workflow dispatch, synthetic heartbeat, public Moltbook action or production D1 operation.
 - PR #1648 remains the one open owner-approved release lifecycle candidate; extend it with the root-cause fix rather than opening a competing PR.
+
+
+## 2026-12-31T04:44:45Z UTC — latest checkpoint: readback-recovery fix ready for exact-head CI
+
+- Current sole open PR: #1648, branch `fix/rusty-release-gate-owner-approved-20261231`, exact head `e3e6760b835f7378976d5ff1b76981e17fd0fd65`.
+- Root cause found from run 52902416794: five natural Workflow instances failed with `RangeError: Workflow request-budget lane is exhausted: readback-recovery` on Worker version `48986623-1e17-47c2-87a5-c4cc902e58e3`.
+- Fixed public-action preparation to reconcile observed readback lane usage without adding a synthetic request. Existing public-write lane charging remains strict. Added full coordinator regression for an already exhausted recovery lane and a not-sent readback result.
+- PR #1648 also carries the owner-approved release path-trigger correction; all release gates remain unchanged. The latest head did not yet show fresh PR checks. Reopen the PR to request a new PR validation event if required, then verify Source CI, fast feedback, first-pass writing and offline CPU at the exact SHA.
+- Do not add any of the five unknown failures to the historical allowlist. The fix must pass exact-head CI, then merge through the owner-approved release path and let the controlled release re-evaluate current production errors. No direct Cloudflare query, D1 operation, manual Workflow dispatch, synthetic heartbeat, public Moltbook action or Worker deployment outside the guarded route.

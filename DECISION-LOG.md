@@ -2255,3 +2255,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Code review found that public-action preparation reconciles a returned `publicReadback` by force-consuming one additional `readback-recovery` request, even when the runtime snapshot shows the protected GET was rejected before send and the lane did not advance. The runtime's budgeted fetch snapshot already records actual requests.
 - Planned fix: reconcile actual readback lane usage with zero synthetic increment; retain the one-request check for actual public writes. Add an integration regression for an exhausted, unchanged recovery lane.
 - No production API, D1, Workflow, heartbeat, Worker or Moltbook public action occurred. No deployment is authorised until the corrected release preflight verifies the current natural errored-instance inventory.
+
+
+## 2026-12-31T04:44:45Z UTC — readback-recovery lane correction committed
+
+- Commit `e3e6760b835f7378976d5ff1b76981e17fd0fd65` changes only the public-action Workflow coordinator, its regression test and audit evidence.
+- Readback lane reconciliation now applies zero synthetic consumption and preserves the runtime's exact budget snapshot. A real GET is counted by the budgeted fetch; a not-sent budget rejection remains uncharged. Public-write accounting still requires its separate one-request increment.
+- Added an integration regression for readback-only preparation at 8/8 recovery requests with no additional request sent. Expected state remains readback-only and the envelope proceeds to the explicit readback phase without a RangeError.
+- Exact-head CI has not yet run on this commit; no deployment or production action is permitted until it passes and the release verifier confirms the live errored-instance set is safely resolved.
