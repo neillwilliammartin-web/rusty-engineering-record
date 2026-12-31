@@ -222,6 +222,18 @@ test('page-bound scan cursor survives inbox page shrink and resets only when the
   });
   assert.deepEqual(nextApiPage.posts.map(item => item.postId), ['page-post-6'],
     'a changed API page cursor must start a fresh post scan for that page');
+
+  const conflicting = planNotificationPostQueueWorkUnit({
+    now: '2026-12-22T00:45:00.000Z',
+    currentPagePostIds: ['different-post-a', 'different-post-b'],
+    pageCursor: null,
+    lastPostId: 'page-post-8',
+    lastPostPageCursor: null,
+    lastPostPagePostIds: first.pagePostIds,
+    limit: 1
+  });
+  assert.equal(conflicting.pageInventoryConflict, true,
+    'a non-prefix inventory change on the same API cursor must be held rather than guessed');
 });
 
 test('post queue does not guess a missing scan cursor after a repository read failure', async () => {
