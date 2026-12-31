@@ -173,7 +173,9 @@ export class RustyActivityControlStateMachine {
     this.sql = storage.sql;
     this.verifyBudgetGrant = verifyBudgetGrant;
     this.tokenFactory = tokenFactory;
-    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_day (singleton INTEGER PRIMARY KEY CHECK(singleton=1), day_utc TEXT NOT NULL, fingerprint TEXT NOT NULL, seeded_at TEXT NOT NULL, comment_reply_seeded INTEGER NOT NULL, posts_seeded INTEGER NOT NULL, seed_last_public_action_at TEXT, last_post_attempt_at TEXT, seed_last_post_attempt_at TEXT, budget_grant_id TEXT NOT NULL, budget_grant_expires_at TEXT NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_day (singleton INTEGER PRIMARY KEY CHECK(singleton=1), day_utc TEXT NOT NULL, fingerprint TEXT NOT NULL, seeded_at TEXT NOT NULL, comment_reply_seeded INTEGER NOT NULL, posts_seeded INTEGER NOT NULL, follow_seeded INTEGER NOT NULL DEFAULT 0, seed_last_public_action_at TEXT, last_post_attempt_at TEXT, seed_last_post_attempt_at TEXT, budget_grant_id TEXT NOT NULL, budget_grant_expires_at TEXT NOT NULL)");
+    const dayColumns = new Set(rows(this.sql, 'PRAGMA table_info(rusty_activity_day)').map(column => column.name));
+    if (!dayColumns.has('follow_seeded')) this.sql.exec('ALTER TABLE rusty_activity_day ADD COLUMN follow_seeded INTEGER NOT NULL DEFAULT 0');
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_actions (action_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, profile TEXT NOT NULL CHECK(profile IN ('a','b')), kind TEXT NOT NULL CHECK(kind IN ('comment','reply','thread','post')), target_id TEXT, content_hash TEXT NOT NULL, expires_at TEXT NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('prepared','started','verified','quarantined')), claim_token TEXT, heartbeat_id TEXT, started_at TEXT, outcome_ref TEXT, verified_badge INTEGER NOT NULL DEFAULT 0, readback_json TEXT)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_day_kind_status ON rusty_activity_actions(day_utc, kind, status)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_heartbeat_kind_status ON rusty_activity_actions(day_utc, heartbeat_id, kind, status)");
@@ -222,8 +224,10 @@ export class RustyActivityControlStateMachine {
     }
     const commentReplySeeded = Math.ceil(Number(dailyCounts.commentReplyCommitted));
     const postsSeeded = Number(dailyCounts.postsCommitted);
-    if (!Number.isFinite(commentReplySeeded) || commentReplySeeded < 0 || commentReplySeeded > 50 ||
-        !Number.isSafeInteger(postsSeeded) || postsSeeded < 0 || postsSeeded > 5) {
+    const followSeeded = Number(dailyCounts.followCommitted);
+    if (!Number.isSafeInteger(commentReplySeeded) || commentReplySeeded < 0 || commentReplySeeded > 50 ||
+        !Number.isSafeInteger(postsSeeded) || postsSeeded < 0 || postsSeeded > 5 ||
+        !Number.isSafeInteger(followSeeded) || followSeeded < 0 || followSeeded > COMMUNITY_ACTION_LIMITS.follow) {
       throw new Error('daily-counts-out-of-range');
     }
     if (pendingPublicActions !== 0 || unknownPublicActions !== 0 ||
@@ -265,6 +269,7 @@ export class RustyActivityControlStateMachine {
           dayUtc);
         const seedMatches = current.comment_reply_seeded === commentReplySeeded &&
           current.posts_seeded === postsSeeded &&
+          Number(current.follow_seeded ?? 0) === followSeeded &&
           current.seed_last_public_action_at === lastPublicActionAt &&
           current.seed_last_post_attempt_at === lastPostAttemptAt &&
           JSON.stringify(existingHeartbeatCounts) === JSON.stringify(seededHeartbeatCounts) &&
@@ -283,8 +288,8 @@ export class RustyActivityControlStateMachine {
       }
 
       this.sql.exec(
-        'INSERT INTO rusty_activity_day(singleton,day_utc,fingerprint,seeded_at,comment_reply_seeded,posts_seeded,seed_last_public_action_at,last_post_attempt_at,seed_last_post_attempt_at,budget_grant_id,budget_grant_expires_at) VALUES(1,?,?,?,?,?,?,?,?,?,?)',
-        dayUtc, fingerprint, seededAt, commentReplySeeded, postsSeeded,
+        'INSERT INTO rusty_activity_day(singleton,day_utc,fingerprint,seeded_at,comment_reply_seeded,posts_seeded,follow_seeded,seed_last_public_action_at,last_post_attempt_at,seed_last_post_attempt_at,budget_grant_id,budget_grant_expires_at) VALUES(1,?,?,?,?,?,?,?,?,?,?,?)',
+        dayUtc, fingerprint, seededAt, commentReplySeeded, postsSeeded, followSeeded,
         lastPublicActionAt, lastPostAttemptAt, lastPostAttemptAt, grantId, budgetGrant.expiresAt
       );
       if (lastPublicActionAt !== null) {
@@ -708,7 +713,7 @@ export class RustyActivityControlStateMachine {
   getCommunityActionBudgetSnapshot(now = new Date().toISOString()) {
     isoTime(now, 'community-budget-time');
     const dayUtc = now.slice(0, 10);
-    const day = one(this.sql, 'SELECT day_utc FROM rusty_activity_day WHERE singleton=1');
+    const day = one(this.sql, 'SELECT day_utc,follow_seeded FROM rusty_activity_day WHERE singleton=1');
     if (!day || day.day_utc !== dayUtc) {
       return { dayUtc, status: 'unknown', available: false, reason: 'community-action-ledger-unseeded-or-stale', buckets: {} };
     }
@@ -720,7 +725,8 @@ export class RustyActivityControlStateMachine {
     for (const bucket of Object.keys(COMMUNITY_ACTION_LIMITS)) {
       const byStatus = Object.fromEntries(records.filter(item => item.bucket === bucket)
         .map(item => [item.status, Number(item.count)]));
-      const used = byStatus.settled ?? 0;
+      const seeded = bucket === 'follow' ? Number(day.follow_seeded ?? 0) : 0;
+      const used = (byStatus.settled ?? 0) + seeded;
       const pending = byStatus.pending ?? 0;
       const uncertain = byStatus.uncertain ?? 0;
       const committed = used + pending + uncertain;
@@ -2081,9 +2087,16 @@ export class RustyActivityControlStateMachine {
     const postsReserved = Number(counts?.posts_reserved ?? 0);
     const commentReplyCommitted = Number(day.comment_reply_seeded) + commentReplyReserved;
     const postsCommitted = Number(day.posts_seeded) + postsReserved;
+    const followReserved = Number(one(this.sql,
+      "SELECT COALESCE(SUM(amount),0) AS count FROM rusty_activity_community_reservations WHERE day_utc=? AND bucket='follow' AND status IN ('pending','uncertain','settled')",
+      day.day_utc)?.count ?? 0);
+    const followCommitted = Number(day.follow_seeded ?? 0) + followReserved;
     return {
       seeded: true,
       dayUtc: day.day_utc,
+      followSeeded: Number(day.follow_seeded ?? 0),
+      followReserved,
+      followCommitted,
       commentReplySeeded: Number(day.comment_reply_seeded),
       commentReplyReserved,
       commentReplyCommitted,
