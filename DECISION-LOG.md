@@ -2573,3 +2573,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The latest source-bearing head is `d00d895568b6e9fc08ed1267aa83be7da83aa28d`. The prior successful four-check run validated the earlier source head only; no workflow runs were returned for this latest head at the time of review. Do not describe the latest seed/cap parity changes as green until exact-head CI, fast feedback, CPU profile and writing regression have completed.
 - Cloudflare's current Durable Objects metrics documentation exposes request counts, response bytes, CPU time and stored bytes, but not account-wide SQLite rows-read/rows-written usage. `SqlStorageCursor.rowsRead/rowsWritten` can measure this Worker’s own SQL only. Account-wide Free-plan row headroom and the 25% provider reserve therefore remain unproven; the production budget gate stays closed.
 - No live Worker binding, Durable Object namespace, Cloudflare resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
+
+
+## 2026-12-31T14:31:33.469Z UTC — activity-control prototype syntax and replay-idempotency correction (pre-change)
+
+- Re-read the current state-machine, its tests, the exact public-action pacing/cooldown sources and the latest workflow failure output.
+- Found a SQL string escaping defect in the new terminal-result update, and an idempotent seed check that compared the mutable live pacing timestamp with the original seed timestamp. That would reject a legitimate repeat seed after an action had started.
+- Found the offline budget-grant fixture expired before late-day cap tests, and one daily-cap test retried the same action ID rather than claiming a second prepared action. These are test/implementation defects, not reasons to loosen any public-action guard.
+- The community/thread lane is not yet safely ported: a thread manifest currently has no bound committed community-reservation ID. **Decision:** reject thread manifests from this prototype until that reservation is represented and atomically claimed; ordinary comments, notification replies and original posts remain the only supported action kinds. Keep thread reservations in D1 and include their committed usage in the shared seed count.
+- Fix the SQL quoting, compare only immutable seed fields on replay, correct test grant lifetime and cap fixtures, and keep the production budget verifier closed. No live Worker binding, Cloudflare namespace/resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
