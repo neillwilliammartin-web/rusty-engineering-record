@@ -121,6 +121,32 @@ function claim(control, actionId, profile, heartbeatId, now) {
   return control.claimAction({ actionId, profile, heartbeatId, now });
 }
 
+function prepareCommunityAction(control, {
+  id,
+  actionType = 'thread-participation',
+  sourceId = 'source-' + id,
+  now = seededAt,
+  nextAttemptAt = null,
+  intentIdempotencyKey = null
+}) {
+  const idempotencyKey = 'job:' + id;
+  const attempt = nextAttemptAt ?? 'first-attempt';
+  const reservationKey = `${idempotencyKey}:community:${now.slice(0, 10)}:${attempt}`;
+  const job = {
+    id, idempotencyKey, kind: actionType, sourceId, state: 'queued', createdAt: now,
+    ...(nextAttemptAt ? { nextAttemptAt } : {}),
+    payload: { communityReservationKey: reservationKey }
+  };
+  control.saveJob(job);
+  const intent = {
+    id, idempotencyKey: intentIdempotencyKey ?? idempotencyKey,
+    kind: actionType, sourceId, workProfile: 'a',
+    payload: { text: 'A source-grounded community action.' }
+  };
+  control.saveIntent(intent);
+  return { job, reservationKey, intent };
+}
+
 function validProof(action, overrides = {}) {
   return {
     verificationSource: action.kind === 'post' ? 'rendered-public-profile' : 'rendered-public-post-page',
@@ -654,19 +680,23 @@ test('follow seed count is mandatory, bounded and immutable on idempotent reseed
 test('SQLite community reservation ledger preserves idempotency and guarded state transitions', () => {
   const { control } = machine();
   seed(control, []);
-  const key = 'thread-job:community:2026-12-31:first-attempt';
+  const owner = prepareCommunityAction(control, { id: 'thread-job' });
+  const key = owner.reservationKey;
   const reserved = control.reserveCommunityAction({
-    idempotencyKey: key, actionType: 'thread-participation', now: '2026-12-31T14:30:00.000Z'
+    jobId: owner.job.id, idempotencyKey: key,
+    actionType: 'thread-participation', now: '2026-12-31T14:30:00.000Z'
   });
   assert.equal(reserved.ok, true);
   assert.equal(reserved.reused, false);
   assert.equal(reserved.reservation.status, 'pending');
   assert.deepEqual(control.reserveCommunityAction({
-    idempotencyKey: key, actionType: 'thread-participation', now: '2026-12-31T14:31:00.000Z'
+    jobId: owner.job.id, idempotencyKey: key,
+    actionType: 'thread-participation', now: '2026-12-31T14:31:00.000Z'
   }), { ok: true, reservation: reserved.reservation, reused: true });
   assert.throws(() => control.reserveCommunityAction({
-    idempotencyKey: key, actionType: 'follow-agent', now: '2026-12-31T14:31:00.000Z'
-  }), /community-action-reservation-idempotency-conflict/u);
+    jobId: owner.job.id, idempotencyKey: key,
+    actionType: 'follow-agent', now: '2026-12-31T14:31:00.000Z'
+  }), /community-action-reservation-owner-key-mismatch/u);
 
   const uncertain = control.markCommunityActionUncertain(key, '2026-12-31T14:32:00.000Z');
   assert.equal(uncertain.status, 'uncertain');
@@ -686,30 +716,59 @@ test('SQLite community reservation ledger preserves idempotency and guarded stat
     now: '2026-12-31T14:37:00.000Z', verifiedVisible: true
   }).status, 'settled');
 
-  const releasableKey = 'thread-job-2:community:2026-12-31:first-attempt';
-  control.reserveCommunityAction({
-    idempotencyKey: releasableKey, actionType: 'thread-participation', now: '2026-12-31T14:38:00.000Z'
-  });
-  const released = control.releaseCommunityAction(releasableKey, {
+  const releasable = prepareCommunityAction(control, { id: 'thread-job-2', now: '2026-12-31T14:38:00.000Z' });
+  const released = control.releaseCommunityAction(releasable.reservationKey, {
     now: '2026-12-31T14:39:00.000Z', verifiedNotVisible: true, transportOutcome: 'not-sent'
   });
   assert.equal(released.status, 'released');
   assert.equal(control.getCommunityActionBudgetSnapshot('2026-12-31T14:40:00.000Z')
     .buckets.ordinary_comment.committed, 1);
   assert.throws(() => control.reserveCommunityAction({
-    idempotencyKey: releasableKey, actionType: 'thread-participation', now: '2026-12-31T14:41:00.000Z'
+    jobId: releasable.job.id, idempotencyKey: releasable.reservationKey,
+    actionType: 'thread-participation', now: '2026-12-31T14:41:00.000Z'
   }), /released-reservation-requires-new-attempt-key/u);
+});
+
+test('SQLite community reservation requires an exact persisted job and action-intent owner', () => {
+  const { control } = machine();
+  seed(control, []);
+  const valid = prepareCommunityAction(control, { id: 'owner-valid' });
+  assert.throws(() => control.reserveCommunityAction({
+    idempotencyKey: valid.reservationKey, actionType: 'thread-participation',
+    now: seededAt
+  }), /invalid-community-reservation-job-id/u);
+  assert.throws(() => control.reserveCommunityAction({
+    jobId: 'missing-job', idempotencyKey: valid.reservationKey,
+    actionType: 'thread-participation', now: seededAt
+  }), /community-action-reservation-owner-job-not-found/u);
+  assert.throws(() => control.reserveCommunityAction({
+    jobId: valid.job.id,
+    idempotencyKey: valid.job.idempotencyKey + ':community:' + dayUtc + ':forged-attempt',
+    actionType: 'thread-participation', now: seededAt
+  }), /community-action-reservation-owner-key-mismatch/u);
+
+  const badIntent = prepareCommunityAction(control, {
+    id: 'owner-bad-intent', intentIdempotencyKey: 'different-job-key'
+  });
+  assert.throws(() => control.reserveCommunityAction({
+    jobId: badIntent.job.id, idempotencyKey: badIntent.reservationKey,
+    actionType: 'thread-participation', now: seededAt
+  }), /community-action-reservation-owner-intent-mismatch/u);
 });
 
 test('SQLite community reservations share the 50-action cap and retain a separate three-follow cap', () => {
   const { control } = machine();
   seed(control, [], { dailyCounts: { commentReplyCommitted: 49 } });
+  const firstOwner = prepareCommunityAction(control, { id: 'last-thread-slot' });
   const first = control.reserveCommunityAction({
-    idempotencyKey: 'last-thread-slot', actionType: 'thread-participation', now: '2026-12-31T14:30:00.000Z'
+    jobId: firstOwner.job.id, idempotencyKey: firstOwner.reservationKey,
+    actionType: 'thread-participation', now: '2026-12-31T14:30:00.000Z'
   });
   assert.equal(first.ok, true);
+  const overflowOwner = prepareCommunityAction(control, { id: 'thread-overflow' });
   const overflow = control.reserveCommunityAction({
-    idempotencyKey: 'thread-overflow', actionType: 'thread-participation', now: '2026-12-31T14:31:00.000Z'
+    jobId: overflowOwner.job.id, idempotencyKey: overflowOwner.reservationKey,
+    actionType: 'thread-participation', now: '2026-12-31T14:31:00.000Z'
   });
   assert.equal(overflow.ok, false);
   assert.equal(overflow.reason, 'shared-daily-limit-reached');
@@ -717,12 +776,20 @@ test('SQLite community reservations share the 50-action cap and retain a separat
 
   const followControl = machine().control;
   seed(followControl, [], { dailyCounts: { followCommitted: 2 } });
+  const followOwner = prepareCommunityAction(followControl, {
+    id: 'follow-last-slot', actionType: 'follow-agent'
+  });
   const lastFollowSlot = followControl.reserveCommunityAction({
-    idempotencyKey: 'follow-last-slot', actionType: 'follow-agent', now: '2026-12-31T14:30:00.000Z'
+    jobId: followOwner.job.id, idempotencyKey: followOwner.reservationKey,
+    actionType: 'follow-agent', now: '2026-12-31T14:30:00.000Z'
   });
   assert.equal(lastFollowSlot.ok, true);
+  const followOverflowOwner = prepareCommunityAction(followControl, {
+    id: 'follow-overflow', actionType: 'follow-agent'
+  });
   const followOverflow = followControl.reserveCommunityAction({
-    idempotencyKey: 'follow-overflow', actionType: 'follow-agent', now: '2026-12-31T14:31:00.000Z'
+    jobId: followOverflowOwner.job.id, idempotencyKey: followOverflowOwner.reservationKey,
+    actionType: 'follow-agent', now: '2026-12-31T14:31:00.000Z'
   });
   assert.equal(followOverflow.ok, false);
   assert.equal(followOverflow.reason, 'daily-limit-reached');
