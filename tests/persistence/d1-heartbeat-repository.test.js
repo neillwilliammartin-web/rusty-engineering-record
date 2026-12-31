@@ -2666,17 +2666,17 @@ test('stale recovery query catalogue rejects malformed owner arrays before provi
     () => metered.prepareAdmitted('heartbeat-stale-usage-reservation-candidates-read', 'unexpected'),
     () => metered.prepareAdmitted('heartbeat-stale-community-reservation-candidates-read', 'unexpected'),
     () => metered.prepareAdmitted(
-      'heartbeat-stale-action-intent-owners-read', '{bad-json', timestamp, '[]', '[]', timestamp
+      'heartbeat-stale-action-intent-owners-read', timestamp, '{bad-json', timestamp, '[]', '[]'
     ),
     () => metered.prepareAdmitted(
-      'heartbeat-stale-action-intent-owners-read', tooManyIds, timestamp, '[]', '[]', timestamp
+      'heartbeat-stale-action-intent-owners-read', timestamp, tooManyIds, timestamp, '[]', '[]'
     ),
     () => metered.prepareAdmitted(
       'heartbeat-stale-action-intent-owners-read',
-      JSON.stringify(['bad\u0000id']), timestamp, '[]', '[]', timestamp
+      timestamp, JSON.stringify(['bad\u0000id']), timestamp, '[]', '[]'
     ),
     () => metered.prepareAdmitted(
-      'heartbeat-stale-action-intent-owners-read', '[]', 'not-a-timestamp', '[]', '[]', timestamp
+      'heartbeat-stale-action-intent-owners-read', 'not-a-timestamp', '[]', 'not-a-timestamp', '[]', '[]'
     )
   ];
   for (const attempt of rejected) {
@@ -3832,7 +3832,7 @@ test('stale recovery fails closed when the combined owner set exceeds 2,000', as
   assert.equal(release.released, false);
 });
 
-test('stale recovery fails closed when the terminal-job window has a 2,001st eligible owner', async () => {
+test('stale recovery fails closed when the terminal source window reaches 2,001 rows even if only one owner is uncertain', async () => {
   const f = fixture();
   await f.repository.acquireHeartbeatLease(
     'terminal-owner-overflow-run', '2026-12-07T12:00:00.000Z', 1_000
@@ -3864,9 +3864,13 @@ test('stale recovery fails closed when the terminal-job window has a 2,001st eli
       jobId, attemptNumber: 1, savedAt: updatedAt
     };
     const outcomePayload = {
-      resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' },
-      publicReadback: 'unavailable',
-      publicReadbackEvidence: { staleRecoveryReadback: false }
+      resolution: {
+        state: index === 0 ? 'uncertain' : 'visible',
+        retryable: false,
+        reason: index === 0 ? 'readback-pending' : 'already-resolved'
+      },
+      publicReadback: index === 0 ? 'unavailable' : 'visible',
+      publicReadbackEvidence: { staleRecoveryReadback: index !== 0 }
     };
     insertJob.run(jobId, updatedAt, updatedAt, JSON.stringify(jobPayload));
     insertIntent.run(actionId, jobId, updatedAt, updatedAt, JSON.stringify(intentPayload));
@@ -4196,7 +4200,7 @@ test('bulk public action state lookup returns only the latest indexed intent and
 
   const query = queries.find(item => item.sql.includes('WITH requested_jobs AS'));
   assert.ok(query, 'bulk public action state lookup must use the parent/attempt index');
-  assert.deepEqual(JSON.parse(query.values[0]), [owner.id, 'job-without-intent']);
+  assert.deepEqual(JSON.parse(query.values[1]), [owner.id, 'job-without-intent']);
   const plan = explainPlan(db.database, query);
   assert.match(plan, /idx_rusty_runtime_parent/u);
   assert.doesNotMatch(plan, /SCAN candidate/u);
