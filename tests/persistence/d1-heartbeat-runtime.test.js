@@ -3033,8 +3033,16 @@ test('stale notification reply is acknowledged after GET-only recovery without a
     createdAt: clock.now(),
     state: 'intent-saved'
   }, job.id, 1);
-  assert.equal((await runtime.repository.savePublicActionPreparation(job.id, clock.now())).status, 'prepared');
-  assert.equal((await runtime.repository.beginPublicActionSubmission(job.id, clock.now())).status, 'started');
+  const replyReservation = await runtime.repository.reserveUsage(
+    'notificationReplies', 1, job.id, clock.now()
+  );
+  assert.equal(replyReservation.ok, true);
+  assert.equal((await runtime.repository.savePublicActionPreparation(
+    job.id, clock.now(), replyReservation.reservation.id
+  )).status, 'prepared');
+  assert.equal((await runtime.repository.beginPublicActionSubmission(
+    job.id, clock.now(), replyReservation.reservation.id
+  )).status, 'started');
   clock.advanceBy(120_000);
 
   const recovered = await runtime.recoverStaleRun(clock.now());
