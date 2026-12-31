@@ -27,3 +27,19 @@ A different SQL file with the same 0010 prefix must not be treated as a new migr
 - PR #1611 remains the Worker candidate; its release workflow rejects migration-file changes.
 - PR #1634 is a separate draft schema candidate. The migration has not been applied.
 - This resolves the sequence collision and separates schema activation from Worker deployment. It does not yet prove the D1 account-wide tail or universal per-query maximum-cost enforcement; those remain independent release gates.
+
+
+## Composite history ordering indexes — 2026-12-31T01:38:09.623Z UTC
+
+A further offline plan review found two ordered history reads whose existing indexes did not include the stable ID tie-breaker:
+
+- Research records by lane order by `created_at DESC, id DESC`; the old lane index ended at `created_at`.
+- Learning records order by `observed_at DESC, id DESC`; the old learning index ended at `observed_at`.
+
+Migration 0012 now replaces each shorter prefix index with a composite index:
+- `idx_rusty_research_lane_created_id(lane, created_at DESC, id DESC)`
+- `idx_rusty_learning_observed_id(observed_at DESC, id DESC)`
+
+The old prefix indexes are dropped in the same migration to avoid retaining redundant write/storage cost. The offline schema fixture is byte-for-byte identical to the migration. A new SQLite `EXPLAIN QUERY PLAN` regression asserts both exact indexes are used and neither query requires a temporary ORDER BY B-tree.
+
+The migration workflow's SHA-256 and post-apply verification were updated to check both indexes plus the paging tables and four generation triggers. The workflow remains manual-only and has not been dispatched. This is candidate/source work only; no live D1 operation occurred.
