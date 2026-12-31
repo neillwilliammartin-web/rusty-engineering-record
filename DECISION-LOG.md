@@ -1,3 +1,9 @@
+## 2026-12-31T22:00:00Z UTC — SHA-256 async propagation gap found in shared AI runner
+
+- Exact-head review after the SHA-256 change found a second caller of the shared scope compactor in `createAccountedAiRunner`. The compactor is now asynchronous, but this runner still interpolated its Promise directly into the reservation ID. That would collapse stable runner scopes to the same string and break exact replay accounting.
+- The existing critic reservation regression also still expected the previous 32-hex scope length. Decision: await SHA-256 compaction in the shared runner and update the critic regression to require 64 lowercase hex characters. Add/retain replay coverage for both the writer and generic accounted runner; inspect all compactor callsites after patch.
+- This was a source-review finding, not a production observation. No live AI, public action, D1/DO/KV resource or deployment was touched.
+
 ## 2026-12-31T22:01:00Z UTC — critic identity test fixture corrected after exact CI failure
 
 - Exact CI for the earlier test commit failed one test because the stable `reservationScopeId` had been added to a different scheduled-post test, not the independent-critic test. The critic test therefore correctly produced its legacy random ID, and the new assertion failed. The same single failure appeared in the offline CPU profile because it runs that test file; this was a test-fixture placement error, not a runtime failure.
