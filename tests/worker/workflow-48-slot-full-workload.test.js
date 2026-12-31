@@ -423,7 +423,14 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
 
   const dailyWorkflowSteps = perSlotSteps.reduce((total, slot) => total + slot.envelopeSteps + 1, 0);
   const maximumHeartbeatSteps = Math.max(...perSlotSteps.map(slot => slot.envelopeSteps));
+  const inboxReadsByWake = new Map();
+  for (const read of notificationPageTrace) {
+    inboxReadsByWake.set(read.at, (inboxReadsByWake.get(read.at) ?? 0) + 1);
+  }
 
+  assert.ok([...inboxReadsByWake.values()].every(count => count <= 1),
+    'each natural heartbeat must perform at most one inbox GET: ' +
+    JSON.stringify(notificationPageTrace.filter(read => (inboxReadsByWake.get(read.at) ?? 0) > 1)));
   assert.equal(outcomes.length, 48);
   assert.equal(new Set(outcomes.map(item => item.heartbeatId)).size, 48);
   assert.ok(ordinaryJobs.every(job => job?.state === 'completed'),
