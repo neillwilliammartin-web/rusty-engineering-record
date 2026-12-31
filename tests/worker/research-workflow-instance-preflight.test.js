@@ -1,6 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validatePreflightD1Usage } from '../../src/worker/research-workflow-instance.js';
+import { d1StepCostBudgetForClass, validatePreflightD1Usage } from '../../src/worker/research-workflow-instance.js';
+
+test('Workflow applies the full reviewed budget to public-action preparation, not the smaller generic step cap', () => {
+  assert.deepEqual(d1StepCostBudgetForClass('public-action-preparation'), {
+    maxRowsRead: 150_000,
+    maxRowsWritten: 7_400
+  });
+  assert.deepEqual(d1StepCostBudgetForClass('work-unit'), {
+    maxRowsRead: 15_000,
+    maxRowsWritten: 800
+  });
+  assert.deepEqual(d1StepCostBudgetForClass('initialization'), {
+    maxRowsRead: 25_000,
+    maxRowsWritten: 400
+  });
+  assert.equal(d1StepCostBudgetForClass('unknown-phase'), null);
+});
 
 test('preflight D1 usage validation preserves a complete bounded query-cost summary', () => {
   const value = {
