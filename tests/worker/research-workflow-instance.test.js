@@ -1132,9 +1132,9 @@ test('selects protected research before processing public notification posts', a
   assert.ok(events.indexOf('comment-cursor-commit') < events.indexOf('post-scan-cursor-commit'));
   assert.ok(events.indexOf('post-scan-cursor-commit') < events.indexOf('reply-acknowledgement-selection'));
   assert.ok(events.indexOf('reply-acknowledgement-selection') < events.indexOf('reply-selection'));
+  assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('post-queue-selection'));
+  assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('reply-acknowledgement-selection'));
   assert.ok(events.indexOf('reply-selection') < events.indexOf('reply-draft'));
-  assert.ok(events.indexOf('reply-draft') < events.indexOf('inbox-page-cursor-commit'));
-  assert.ok(events.indexOf('research-selection') < events.indexOf('inbox-page-cursor-commit'));
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
@@ -1274,6 +1274,7 @@ test('commits the inbox cursor when remaining post work has its own durable chec
   assert.equal(outcome.status, 'complete');
   assert.equal(outcome.postQueueStatus, 'more-pending');
   assert.equal(outcome.postQueuePostsProcessed, 1);
+  assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('post-queue-selection'));
   assert.ok(events.indexOf('post-queue-selection') < events.indexOf('comment-work-unit'));
   assert.ok(events.indexOf('comment-work-unit') < events.indexOf('comment-cursor-commit'));
   assert.ok(events.indexOf('comment-cursor-commit') < events.indexOf('post-scan-cursor-commit'));
@@ -1285,7 +1286,7 @@ test('commits the inbox cursor when remaining post work has its own durable chec
   assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, null);
   assert.equal(outcome.envelope.cursor.notificationPageHasMore, false);
   assert.equal(events.includes('inbox-page-cursor-commit'), true);
-  assert.ok(events.indexOf('research-selection') < events.indexOf('post-scan-cursor-commit'));
+  assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('research-selection'));
   assert.equal(outcome.notificationLaneDeferredReason, null);
   assert.deepEqual(outcome.notificationDeferredWorkUnits, []);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
@@ -1421,11 +1422,12 @@ test('Profile B can draft saved notification replies while comment-page work rem
   assert.equal(outcome.notificationReplyAcknowledgementStatus, 'empty');
   assert.equal(outcome.notificationReplyJobId, 'notification-reply:queued');
   assert.equal(outcome.notificationReplyDraftAccepted, 1);
-  assert.equal(outcome.notificationPageCursorStatus, 'held');
-  assert.equal(outcome.envelope.cursor.notificationPageCursor, null);
-  assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, 'saved-page-2');
-  assert.equal(outcome.envelope.cursor.notificationPageHasMore, true);
-  assert.equal(events.includes('inbox-page-cursor-commit'), false);
+  assert.equal(outcome.notificationPageCursorStatus, 'committed');
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, 'saved-page-2');
+  assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, null);
+  assert.equal(outcome.envelope.cursor.notificationPageHasMore, false);
+  assert.equal(events.includes('inbox-page-cursor-commit'), true);
+  assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('post-queue-selection'));
   assert.ok(events.indexOf('research-selection') < events.indexOf('post-queue-selection'));
   assert.ok(events.indexOf('research-selection') < events.indexOf('comment-work-unit'));
   assert.equal(outcome.notificationLaneDeferredReason, null);
@@ -1481,7 +1483,7 @@ test('multiple saved replies do not hold the inbox cursor after one durable repl
   assert.equal(outcome.notificationReplyJobsPersisted, 1);
   assert.equal(outcome.notificationPageCursorStatus, 'committed');
   assert.equal(pageCursorCommits, 1);
-  assert.deepEqual(events, ['reply-selection', 'reply-draft', 'inbox-page-cursor-commit']);
+  assert.deepEqual(events, ['inbox-page-cursor-commit', 'reply-selection', 'reply-draft']);
   assert.equal(outcome.notificationLaneDeferredReason, null);
   assert.equal(outcome.envelope.workUnit, null);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
