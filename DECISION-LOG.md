@@ -3228,3 +3228,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The diagnostic-only source fields are present in the per-slot test record, but the failing assertion's `notificationScanByHeartbeat` projection still emits only the older summary fields. The test therefore failed again at 13/15 without displaying the selected post IDs, pending-page IDs/count, page inventory or cursor values that the previous diagnostic patch was intended to reveal.
 - Decision: correct the test-only failure projection to include those already-recorded fields, then rerun the affected worker/platform tests. Do not change runtime selection or cursor semantics until the complete per-slot trace identifies the exact repeated post or held checkpoint.
 - No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T19:56:06Z UTC — notification replay failure payload corrected (post-change; validation pending)
+
+- Test-only commit `1fe5c4cfe5dc0d88c3eddc9ad924ec476af20a2a` adds the recorded selected post IDs, pending current-page IDs/count, stable page inventory, inbox-page cursor, next scan cursor, scan-cursor checkpoint status, and persisted inbox cursor to the `notificationScanByHeartbeat` failure payload.
+- No source runtime logic or acceptance condition changed. This makes the already-added diagnostics visible when the 48-slot replay fails, so the next exact-head run can identify which post/checkpoint holds the inbox page.
+- Validation is pending. No production Worker/Workflow/D1/KV/DO, Cron, AI service, public Moltbook action, binding, budget, secret or deployment was touched.
