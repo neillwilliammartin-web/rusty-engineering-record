@@ -1214,7 +1214,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     }
   }
 
-  async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars, maxRewriteAttempts: requestedRewriteAttempts, compactPrompt = false, repairAttempt = 0, stageOnly = false } = {}) {
+  async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars, maxRewriteAttempts: requestedRewriteAttempts, compactPrompt = false, repairAttempt = 0, stageOnly = false, reservationBucketOverride = null } = {}) {
     if (!['post', 'comment', 'recommendation'].includes(kind)) throw new TypeError('writing kind must be post, comment or recommendation');
     if (stageOnly && kind !== 'recommendation') throw new TypeError('stage-only output is reserved for private research recommendations');
     if (typeof purpose !== 'string' || !/^[a-z0-9-]{2,40}$/u.test(purpose)) throw new TypeError('writing purpose is invalid');
@@ -1523,6 +1523,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const reasons = Array.isArray(diagnostics?.reasons) ? diagnostics.reasons.slice(0, 8) : [];
       const communityRepair = purpose === 'community-comment';
       const repairPurpose = communityRepair ? 'community-comment-repair' : purpose;
+       const repairReservationBucket = purpose === 'notification-reply' ? 'aiNotificationReplyRepairs' : null;
       // Community repairs have their own tightly capped daily lane. Other
       // comment types never borrow that allocation or enlarge their own cap.
       const boundedRepairTokens = communityRepair
@@ -1576,7 +1577,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       } catch { /* Plain-text context is already suitable for the repair. */ }
       let repaired;
       try {
-        repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: repairContext, sourceText: cleanSource,
+        repaired = await draft({ kind, purpose: repairPurpose, reservationBucketOverride: repairReservationBucket, subject: cleanSubject, context: repairContext, sourceText: cleanSource,
           writingBrief: {
             ...brief,
             ...(!outputLimitedDiscussion ? { draftToRepair: briefText(rejectedDraftText, 80) } : {}),
@@ -2388,7 +2389,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       'research-skeptic': 'aiResearchRecommendations',
       'research-synthesizer': 'aiResearchRecommendations'
     };
-    const neuronBucket = neuronBuckets[purpose] ?? 'aiCommunityComments';
+    const neuronBucket = reservationBucketOverride ?? neuronBuckets[purpose] ?? 'aiCommunityComments';
     let reservation;
     try {
       reservation = await repository.reserveUsage(neuronBucket, callReservationEstimate, jobId, now);
