@@ -2228,3 +2228,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 **Validation:** Added exact boundary tests (35 minutes accepted; 35 minutes + 1 ms rejected) and a 40-minute estimate-horizon assertion. Do not treat this change as validated until exact-head CI completes successfully.
 
 **Production:** No live Cloudflare request, D1 query/migration, Worker deployment, Workflow dispatch, heartbeat or public Moltbook action was performed. Current usage snapshot remains stale; wait for the next natural poller run.
+
+
+## 2026-12-31T04:49:30Z UTC — five exact historical readback-recovery failures recorded
+
+- After PR #1649 merged its verified not-sent budget-propagation fix, controlled release run 52903604236 re-read the complete current errored Workflow inventory. It found the same five exact failures from old version `48986623-1e17-47c2-87a5-c4cc902e58e3`, with no additional errored instance.
+- Added five immutable exact-metadata records to the historical Workflow incident list, each linked to repair commit `b84acca5e54403cfa4328eaba6f87824f24fee52`. The full verifier remains unchanged and compares exact ID, schedule, profile, trigger, version, status, error, step count, timestamps and failed-step set.
+- Added regression fixtures and mismatch tests for all five; an unverified/mismatched incident still blocks. All five remain charged at 49 steps each. No lane or per-Workflow request budget increased.
+- Exact-head CI has not yet run for this change. Do not merge or deploy until it passes and the next controlled release rechecks the current inventory.
+- No production operation occurred; the previous release stopped before upload, staging or traffic promotion.

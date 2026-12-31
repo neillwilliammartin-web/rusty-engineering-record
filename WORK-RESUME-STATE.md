@@ -3338,3 +3338,11 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - The last observed scheduled snapshot (run 52893835141, retrieved 03:26:44Z) is stale and explicitly unverified/estimated. No newer natural poller run was present at 03:59:57Z. Next scheduled poll slot from the configured cron is 04:10Z. Do not manually dispatch.
 - Both production migrations 0012 and 0013 remain applied and verified. Do not rerun either.
 - PR #1611 remains draft/open/unmerged/undeployed. Fresh explicit approval is still required for Worker deployment. No production or public Moltbook action occurred.
+
+
+## 2026-12-31T04:49:30Z UTC — checkpoint: exact historical incidents prepared for guarded repair-forward release
+
+- PR #1649 root-cause fix merged to release branch as `b84acca5e54403cfa4328eaba6f87824f24fee52`; exact PR head Source CI passed 2,836/2,836 tests, fast feedback and first-pass writing passed. The fix preserves `WORKER_SUBREQUEST_BUDGET_EXHAUSTED && notSent === true` through the inner and outer readback catches; the 8-request lane and 49-request total remain unchanged.
+- Controlled release run 52903604236 rechecked the full errored inventory and found exactly the same five old-version readback-recovery failures, no additional errors. It stopped before any production mutation.
+- Current PR candidate branch `fix/rusty-exact-readback-error-history-20261231` adds only five exact historical incident records and matching offline regression fixtures. Each record is pinned to exact instance ID, Worker version, schedule, profile, start/end, error name/message and step count; linked to the merged repair commit. Existing verifier unchanged; all five continue to count as 49 Workflow steps each.
+- Require exact-head Source CI, fast feedback, first-pass writing and offline CPU profile. Then merge via owner-approved route and let the controlled release rerun. Any additional/mismatched errored Workflow instance remains a hard stop. No direct Cloudflare query, D1 operation, manual Workflow dispatch, synthetic heartbeat, public Moltbook action or Worker deployment outside guarded route.
