@@ -1,3 +1,8 @@
+## 2026-12-31T22:39:00Z UTC — one-versus-three Workflow comparison recorded
+
+- Updated the activity-control architecture record with the measured 28-step/1,068-step single-heartbeat result and the estimated 2,172-step three-shard model. The next offline simulator must compare both against the same extended workload; no three-shard runtime is to be implemented based on the estimate alone.
+- No production source, Workflow/Cron schedule, Durable Object binding, D1/KV resource, AI call or public action changed.
+
 ## 2026-12-31T22:38:00Z UTC — qualify 28-step replay as public-write coverage, not full AI workload
 
 - Re-read the exact 48-slot test source after publishing the 28-step/1,068-step diagnostic. The 35 ordinary-comment jobs are seeded with prewritten payload text; only 15 notification replies use the AI draft path, alongside scheduled-post drafts, bounded post repairs and critics. The test does not run 50 AI first drafts plus up to 50 comment repairs, nor the full 189-invocation verification/research/critique envelope.
