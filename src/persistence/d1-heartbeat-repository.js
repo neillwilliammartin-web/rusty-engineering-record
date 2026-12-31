@@ -1741,6 +1741,13 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         ...RECOVERABLE_HELD_JOB_KINDS, ...RECOVERABLE_HELD_JOB_REASONS, timestamp, timestamp, bounded);
       return result.map(parse);
     },
+    async getHeartbeatLeaseState() {
+      // Lease checks must not refresh the daily post-attempt ledger. Callers
+      // that enforce the five-post/day cap must still use getHeartbeatState.
+      return (await get('heartbeat_state','singleton')) ?? {
+        activeRun:null,recoveryAlarm:null,nextHeartbeatAt:null,lastRun:null,holds:[]
+      };
+    },
     async getHeartbeatState() {
       const state = (await get('heartbeat_state','singleton')) ?? {
         activeRun:null,recoveryAlarm:null,nextHeartbeatAt:null,lastRun:null,holds:[]
