@@ -979,7 +979,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
 
 ]);
 
-// This reserve checker is release-critical; the controlled release path filter includes this file.
+// Owner-approved release-lifecycle change: edits to this critical reserve gate must trigger the guarded preflight.
 function safeWorkflowDiagnosticText(value, maxLength = 320) {
   if (typeof value !== 'string') return null;
   return value

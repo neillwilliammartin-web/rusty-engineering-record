@@ -3349,3 +3349,11 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - After exact-head checks pass, merge this PR using the owner-approved path. The release workflow should run automatically from the resulting owner merge push. Do not manually dispatch a Cloudflare Workflow, poller or heartbeat.
 - If the new preflight identifies an unknown failed natural heartbeat, keep deployment blocked; investigate and repair the actual incident. Do not add it to the historical allowlist without exact evidence and a verified root-cause fix.
 - Production remains on the existing Worker version at 100% traffic; PR #1611's candidate has not been deployed. No D1 migration is to be rerun; migrations 0012 and 0013 remain applied and verified.
+
+
+## 2026-12-31T04:37Z UTC — user approved protected release workflow trigger fix
+
+- User explicitly approved PR #1645's single path-filter change. PR title now begins `[Owner-approved release lifecycle]`, which is the precise marker required by the repository's Source CI protection check.
+- Additive audit record committed; next action is to rerun exact-head checks at the final PR head. Do not merge until Source CI, fast feedback, first-pass writing and offline CPU profile all pass.
+- Approval covers this protected workflow edit and the normal owner-merged PR route. It does not bypass unknown errored Workflow, D1 freshness/completeness, Free-plan reserves, CPU, artifact, staging, or postactivation gates.
+- No production API/D1 query, migration, Worker deployment, Workflow dispatch, heartbeat or public Moltbook action has occurred.

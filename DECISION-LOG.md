@@ -2237,3 +2237,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: remove only that exclusion and document that changes to the reserve checker must trigger the existing controlled release process. Other exclusions, exact owner-merged-PR authorization, all Cloudflare Free reserve checks and the unknown-error fail-closed gate remain unchanged.
 - This is not a manual Workflow dispatch, poller trigger or heartbeat. It uses the existing owner-merged PR push path. No production API call or mutation occurred in this repository change.
 - The next release run must surface the exact unknown Workflow incident and continue to fail closed until that incident is understood and resolved; no allowlist exception is being added.
+
+
+## 2026-12-31T04:37Z UTC — explicit owner approval for protected release workflow edit
+
+- User explicitly approved the single path-filter change in PR #1645.
+- PR title changed to begin `[Owner-approved release lifecycle]`, the exact owner approval marker required by the protected workflow parity check.
+- The sole protected deployment workflow difference remains `.github/workflows/deploy-live-release.yml`; the change removes only the exclusion for `scripts/verify-rusty-d1-free-reserve.mjs`.
+- Re-run exact-head Source CI and all required checks after recording the approval. No check is waived. No release deployment is authorised unless all production gates pass.
+- No production action occurred at approval time.
