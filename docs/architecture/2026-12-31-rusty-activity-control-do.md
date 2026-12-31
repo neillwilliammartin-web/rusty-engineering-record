@@ -226,6 +226,14 @@ Cloudflare's published Workflows documentation suggests a possible alternative t
 
 An initial lower-bound sketch of 48 event waits plus four durable steps for each of 50 comments/replies and five posts is about 268 steps, before retries, discovery, notification, AI, community reservation, monitoring and existing research Workflows. It is below the per-instance 1,024 limit in isolation, but it cannot be accepted until the whole-account 2,250-step working ceiling and request/CPU headroom are proven. Earlier 49-step Workflow failure reservations are not a measured daily usage forecast and must not be treated as one.
 
+### Measured Workflow step evidence — 2026-12-31 14:42 UTC
+
+The earlier 268-step sketch is only a theoretical lower bound and must not be used as the coordinator budget. A read-only inventory of the actual account Workflow definitions found the live `rusty-research-workflow` and one deleted retired diagnostics definition with no instances. The 31 December instance listing returned 15 live Workflow instances through 14:38 UTC with exact `step_count` values: **387 steps total**, eight complete and seven errored, individual counts from 4 to 39. No later instance was returned in that query. This is partial-day observed usage, not a maximum or a complete account-wide daily forecast.
+
+The ten instances through 04:45 used 343 steps (34.3 average); the five later instances used 44. A naive one-instance-per-day coordinator carrying that observed average across all 48 natural slots would need approximately **1,646 steps**, exceeding Cloudflare Free's 1,024-step per-instance limit before adding any new coordinator work. The one-daily-instance proposal is therefore not viable at the current observed Workflow footprint. Do not simply substitute the 268-step lower-bound sketch or the old 49-step failure reservation.
+
+A split coordinator (for example, two UTC half-day instances) is not automatically safe: it must carry the same daily cap ledger across the boundary without stale-D1 dependence, and both halves must preserve exact-once public POST/readback boundaries through instance failure. No cross-instance shared authority or recovery mechanism has been proven. It remains a research question, not an approved design. The account-wide 2,250-step working ceiling also remains subject to other Workflow use and must be measured over a complete day.
+
 Important design constraints:
 
 1. `sendEvent` is one-way; it does not return the coordinator's completed action result to the sending heartbeat. The daily coordinator would need to own the public activity itself, or a separately proven result channel would be required.
