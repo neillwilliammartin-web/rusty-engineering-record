@@ -1,3 +1,11 @@
+## 2026-12-31T22:07:20.493Z UTC — begin D1-independent notification cursor port
+
+- Source review of the existing D1 repository confirmed three small but critical cursor operations for notification continuity: read the inbox page cursor, compare-and-set the page cursor, and atomically checkpoint the page cursor together with the page-bound post scan cursor. The current DO has no notification cursor state, so it cannot safely resume inbox/post pagination after a stale-D1 period or Workflow interruption.
+- Decision: add only the page and scan cursor state first, stored in the DO's SQLite ledger. Preserve opaque page cursor strings exactly; bound their length and reject control characters. Page cursor updates must support expected-cursor compare-and-set. A continuation checkpoint must atomically update the page cursor and reset the scan cursor/page inventory, with optional expected-page-cursor protection. Scan cursor state remains bound to the inbox page cursor and ordered post-ID inventory.
+- Do not add notification records, acknowledgements, comment-page cursors, or public reply execution in this slice. No external notification GET is called by these methods; no D1 fallback or production binding.
+- Add tests for initial state, opaque cursor preservation, CAS success/conflict, atomic page+scan reset, page-bound scan metadata, invalid inputs and persistence across a fresh state-machine instance using the same SQLite storage.
+- No live Worker, D1/DO/KV resource, AI inference, Moltbook activity, binding or deployment changed.
+
 ## 2026-12-31T22:08:00Z UTC — match Durable Object verification source to real rendered readback
 
 - Review of the actual `createMoltbookHeartbeatPlatform.readPublic` results found a source-label mismatch in `recordActionResult`: original posts are verified through the rendered public-profile Posts tab, while comments/replies are verified through the rendered public parent-post page. The Durable Object currently accepts only `verificationSource: 'rendered-public-profile'` for every action kind, so a genuinely green rendered comment badge would still be quarantined.
