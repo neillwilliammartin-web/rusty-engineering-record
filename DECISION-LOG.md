@@ -2728,3 +2728,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - After the invocation-counter assertions were corrected, Source CI reached the full 2,913-test suite and found one remaining stale exact expectation: `report.workingLimit` still expected 6,821 and `report.remaining` expected 6,710.5. The actual revised workload returns 6,748 and 6,637.5 respectively; all other 2,912 tests passed.
 - Decision: update only those two expected report values. Keep the report calculation and actual 6,748/3,252 AI budget unchanged.
 - No production Worker, D1 data, AI request, model, deployment, public action, Cron, secret or live budget changed.
+
+## 2026-12-31T14:53:39.334Z UTC — exact-head validation and Workflow capacity caveat (pre-change)
+
+- Exact executable head `8ef437c7ecef95adfdcc77947bc6e20cbe826cc6` completed all five checks: Source CI run `52985214351` **2,913/2,913 tests passed**; fast feedback `52985214407` **2,913/2,913 passed**; first-pass writing `52985214370` **157/157 passed**; offline verification regression `52985214309` passed; offline CPU profile `52985213946` passed with **46 profiles summarised** and 47 files uploaded. The source suite also passed 199 targeted research/editorial tests and 11 release approval fixtures.
+- The full AI budget tests passed: 50 comment/reply first drafts, 50 bounded repairs, five scheduled posts, 189 total reserved invocations, 6,748 planned Neurons and 3,252 remaining reserve. The D1 invocation counter and usage-report tests now match the revised limits.
+- Re-read the existing `workflow-envelope.js` and Cloudflare Workflows API documentation. The current workflow envelope permits 48 work steps per heartbeat; the two-shard offline calculator caps at 40, only one above the observed maximum of 39 across a partial sample. Binding access and buffered event handoff are documented, but full-workload step sufficiency is not proven.
+- Decision: retain the two-shard calculator as an offline budget guard only. It is not yet a production architecture or proof of 50/5 daily activity. Require an exact end-to-end workload simulation and proof that the 40-step cap does not silently hold required work before any live Workflow integration.
+- No production Worker, Workflow instance/event, Durable Object, D1/KV data, deployment, public action, Cron, secret, model or budget changed.

@@ -226,6 +226,16 @@ Cloudflare's published Workflows documentation suggests a possible alternative t
 
 An initial lower-bound sketch of 48 event waits plus four durable steps for each of 50 comments/replies and five posts is about 268 steps, before retries, discovery, notification, AI, community reservation, monitoring and existing research Workflows. It is below the per-instance 1,024 limit in isolation, but it cannot be accepted until the whole-account 2,250-step working ceiling and request/CPU headroom are proven. Earlier 49-step Workflow failure reservations are not a measured daily usage forecast and must not be treated as one.
 
+### Two-shard Workflow capacity caveat — 2026-12-31 14:53 UTC
+
+Cloudflare's Workflows API documentation confirms a Workflow can access configured bindings through `this.env`, and a created instance can receive buffered events before it reaches the matching `step.waitForEvent`. This supports the mechanics of creating a second shard and sending a handoff, but it does not prove the full coordinator's failure recovery or state-integrity design.
+
+The 40-step-per-heartbeat cap in the offline calculator is **not yet proven sufficient for the complete Rusty workload**. The existing `src/worker/workflow-envelope.js` allows up to 48 work steps (50 total Workflow steps). The proposed two-shard calculator deliberately caps each heartbeat at 40: that is only one step above the largest observed count (39) across the 15 current-day instances, and eight below the existing work-step ceiling. The observed sample is partial-day and includes seven errored instances; it is not a worst-case proof.
+
+The calculator verifies only arithmetic and a four-step minimum completion reserve. It does not yet simulate the full 50 comment/reply plus five post schedule, three-per-heartbeat pacing, notification processing, discovery, AI reservations, retries/recovery, and exact handoff/finalisation steps. Therefore **do not treat the 1,974-step two-shard model as proof that Rusty can complete all intended daily work**. If the full current 48-step work envelope were needed in all 48 slots, even the simple 48 × 48 + 48 wait + 6 shard-overhead model would be 2,358 steps, above the 2,250 working ceiling. The implementation must prove a lower per-slot maximum without silently dropping required work, or choose another architecture.
+
+The production Workflow remains unchanged. This is a release blocker for the alternative, not an invitation to raise the daily budget or consume the 25% provider reserve.
+
 ### Measured Workflow step evidence — 2026-12-31 14:42 UTC
 
 The earlier 268-step sketch is only a theoretical lower bound and must not be used as the coordinator budget. A read-only inventory of the actual account Workflow definitions found the live `rusty-research-workflow` and one deleted retired diagnostics definition with no instances. The 31 December instance listing returned 15 live Workflow instances through 14:38 UTC with exact `step_count` values: **387 steps total**, eight complete and seven errored, individual counts from 4 to 39. No later instance was returned in that query. This is partial-day observed usage, not a maximum or a complete account-wide daily forecast.
