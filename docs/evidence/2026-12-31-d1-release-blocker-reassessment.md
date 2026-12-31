@@ -131,3 +131,40 @@ PR #1634 is merged to `main` as `4f408f9d0248446e25ec386ffdc1b3215f2ee626`. Migr
 - The full source suite found that required preflight was still being held: the daily governor persists both today's reservation and its next-day carryover, and each insert now reserves five index-inclusive writes, plus one compare-and-swap state update. The previous five-write preflight allowance could not admit that complete sequence.
 - Raised the preflight write allowance to 11 (two five-write state inserts plus one one-write update) and the full-heartbeat write ceiling to 18,439. The maximum sequence is now preflight 11 + initialization 7,000 + work unit 800 + finalization 10,623 + settlement 5 = 18,439. The 200,000 read ceiling and daily 3.75m/75k working limits remain unchanged.
 - Updated the dynamic reservation-insert assertion and full-sequence regression. Re-run exact-head CI; no live Cloudflare or production action was taken.
+
+
+## 2026-12-31T02:25:09.158Z UTC — exact-head validation and D1 gate update
+
+**Current candidate source head:** `60702a5665ff79acd6b9ee5a3d93c6c3d549e1ad`.
+
+### Query cost limits
+
+- The production catalogues now have 128 exact query IDs (74 read declarations and 54 write declarations) plus 12 generated usage-reservation insert variants: 140 actual entries.
+- All entries have explicit read/write maxima; there are no generic fallback costs. The metered wrapper reserves the declared maximum before provider prepare and fails closed on missing or exceeded metadata.
+- Write bounds account for table, primary/secondary-index and trigger writes. This includes runtime-record insert fan-out, research-record generation writes, bulk event inserts, community reconciliation and discussion-source cleanup.
+- The full heartbeat ceilings are 200,000 rows read / 18,439 rows written. Step budgets are preflight 200/11, initialization 150,000/7,000, work unit 15,000/800, finalization 9,900/10,623 and settlement 100/5. Only one natural-heartbeat reservation is in flight; it is replaced with measured usage before the next slot. Daily working limits remain 3.75m reads / 75k writes, preserving the 25% provider reserve.
+- The local Wrangler restart tests apply local-only copies of migrations 0010, 0011 and 0012. They validate the current index and paging schema without changing production.
+
+### Account-wide usage reporting
+
+- Coverage is checked across the D1 Insights databases endpoint for the exact UTC window and returned database count, with a 1,000-database truncation guard. The reconciliation includes all batches and databases with usage, including deleted databases.
+- Cloudflare publishes no maximum reporting delay or completeness watermark. The reconciler therefore labels the snapshot `estimated`, uses the conservative tail estimate and preserves the 25% reserve. Database coverage is enforced; provider-certified temporal completeness cannot be claimed.
+
+### Production migration state
+
+- Migration 0010 was applied and its recovery indexes verified in workflow run [52675610715](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52675610715).
+- Migration 0011 was applied and its pending-submission index verified in workflow run [52677997669](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52677997669).
+- Migration 0012 is merged through PR #1634 but has not been dispatched or applied. Fresh explicit approval and current account-wide headroom evidence are still required. Do not deploy paging-dependent Worker code before 0012 is applied and verified.
+
+### Exact-head validation
+
+All six required workflows passed on `60702a5665ff79acd6b9ee5a3d93c6c3d549e1ad`:
+- Rusty source CI: 2,822 passed, 0 failed; 199 workflow tests and 11 YAML checks passed.
+- Fast PR feedback passed.
+- First-pass writing regression passed.
+- Offline verification regression passed.
+- Independent Cron wake watchdog passed.
+- Offline CPU profile passed (diagnostic only).
+- Production builds were byte-for-byte identical and isolated deployment dry-runs passed.
+
+PR #1611 remains draft, open and unmerged. No live Cloudflare/D1 query, migration 0012, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed in this validation.
