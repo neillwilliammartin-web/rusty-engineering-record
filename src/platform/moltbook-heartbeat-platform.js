@@ -644,19 +644,6 @@ export function createMoltbookHeartbeatPlatform({
       }
       const postId = safeSegment(payload.postId ?? sourceId, 'postId');
       const content = text(payload.text ?? payload.content, 'comment content', 10_000);
-      if (kind === 'ordinary-comment') {
-        // A new ordinary comment must confirm its exact source post before
-        // the POST. Pending challenge resumes returned above, so they do not
-        // repeat this source read; notification replies use their own lane.
-        const sourceRead = await readSourcePost(postId);
-        if (sourceRead?.available !== true || String(sourceRead.postId ?? '') !== postId ||
-            !Number.isInteger(sourceRead.contentLength) || sourceRead.contentLength < 1) {
-          throw new MoltbookHeartbeatPlatformError(
-            'The exact source post could not be confirmed; the comment was not sent.',
-            { code: 'SOURCE_POST_NOT_CONFIRMED', notSent: true }
-          );
-        }
-      }
       const parentCommentId = payload.parentCommentId ?? payload.parent_id ?? null;
       body = {
         content,
