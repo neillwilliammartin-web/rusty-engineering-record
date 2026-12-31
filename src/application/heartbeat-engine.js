@@ -3616,6 +3616,21 @@ export async function runHeartbeat(input, ports) {
   );
   if (recoveredAction) return finish(input, ports, now, recoveredAction.status, recoveredAction);
 
+  // Apply the same final-content payment guard to ordinary comments and
+  // notification replies before their public intent is persisted. Existing
+  // saved intents/outcomes have already taken the GET-only recovery path above.
+  if (!savedIntent && !previousOutcome &&
+      ['ordinary-comment', 'notification-reply'].includes(job.kind)) {
+    const commentText = job.payload?.text ?? job.payload?.content ?? job.payload?.commentText;
+    if (hasUnverifiedCryptoPaymentInstruction(commentText)) {
+      const held = transitionJob(job, 'held', { reason: 'unsafe-crypto-payment-instruction' });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, 'held', {
+        job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsAttempted: 0
+      });
+    }
+  }
+
   let sourcePostReadback = null;
   if (!savedIntent && !previousOutcome && job.kind === 'ordinary-comment') {
     const sourceRead = await readOrdinaryCommentSourcePost(ports, job, now);
@@ -3635,21 +3650,6 @@ export async function runHeartbeat(input, ports) {
       });
     }
     sourcePostReadback = sourceRead;
-  }
-
-  // Apply the same final-content payment guard to ordinary comments and
-  // notification replies before their public intent is persisted. Existing
-  // saved intents/outcomes have already taken the GET-only recovery path above.
-  if (!savedIntent && !previousOutcome &&
-      ['ordinary-comment', 'notification-reply'].includes(job.kind)) {
-    const commentText = job.payload?.text ?? job.payload?.content ?? job.payload?.commentText;
-    if (hasUnverifiedCryptoPaymentInstruction(commentText)) {
-      const held = transitionJob(job, 'held', { reason: 'unsafe-crypto-payment-instruction' });
-      await replaceAndSave(input, ports, job, held);
-      return finish(input, ports, now, 'held', {
-        job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsAttempted: 0
-      });
-    }
   }
 
   let sharedCommentReplyBudget = null;
