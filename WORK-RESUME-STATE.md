@@ -3257,3 +3257,27 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Migration 0012 and its manual-only runner are merged to `main` by PR #1634 (merge `4f408f9d0248446e25ec386ffdc1b3215f2ee626`). It has not been dispatched or applied to production. Fresh explicit approval and current account-wide headroom evidence are still required; Worker deployment remains blocked until migration is verified.
 - Exact-head validation for `e3c0d562cfad32d888d3bb94f5bf5bd0767bbdf0`: first-pass writing, offline verification and independent Cron watchdog passed; source CI, fast PR feedback and offline CPU profile were still running at checkpoint. Do not use earlier green results as evidence for this head.
 - No live Cloudflare API/D1 query, production migration, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed.
+
+
+## 2026-12-31T02:25:21.196Z UTC — D1 release-blocker continuation checkpoint
+
+**Worker source head validated:** `60702a5665ff79acd6b9ee5a3d93c6c3d549e1ad`.  
+**Branch at checkpoint:** `fix/rusty-d1-governor-20261230` (documentation follow-ups are on the same candidate branch).
+
+### Completed in this continuation
+
+- Implemented and tested explicit pre-execution read/write cost limits for all 128 fixed D1 query IDs plus 12 generated usage-reservation insert variants (140 actual catalogue entries). No generic fallback is allowed; unadmitted IDs fail closed before provider prepare.
+- Reviewed write maxima for D1 table/index/trigger fan-out. Local Wrangler tests exposed and corrected under-bounds for runtime-record insertion, research schedule writes, research record writes and governor preflight.
+- Current budgets: preflight 200 rows read / 11 written; initialization 150,000 / 7,000; work unit 15,000 / 800; finalization 9,900 / 10,623; settlement 100 / 5. Full-heartbeat maximum: 200,000 reads / 18,439 writes. One natural-heartbeat reservation is in flight; settlement replaces it with measured usage before the next slot. Daily working limits remain 3.75m reads / 75k writes, with the 25% reserve unchanged.
+- Local Wrangler restart tests now apply local-only copies of migrations 0010, 0011 and 0012. No production schema was changed by these tests.
+- Account-wide D1 Insights coverage checks the exact UTC window, database count and 1,000-database truncation guard; it includes all batches and databases with usage, including deleted databases. Cloudflare provides no maximum reporting delay or completeness watermark, so snapshots remain explicitly estimated and conservatively budgeted.
+- Production migration 0010 and 0011 are confirmed applied and verified by workflow runs [52675610715](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52675610715) and [52677997669](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52677997669). Migration 0012 is merged via PR #1634 but not dispatched/applied; fresh explicit approval and current account-wide headroom evidence remain required.
+- All six required CI workflows passed on source head `60702a5665ff79acd6b9ee5a3d93c6c3d549e1ad`: source CI (2,822 tests passed, 0 failed; 199 workflow tests and 11 YAML checks passed), fast PR feedback, first-pass writing, offline verification, independent Cron watchdog and offline CPU profile. Production builds were byte-for-byte identical; isolated dry-runs passed. Offline CPU is diagnostic only.
+
+### Current release state
+
+- PR #1611 remains draft, open and unmerged. No deployment or production activation.
+- Account-wide database coverage is enforced, but provider-certified temporal completeness cannot be claimed. Keep snapshots marked estimated and retain the reserve.
+- Migration 0012 must be separately approved, applied and verified before deploying paging-dependent Worker code.
+- Production CPU acceptance remains a post-deployment gate using natural :15/:45 UTC heartbeats only: Cron and direct Workflow-step CPU strictly below 10 ms (p95 and max). No synthetic heartbeats or manual Workflow dispatch.
+- No live Cloudflare/D1 query, migration 0012, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed in this continuation.
