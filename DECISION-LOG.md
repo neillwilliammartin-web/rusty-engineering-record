@@ -1,3 +1,14 @@
+## 2026-12-31T23:26:00Z UTC — match both distinct D1 thread-recovery predicates
+
+- Re-read the exact D1 due-job SQL at 2aa3069708978b873e1cbabec3e2a8977b8cf228. It has two separate thread-participation recovery branches:
+  1. HELD + reason stale-action-public-outcome-could-not-be-confirmed requires matching intent/job identity, idempotency key and kind, matching active submission, and matching uncertain accepted/timeout/unknown-before-recovery outcome.
+  2. COMPLETED thread-participation requires a latest intent and uncertain accepted/timeout/unknown-before-recovery outcome; the D1 predicate does not require a submission row or matching action/key fields in the outcome. This branch also bypasses the 24-hour freshness cutoff.
+- Updated SQLite selector to implement these as separate predicates. Held branch retains the full evidence chain. Completed branch now follows D1's actual predicate and does not invent a submission requirement. Both remain recovery candidates, not fresh jobs.
+- Regression now covers all three transport outcomes for both branches; confirms completed thread recovery works without a submission record, and rejects completed jobs without intent, held jobs with wrong reason, malformed held evidence, resolved outcomes, wrong transport, and wrong intent kind.
+- Offline source/test change only. No production D1, AI inference, public Moltbook action, live Worker, resource creation, or deployment. Exact-head CI pending.
+
+---
+
 ## 2026-12-31T23:26:00Z UTC — audit restored D1 thread recovery lanes after log-write conflict
 
 - The first post-patch DECISION-LOG write returned HTTP 409 because the file changed after it was read. No overwrite occurred. Re-fetched the latest PR head and re-read the D1 due-job SQL, SQLite selector, and regression test before retrying.
