@@ -1,3 +1,12 @@
+## 2027-01-01T01:00:00Z UTC — fast-feedback confirms quarantined release short-circuit
+
+- Retrieved the completed fast-feedback job log for run `53058479245` and re-read the exact test assertion and release lifecycle decision.
+- Result: 3,028/3,029 selected tests passed; the remaining failure is `thread reservation releases its daily slot only after authoritative not-visible proof and preserved unsent transport`. The first uncertain readback correctly quarantines the action, but a later exact not-visible proof returns `idempotent:true` and omits `slotReleased:true` rather than evaluating the strict release predicate.
+- This confirms the already-audited branch-order defect; it is not a test fixture mismatch. Keep the action quarantined, do not reopen or resend, and only allow the narrowly proven one-way release marker to settle the slot and append terminal outcome history.
+- Exact failing assertion: `tests/worker/activity-control.test.js:1225`; job log confirms the actual and expected objects. No live or production action.
+
+---
+
 ## 2027-01-01T01:35:00Z UTC — correct the positive recovery test's missing durable transport record
 
 - Re-read the failing positive GET-only recovery test, `recordActionResult`, `recordPublicOutcome`, and the shared community executor's order of operations at exact PR head 2be0e6495bb9ce9b7952bb809861b4b0ea642240.
