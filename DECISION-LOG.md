@@ -1,3 +1,9 @@
+## 2026-12-31T22:24:51.000Z UTC — normalise notification state control-character checks
+
+- Replaced all nine doubled Unicode escape sequences in the new notification-state validators with the intended single-escape control-character range. Reworked `setNotificationContinuationCheckpoint` to accept and validate a named input object, with compare-and-set checks against that object.
+- Re-read the exact updated source: all new cursor and ID checks now use `/[\\u0000-\\u001f]/u` in the source representation, and no doubled escape remains. The page and scan checkpoint share one timestamp.
+- Exact-head CI remains the acceptance check. No live notification, public action, AI inference, production Worker/resource, binding or deployment changed.
+
 ## 2026-12-31T22:24:26.000Z UTC — correct control-character validation in notification state methods
 
 - Source review found the newly added notification-state regular expressions were emitted with doubled backslashes by the code-edit string. That is not the intended control-character range and must be normalised to the same single-escape form used by the D1 repository before CI is treated as meaningful.
