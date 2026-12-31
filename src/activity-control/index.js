@@ -26,6 +26,18 @@ export class RustyActivityControl {
     return this.machine.listStartedActions(input);
   }
 
+  getResearchRecord(id) {
+    return this.machine.getResearchRecord(id);
+  }
+
+  saveResearchRecord(record) {
+    return this.machine.saveResearchRecord(record);
+  }
+
+  listResearchRecords(options) {
+    return this.machine.listResearchRecords(options);
+  }
+
   getNotificationDraftPacing() {
     return this.machine.getNotificationDraftPacing();
   }
