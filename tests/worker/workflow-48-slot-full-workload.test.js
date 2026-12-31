@@ -79,7 +79,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     const target = new URL(url);
     const method = options.method ?? 'GET';
     assert.equal(method, 'GET', 'offline notification and thread reads must remain GET-only');
-    assert.doesNotMatch(target.pathname, /\\/agents\\/dm/iu, 'DM routes are forbidden');
+    assert.equal(target.pathname.includes('/agents/dm'), false, 'DM routes are forbidden');
     fetchPaths.push(target.pathname);
     if (target.pathname === '/api/v1/notifications') {
       return new Response(JSON.stringify({ success: true, data: { notifications } }), {
@@ -87,9 +87,13 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         headers: { 'content-type': 'application/json' }
       });
     }
-    const match = target.pathname.match(/^\\/api\\/v1\\/posts\\/notice-post-(\\d+)\\/comments$/u);
-    if (match) {
-      const index = Number(match[1]);
+    const prefix = '/api/v1/posts/notice-post-';
+    const suffix = '/comments';
+    if (target.pathname.startsWith(prefix) && target.pathname.endsWith(suffix)) {
+      const index = Number(target.pathname.slice(prefix.length, -suffix.length));
+      if (!Number.isSafeInteger(index) || index < 1 || index > notifications.length) {
+        throw new Error('unexpected offline notification comment ID');
+      }
       return new Response(JSON.stringify({
         success: true,
         data: {
@@ -226,7 +230,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   assert.equal(notificationDraft, 15);
   assert.equal(aiCalls.length, 20);
   assert.equal(fetchPaths.includes('/api/v1/notifications'), true);
-  assert.equal(fetchPaths.some(path => /\\/agents\\/dm/iu.test(path)), false);
+  assert.equal(fetchPaths.some(path => path.includes('/agents/dm')), false);
   assert.ok(perSlotSteps.every(slot => slot.envelopeSteps <= 48),
     'the full workload must stay within the existing 48-work-step envelope: ' +
       JSON.stringify({ maximumHeartbeatSteps, perSlotSteps }));
