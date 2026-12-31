@@ -1,3 +1,8 @@
+## 2026-12-31T21:30:00Z UTC — AI allowance conflict fixture corrected
+
+- Changed the conflict regression's alternate working allowance from invalid 8,000 to valid 7,000 Neurons. The unchanged bucket limits total 6,748, so this reaches the intended existing-seed mismatch branch without weakening the 7,500 maximum or any production guard.
+- Test-only correction committed as `d39d9ef1aa8ae2a9de7b1c62078b18b4809a8d44`. Exact-head focused AI ledger tests, fast feedback and full Source CI must rerun before validation is claimed. No runtime logic or live resources/actions changed.
+
 ## 2026-12-31T21:29:00Z UTC — AI allowance conflict test used an invalid out-of-range value
 
 - After the constructor syntax correction, the AI ledger test file loads and the suite reaches 2,952 passing tests. One focused assertion fails because the test tries to provoke a conflicting existing allowance by changing `workingNeuronLimit` from 6,748 to 8,000; the implementation correctly rejects 8,000 earlier as outside its 7,500 maximum, so the expected conflict branch is never reached.
