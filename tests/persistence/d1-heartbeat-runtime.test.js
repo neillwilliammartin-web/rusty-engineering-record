@@ -2957,6 +2957,116 @@ test('stale interrupted conversation reply saves its joined-conversation record 
   assert.deepEqual(creativeUse[0].inspirationIds, ['inspiration-stale']);
 });
 
+test('stale notification reply is acknowledged after GET-only recovery without a second public submission', async () => {
+  const clock = createFakeClock('2026-12-31T01:00:00.000Z');
+  let submissions = 0;
+  let readbacks = 0;
+  const remoteId = 'stale-notification-reply';
+  const communityActions = {
+    async submit() {
+      submissions += 1;
+      throw new Error('stale notification recovery must never submit again');
+    },
+    async readback() {
+      readbacks += 1;
+      return {
+        available: true,
+        authoritative: true,
+        visible: true,
+        verified: true,
+        verificationStatus: 'verified',
+        threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html',
+          commentId: remoteId,
+          found: true,
+          verified: true
+        },
+        remoteId
+      };
+    }
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(),
+    limits: limits(),
+    clock,
+    platform: createFakePlatform(),
+    communityActions
+  });
+  const notification = await runtime.repository.saveNotification({
+    id: 'moltbook-notification:stale-reply',
+    receivedAt: '2026-12-31T00:59:00.000Z',
+    source: 'moltbook-post-comment',
+    postId: 'stale-notification-parent-post',
+    commentId: 'stale-notification-parent-comment',
+    authorName: 'MatesRates',
+    content: 'What happened to that reply, Rusty?'
+  });
+  const job = createJob({
+    id: 'notification-reply:stale-reply',
+    idempotencyKey: 'notification-reply:stale-reply',
+    kind: 'notification-reply',
+    sourceId: notification.id,
+    priority: 3,
+    reason: 'reply to a saved public notification',
+    state: 'running',
+    createdAt: clock.now(),
+    scheduledAt: clock.now(),
+    payload: {
+      notificationId: notification.id,
+      postId: notification.postId,
+      parentCommentId: notification.commentId,
+      commentText: 'I have not forgotten, mate.'
+    }
+  });
+  await runtime.repository.saveJob(job);
+  await runtime.repository.linkNotificationReplyJob(notification.id, job.id);
+  await runtime.repository.acquireHeartbeatLease('stale-notification-run', clock.now(), 60_000);
+  await runtime.repository.savePublicActionIntent({
+    id: job.id,
+    idempotencyKey: job.idempotencyKey,
+    kind: job.kind,
+    sourceId: job.sourceId,
+    payload: job.payload,
+    createdAt: clock.now(),
+    state: 'intent-saved'
+  }, job.id, 1);
+  assert.equal((await runtime.repository.savePublicActionPreparation(job.id, clock.now())).status, 'prepared');
+  assert.equal((await runtime.repository.beginPublicActionSubmission(job.id, clock.now())).status, 'started');
+  clock.advanceBy(120_000);
+
+  const recovered = await runtime.recoverStaleRun(clock.now());
+  assert.equal(recovered.released, true);
+  assert.deepEqual(recovered.reconciledActions, [job.id]);
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
+  assert.equal(submissions, 0);
+  assert.equal(readbacks, 1);
+
+  const notifications = createMoltbookNotificationSynchronizer({
+    repository: runtime.repository,
+    agentName: 'Rusty',
+    clock,
+    readClient: {}
+  });
+  const selected = await notifications.selectReplyAcknowledgementWorkUnit({ checkedAt: clock.now() });
+  assert.equal(selected.status, 'available');
+  assert.equal(selected.notificationId, notification.id);
+  assert.equal(selected.replyJobId, job.id);
+  const acknowledged = await notifications.acknowledgeReplyWorkUnit({
+    notificationId: notification.id,
+    replyJobId: job.id,
+    acknowledgedAt: clock.now()
+  });
+  assert.equal(acknowledged.status, 'acknowledged');
+  const saved = await runtime.repository.getNotification(notification.id);
+  assert.equal(saved.acknowledgedAt, clock.now());
+  assert.equal(saved.replyJobId, job.id);
+  assert.equal(submissions, 0, 'recovery and acknowledgement must not repeat the public comment');
+  assert.equal(readbacks, 1, 'acknowledgement must use saved rendered evidence, not another public read');
+});
+
 test('uncertain stale public action charges its full pending AI reservation conservatively', async () => {
   const clock = createFakeClock('2026-12-08T10:00:00.000Z');
   const runtime = createD1HeartbeatRuntime({
