@@ -357,6 +357,21 @@ test('SQLite intent and outcome repository aliases match the D1 contract', () =>
     transportOutcome: 'accepted',
     resolution: { state: 'uncertain', retryable: false }
   }), true);
+  assert.equal(control.getPublicOutcome(job.id).kind, job.kind);
+  assert.equal(control.getPublicOutcome(job.id).idempotencyKey, job.idempotencyKey);
+  assert.throws(() => control.recordOutcome({
+    actionId: job.id, idempotencyKey: 'wrong-intent-key',
+    transportOutcome: 'accepted'
+  }), /public-action-outcome-intent-mismatch/u);
+  assert.throws(() => control.recordOutcome({
+    actionId: job.id, idempotencyKey: job.idempotencyKey,
+    kind: 'thread-participation', transportOutcome: 'accepted'
+  }), /public-action-outcome-intent-mismatch/u);
+  assert.throws(() => control.recordOutcome({
+    actionId: job.id, idempotencyKey: job.idempotencyKey,
+    communityReservationReleased: true, reservationId: 'forged',
+    transportOutcome: 'not-sent'
+  }), /reserved-community-release-marker-cannot-be-submitted-as-an-outcome/u);
   assert.equal(control.saveIntent(intent), false);
 
   assert.equal(control.recordOutcome({
