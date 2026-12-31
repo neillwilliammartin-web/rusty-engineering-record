@@ -1,3 +1,9 @@
+## 2026-12-31T21:49:00Z UTC — expose the offline DO AI ledger through a narrow adapter
+
+- Source review confirms the SQLite state machine already implements the writer's required AI operations, but the isolated Durable Object class exposes only public-action methods. No caller can yet use its AI ledger through the host Worker RPC surface.
+- Decision: expose the existing AI allowance seed, reserve, settle, quota-lock and verified-comment-history methods as narrow Durable Object RPC methods, and add a separate adapter that accepts only a Durable Object stub. The adapter must not accept a D1 repository or silently fall back to one. This is offline host/adapter plumbing only; do not connect it to the live Worker, create a namespace/binding, or change the closed budget verifier.
+- Tests will cover RPC forwarding, required-method validation, bounded history, and writer-compatible shapes. This does not yet create the D1-independent activity runtime or prove stale-D1 public work.
+
 ## 2026-12-31T21:50:00Z UTC — AI ledger RPC surface identified as next offline seam
 
 - The SQLite state machine already implements the exact writer adapter methods: `seedAiAllowance`, `reserveUsage`, `settleUsage`, `getAiQuotaLock`, `saveAiQuotaLock` and bounded `listRecentPublicComments`. The enclosing `RustyActivityControl` Durable Object class currently exposes only public-action methods, so none of the AI ledger methods are callable through a Durable Object stub yet.
