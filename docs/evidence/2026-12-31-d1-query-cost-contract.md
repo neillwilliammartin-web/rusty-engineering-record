@@ -18,9 +18,9 @@ There are no generic read/write fallbacks. Unknown IDs fail catalogue constructi
 - `all` and `run` responses are checked against per-query maxima. Missing or exceeded provider metadata fails closed.
 - `first` cannot supply row counters; it is marked unknown rather than inferred as zero. The governor refuses to treat that snapshot as complete.
 - Preflight budget: 200 rows read / 5 written.
-- Whole non-Workflow heartbeat budget: 200,000 rows read / 4,258 written.
+- Whole non-Workflow heartbeat budget: 200,000 rows read / 4,263 written.
 - Workflow step budgets: initialization 150,000 / 2,000; work unit 15,000 / 250; finalization 9,900 / 2,003; settlement 100 / 5. Initialization also preserves the full work-unit, finalization and settlement tail.
-- The Workflow step class ceiling is applied after its bounded governor snapshot read and before the work callback. The complete maximum-cost sequence is 175,000 reads and 4,258 writes, within the 200,000 / 4,258 heartbeat cap.
+- The Workflow step class ceiling is applied after its bounded governor snapshot read and before the work callback. The complete maximum-cost sequence, including the 200-row / 5-write preflight allowance, is 175,200 reads and 4,263 writes, within the 200,000 / 4,263 heartbeat cap.
 - Only one natural-heartbeat reservation may be in flight. The governor reserves up to the per-heartbeat ceiling and remaining daily working allowance, then replaces that reservation with measured usage at settlement before admitting the next slot. The 3.75m-read / 75k-write daily working ceilings and 25% provider reserve remain the hard limits.
 
 The bounds are worst-case admission reservations, not observed averages. They are based on validated input maxima, bounded source windows, daily ledger ceilings, primary/unique-key lookups, supporting indexes and bounded join fan-out. SQL LIMITs are used where the caller supplies a bounded ID list or a bounded result window. The provider's actual row counters are checked after execution as a second line of defence; a declaration is not a substitute for its SQL/index proof.
