@@ -2931,3 +2931,9 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Full-day replay: 12 of 35 ordinary comments ended failed with `comment-expired-before-immediate-publish`; the other 23 were completed. The source policy explicitly expires comments after a 30-minute immediate-publish window. The run does not yet prove why the first 12 missed their window; do not extend/remove expiry or claim this is a fixture-only issue. Need trace the notification fairness delay, per-slot work/profile ownership and logical heartbeat timing to identify whether scheduling is starving comments or the replay is invalid.
 - Posts/replies must be inspected separately from the full failure JSON before claiming their counts. No production change, deployment, public Moltbook action or resource limit change.
 - Decision: correct only the demonstrably stale priority assertion after this pre-change record. Keep the 30-minute comment expiry unchanged pending a proven scheduling fix and a replay demonstrating all 50 comments/replies and five posts.
+
+## 2026-12-31T17:14:35Z UTC — notification priority test aligned (post-change)
+
+- Changed only the stale assertion in `tests/platform/moltbook-notification-sync.test.js` to expect priority 1 for an accepted notification reply. This matches the existing production code and its documented intent: notification replies outrank ordinary comments so they do not expire while waiting.
+- Source change commit: `f808c28b630eef0e09a1ff4ecfeb9f586e025a8e`. No production runtime code, expiry window, public-action policy, model, AI allowance or Workflow budget changed. Exact-head checks are required.
+- The 12 ordinary-comment expiries in the full-day replay remain unresolved and are still a hard blocker. No production services, public actions, deployment, binding or secret touched.
