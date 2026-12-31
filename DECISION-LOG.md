@@ -1,3 +1,13 @@
+## 2027-01-01T00:12:00Z UTC — community reservation ownership guard and regression complete
+
+- Re-read the current owner validation in `src/activity-control/state-machine.js`, the shared executor's `jobId: job.id` handoff, and the focused offline reservation tests at exact head e28defa9f1634f54d8467e83fde2461d5f03644a.
+- The SQLite reservation now requires a persisted job ID; verifies the saved job kind, source-linked saved intent, job/intent idempotency key, exact stable `<job-key>:community:<UTC-day>:<attempt>` reservation key and persisted `communityReservationKey`; and rejects missing, mismatched or forged owners before insert/reuse. The shared executor now passes the existing job ID. D1 safely ignores the additional option.
+- Added tests for owner-required, missing job, forged attempt key, mismatched saved intent, idempotent reuse, guarded uncertainty/settlement/release and the shared 50/day and separate three/day follow caps. Corrected the release fixture to insert its pending reservation before testing release.
+- A prior audit-file update returned GitHub 409 after concurrent branch movement; it was refreshed and written at the new SHA. No source overwrite occurred. Exact-head Source CI, offline verification, fast feedback and CPU profile are now queued/running; no pass is claimed yet.
+- No production D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook public activity. Thread manifests remain rejected pending exact seed import and atomic claim/result handling.
+
+---
+
 ## 2026-12-31T23:28:20Z UTC — superseded Source CI run cancelled
 
 - Re-read the Source CI workflow concurrency policy and current PR run metadata. The Source CI run for the preceding candidate was cancelled while a newer source commit was pushed; the workflow explicitly cancels superseded pull-request runs.
