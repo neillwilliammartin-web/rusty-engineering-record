@@ -1,3 +1,11 @@
+## 2026-12-31T20:58:00Z UTC — update the mocked continuation result with exact source proof
+
+- The coordinator regression at the same-wake continuation test uses a mocked heartbeatRunner to prepare an ordinary comment. The strict preparation gate correctly rejected it because the fixture omitted sourcePostReadback.
+- Updated the fixture to include an available proof with the exact job sourceId, positive content length and the same scheduled timestamp. The strict production validation remains unchanged.
+- Re-run fast PR feedback, CPU profile and full Source CI on the new exact head. No production/live activity or resources changed.
+
+---
+
 ## 2026-12-31T20:57:34Z UTC — update mocked Workflow preparation fixture for mandatory source proof
 
 - Fast PR feedback now gets past the prior TDZ and reaches the coordinator's prepared-action validation. It fails because one unit test's mocked heartbeatRunner returns an ordinary-comment preparedPublicAction without the newly mandatory sourcePostReadback proof.
