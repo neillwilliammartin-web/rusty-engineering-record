@@ -173,6 +173,57 @@ test('current-page saved notifications advance the forward cursor instead of ret
   assert.equal(third.nextScanCursor, 'page-post-3');
 });
 
+test('page-bound scan cursor survives inbox page shrink and resets only when the API page changes', () => {
+  const tenPostPage = Array.from({ length: 10 }, (_, index) => 'page-post-' + (index + 1));
+  const first = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T22:45:00.000Z',
+    currentPagePostIds: tenPostPage,
+    pageCursor: null,
+    lastPostId: null,
+    limit: 3
+  });
+  assert.deepEqual(first.pagePostIds, tenPostPage);
+
+  const expanded = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:15:00.000Z',
+    currentPagePostIds: tenPostPage,
+    pageCursor: null,
+    lastPostId: 'page-post-3',
+    lastPostPageCursor: null,
+    lastPostPagePostIds: first.pagePostIds,
+    limit: 3
+  });
+  assert.deepEqual(expanded.posts.map(item => item.postId), [
+    'page-post-4', 'page-post-5', 'page-post-6'
+  ], 'a wider view must continue after the saved post cursor');
+
+  const narrowed = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:45:00.000Z',
+    currentPagePostIds: tenPostPage.slice(0, 5),
+    pageCursor: null,
+    lastPostId: 'page-post-8',
+    lastPostPageCursor: null,
+    lastPostPagePostIds: first.pagePostIds,
+    limit: 1
+  });
+  assert.deepEqual(narrowed.posts, [],
+    'a smaller view of the same page must not restart at already-scanned posts');
+  assert.deepEqual(narrowed.currentPagePendingPostIds, [],
+    'all posts in the smaller page are already behind the saved cursor');
+
+  const nextApiPage = planNotificationPostQueueWorkUnit({
+    now: '2026-12-22T00:15:00.000Z',
+    currentPagePostIds: tenPostPage.slice(5),
+    pageCursor: '5',
+    lastPostId: 'page-post-8',
+    lastPostPageCursor: null,
+    lastPostPagePostIds: first.pagePostIds,
+    limit: 1
+  });
+  assert.deepEqual(nextApiPage.posts.map(item => item.postId), ['page-post-6'],
+    'a changed API page cursor must start a fresh post scan for that page');
+});
+
 test('post queue does not guess a missing scan cursor after a repository read failure', async () => {
   const repository = makeRepository();
   repository.getNotificationScanCursor = async () => {
