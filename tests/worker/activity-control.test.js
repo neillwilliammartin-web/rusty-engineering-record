@@ -271,6 +271,27 @@ test('D1-independent action queue refuses an expired budget grant and a missing 
   }), /account-wide-durable-object-budget-grant-expired/u);
 });
 
+test('public action result quarantines pre-claim and future rendered readback timestamps', () => {
+  const { control } = machine();
+  seed(control, [
+    manifest('stale-readback-proof'),
+    manifest('future-readback-proof')
+  ]);
+  const staleClaim = claim(control, 'stale-readback-proof', 'a', 'heartbeat-stale-proof', '2026-12-31T14:30:00.000Z');
+  assert.deepEqual(control.recordActionResult({
+    actionId: staleClaim.actionId,
+    claimToken: staleClaim.claimToken,
+    proof: validProof(staleClaim, { readbackAt: '2026-12-31T14:29:59.999Z' })
+  }), { status: 'quarantined', actionId: staleClaim.actionId, idempotent: false });
+
+  const futureClaim = claim(control, 'future-readback-proof', 'a', 'heartbeat-future-proof', '2026-12-31T14:30:21.000Z');
+  assert.deepEqual(control.recordActionResult({
+    actionId: futureClaim.actionId,
+    claimToken: futureClaim.claimToken,
+    proof: validProof(futureClaim, { readbackAt: '2999-12-31T23:59:59.000Z' })
+  }), { status: 'quarantined', actionId: futureClaim.actionId, idempotent: false });
+});
+
 test('started-action recovery returns persisted claim tokens by profile without creating a new claim', () => {
   const { control } = machine();
   seed(control, [
