@@ -37,6 +37,28 @@
 
 These are explicit pre-execution upper bounds, not historical averages or measured per-action totals.
 
+
+## Implementation and test checkpoint — 2026-12-31T10:21:18Z
+
+Further inspection found that the current production-release source already contains the core per-query instrumentation and PostHog fields; this candidate does not need to duplicate that implementation.
+
+Existing source behaviour verified:
+- The query catalogue attaches the reviewed fixed cost bound and query ID to every admitted query.
+- The meter reserves the worst-case cost before provider prepare, records actual provider rows, and flags missing metadata or actual usage above the bound.
+- The meter aggregates query costs by sanitized Workflow phase, work-unit kind and query ID. It retains total call/reservation/actual counts, maxima and error counts.
+- Durable Workflow result envelopes carry the per-step cost snapshot. Replay restores the stored snapshot without re-running the callback, so actual costs are not lost or counted twice.
+- PostHog already has a safe projection for up to 32 query-cost entries, plus the total distinct-entry count and an incomplete-summary flag. SQL, bindings and content fields are not copied into that projection.
+- The aggregate row counters remain separate and authoritative. This is worker-bound usage, not a substitute for account-wide D1 Insights.
+
+New candidate-only regression tests committed:
+- `eb107dcdb91a578656d95db011ba2863992eb41a`: meter reservation-vs-actual accounting, missing metadata and over-bound evidence, aggregation and legacy-detail incompleteness.
+- `906e06f1fb43458f26d180f2e9e427c2f09a8582`: step phase/work-unit tagging and exact durable replay restoration.
+- `6b4c2931598502d019545b80dee884096c5b54b9`: PostHog bounded content-free query-cost projection and truncation indicator.
+
+The new tests have not yet run. Exact-head CI is still required. No production change, deployment, manual Workflow or heartbeat, D1/KV write, migration, or public Moltbook action has occurred.
+
+Important interpretation: these readings are measured query costs and per-query worst-case bounds, not guaranteed end-to-end job budgets. The per-query maximum reservation remains authoritative. We must not lower it from average historical readings. A job/work-unit cost estimate can only be composed from the complete set of queries and repeat ceilings on every reachable path; if any path or legacy replay lacks detail, mark its cost coverage incomplete and retain the conservative full-step/heartbeat reservation.
+
 ## Implementation plan
 
 1. Extend the in-memory D1 usage meter to retain per-query reserved and actual row counts, calls, unknown metadata and over-bound counts.
@@ -53,4 +75,4 @@ These are explicit pre-execution upper bounds, not historical averages or measur
 - No production D1/KV writes, migrations, manual/synthetic heartbeats, Workflow dispatches, Worker restarts/pauses, public action replays or changes to Gemma 4 26B.
 - £0 budget; Cloudflare Free only; Barry Onions untouched.
 
-This is an investigation/design checkpoint only. No implementation or tests are claimed in this entry.
+This audit records existing implementation findings and candidate-only regression tests. Tests remain pending exact-head CI; no production release is claimed.
