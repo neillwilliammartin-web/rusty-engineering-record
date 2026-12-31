@@ -213,6 +213,44 @@ test('D1 governor estimates a fresh unverified snapshot without inventing a prov
   assert.doesNotThrow(() => validateD1AccountUsageSnapshot(snapshot(), options));
 });
 
+test('D1 governor refuses estimate-only snapshots for heartbeat and report-pool admission', async () => {
+  const dayUtc = '2026-12-30';
+  const now = '2026-12-30T01:00:00.000Z';
+  const legacy = snapshot({
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient'
+  });
+  const persistedEstimate = {
+    ...legacy,
+    status: 'estimated',
+    completenessStatus: 'estimated',
+    ...estimateD1AccountUsageUpperBound(legacy)
+  };
+
+  for (const candidate of [legacy, persistedEstimate]) {
+    const state = createInitialD1DailyGovernorState(dayUtc, now);
+    const decision = calculateD1DailyReservation(state, candidate, { slotIndex: 2, now });
+    assert.equal(decision.allowed, false);
+    assert.equal(decision.reason, 'account-snapshot-not-provider-verified');
+
+    const db = createMockD1();
+    db.seed('d1_account_usage_snapshot', 'latest', candidate);
+    const governor = createD1DailyGovernor(db);
+    await assert.rejects(
+      () => governor.reserveHeartbeat({
+        heartbeatId: 'rusty-online-20261230011500000',
+        scheduledAt: '2026-12-30T01:15:00.000Z',
+        now
+      }),
+      error => error.code === 'account-snapshot-not-provider-verified'
+    );
+    assert.equal(db.get('d1_daily_governor', dayUtc), undefined,
+      'an estimate-only snapshot must not create or fund the protected report pool');
+  }
+});
+
 test('D1 governor budgets all databases, local primary usage, poller overhead and 25 percent reserve', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
   state.primaryRowsRead = 100000;
