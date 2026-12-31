@@ -4567,9 +4567,11 @@ test('post-slot and pending-notification reads reject invalid day and limits bef
 
 test('notification ID and heartbeat-event reads reject invalid bindings before provider prepare', async () => {
   let providerPrepareCalls = 0;
+  const preparedSql = [];
   const provider = {
-    prepare() {
+    prepare(sql) {
       providerPrepareCalls += 1;
+      preparedSql.push(sql);
       return {
         bind() { return this; },
         async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
@@ -4616,6 +4618,8 @@ test('notification ID and heartbeat-event reads reject invalid bindings before p
   await metered.prepareAdmitted('heartbeat-events-by-parent-read', 'heartbeat-1', 500).all();
   assert.equal(providerPrepareCalls, 3,
     'each valid fixed read shape should prepare exactly once');
+  assert.ok(preparedSql[0].endsWith('LIMIT 90'), 'notification ID reads must state their 90-ID cap');
+  assert.ok(preparedSql[1].endsWith('LIMIT 90'), 'notification cursor reads must state their 90-ID cap');
 });
 
 
