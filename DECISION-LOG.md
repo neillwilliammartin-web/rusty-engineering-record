@@ -3997,3 +3997,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 
 - Reordered the shard test seed helper so explicit top-level overrides are retained while nested daily and continuity state overrides merge over complete defaults. This keeps the unverified AI allowance test focused on its intended gate and preserves verified defaults for all other fixtures.
 - This is test-only. The offline shard state implementation and production source are unchanged by this correction. Exact-head CI will validate the new module and tests.
+
+
+## 2026-12-31T21:15:16Z UTC — correct the shard simulator's UTC-day validator
+
+- Targeted fast feedback ran all eight new shard tests and exposed a common fixture-independent failure: `validDay()` rejected the valid day string `2026-12-31`. The source regex was double-escaped when the new module text was created, so it matched a literal backslash rather than four digits.
+- Correct the regex to the normal digit pattern and rerun the shard tests. No event/handoff logic or production Workflow code is changed by this fix.
+- No production or live Rusty resources/actions were touched.
