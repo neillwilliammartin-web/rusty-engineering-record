@@ -98,3 +98,10 @@ The earlier statement that no uniform per-query policy existed is superseded by 
 ### Paging migration
 
 PR #1634 is merged to `main` as `4f408f9d0248446e25ec386ffdc1b3215f2ee626`. Migration 0012 is not applied to production. Its manual-only workflow has not been dispatched. Fresh explicit approval and current account-wide headroom evidence remain mandatory.
+
+## 2026-12-31T02:02:00.416Z UTC — D1 catalogue guard correction
+
+- Corrected an over-escaped regular-expression check in `src/persistence/d1-usage-meter.js`: the optional `validated-catalogue-read-window` evidence class now recognises the SQL keyword `LIMIT` correctly.
+- No current cost-policy entry uses this evidence class, so this did not change current production query admission or any cost ceiling. It prevents a future valid bounded query from being rejected due to the guard's pattern.
+- Added `tests/persistence/d1-usage-meter.test.js` coverage for a `LIMIT ?` query being admitted and the same query without `LIMIT` being rejected.
+- Exact-head test workflows are the validation gate; no production action was performed.
