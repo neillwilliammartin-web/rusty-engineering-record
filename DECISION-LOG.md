@@ -1,3 +1,11 @@
+## 2026-12-31T22:36:19.462Z UTC — Source CI retry endpoint refused cancelled run
+
+- Attempted to rerun the cancelled Source CI run `53049418388` for exact head `66436b928a98ae39e881ffc3da0c412038401f5b`.
+- GitHub returned HTTP 403: `This workflow run cannot be retried`. No workflow/job was restarted and no repository or production state was changed by the attempt.
+- **Decision:** do not repeatedly retry this cancelled run. Keep its result as cancelled, preserve the other exact-head workflow outcomes, and obtain a new Source CI run from a later source commit or supported workflow trigger. Do not describe the current candidate as fully green.
+
+---
+
 ## 2026-12-31T22:47:10.000Z UTC — remove duplicate notification pacing RPC declarations
 
 - Review of the latest isolated DO wrapper found three repeated copies of `getNotificationDraftPacing`, `setNotificationDraftPacing`, and `releaseNotificationDraftPacing`. Later class methods override earlier ones in JavaScript, but duplicate declarations obscure the actual RPC surface and create avoidable maintenance risk.
