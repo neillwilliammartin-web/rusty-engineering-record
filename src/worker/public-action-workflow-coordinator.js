@@ -63,7 +63,7 @@ function consumeWorkflowRequestLane(snapshot, previousSnapshot, laneName, amount
   if (!snapshot?.lanes || !previousSnapshot?.lanes ||
       snapshot.scopeId !== previousSnapshot.scopeId ||
       snapshot.workProfile !== previousSnapshot.workProfile ||
-      !Number.isInteger(amount) || amount < 1) {
+      !Number.isInteger(amount) || amount < 0) {
     throw new TypeError('Workflow request-budget snapshot is incompatible');
   }
   const lanes = {};
@@ -985,8 +985,10 @@ export async function runPublicActionPreparationStep({
   if (persisted.publicReadback && typeof persisted.publicReadback === 'object') {
     const readbackLane = persisted.readbackOnlyRecovery === true
       ? 'readback-recovery' : 'authoritative-readback';
+    // The budgeted fetch snapshot is authoritative: it already includes any
+    // GET actually sent. A notSent budget rejection must not be charged again.
     subrequestBudgetSnapshot = consumeWorkflowRequestLane(
-      subrequestBudgetSnapshot, current.subrequestBudgetSnapshot, readbackLane
+      subrequestBudgetSnapshot, current.subrequestBudgetSnapshot, readbackLane, 0
     );
   }
   const next = advanceHeartbeatWorkflowEnvelope(active, {

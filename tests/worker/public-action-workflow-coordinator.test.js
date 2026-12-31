@@ -4230,3 +4230,57 @@ test('an exact rendered comment card lets a pending reply yield to independent P
   assert.equal(result.actionId, independentComment.id);
   assert.deepEqual(calls, [['save-preparation', independentComment.id]]);
 });
+
+
+test('readback-only preparation reconciles an exhausted lane without inventing another request', async () => {
+  const step = durableStep();
+  const exhausted = snapshot({ used: { 'readback-recovery': 8 } });
+  const current = createHeartbeatWorkflowEnvelope({
+    ...envelope(),
+    subrequestBudgetSnapshot: exhausted
+  });
+  const heldJob = { ...job, state: 'held' };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs() { return [heldJob]; }
+    },
+    ports: { clock: { now: () => now } },
+    getSubrequestBudgetSnapshot: () => exhausted
+  };
+
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: current,
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => ({
+      status: 'readback-recovery-pending',
+      job: heldJob,
+      actionId,
+      receipt: null,
+      resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
+      publicReadback: {
+        available: false,
+        visible: false,
+        verificationStatus: 'unknown',
+        evidence: 'readback-recovery-budget-exhausted'
+      },
+      publicWrites: 0,
+      readbackOnlyRecovery: true,
+      lastPublicWriteAt: current.lastPublicWriteAt,
+      pendingHeartbeatCompletion: null,
+      heartbeatState: heartbeatState(),
+      subrequestBudgetSnapshot: exhausted
+    })
+  });
+
+  assert.equal(result.status, 'readback-recovery-pending');
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.envelope.phase, 'public-readback');
+  assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['readback-recovery'].used, 8);
+  assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['readback-recovery'].remaining, 0);
+  assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['authoritative-readback'].used, 0);
+});
