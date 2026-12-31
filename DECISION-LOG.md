@@ -2455,3 +2455,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Added a focused Node test with two cases: insufficient read headroom and insufficient write headroom. Each case uses a fresh verified snapshot but leaves one resource dimension below the full 10,800/1,104 daily pool.
 - The test asserts the pool is reported unavailable, remains unfunded with zero reserved rows, and no heartbeat reservation is created. This proves the governor cannot fund a partial report/preflight pool.
 - The implementation and reserve amounts are unchanged. This is an offline regression test only; all four exact-head checks must pass on the new candidate before any release decision. No production D1/KV operation, Cloudflare resource, deployment, public action, Cron, secret, model or budget changed.
+
+
+## 2026-12-31T14:15:51.528Z UTC — source integration seams mapped for full D1-independent public lane
+
+- At exact PR head `7946acddf812c66a764b622af7e69f217a05b4e0`, inspected the runtime factory, D1 heartbeat runtime, AI writing/accounting service, Workflow initialization and public-action coordinator.
+- Confirmed the D1 dependency is structural: `createRustyWorkerRuntime` requires `env.DB.prepare`; D1 heartbeat runtime composes heartbeat, research and community-budget repositories; AI writer and challenge runner use the D1 repository for Neuron reservations/settlement and learning/history; Workflow initialization constructs the D1 runtime; public-action coordinator selects and submits through D1-backed job/intent/submission/outcome/lease methods.
+- Decision: do not loosen the existing DB guard or add a Durable Object binding alone. Build a distinct public-activity runtime and narrow port, with one atomic DO claim before every POST and a single DO-backed AI/request reservation authority. D1 research/reporting remains separately gated.
+- Mapped the first RPC contract and staged build order in `docs/architecture/2026-12-31-rusty-activity-control-do.md`. No runtime source, test, Wrangler config, Cloudflare resource, deployment, public action, D1/KV data, secret, model, budget or Cron changed.
+- Current PR head had all four existing checks green, but these checks do not test the not-yet-implemented DO runtime. PR remains draft/open/unmerged.
