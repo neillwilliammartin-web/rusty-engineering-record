@@ -100,6 +100,11 @@ Do not swallow query-level cost-budget errors, unknown/malformed usage, stale/in
 
 A catalogue-wide arithmetic cross-check found 53 fixed query IDs with write bounds. Excluding the two separately budgeted bulk operations (`community-reconciliation-update`, 6,000 writes, and `research-finalization-source-cleanup`, 10,000 writes), the other 51 fixed bounds sum to 788 writes. The 12 generated reservation-insert variants each carry a 5-write ceiling, adding 60; the broad non-recovery/non-finalization write envelope is therefore 848. This is below the public-action preparation ceiling of 7,400. The separately composed stale-recovery path is 6,062 writes, also below 7,400. This arithmetic is evidence only; it does not reduce any per-query bound.
 
+
+## Test-scope correction — 2026-12-31T10:33:27Z
+
+A proposed regression initially attempted to count the full 140-query policy through `createD1DailyGovernorQueryCatalogueEntries()`. Review showed that function returns only the D1-governor-specific subset, not the full heartbeat/research catalogue. The test was removed before relying on it; it did not change runtime code or any cost limit. The 140-query count and 848-row broad write calculation are instead recorded from the actual `d1-query-cost-policy.js` fixed maps and generated reservation-bound rule. The final source suite is rerunning on the corrected test tree.
+
 ## Guardrails
 
 - Keep the 128 fixed plus 12 generated cost bounds unchanged unless a reviewed query-plan proof requires a higher bound.
