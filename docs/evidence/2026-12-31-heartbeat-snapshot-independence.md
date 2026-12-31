@@ -637,3 +637,32 @@ A final cost check found that `D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve
 **Correction planned in this candidate:** reserve the preflight ceiling and report path together: 225 reads / 23 writes per slot, across 48 natural slots = **10,800 reads / 1,104 writes per UTC day**. Keep the report-operation meter itself at 25 reads / 11 writes and the preflight meter at 200 / 12; the larger pool total is their combined allowance, not permission for either meter to spend the other's budget. The full pool is funded only from a fresh provider-verified snapshot, counted in governor pending totals, and remains unavailable to research or public actions.
 
 This is still within the 75% working ceiling and does not use the 25% provider reserve or finalization tail. It is deliberately conservative: the preflight may use less than its ceiling, but the pool must not assume that. No production resource or configuration changed.
+
+
+## 2026-12-31T14:12:49.894Z UTC — account D1 inventory, exact billing usage and prepared-action reserve design
+
+**Account inventory (read-only):** 10 D1 databases are present. D1 Insights `List D1 Databases by Usage` returned only `rusty-balls-v1-live` over 2026-12-24 00:00Z through 2026-12-31 14:00Z; the other nine databases had no usage returned in that window. This includes the separate Barry Onions databases, which were not queried or changed. This supports Neill's clarification that Rusty is the only active workload using the free D1 allowance in the observed period; it does not guarantee that no other database can be used in future.
+
+**Exact daily account usage (database-usage endpoint, the same usage data used for D1 billing):**
+- 2026-12-24: 2,981,447 rows read / 17,365 written.
+- 2026-12-25: 3,290,115 / 20,617.
+- 2026-12-26: 5,085,773 / 20,407 — above the 5,000,000 provider read allowance.
+- 2026-12-27: 4,229,048 / 16,354 — above the 3,750,000 working ceiling.
+- 2026-12-28: 1,558,023 / 16,842.
+- 2026-12-29: 6,389,923 / 1,917 — above the provider read allowance.
+- 2026-12-30: 3,752,184 / 24,183 — slightly above the working read ceiling.
+- 2026-12-31 00:00–14:00Z: 511,270 / 16,170 (partial day).
+
+These are exact database-usage totals, not query samples. They show that the historic read spikes came from the live Rusty database itself. The governor must therefore fund any stale-gap reserve only from a fresh provider-verified snapshot, preserve the 25% provider reserve, and decline the pool on high-usage days. The current partial-day usage is low, but it is not a promise about the rest of the day.
+
+**Top-query caveat:** Cloudflare documents the Top D1 Queries endpoint as sampled/estimated per-statement data; its query-level `rows_read` can differ from the exact database-usage total. The 2026-12-29 stale `action_owners` query sample (~12,018,040 rows across 32 executions) is a diagnostic signal only, not a billable total. The exact 2026-12-29 database total remains 6,389,923 reads. The candidate has replaced the old broad stale-owner query with an indexed/materialized, limited query and a 30,000-row read bound; no production replay or synthetic heartbeat was used to verify it.
+
+**Prepared-action D1 cost after lease-only optimisation:** ordinary comment/notification-reply submit+readback is traced at 40 reads / 48 writes, plus up to four reads for ambiguous-CAS verification. Original-post submit+readback is traced at 1,038 reads / 55 writes, plus up to four ambiguous-CAS reads; the post path still performs its authoritative daily post-count refresh. These are source-derived path totals, not a full stale-gap pool price.
+
+**Proposed stale-gap route (not implemented):** store only exact already-prepared action IDs and their job/intent/submission/reservation references in the existing D1 daily-governor JSON state. The natural preflight already reads that state, so this avoids the 8,000-row pending-submission scan and 30,000-row stale-owner scan. Registration, claim, removal and post-slot claim must be idempotent CAS operations, with ambiguous writes quarantined. The stale lane may submit/read back only already-prepared ordinary comments/replies and posts; no discovery, Gemma, notification acknowledgement, thread-participation scan, or broad recovery scan. It must use the existing heartbeat lease and retain the no-resend rule. A conservative 6,000-read / 100-write per prepared action (55 credits = 330,000 / 5,500) is a sizing proposal, not yet an implemented or approved pool; manifest/lease overhead must be included or separately reserved before approval. The five-post cap must remain backed by an atomic daily slot claim plus the existing authoritative count refresh.
+
+**External request constraint:** the current immediate authoritative-readback lane is seven requests, while each fresh comment requires four and a post paired with a comment consumes the remaining three. To reach 50 comments over 48 natural slots, two extra comments must be scheduled on Profile A slots and borrow one otherwise-optional Profile A research request each; Profile B's protected discovery allowance must never be borrowed. Five posts can pair with one comment on five other Profile A slots. This borrowing mechanism is only a design proposal; no lane limit has been changed.
+
+**Protected report allowance correction:** the report pool now reserves the full preflight ceiling (200 reads / 12 writes) plus the report claim/upsert/poison path (25 / 11) per slot: 225 reads / 23 writes × 48 = **10,800 reads / 1,104 writes per day**. The report-operation meter remains 25 / 11 and the preflight meter remains 200 / 12; the combined total is reserved in the governor. This change is in the candidate and its fast feedback, CPU profile and writing regression have passed; full source CI must pass on the final exact head.
+
+No production deployment, D1 write, migration, Worker restart, manual heartbeat, public Moltbook action or Barry Onions change occurred during this investigation.
