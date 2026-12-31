@@ -1,3 +1,12 @@
+## 2026-12-31T22:53:00Z UTC — SQLite due-job candidate window now excludes unrelated terminal history
+
+- Updated src/activity-control/state-machine.js so the bounded 5,001-row candidate query includes only queued, deferred, running, held, and completed thread-participation jobs, matching the D1 candidate-window predicate. The 5,000-row overflow sentinel and all downstream due-time, freshness, recovery, and ordering checks remain unchanged.
+- Added a regression that inserts 5,001 completed ordinary-comment records followed by one current queued job and requires the queued job to remain selectable.
+- Source commit: 2bc4aba19781d5d70ab34a8251bce928d85de3d6. Test commit: 6c7a0cd9c510ec160f6da4b4888817ff1f10420a.
+- Validation is pending on the new exact branch head. This does not implement completed thread-participation readback recovery, stale-run inspection, or the D1-independent public runtime. No production resources, D1, AI inference, public Moltbook actions, or deployment.
+
+---
+
 ## 2026-12-31T22:52:00Z UTC — bound due-job selection to the same candidate population as D1
 
 - Re-read the activity-control architecture, the SQLite due-job selector, its tests, and the D1 repository's candidate-window and due-job query definitions.
