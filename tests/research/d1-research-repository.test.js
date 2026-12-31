@@ -196,14 +196,9 @@ test('completed conversation cursor restarts when a scheduled follow-up reaches 
   const dueBoundary = await repository.scanJoinedConversationWorkUnit({
     now: '2026-12-21T22:06:00.000Z'
   });
-  assert.deepEqual(dueBoundary, { status: 'pending', conversation: null },
-    'a completed cursor is restarted when its earliest future follow-up becomes due');
-
-  const selected = await repository.scanJoinedConversationWorkUnit({
-    now: '2026-12-21T22:06:00.000Z'
-  });
-  assert.equal(selected.status, 'complete');
-  assert.equal(selected.conversation.id, id);
+  assert.equal(dueBoundary.status, 'complete');
+  assert.equal(dueBoundary.conversation.id, id,
+    'a completed cursor restarts and selects its newly due follow-up in the same natural wake');
 });
 
 test('research-history generation triggers cover inserts, updates, kind changes, deletes and ignore unrelated rows', async () => {

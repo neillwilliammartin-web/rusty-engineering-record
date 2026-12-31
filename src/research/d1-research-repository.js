@@ -1425,10 +1425,16 @@ export function createD1ResearchRepository(db, {
               const saved = await complete(restarted, claimedVersion, claimToken);
               return { status: saved ? 'complete' : 'pending', conversation: null };
             }
-            const saved = await release('scanning', restarted);
-            return { status: saved ? 'pending' : 'busy', conversation: null };
+            // Re-evaluate the newly due boundary in this same natural wake.
+            // The page checkpoint below makes the restarted scan durable.
+            state = restarted;
+            cursor = { ...cursor, status: 'scanning' };
           }
-          const conversation = await selectCompletedCursor({ version: claimedVersion });
+          if (cursor.status === 'complete') {
+            const conversation = await selectCompletedCursor({ version: claimedVersion });
+            const saved = await release('complete', state);
+            return { status: saved ? 'complete' : 'busy', conversation };
+          }
           const saved = await release('complete', state);
           return { status: saved ? 'complete' : 'busy', conversation };
         }
@@ -1443,8 +1449,7 @@ export function createD1ResearchRepository(db, {
             const saved = await complete(restarted, claimedVersion, claimToken);
             return { status: saved ? 'complete' : 'pending', conversation: null };
           }
-          const saved = await release('scanning', restarted);
-          return { status: saved ? 'pending' : 'busy', conversation: null };
+          state = restarted;
         }
         if (!state.upperCreatedAt || !state.upperId) {
           const anchor = await readAnchor();
