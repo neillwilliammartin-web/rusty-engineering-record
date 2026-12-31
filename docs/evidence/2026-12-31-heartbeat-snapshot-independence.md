@@ -65,3 +65,12 @@ The existing full report path is not suitable for an unreserved stale-snapshot h
 This 1-read / 5-write query bound is only the report-upsert cost. It is **not yet the complete protected allowance**: any governor reservation/claim, replay protection, report confirmation, retry, or settlement queries and writes must be added to the full worst-case envelope before selecting the daily pool amount. No amount is approved or allocated yet.
 
 The compact report must explicitly mark resource usage as unknown/not sampled, business work as not started, public writes as zero only when the system can prove none were attempted, and the next natural slot as the resume opportunity. It must not fabricate resource balances, completed research, notification processing or public verification.
+
+
+## 2026-12-31T12:47:30Z UTC — retry and reservation implications
+
+The candidate's shared Workflow step options explicitly set `retries.limit = 0`. This is useful for a compact status-report step: one attempt per deterministic natural slot can be bounded without silently multiplying its D1 cost through automatic Workflow retries.
+
+The status-report upsert is already an admitted query with a reviewed 1-read / 5-write maximum. A future report-pool implementation must still account for its own governor-state read/CAS write and any confirmation read. A failed or ambiguous D1 write must consume/poison that slot's reserved report allowance as unknown; it must not be retried against the same budget or released for another heartbeat. The same deterministic heartbeat ID and report primary key provide the idempotency anchor.
+
+**Not yet proven:** exact worst-case D1 cost of pool creation, per-slot claim/consumption, CAS contention (up to the governor's configured attempt cap), cross-midnight carryover and unknown-cost settlement. The reporting allowance must not be sized until those paths have explicit query catalogue bounds and offline tests. The 1-read / 5-write report-upsert bound alone is not the pool amount.
