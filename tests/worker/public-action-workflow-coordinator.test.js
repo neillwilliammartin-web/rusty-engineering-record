@@ -2473,7 +2473,8 @@ test('readback step recovers a started marker with GET only and checkpoints hear
       assert.equal(id, actionId);
       return savedJob;
     },
-    async getHeartbeatState() { return heartbeatState(); },
+    async getHeartbeatLeaseState() { calls.push('lease-state'); return heartbeatState(); },
+    async getHeartbeatState() { calls.push('full-state'); throw new Error('matching workflow state must avoid a daily post-count refresh'); },
     async completePublicActionSubmissionReadback(id, resolution) {
       calls.push(['complete-marker', id, resolution.state]);
       return { status: resolution.state === 'uncertain' ? 'pending' : 'completed' };
@@ -2533,6 +2534,7 @@ test('readback step recovers a started marker with GET only and checkpoints hear
       stepCount: 2
     }),
     env: {},
+    heartbeatState: heartbeatState(),
     runtimeFactory: () => runtime
   });
 
@@ -2543,6 +2545,8 @@ test('readback step recovers a started marker with GET only and checkpoints hear
   assert.equal(result.envelope.phase, 'notification-page');
   assert.equal(calls.some(call => call[0] === 'POST'), false);
   assert.equal(calls.filter(call => call[0] === 'GET').length, 1);
+  assert.equal(calls.filter(call => call === 'lease-state').length, 1);
+  assert.equal(calls.filter(call => call === 'full-state').length, 0);
   assert.ok(calls.some(call => call[0] === 'record-outcome' &&
     call[1] === 'unknown-before-recovery' && call[2] === 'uncertain'));
   assert.equal(step.calls[0].options.retries.limit, 0);
