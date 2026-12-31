@@ -47,3 +47,16 @@ A fresh explicit owner approval is required before manually dispatching the read
 - The full npm suite and build/artifact dry-runs were skipped because no package-lock.json exists on this baseline.
 - This was a repository workflow/test/documentation change on `main`; the controlled production release workflow is restricted to pushes on `rusty-production-release-20261211`. No Worker deployment occurred.
 - The new read-only workflow is available on the default branch but remains undispatched. A fresh explicit owner approval is still required before its two production D1 read-only queries.
+
+## Production read-only verification result
+
+- timestamp_utc: 2026-12-31T03:52:47.475Z
+- Owner manually dispatched the new workflow on 2026-12-31 at 03:51:54Z.
+- Workflow run: `52896942002`, attempt 1, conclusion `success`; job `163762258297` completed successfully.
+- The first production D1 request read the `d1_migrations` ledger and `sqlite_master`. It confirmed exactly one expected migration 0013 ledger row, the expected index name, and the exact reviewed partial-index SQL definition.
+- The second production D1 request ran `EXPLAIN QUERY PLAN` for the bounded terminal-job query. The plan named `idx_rusty_runtime_terminal_jobs_updated`.
+- The verifier emitted: `rusty-d1-terminal-index-readback-verified`, with `definitionMatches: true` and `queryPlanUsesIndex: true`.
+- This confirms migration 0013 is recorded in production, the intended index exists with the expected definition, and the terminal-job query plan uses it.
+- These were read-only production D1 checks only. No migration was applied, no Worker deployed, and no Moltbook public action occurred.
+- The exact cause of the original post-apply verifier's exit 1 remains undetermined because its original response payload and individual jq assertion result were not logged. The production database state itself is now independently verified.
+- PR #1611 remains draft/open/unmerged/undeployed. Do not rerun migration 0013.
