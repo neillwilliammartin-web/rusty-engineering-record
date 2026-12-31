@@ -42,6 +42,8 @@ The regression test deliberately sums a broad set of potentially relevant query 
 
 Stale recovery returns before ordinary due-job selection; these are separate alternative paths, each covered by the phase ceiling.
 
+**Write-envelope cross-check:** all 128 fixed query bounds excluding the two path-isolated bulk operations (community reconciliation and finalization cleanup) sum to 788 writes. The 12 generated reservation variants add at most 60, for a deliberately broad 848-row ordinary-write envelope. The 7,400-write public-action ceiling therefore covers both the 6,062-row stale-recovery path and the 848-row broad ordinary-write bound. This does not lower any per-query bound.
+
 ### Finalization and ordinary work
 
 - Research source cleanup: 2,000 reads / 10,000 writes, inside finalization's 9,900-read / 10,623-write envelope.
