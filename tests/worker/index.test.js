@@ -104,14 +104,17 @@ function d1GovernorPreflightDb({ snapshotPayload = null } = {}) {
                 if (values[0] === 'd1_account_usage_snapshot') {
                   return { results: snapshotRow ? [snapshotRow] : [], meta: { rows_read: 1, rows_written: 0 } };
                 }
-                return {
-                  results: [{
-                    record_type: 'operation_mode',
-                    record_id: 'current',
-                    payload_json: JSON.stringify(operationMode)
-                  }],
-                  meta: { rows_read: 1, rows_written: 0 }
-                };
+                if (values[0] === 'operation_mode') {
+                  return {
+                    results: [{
+                      record_type: 'operation_mode',
+                      record_id: 'current',
+                      payload_json: JSON.stringify(operationMode)
+                    }],
+                    meta: { rows_read: 1, rows_written: 0 }
+                  };
+                }
+                return { results: [], meta: { rows_read: 0, rows_written: 0 } };
               },
               async run() {
                 return { meta: { rows_read: 0, rows_written: 1, changes: 1 } };
