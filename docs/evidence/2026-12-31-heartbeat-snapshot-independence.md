@@ -337,3 +337,15 @@ The public-submit source confirms that its two current heartbeat-state reads hav
 **Validation required:** repository tests for exact singleton-only read and one-read catalogue bound; coordinator tests proving lease-only is used for preflight and comment submission, but full count read remains mandatory for posts; all exact-head checks. If any test reveals hidden dependence on the refreshed post count or other state fields, revert the optimization rather than weaken the guard.
 
 No source code changed in this pre-change audit entry. Production remains untouched.
+
+
+## 2026-12-31T13:32:54.324Z UTC — latest exact-head test failures classified before fixture corrections
+
+The exact-head Source CI, fast PR feedback and offline CPU profile runs on code head `179bfba47dd1548759ad368a2c99f9bd7b87b789` failed in tests; this is not a production result. The earlier :15/Profile-B mismatch has already been corrected to Profile A in the current funded-report test.
+
+The remaining failures are test expectations/fixtures that no longer match the deliberate provider-verification gate:
+1. The estimate-only rejection test uses a mock `db.get()` that returns `null` for a missing row, while the assertion expects `undefined`. Assert that no active report pool or heartbeat reservation was persisted; an absent row or an unfunded initial state is acceptable.
+2. Two older tests use an `unverified` legacy snapshot while expecting the governor to authorize work from its estimated reporting tail. Keep the separate estimate-only rejection test, but use a fresh provider-verified snapshot for the conservative-tail accounting and working-ceiling tests. The tail estimate must still increase the reserved upper bound without rewriting measured counters.
+3. The funded-report replay test manually constructs an active report pool without the required `poolId`, `dayUtc` and `slotsPerDay` fields. Build it by spreading the complete initial pool shape and overriding the active reservation fields, so the test exercises a valid funded pool rather than the invalid-state poison path.
+
+**Planned change:** update only these test expectations/fixtures; keep the production guard that estimate-only/unverified snapshots cannot authorize D1 work or fund the report pool. Then rerun all exact-head checks. No production operation was performed.
