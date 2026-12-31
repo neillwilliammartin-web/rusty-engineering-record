@@ -171,7 +171,7 @@ export function createD1QueryCatalogue(entries, { requireCostBounds = false } = 
         !costBound.basis.trim())) {
       throw new TypeError('D1 query cost bound is missing or invalid: ' + entry.id);
     }
-    if (costBound?.basis === 'validated-catalogue-read-window' && !/\\bLIMIT\\b/i.test(entry.sql)) {
+    if (costBound?.basis === 'validated-catalogue-read-window' && !/\bLIMIT\b/i.test(entry.sql)) {
       throw new TypeError('D1 query cost bound requires a SQL LIMIT or explicit override: ' + entry.id);
     }
     const admittedEntry = Object.freeze({
