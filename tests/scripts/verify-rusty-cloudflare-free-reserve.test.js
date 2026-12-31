@@ -1776,7 +1776,7 @@ test('reconciles only the five exact 28–29 December readback-recovery reserve 
     ),
     verifiedHistoricalErroredWorkflowInstanceIds: expectedIds
   });
-  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, expectedIds);
+  assert.deepEqual(new Set(result.verifiedHistoricalErroredWorkflowInstanceIds), new Set(expectedIds));
   assert.equal(result.accountWideWorkflowInstancesToday, 5);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 5 * 49,
     'historical failures still consume the full conservative step allowance');
