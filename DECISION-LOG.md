@@ -1,3 +1,11 @@
+## 2026-12-31T23:26:41Z UTC — workflow log retrieval temporarily unavailable
+
+- Re-read the offline CPU-profile workflow and current exact-head run metadata. The CPU profile job was still running its offline profiling step when GitHub's job-log endpoint returned a 404 BlobNotFound response; this is an unavailable in-progress log artifact, not a source test failure.
+- Decision: do not infer a failure or success from the missing log. Continue using the job status/step summaries and retry log retrieval only after the run completes. The workflow explicitly blanks Cloudflare and Moltbook credentials and uses offline/fake-D1 tests only.
+- No source change, production call, live heartbeat, public activity or deployment resulted from this retrieval error.
+
+---
+
 ## 2027-01-01T00:08:00Z UTC — community reservation methods are not yet a thread-action port
 
 - Re-read the current SQLite community reservation methods, manifest validator, claimAction transaction, seedDay contract, Durable Object wrapper, and community-action-executor call site at exact head 91b6ad561ba0867ee33c3b2f51ca7c514c03c27d.
