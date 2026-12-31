@@ -911,6 +911,7 @@ test('confirmed conversation recovery preserves its original join time and accum
     job,
     now: '2026-12-31T00:30:00.000Z',
     readback: { remoteId: 'comment-confirmed-after-restart' },
+    preserveExisting: true,
     storage: {
       async getResearchRecord(id) {
         reads += 1;
