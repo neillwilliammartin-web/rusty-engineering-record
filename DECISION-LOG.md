@@ -1,4 +1,4 @@
-## 2026-12-31T20:xx:00Z UTC — retain the terminal inbox cursor for new arrivals
+## 2026-12-31T20:14:41Z UTC — retain the terminal inbox cursor for new arrivals
 
 - Re-read the latest exact-head 48-slot replay, the inbox-page trace, `commitNotificationInboxPageWorkUnit`, `runNotificationInboxPageCursorCommitStep` and the paired cursor tests.
 - The replay completed only 5 of 15 notification replies. Profile B advances to inbox cursor `5` using its five-item limit. Profile A then reads from cursor `5` with a larger limit and reaches the end of the current inbox; because the API returns no `next_cursor`, the commit helper clears the saved cursor. Profile B consequently starts again at offset zero, so notifications appended later remain behind the first page.
