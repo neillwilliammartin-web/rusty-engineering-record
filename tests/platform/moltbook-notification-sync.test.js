@@ -132,6 +132,47 @@ test('home activity priority rotates across natural wakes using the durable scan
   assert.equal(third.nextScanCursor, 'home-post-3');
 });
 
+test('current-page saved notifications advance the forward cursor instead of retrying the first post', () => {
+  const pendingNotifications = [
+    { postId: 'page-post-1', commentId: 'comment-1', receivedAt: '2026-12-21T22:40:00.000Z' },
+    { postId: 'page-post-2', commentId: 'comment-2', receivedAt: '2026-12-21T22:41:00.000Z' },
+    { postId: 'page-post-3', commentId: 'comment-3', receivedAt: '2026-12-21T22:42:00.000Z' }
+  ];
+  const currentPagePostIds = ['page-post-1', 'page-post-2', 'page-post-3'];
+  const first = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T22:45:00.000Z',
+    pendingNotifications,
+    currentPagePostIds,
+    lastPostId: null,
+    limit: 1
+  });
+  assert.deepEqual(first.posts.map(item => item.postId), ['page-post-1']);
+  assert.equal(first.posts[0].isPrioritizedRetry, false);
+  assert.equal(first.nextScanCursor, 'page-post-1');
+
+  const second = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:15:00.000Z',
+    pendingNotifications,
+    currentPagePostIds,
+    lastPostId: first.nextScanCursor,
+    limit: 1
+  });
+  assert.deepEqual(second.posts.map(item => item.postId), ['page-post-2'],
+    'the saved first-page notification must not jump ahead of the durable cursor');
+  assert.equal(second.posts[0].isPrioritizedRetry, false);
+  assert.equal(second.nextScanCursor, 'page-post-2');
+
+  const third = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:45:00.000Z',
+    pendingNotifications,
+    currentPagePostIds,
+    lastPostId: second.nextScanCursor,
+    limit: 1
+  });
+  assert.deepEqual(third.posts.map(item => item.postId), ['page-post-3']);
+  assert.equal(third.nextScanCursor, 'page-post-3');
+});
+
 test('post queue does not guess a missing scan cursor after a repository read failure', async () => {
   const repository = makeRepository();
   repository.getNotificationScanCursor = async () => {
