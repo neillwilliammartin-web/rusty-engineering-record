@@ -152,39 +152,55 @@ test('workflow-required Cron preflight holds emit a truthful status-only heartbe
 
 test('stale D1 preflight creates one deterministic status-only Workflow instead of suppressing the heartbeat', async () => {
   let createCalls = 0;
+  let getCalls = 0;
   let workflowParams = null;
+  let preflightCalls = 0;
   const logs = [];
   const handler = createScheduledHandler({
     createRuntime: async () => { throw new Error('legacy runtime must not start'); },
-    preflight: async () => ({
-      skip: true,
-      result: {
-        ran: false,
-        action: 'stay-off',
-        operationMode: 'online',
-        heartbeatStatus: 'd1-budget-deferred',
-        publicWrites: 0,
-        reason: 'd1-account-usage-snapshot-stale',
-        errorCode: 'RST-RES-006',
-        severity: 'warning',
-        retryable: true
+    preflight: async () => {
+      preflightCalls += 1;
+      if (preflightCalls === 1) {
+        return {
+          skip: true,
+          result: {
+            ran: false,
+            action: 'stay-off',
+            operationMode: 'online',
+            heartbeatStatus: 'd1-budget-deferred',
+            publicWrites: 0,
+            reason: 'd1-account-usage-snapshot-stale',
+            errorCode: 'RST-RES-006',
+            severity: 'warning',
+            retryable: true
+          }
+        };
       }
-    }),
+      return { skip: false, d1Reservation: { version: 1, heartbeatId: 'reserved-on-duplicate' } };
+    },
     logger: { info(entry) { logs.push(entry); } }
   });
-  const result = await handler(tick(Date.parse('2026-12-22T04:15:00.000Z')), {
+  const env = {
     RUSTY_WORKFLOW_REQUIRED: 'true',
     RUSTY_RESEARCH_WORKFLOW: {
       async create(args) {
         createCalls += 1;
+        if (createCalls > 1) throw new Error('Workflow instance already exists (instance.already_exists)');
         workflowParams = args.params;
         return { id: args.id };
       },
-      async get() { throw new Error('unexpected lookup'); }
+      async get(id) {
+        getCalls += 1;
+        return { id, async status() { return { status: 'complete' }; } };
+      }
     }
-  });
+  };
+  const controller = tick(Date.parse('2026-12-22T04:15:00.000Z'));
+  const result = await handler(controller, env);
+  const duplicate = await handler(controller, env);
 
-  assert.equal(createCalls, 1);
+  assert.equal(createCalls, 2);
+  assert.equal(getCalls, 1);
   assert.equal(workflowParams.heartbeatId, 'rusty-online-20261222041500000');
   assert.equal(workflowParams.preflightD1Reservation, undefined);
   assert.deepEqual(workflowParams.d1WorkAdmission, {
@@ -201,10 +217,16 @@ test('stale D1 preflight creates one deterministic status-only Workflow instead 
   assert.equal(result.resumeCondition, 'fresh-account-wide-d1-snapshot');
   assert.equal(result.heartbeatStatus, 'workflow-started-with-work-held');
   assert.equal(result.publicWrites, 0);
-  assert.equal(logs.length, 1);
+  assert.equal(duplicate.heartbeatStatus, 'workflow-already-exists');
+  assert.equal(duplicate.d1WorkAdmissionStatus, 'existing-instance');
+  assert.equal(duplicate.statusOnly, null);
+  assert.equal(duplicate.workflowD1WorkStarted, null);
+  assert.equal(duplicate.publicActionsStarted, null);
+  assert.equal(logs.length, 2);
   assert.equal(logs[0].event, 'rusty-workflow-instance-started');
   assert.equal(logs[0].d1WorkAdmissionStatus, 'held');
   assert.equal(logs[0].resumeCondition, 'fresh-account-wide-d1-snapshot');
+  assert.equal(logs[1].d1WorkAdmissionStatus, 'existing-instance');
 });
 
 test('non-duplicate Workflow creation errors stop the wake without falling back to legacy work', async () => {
