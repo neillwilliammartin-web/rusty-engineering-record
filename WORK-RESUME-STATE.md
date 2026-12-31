@@ -3338,3 +3338,10 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - The last observed scheduled snapshot (run 52893835141, retrieved 03:26:44Z) is stale and explicitly unverified/estimated. No newer natural poller run was present at 03:59:57Z. Next scheduled poll slot from the configured cron is 04:10Z. Do not manually dispatch.
 - Both production migrations 0012 and 0013 remain applied and verified. Do not rerun either.
 - PR #1611 remains draft/open/unmerged/undeployed. Fresh explicit approval is still required for Worker deployment. No production or public Moltbook action occurred.
+
+
+## 2026-12-31T04:46:30Z UTC — PR #1649 scope extended to post readback
+
+- Added propagation of the exact not-sent readback-budget error from the individual-post GET path, plus a fake-client regression. Comment readback has its own inner-catch regression.
+- The 8-request recovery lane, 49-request plan, no-retry/no-resubmit behaviour and historical-error inventory are unchanged.
+- PR #1649 remains the single runtime-fix candidate for the five readback-recovery failures. Recheck all exact-head checks before merge; deployment still uses the controlled release workflow only.

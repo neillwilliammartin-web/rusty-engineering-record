@@ -2228,3 +2228,8 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 **Validation:** Added exact boundary tests (35 minutes accepted; 35 minutes + 1 ms rejected) and a 40-minute estimate-horizon assertion. Do not treat this change as validated until exact-head CI completes successfully.
 
 **Production:** No live Cloudflare request, D1 query/migration, Worker deployment, Workflow dispatch, heartbeat or public Moltbook action was performed. Current usage snapshot remains stale; wait for the next natural poller run.
+
+
+## 2026-12-31T04:46:30Z UTC — preserve not-sent budget signal for post readback
+
+The shared readback-recovery lane also serves uncertain scheduled posts. PR #1649 now preserves the exact local before-send budget rejection from the individual-post GET boundary, with a focused regression. This complements the comment-read fix; it does not change the 8-request lane or 49-request plan. Ordinary network errors remain unavailable evidence. The five retained Workflow failures remain unallowlisted. Exact-head CI and controlled release gates are still required.

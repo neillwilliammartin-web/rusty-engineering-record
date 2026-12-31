@@ -822,6 +822,34 @@ test('readback budget exhaustion before send propagates to the Workflow envelope
   );
 });
 
+test('post readback propagates a not-sent recovery budget rejection from the individual-post endpoint', async () => {
+  const exhausted = Object.assign(
+    new Error('Cloudflare Worker external subrequest budget exhausted (readback-recovery).'),
+    { code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED', notSent: true }
+  );
+  const recoveryReadClient = readClient({
+    async getPublicPost() { throw exhausted; }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general',
+    readClient: readClient(),
+    readbackClient: readClient(),
+    readbackRecoveryClient: recoveryReadClient,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('post', 'post-slot-budget', {
+    text: 'The exact uncertain post.',
+    title: 'Budget boundary'
+  });
+
+  await assert.rejects(
+    () => platform.readPublic(action.id, action, { remoteId: 'post-budget' }, { recovery: true }),
+    error => error === exhausted,
+    'a post read rejected before network I/O must reach heartbeat-engine unchanged'
+  );
+});
+
 test('deeply nested replies remain unverified when the public profile list omits their parent relation', async () => {
   const comment = {
     id: 'deep-profile-reply', post_id: 'post-deep',
