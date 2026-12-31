@@ -37,10 +37,16 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   pollerRowsWrittenReserve: 5,
   settlementRowsReadReserve: 100,
   settlementRowsWrittenReserve: 5,
-  statusReportPoolRowsRead: 1_200,
-  statusReportPoolRowsWritten: 528,
+  // Each stale slot may spend the full preflight cap before the status-only Workflow.
+  // Keep the report-operation meter separate; the pool reserves both ceilings.
+  statusReportPoolRowsRead: 10_800,
+  statusReportPoolRowsWritten: 1_104,
   statusReportSlotRowsRead: 25,
   statusReportSlotRowsWritten: 11,
+  statusReportPreflightRowsRead: 200,
+  statusReportPreflightRowsWritten: 12,
+  statusReportSlotTotalRowsRead: 225,
+  statusReportSlotTotalRowsWritten: 23,
   statusReportSlotsPerDay: 48
 });
 
@@ -477,8 +483,8 @@ function statusReportPoolAdmission(state, heartbeatId, slotIndex, now) {
     dayUtc: state.dayUtc,
     heartbeatId,
     slotIndex,
-    reservedRowsRead: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead,
-    reservedRowsWritten: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten,
+    reservedRowsRead: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotTotalRowsRead,
+    reservedRowsWritten: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotTotalRowsWritten,
     expiresAt: pool.expiresAt
   });
 }
@@ -1216,8 +1222,8 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
         dayUtc,
         heartbeatId,
         slotIndex,
-        reservedRowsRead: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead,
-        reservedRowsWritten: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten,
+        reservedRowsRead: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotTotalRowsRead,
+        reservedRowsWritten: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotTotalRowsWritten,
         claimedAt: nowIso
       });
     }
