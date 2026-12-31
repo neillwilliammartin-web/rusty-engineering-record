@@ -1,3 +1,12 @@
+## 2026-12-31T20:29:54Z UTC — keep the idle Profile A test's lease state consistent with its call
+
+- The latest CPU profile now passes the heartbeat-port validation for both idle-profile fixtures. One Profile A assertion remains: the test seeds an active lease for the current heartbeat but does not provide the exact lease-continuation tuple, so the heartbeat engine correctly returns skipped rather than reacquiring or assuming ownership.
+- This is a test setup mismatch. The test is intended to prove that the Profile A lane checks its profile and returns no-due-public-action when no jobs exist; it is not a lease-continuation test. Profile B already uses a null active lease and exercises the same idle path.
+- Decision: set Profile A's test heartbeat state to activeRun=null, allowing the normal offline lease acquisition path, and keep the assertion that exactly one profile check occurs with zero public writes. Do not weaken exact lease-continuation validation.
+- Re-run idle tests, full 48-slot replay and exact-head CI. No live/production activity or resources changed.
+
+---
+
 ## 2026-12-31T20:28:16Z UTC — provide complete fake ports for idle-heartbeat profile checks
 
 - The offline CPU profile on candidate 0fefbe2b reported two failures in the Profile B idle and Profile A no-due-action Workflow tests. Both fail at the heartbeat engine's explicit port-contract validation because those older fixtures provide no platform port, saveIntent method or usage reservation method.
