@@ -1279,16 +1279,30 @@ test('cutover seed imports settled community reservation tombstones for exact-on
   const { control } = machine();
   const ownerKey = 'seeded-thread-key:community:' + dayUtc + ':first-attempt';
   const reservation = seededCommunityReservation({ idempotencyKey: ownerKey });
-  seed(control, [], {
-    dailyCounts: { joinedCommentCommitted: 1 },
-    communityReservations: [reservation]
+  const followReservation = seededCommunityReservation({
+    idempotencyKey: 'seeded-follow-key:community:' + dayUtc + ':first-attempt',
+    actionType: 'follow-agent'
   });
+  const seedOptions = {
+    dailyCounts: { joinedCommentCommitted: 1, followCommitted: 1 },
+    communityReservations: [reservation, followReservation]
+  };
+  seed(control, [], seedOptions);
 
   assert.equal(control.getCommunityActionReservation(ownerKey).status, 'settled');
   assert.equal(control.getCommunityActionReservation(ownerKey).seeded, true);
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(seededAt).committed, 1);
   assert.equal(control.getCommunityActionBudgetSnapshot(seededAt)
     .buckets.ordinary_comment.committed, 1);
+  assert.equal(control.getCommunityActionBudgetSnapshot(seededAt)
+    .buckets.follow.committed, 1);
+
+  // Same verified snapshot and fingerprint is an exact idempotent reseed.
+  seed(control, [], seedOptions);
+  assert.equal(control.getCommunityActionBudgetSnapshot(seededAt)
+    .buckets.ordinary_comment.committed, 1);
+  assert.equal(control.getCommunityActionBudgetSnapshot(seededAt)
+    .buckets.follow.committed, 1);
 
   const owner = saveCommunityReservationOwner(control, {
     jobId: 'seeded-thread-job', idempotencyKey: 'seeded-thread-key'
@@ -1305,6 +1319,16 @@ test('cutover seed imports settled community reservation tombstones for exact-on
   assert.equal(replay.reservation.seeded, true);
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1,
     'the imported reservation key must not be counted twice or create a fresh send slot');
+
+  const changedReservation = {
+    ...reservation,
+    updatedAt: '2026-12-31T14:16:00.000Z',
+    settledAt: '2026-12-31T14:16:00.000Z'
+  };
+  assert.throws(() => seed(control, [], {
+    ...seedOptions,
+    communityReservations: [changedReservation, followReservation]
+  }), /seed-fingerprint-content-mismatch/u);
 
   const pending = { ...reservation, status: 'pending', settledAt: null, updatedAt: reservation.createdAt };
   const invalidControl = machine().control;
