@@ -1,3 +1,13 @@
+## 2026-12-31T23:52:55Z UTC — after-fix audit: three offline regression fixtures
+
+- Corrected the missing third manifest in the readback timestamp test; no claim validation was weakened.
+- Reworked the settled-tombstone test to seed exact deterministic keys/counts before creating matching owner jobs/intents, respecting the seeded-day guard.
+- Moved the final-slot thread release case and its evidence timestamps to the existing 23:45 paced opportunity; the heartbeat-start cap assertion remains.
+- Test commit `e9c8ca409618952472827414ce68432469a09f6b`; refreshed test blob bf20f32aafa0750acd292af6ba190589537b9989 at PR head d64f4447922f7a5f7c530f988ca89a8c3c0b0416 contains the corrected fixtures. The after-change audit is also in PR comment 8268414478.
+- Exact-head checks remain pending; no live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T01:18:00Z UTC — diagnose three exact-head Activity-Control fixture failures
 
 - Re-read the action result lifecycle, exact settled-tombstone seed contract, thread reservation claim/release and pacing policy, architecture notes, and the three failing fast-feedback traces at exact PR head 4919a4dd84ed23d1e1ab851b516afbfde92fdb39 (run 53058037646).
