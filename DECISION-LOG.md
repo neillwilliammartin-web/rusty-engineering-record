@@ -1,3 +1,9 @@
+## 2026-12-31T22:40:18.000Z UTC — correct notification acknowledgement regression expectation
+
+- Exact-head fast feedback failed one of 2,987 tests. The test expected a missing-job error when attempting to acknowledge an already-acknowledged notification with a different reply ID. The D1 repository checks the existing acknowledgement first and correctly returns `notification already acknowledged by a different reply`; the SQLite implementation matches that behaviour.
+- Correct only the assertion to expect the established D1 conflict. Do not change runtime acknowledgement logic. The remaining 2,986 tests passed in that fast-feedback run; the full Source CI result is still pending.
+- Test-only correction. No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed.
+
 ## 2026-12-31T22:37:22.000Z UTC — add notification job reconciliation read tests
 
 - Added bounded SQLite `listOutstandingJobs` and `listPublicActionStatesForJobs` methods and exposed both through the offline Durable Object wrapper. The latter selects the highest attempt number for each requested job and returns the latest outcome without its private history array.
