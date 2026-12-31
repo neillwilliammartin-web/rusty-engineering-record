@@ -1,3 +1,13 @@
+## 2026-12-31T21:08:02Z UTC — exact-head offline acceptance passed
+
+- Current candidate head: 593edfd8e5b0c7e3c09185ae565a78b9a944ee7b. Full Source CI run 53038308378 passed, including all 2,938 tests (2,938 passed, zero failed), exact-commit offline acceptance proof generation, repeatable production build, deployable-asset archive checks and isolated D1/KV/DO host build checks.
+- The 48-slot full-day replay passed: five original posts and the full 50 comment/reply cap across 48 natural slots. The replay includes 15 notification replies, 35 ordinary comments and exactly 35 distinct source-post reads; the exact source-preflight unit tests also pass for success, mismatch, empty content and read failure.
+- Fast PR feedback run 53038308400 passed. Offline CPU profile run 53038308426 passed. Offline verification run 53038308371 passed. First-pass writing run 53038308418 passed.
+- These are offline tests/build checks only. PR #1675 remains open and unmerged. No production Worker, D1, KV, Durable Object namespace/binding, public Moltbook action or live resource was changed.
+- Remaining release gates are unchanged: stale-D1 mode must still demonstrate the full D1-independent workload (not a status-only hold), complete AI workload and shared reservations must be proven, and account-wide Cloudflare Free resource headroom/freshness must be evidenced before any production control-plane deployment.
+
+---
+
 ## 2026-12-31T21:03:57Z UTC — remove an ordinary-comment proof from a notification-reply fixture
 
 - Fast feedback on the latest head finds one test-only ReferenceError: the valid-UTC-date test is for a notification-reply, but a source proof was accidentally inserted there using an out-of-scope commentJob variable.
