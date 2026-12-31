@@ -2420,3 +2420,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Verified commit `c0345fba6d0cf955f144e10c5138ed9622654999` updates the three stale assertions in `tests/persistence/d1-daily-governor.test.js` to the source-reviewed values: 10,800 reads / 1,104 writes per day and 225 reads / 23 writes per natural slot.
 - The implementation was not reduced or changed. The full heartbeat reservation denial test continues to assert that the separately funded report pool remains available; it now checks the preflight-inclusive slot amount.
 - This was a test-only correction. Await exact-head Source CI, fast feedback, offline CPU profile and first-pass writing regression before any merge/deployment decision. No production D1/KV operation, Cloudflare resource, deployment, public action, Cron, secret, model or budget changed.
+
+
+## 2026-12-31T14:10:35.156Z UTC — status-report pool fixture headroom correction recorded
+
+- Verified commit `fba210f61aee0d11a1c52dfe3fbbdf45278377b4` changes the report-pool funding test fixture from 1,000 to 2,000 rows of remaining write headroom. The preflight-inclusive pool requires 1,104 writes, so the previous fixture could not fund it even though it had enough reads.
+- The test now leaves enough writes for the full 1,104-row daily pool while still leaving insufficient room for the 18,440-row full heartbeat reservation. It continues to assert that the status-report pool is funded and remains available when the business heartbeat is denied.
+- No runtime implementation or reserve amount changed. This is test-fixture correction only; exact-head validation must pass on the final candidate before merge/deploy. No production D1/KV operation, Cloudflare resource, deployment, public action, Cron, secret, model or budget changed.
