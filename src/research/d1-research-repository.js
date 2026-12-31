@@ -182,11 +182,8 @@ const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITHOUT_CANDIDATES_SQL = `WITH joine
            LIMIT ?
          ),
          discussion_candidate_window AS (
-           SELECT id, created_at, subject_id, payload_json
-           FROM rusty_research_records
-           WHERE kind = 'discussion-candidate' AND 0
-           ORDER BY created_at DESC, id DESC
-           
+           SELECT NULL AS id, NULL AS created_at, NULL AS subject_id, NULL AS payload_json
+           WHERE 0
          )
          SELECT
            COALESCE((

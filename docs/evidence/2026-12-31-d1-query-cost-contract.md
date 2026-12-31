@@ -174,3 +174,10 @@ The table lists all 128 fixed query IDs and the single generated-family pattern 
 ## Safety
 
 No live Cloudflare/D1 query, production migration, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed.
+
+
+## Later status correction — 2026-12-31T03:05:20Z UTC
+
+- The no-candidate discovery query cost is 6,003 rows: three active source windows, each capped at 2,001 rows including its overflow sentinel.
+- The candidate-included variant now forces its discussion-candidate source window through `idx_rusty_research_kind_created_id`. The remaining no-candidate placeholder CTE was found to reference the research-history table despite an always-false predicate; its zero-row constant projection repair is recorded in `docs/evidence/2026-12-31-research-discovery-empty-window-plan-postchange.md`.
+- Production migration 0012 was applied and verified by the separately approved manual workflow run [52890261035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52890261035), completed successfully at 2026-12-31T02:58:48Z UTC. It verified the migration ledger row, both paging indexes, both paging tables and all four generation triggers. This does not deploy the Worker.
