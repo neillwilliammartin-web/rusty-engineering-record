@@ -1,3 +1,10 @@
+# Current handover pointer — 2026-12-31T09:36:00Z UTC
+
+Latest operational checkpoint: [CURRENT-HANDOVER-2026-12-31-0936.md](CURRENT-HANDOVER-2026-12-31-0936.md). PRs #1668, #1670 and #1672 are merged; the production release branch is at `84e9c9de8041a45dc81d41e65ebcdeef0fb1793f`. Production Worker version `ed286880-b8d2-4d7a-8f2b-93a936b0f16a` is deployed at 100% traffic from 09:31:05.784909Z; natural heartbeat acceptance remains a separate check.
+
+Workspace housekeeping at 09:36Z: zero open PRs; three verified exact-SHA recycle-bin snapshots recorded in `RECYCLE-BIN.md`. Original branch refs remain unchanged. No runtime or production change was made during housekeeping.
+
+---
 # Current handover pointer — 2026-12-31T09:06:04.750Z UTC
 
 Latest operational checkpoint: [CURRENT-HANDOVER-2026-12-31-0906.md](CURRENT-HANDOVER-2026-12-31-0906.md). PR #1668 is merged and validated at the source/test level; its controlled release failed because the verifier misclassified the exact 05:15 safe pre-Workflow D1 deferral. PR #1669 is the sole open candidate fixing that exact evidence gap.
