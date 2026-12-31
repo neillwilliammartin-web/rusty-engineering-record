@@ -1,3 +1,14 @@
+## 2026-12-31T23:37:00Z UTC — define next Activity-Control integration gate
+
+- Re-read docs/architecture/2026-12-31-rusty-activity-control-do.md and the Activity-Control manifest/seed code at exact head 931fcf917fff89f4b6c98a001b1b848c2ea29f9f.
+- The DO currently rejects `thread` manifests with thread-community-reservation-port-required. This is intentional: the architecture requires thread participation to remain fresh-D1-only until its full community reservation, intent, settlement and failure envelope is ported. The first stale-D1 bridge should be limited to exact already-prepared ordinary comments, notification replies and original posts; no fresh AI drafting or broad D1 selectors.
+- Normal-path thread participation must also use the same DO shared cap before any POST. The missing port must import the exact existing community reservation identity/status/amount/owner and reconcile pending/uncertain/settled/released totals, then atomically claim the shared cap with the action manifest. Mapping thread participation to ordinary comments or trusting a caller-supplied count is not acceptable.
+- Release still blocked independently by account-wide DO headroom freshness/completeness and measured local request/compute/row/storage budget with 25% reserve. Current account activity evidence is incomplete after 8 December; absence is not zero.
+- Decision: next offline task is to trace the exact D1 community reservation schema and write/settlement lifecycle, then design a bounded import + atomic DO claim contract and tests. Do not enable thread actions or create/bind a namespace until that port and provider budget gate are proven.
+- No source changes, live D1, AI inference, public Moltbook actions, production resources, Worker calls or deployment in this investigation.
+
+---
+
 ## 2026-12-31T23:39:00Z UTC — public-action reservation dependency confirmed
 
 - Re-read the D1 repository resource-ledger implementation, runtime-factory bucket hierarchy, DO AI reservation implementation and refreshed activity-control architecture note at PR head f8d96862e3bc050e883dc8dd75c4ba614a6807b6.
