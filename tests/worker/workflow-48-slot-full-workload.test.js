@@ -264,7 +264,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     finalRuntime.repository.getJob(`notification-reply:notice-comment-${index + 1}`)
   ));
   const notificationsSaved = await Promise.all(Array.from({ length: 15 }, (_, index) =>
-    finalRuntime.repository.getNotification(`moltbook-notification:notice-event-${index + 1}`)
+    finalRuntime.repository.getNotification(`moltbook-notification:notice-comment-${index + 1}`)
   ));
 
   const dailyWorkflowSteps = perSlotSteps.reduce((total, slot) => total + slot.envelopeSteps + 1, 0);
