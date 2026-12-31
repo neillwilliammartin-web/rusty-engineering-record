@@ -3327,3 +3327,14 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - Migration 0013 is still **not applied** and its workflow has not been dispatched. The workflow is manual-only and needs fresh explicit owner approval plus a successful current account-wide preflight.
 - PR #1611 documentation checkpoint head `99ac2f1d68fd46489de439727ca735659e6c4f56` passed all six required workflows: source CI 52895171403 and fast feedback 52895171343 each passed 2,832/2,832 tests; offline CPU profile 52895171290, Cron watchdog 52895171311, first-pass writing 52895171346 and offline verification 52895171288 all passed.
 - PR #1611 remains draft/open/unmerged/undeployed. Its merge triggers controlled Worker deployment. Do not merge or deploy before migration 0013 is separately approved/applied/verified and fresh Worker deployment approval is given.
+
+
+## 2026-12-31T03:59:57Z UTC — D1 snapshot cadence fix in PR #1611
+
+- PR #1611 candidate head has a repository-only change aligning the governor snapshot freshness limit with its existing 30-minute account-wide poller schedule.
+- Freshness max age changed from 25 to 35 minutes. Because the Insights reporting window ends five minutes before retrieval, the accepted query-window age remains bounded at 35 minutes and the estimate tail horizon increases from 30 to 40 minutes.
+- The x2 estimator, 3.75m/75k working ceilings and 25% Cloudflare Free reserve are unchanged. A missed or delayed poll still fails closed after the freshness bound.
+- Boundary tests were added; exact-head CI must pass before considering this candidate ready.
+- The last observed scheduled snapshot (run 52893835141, retrieved 03:26:44Z) is stale and explicitly unverified/estimated. No newer natural poller run was present at 03:59:57Z. Next scheduled poll slot from the configured cron is 04:10Z. Do not manually dispatch.
+- Both production migrations 0012 and 0013 remain applied and verified. Do not rerun either.
+- PR #1611 remains draft/open/unmerged/undeployed. Fresh explicit approval is still required for Worker deployment. No production or public Moltbook action occurred.
