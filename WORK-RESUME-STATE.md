@@ -3101,3 +3101,12 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Full source CI and fast PR feedback both report **2,810 tests passed, 0 failed**. The source CI also completed production build dry-run and reproducibility checks.
 - The subsequent commit `83518e84a89c91b0c10740ac1ebb0b0e10d4b0e3` changes only this handover document. No source code changed after the six green workflows.
 - PR #1611 remains open, draft and unmerged. No production D1 migration, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action occurred.
+
+## 2026-12-31T00:54:15Z UTC — notification crash-to-acknowledgement regression added (CI pending)
+
+- Audited the complete notification route: stale public-action recovery is GET-only and can complete a notification-reply job after exact rendered public evidence; the notification lane then has a separate zero-retry acknowledgement step which requires the completed linked job and saved rendered green-Verified evidence.
+- Existing tests covered stale public action recovery and notification acknowledgement independently, but did not join those steps in one D1-backed restart regression.
+- Added an integration regression which seeds a pending public-comment notification and a running notification-reply job with a durable public-action intent, lets the lease become stale, recovers using one authoritative rendered readback, then selects and acknowledges the reply from saved evidence. It asserts zero second submissions and no extra public read during acknowledgement.
+- Test commit: `4ef8e7331ba0cb45e42e6012326318fb09665ade`.
+- Exact-head CI is running. First-pass writing, offline verification regression and independent Cron watchdog have passed so far; full source CI, fast PR feedback and offline CPU profile remain in progress.
+- No production action was performed. The new test is offline-only.
