@@ -3544,3 +3544,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Re-read the latest exact-head step-ceiling branch and the coordinator's profile-only guard. For 39–47 steps, the coordinator can run one durable `profileCheckOnly` step. At exactly 48 steps, the main Workflow returns before calling that coordinator, so removing the direct profile check leaves that natural slot unchecked.
 - Restore the lightweight profile GET only inside the exact 48-step early-return branch. Reuse `checkIdleNaturalSlotProfile` so the same safe event record and profile summary are preserved, and carry its request-budget snapshot into the returned envelope. No 49th durable Workflow step, public-action selection, lease acquisition, or POST is allowed.
 - This covers the boundary without duplicating checks for 39–47. Exact-head validation must confirm one check on every natural slot and retain the 48-step cap. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:37:45Z UTC — exact-ceiling profile check restored without a 49th Workflow step
+
+- Restored `checkIdleNaturalSlotProfile` inside the existing `stepCount === maxWorkStepsPerHeartbeat` early-return branch only. The branch carries the resulting safe profile summary and updated subrequest-budget snapshot into its step-ceiling result.
+- The coordinator's durable `profileCheckOnly` path remains responsible for 39–47 steps; the direct check runs only at exactly 48, where no additional durable step can be created. This avoids duplicate checks and preserves the 48-step cap.
+- Exact-head CI and full replay are pending. No production or live Rusty resources/actions were touched.
