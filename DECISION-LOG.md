@@ -2473,3 +2473,12 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - The four exact check-runs are all `completed/success`. No failed, pending or skipped required check remains. No production deployment was performed by these PR checks; Wrangler steps were dry-runs and artifacts were GitHub Actions artifacts.
 - Decision: mark the sole candidate PR ready and merge it using the normal merge method, with expected head pinned to the exact tested SHA. Production deployment, if any, must occur only through the existing owner-gated controlled release workflow and its live Free/D1 reserve and CPU checks. Do not bypass a failed/held gate.
 - No D1/KV production writes or migrations, manual/synthetic heartbeat, Workflow dispatch, challenge replay or public Moltbook action occurred during validation.
+
+
+## 2026-12-31T10:09:11.317Z UTC — PR #1673 merged on the exact tested head
+
+- PR #1673 was marked ready after the four exact-head checks passed, then merged with expected head `35965c91ae741341a48e9f74c6e6ed3f07c65b0a`.
+- Merge commit: `0321f9409484816a26a87e89d6c9eb95ece80007`. Read-back confirms PR #1673 is closed/merged and `rusty-production-release-20261211` now points exactly to that merge commit. The previous production release base was the exact first parent.
+- The open-PR search response was inconsistent (one result without a normal issue number); recheck the authoritative PR state before any further candidate work. No second candidate was opened.
+- Merge is not a deployment claim. Await only the automatically triggered controlled production release workflow; do not manually dispatch, upload or promote. Existing live D1 Free reserve, exact CPU and all other release gates remain mandatory.
+- No direct production Cloudflare mutation, D1/KV write/migration, manual heartbeat, Workflow dispatch or public Moltbook action was performed by the merge action.
