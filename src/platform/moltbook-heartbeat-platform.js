@@ -535,11 +535,13 @@ export function createMoltbookHeartbeatPlatform({
     try {
       response = await readClient.getPost(id);
     } catch (error) {
+      const budgetExhausted = error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' &&
+        error?.notSent === true;
       throw new MoltbookHeartbeatPlatformError(
         'The source post could not be checked; the comment was not sent.',
         {
           status: Number.isInteger(error?.status) ? error.status : null,
-          code: 'SOURCE_POST_READ_FAILED',
+          code: budgetExhausted ? 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' : 'SOURCE_POST_READ_FAILED',
           endpoint: typeof error?.endpoint === 'string' ? error.endpoint : endpoint,
           transportErrorName: typeof error?.name === 'string' ? error.name : null,
           transportErrorCode: typeof error?.code === 'string' ? error.code : null,
