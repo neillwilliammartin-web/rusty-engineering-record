@@ -1,3 +1,9 @@
+## 2026-12-31T22:32:00Z UTC — add no-D1 verification runner adapter coverage
+
+- The offline Durable Object adapter integration currently proves the accounted writing service can reserve and settle Gemma writing usage without a D1 repository. The architecture contract also requires the accounted verification runner to use the same adapter.
+- Decision: extend the existing isolated SQLite integration fixture to include a bounded verification bucket and call `createAccountedAiRunner` through the same adapter. Check measured settlement and exact action/pass replay hold before a second inference. Do not create a D1 repository or change the closed production allowance-seed RPC.
+- This is offline adapter coverage only; it does not enable challenge solving during stale D1 or connect the adapter to the production runtime. No live AI, challenge replay, public action or production resource touched.
+
 ## 2026-12-31T22:31:00Z UTC — expose measured full-workload Workflow step envelope
 
 - The full offline suite now passes on the code candidate: **2,962 passed, 0 failed**. Fast PR feedback, first-pass writing, offline verification and offline CPU profile also pass. Source CI includes reproducible build and isolated activity-control host build; no deployment occurred.
