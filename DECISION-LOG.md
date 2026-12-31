@@ -1,3 +1,10 @@
+## 2026-12-31T22:01:50.353Z UTC — begin crash-recovery read port for claimed actions
+
+- The action authority can atomically move a prepared action to started and persist a result, but it has no bounded read method for a later heartbeat to find actions left started after a Workflow crash. Without that read, the D1-independent path cannot perform GET-only reconciliation and finish the original claim safely.
+- Decision: add a bounded listStartedActions read to the SQLite state machine and isolated host. It will return only started actions for the current seeded day, optionally one profile, with the persisted claim token and safe action metadata needed for GET-only reconciliation. It must never return prepared work or create a new claim, and it must not expose API credentials or change a started action back to prepared. Quarantined actions remain non-sendable and are not included in this recovery batch.
+- Add tests for profile/day filtering, limit enforcement, persisted claim-token recovery, exclusion of prepared/verified/quarantined actions and the inability to claim a started action again. This is a recovery read primitive only; actual Moltbook readback and result recording remain a later runtime port.
+- No live Worker, D1/DO/KV resource, AI inference, Moltbook activity, binding or deployment changed.
+
 ## 2026-12-31T22:01:28.335Z UTC — bounded D1-independent action queue slice validated
 
 - Added SQLite state-machine methods `prepareAction` and `listPreparedActions`, exposed through the isolated Durable Object host. A newly discovered action can now be persisted after the initial seed without D1, and the Worker can retrieve a bounded batch for one selected profile.
