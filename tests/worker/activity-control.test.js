@@ -425,6 +425,21 @@ test('Durable Object AI adapter rejects incomplete RPC stubs instead of falling 
   }), /activity-control AI RPC method is missing/u);
 });
 
+test('Durable Object AI adapter rejects malformed successful reservation receipts', async () => {
+  const stub = {
+    seedAiAllowance: async input => ({ status: 'seeded', dayUtc: input.dayUtc }),
+    reserveUsage: async () => ({ ok: true, reservation: { id: 'different-reservation', status: 'pending' } }),
+    settleUsage: async () => true,
+    getAiQuotaLock: async () => null,
+    saveAiQuotaLock: async () => ({ saved: true }),
+    listRecentPublicComments: async () => []
+  };
+  const adapter = createActivityControlAiRepository(stub);
+  await assert.rejects(() => adapter.reserveUsage(
+    'aiCommunityWriting', 151, 'expected-reservation', seededAt
+  ), /not durably confirmed/u);
+});
+
 test('accounted writer runs through the Durable Object AI adapter with no D1 repository', async () => {
   const storage = createStorage();
   const control = new RustyActivityControl({ storage });
