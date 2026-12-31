@@ -817,6 +817,39 @@ test('shared comment/reply/thread cap includes the D1 committed count and cannot
   assert.equal(status.commentReplyRemaining, 0);
 });
 
+test('pending community reservations consume the shared cap before another comment can claim', () => {
+  const { control } = machine();
+  seed(control, [manifest('comment-after-community-reservation')], {
+    dailyCounts: { commentReplyCommitted: 49 }
+  });
+  const key = 'pending-thread:community:2026-12-31:first-attempt';
+  const reserved = control.reserveCommunityAction({
+    idempotencyKey: key,
+    actionType: 'thread-participation',
+    now: '2026-12-31T14:30:00.000Z'
+  });
+  assert.equal(reserved.ok, true);
+  assert.equal(control.getDayStatus().commentReplyCommitted, 50);
+  assert.equal(control.getDayStatus().commentReplyRemaining, 0);
+  assert.throws(() => claim(
+    control, 'comment-after-community-reservation', 'a', 'heartbeat-pending-community',
+    '2026-12-31T14:30:00.000Z'
+  ), /daily-comment-reply-cap-reached/u);
+
+  control.releaseCommunityAction(key, {
+    now: '2026-12-31T14:30:01.000Z',
+    verifiedNotVisible: true,
+    transportOutcome: 'not-sent'
+  });
+  assert.equal(control.getDayStatus().commentReplyCommitted, 49);
+  assert.equal(control.getDayStatus().commentReplyRemaining, 1);
+  assert.equal(claim(
+    control, 'comment-after-community-reservation', 'a', 'heartbeat-after-release',
+    '2026-12-31T14:30:02.000Z'
+  ).status, 'started');
+});
+
+
 test('five-post cap includes the D1 post attempt count', () => {
   const { control } = machine();
   seed(control, [manifest('post-overflow', { kind: 'post' })], { dailyCounts: { postsCommitted: 5 } });
