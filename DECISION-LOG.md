@@ -2850,3 +2850,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The frozen-runtime injection issue was fixed in commit `fbca213aecc61da4d348a4f38324f4b7fde7ee94` by using the supported `platformOverride` and `researchOverride` factory seams. No runtime behaviour changed.
 - The D1 usage-meter regression expectation was corrected in commit `f3949d656175b18ac02bce0a28035e8551199f0d`: valid provider counters remain `status=complete` after an estimate is exceeded, while `queryCostSummaryIncomplete=true` and `overBoundCount=1` preserve the under-bound warning. The production code still throws `d1-query-cost-bound-violated` before more business work can run. No runtime behaviour changed.
 - Current exact candidate head: `f3949d656175b18ac02bce0a28035e8551199f0d`. All five required checks have started for this head; wait for their results before claiming green. No production Worker/Workflow/D1/KV/DO, public action, deployment, model or budget changed.
+
+
+## 2026-12-31T15:28:53Z UTC — fix natural Workflow identity in full-day replay (pre-change)
+
+- Exact Source CI on `ed7022fb8b4ad00edb1890e4ec6cc69d63781b43` now passes 2,918/2,919 tests; the only remaining failure is the new 48-slot replay.
+- Re-read `validateWorkflowPayload`, the production scheduled-handler payload builder and the replay. The test constructed IDs with prefix `rusty-cron-`, while the current payload validator and production launcher both require `rusty-online-` plus the canonical UTC slot timestamp. This is a test-fixture identity mismatch, not a production defect.
+- Decision: change only the offline replay's deterministic heartbeat ID prefix to `rusty-online-`; preserve the exact 48 :15/:45 slot schedule and all assertions. No runtime change. No live service or production state was touched.
