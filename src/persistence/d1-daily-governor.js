@@ -481,6 +481,17 @@ function statusReportPoolAdmission(state, heartbeatId, slotIndex, now) {
   });
 }
 
+function attachD1ReportPoolAdmission(error, state, heartbeatId, slotIndex, now) {
+  if (error && typeof error === 'object') {
+    Object.defineProperty(error, 'd1ReportPoolAdmission', {
+      value: statusReportPoolAdmission(state, heartbeatId, slotIndex, now),
+      enumerable: true,
+      configurable: true
+    });
+  }
+  return error;
+}
+
 function reservationTotals(state, field) {
   if (!isValidStatusReportPool(state.statusReportPool, state.dayUtc)) return Number.MAX_SAFE_INTEGER;
   const pending = [...(state.reservations ?? []), ...(state.carryoverReservations ?? [])]
