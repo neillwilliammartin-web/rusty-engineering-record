@@ -1038,7 +1038,7 @@ test('stale recovery settles at most 100 usage reservations per pass and resumes
   const firstPass = await runtime.recoverStaleRun(clock.now());
   assert.equal(firstPass.released, false);
   assert.equal(firstPass.reason, 'stale-run-has-unresolved-work');
-  const afterFirstPass = await runtime.repository.getAiUsageReport(clock.now());
+  const afterFirstPass = await runtime.repository.getBudgetSnapshot('aiNeurons', clock.now());
   assert.equal(afterFirstPass.used, 100);
   assert.equal(afterFirstPass.pending, 1);
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun.runId,
@@ -1046,7 +1046,7 @@ test('stale recovery settles at most 100 usage reservations per pass and resumes
 
   const secondPass = await runtime.recoverStaleRun(clock.now());
   assert.equal(secondPass.released, true);
-  const afterSecondPass = await runtime.repository.getAiUsageReport(clock.now());
+  const afterSecondPass = await runtime.repository.getBudgetSnapshot('aiNeurons', clock.now());
   assert.equal(afterSecondPass.used, 101);
   assert.equal(afterSecondPass.pending, 0);
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
