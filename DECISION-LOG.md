@@ -3930,3 +3930,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Removed the accidental `sourcePostReadback` object from the UTC-date preparation fixture because that fixture is a notification reply, not an ordinary comment. It no longer references undefined `commentJob` and does not imply notification replies need the ordinary-comment source-post GET.
 - The ordinary-comment fixtures still carry exact source proof; the production guard and coordinator validation are unchanged. Exact-head fast feedback, CPU profile and full Source CI must confirm the corrected fixture and 48-slot replay.
 - No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T21:06:04Z UTC — coordinator fixture correction and exact-head workload validation
+
+- Removed the misplaced `sourcePostReadback` field from the earlier notification-reply fixture; notification replies do not require ordinary-comment source-post proof. The Profile B ordinary-comment fixture carries the compact proof, and the coordinator validates it against the canonical `payload.postId ?? sourceId` value.
+- Exact-head CI after the fixture correction: full offline test suite passed; fast PR feedback passed; offline CPU profile passed; offline verification regression checks passed; first-pass writing regression passed; isolated runtime dry-run build passed.
+- The full 48-slot replay passed with 50/50 comments and replies, 5/5 original posts, one profile check per natural slot, and 35 metered source-post GETs for 35 ordinary comments. No synthetic/public activity was used; this is entirely offline test evidence.
+- PR #1675 remains open and unmerged. No production Worker, D1, KV, Durable Object, Cron, AI service, live Moltbook action, binding, budget, secret or deployment was touched.
