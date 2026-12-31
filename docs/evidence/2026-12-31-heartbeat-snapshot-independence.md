@@ -567,3 +567,14 @@ An internal D1 governor reservation only prevents Rusty's own code from borrowin
 The notification acknowledgement step is separately bounded at up to 3,525 D1 reads / 3 writes and remains deferred during stale snapshots; completed reply jobs are not returned to the draft/reply selector. Thread participation remains excluded from the split prepared-action lane.
 
 No source or production resource changed in this decision record. PR #1675 remains open/draft and unmerged.
+
+
+## 2026-12-31T13:52:29.570Z UTC — existing Durable Object namespace is not attached to live Worker
+
+Read-only Cloudflare account inspection found an existing SQLite Durable Object namespace named `rustybollocks-moltbook-agent_RustyCoordination`, class `RustyCoordination`, attached to script `rustybollocks-moltbook-agent`. That script's live settings are tagged `retired-not-live` and explicitly identify it as a retired diagnostic/candidate Worker with public actions disabled.
+
+The actual production Worker script `rusty-moltbook-live` was inspected read-only. Its current binding list contains AI, D1, the Moltbook identity/settings, secrets, and the research Workflow binding; it contains **no Durable Object binding**. The existing retired namespace therefore cannot be assumed to coordinate production Rusty, and must not be repurposed or written to as part of this investigation.
+
+A Durable Object-backed exact-action manifest/claim could be evaluated as a future design only after reviewing the class implementation, its storage schema, Cloudflare Free request/storage limits, and a complete release plan. Introducing a new binding/class would require a separately tested code change and deployment; none was made here.
+
+No Durable Object instance was queried or modified. No Worker binding, version, deployment, D1/KV data, Cron schedule, secret, public action or production resource was changed.
