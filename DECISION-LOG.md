@@ -2494,3 +2494,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Added an explicit dry-run build of that config to Source CI. No isolated or production deployment step was added.
 - No local test result is claimed: the exact final-head GitHub Actions checks are required. The first status poll returned no run records; check again before describing validation. The current prototype has no D1-independent runtime, no AI accounting, no notification/community adapters, no account-wide DO quota verifier, no production binding and no public-action capability. It is not ready for deployment or merging.
 - No Cloudflare resource/namespace, production config, D1/KV data, Cron, secret, model, budget or public activity changed. The retired `RustyCoordination` namespace remains untouched.
+
+
+## 2026-12-31T14:22:54.671Z UTC — profile-pacing test correction reviewed
+
+- Reviewed commit `773b98c12839cf7e375050b45c328091ce0b4b12`, which spaces repeated same-profile actions by the state machine's 21-second minimum interval in the shared 50/day, five-post/day and three-per-heartbeat cap tests.
+- This corrects the test fixture, not the runtime policy: repeated claims for one profile at the same timestamp were invalid under the deliberately retained profile pacing guard. Each test now advances the synthetic offline timestamp by 21 seconds while still testing the intended shared cap.
+- The exact-head Source CI, fast feedback and offline CPU profile are running again; first-pass writing regression has passed. No production code, Cloudflare resource, namespace, D1/KV data, deployment, public activity, Cron, secret, model or budget changed in this test-only correction.
