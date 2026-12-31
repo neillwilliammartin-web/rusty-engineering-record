@@ -1241,6 +1241,32 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
   ], { requireCostBounds: true });
 }
 
+export async function saveD1HeartbeatStatusReport(db, report) {
+  if (!db || typeof db.prepareAdmitted !== 'function') {
+    throw new TypeError('A metered D1 binding is required for the status-only heartbeat report');
+  }
+  if (!report || typeof report !== 'object' || Array.isArray(report) ||
+      typeof report.heartbeatId !== 'string' ||
+      !/^rusty-online-\d{17}$/u.test(report.heartbeatId) ||
+      !validTimestamp(report.startedAt) || !validTimestamp(report.updatedAt)) {
+    throw new TypeError('The status-only heartbeat report is invalid');
+  }
+  const payloadJson = JSON.stringify(report);
+  const result = await db.prepareAdmitted(
+    'heartbeat-report-upsert-returning',
+    report.heartbeatId,
+    report.heartbeatId,
+    report.startedAt,
+    report.updatedAt,
+    payloadJson
+  ).all();
+  const rows = Array.isArray(result?.results) ? result.results : [];
+  if (!rows.some(row => row?.payload_json === payloadJson)) {
+    throw new Error('heartbeat-status-report-not-confirmed');
+  }
+  return Object.freeze({ status: 'saved', heartbeatId: report.heartbeatId });
+}
+
 export const RECOVERABLE_HELD_JOB_KINDS = Object.freeze([
   'follow-agent', 'thread-participation', 'post', 'ordinary-comment', 'notification-reply'
 ]);
