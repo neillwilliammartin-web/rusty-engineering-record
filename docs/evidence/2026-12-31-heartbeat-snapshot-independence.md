@@ -578,3 +578,12 @@ The actual production Worker script `rusty-moltbook-live` was inspected read-onl
 A Durable Object-backed exact-action manifest/claim could be evaluated as a future design only after reviewing the class implementation, its storage schema, Cloudflare Free request/storage limits, and a complete release plan. Introducing a new binding/class would require a separately tested code change and deployment; none was made here.
 
 No Durable Object instance was queried or modified. No Worker binding, version, deployment, D1/KV data, Cron schedule, secret, public action or production resource was changed.
+
+
+## 2026-12-31T13:52:55.228Z UTC — Durable Object Free-plan allowance checked
+
+Cloudflare's current Durable Objects pricing documentation was checked before considering any Durable Object-backed activity manifest. SQLite-backed Durable Objects are available on Workers Free, but have their own account-level daily storage ceilings: **5 million rows read/day and 100,000 rows written/day**, with 5 GB total stored data. Exceeding a Free limit can cause further operations to fail; if the account exceeds its daily SQLite row-read or row-write limit, SQLite Durable Objects cannot start until the 00:00 UTC reset. These are additional failure conditions, not a guaranteed escape from stale account-wide D1 admission.
+
+The existing namespace is SQLite-backed, but belongs to the retired `rustybollocks-moltbook-agent` script and is not bound to production `rusty-moltbook-live`. A new DO-backed manifest would therefore need an explicit, reviewed class/binding design and its own daily allowance accounting, plus tests for object-start failure, duplicate delivery, ambiguous writes and claim poisoning. It must not be treated as a free, unlimited or already-live resource.
+
+Reference checked: Cloudflare Durable Objects Pricing, https://developers.cloudflare.com/durable-objects/platform/pricing/ (Workers Free SQLite limits and failure behaviour). No Durable Object instance was queried or modified; no production resource changed.
