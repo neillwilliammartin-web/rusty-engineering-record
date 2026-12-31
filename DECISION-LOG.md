@@ -1,3 +1,10 @@
+## 2026-12-31T22:11:47.786Z UTC — bind recovery proof to the exact rendered page source
+
+- Review of the new GET-only adapter found that it checks the rendered badge is found and green, and checks the exact comment ID, but does not yet validate the raw rendered page source label. The DO receives a high-level source mapped from the action kind; without checking the returned raw source, a mismatched rendered surface could be relabelled by the adapter.
+- Decision: require `public-profile-posts-tab-html` for original posts and `public-post-page-html` for comments/replies before setting the proof's green-badge flag. Keep the exact comment-ID match. A wrong or missing rendered source must quarantine, even if other fields claim verified.
+- Add a wrong-surface regression. This remains offline adapter work; no live readback or public action.
+- No production Worker/resource, D1/DO/KV binding, AI inference or deployment changed.
+
 ## 2026-12-31T22:08:34.461Z UTC — defer notification cursor implementation behind GET-only action recovery
 
 - The notification cursor port was identified as the next data-state primitive, but the newer rendered-readback source review exposed a higher-priority gap: the DO's started-action list must be connected to the existing anonymous rendered Moltbook readback client so interrupted sends can be reconciled safely without D1.
