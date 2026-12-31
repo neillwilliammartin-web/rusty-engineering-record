@@ -289,10 +289,11 @@ export function planNotificationPostQueueWorkUnit({
     lastPostPageCursor === pageCursor;
   const isPrefix = (prefix, values) =>
     prefix.length <= values.length && prefix.every((id, index) => id === values[index]);
+  const pageInventoryConflict = sameInboxPage &&
+    !isPrefix(lastPostPagePostIds, pageIds) && !isPrefix(pageIds, lastPostPagePostIds);
   let stablePagePostIds = pageIds;
   let effectiveLastPostId = null;
-  if (sameInboxPage &&
-      (isPrefix(lastPostPagePostIds, pageIds) || isPrefix(pageIds, lastPostPagePostIds))) {
+  if (sameInboxPage && !pageInventoryConflict) {
     stablePagePostIds = lastPostPagePostIds.length >= pageIds.length
       ? [...lastPostPagePostIds] : [...pageIds];
     effectiveLastPostId = lastPostId;
@@ -392,6 +393,7 @@ export function planNotificationPostQueueWorkUnit({
     orderedPostIds: Object.freeze(orderedPostIds),
     currentPagePendingPostIds: Object.freeze(currentPagePendingPostIds),
     pagePostIds: Object.freeze(stablePagePostIds),
+    pageInventoryConflict,
     scanOrder: Object.freeze(scanOrder),
     nextScanCursor: (() => {
       const normalPosts = posts.filter(post => post.isPrioritizedRetry !== true);
@@ -2735,6 +2737,18 @@ export function createMoltbookNotificationSynchronizer({
         now: checkedAt,
         limit
       });
+      if (queue.pageInventoryConflict) {
+        return Object.freeze({
+          status: 'unavailable',
+          reason: 'notification-page-post-inventory-conflict',
+          posts: Object.freeze([]),
+          hasMore: true,
+          remainingCount: 1,
+          nextScanCursor: lastPostId,
+          currentPagePendingPostIds: Object.freeze([]),
+          pagePostIds: Object.freeze([])
+        });
+      }
       const statesByPost = new Map();
       if (queue.posts.length && typeof repository.getNotificationCommentPageStates === 'function') {
         const states = await repository.getNotificationCommentPageStates(queue.posts.map(item => item.postId));
