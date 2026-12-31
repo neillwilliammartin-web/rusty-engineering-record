@@ -533,7 +533,7 @@ test('D1 governor blocks a work unit before it can cross the protected account c
       estimatedRowsRead: 4_300_000,
       estimatedRowsWritten: 80_000,
       reservedRowsRead: 80_000,
-      reservedRowsWritten: 4_008
+      reservedRowsWritten: 4_258
     },
     preflightUsage: {
       status: 'complete',
@@ -560,7 +560,7 @@ test('D1 governor fails closed for unknown step classes or incomplete usage meta
       estimatedRowsRead: 1000,
       estimatedRowsWritten: 100,
       reservedRowsRead: 80_000,
-      reservedRowsWritten: 4_008
+      reservedRowsWritten: 4_258
     },
     preflightUsage: {
       status: 'complete',
@@ -601,7 +601,7 @@ test('D1 governor enforces a total per-heartbeat execution ceiling across repeat
       estimatedRowsRead: 100_000,
       estimatedRowsWritten: 100,
       reservedRowsRead: 200_000,
-      reservedRowsWritten: 4_008
+      reservedRowsWritten: 4_258
     },
     preflightUsage: {
       status: 'complete',
@@ -677,7 +677,7 @@ test('D1 step guard uses the latest account-wide total and preserves the daily w
       estimatedRowsRead: 1_000_000,
       estimatedRowsWritten: 10_000,
       reservedRowsRead: 80_000,
-      reservedRowsWritten: 4_008
+      reservedRowsWritten: 4_258
     },
     preflightUsage: {
       status: 'complete',
