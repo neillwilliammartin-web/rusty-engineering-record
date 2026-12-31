@@ -985,6 +985,14 @@ export async function runNotificationPostSelectionWorkflow({
     // Compact diagnostics let the full offline replay distinguish queue
     // starvation from inbox-page cursor holds without changing selection.
     selectedPostIds: Object.freeze(selected.posts.map(post => post.postId)),
+    selectedPostDetails: Object.freeze(selected.posts.map(post => Object.freeze({
+      postId: post.postId,
+      isPrioritizedRetry: post.isPrioritizedRetry === true,
+      homeReportedCount: post.homeReportedCount ?? 0,
+      pendingNotificationCount: post.pendingNotificationCount ?? 0,
+      pageCursor: post.pageCursor ?? null,
+      pendingNotificationsTruncated: post.pendingNotificationsTruncated === true
+    }))),
     currentPagePendingPostIds: Object.freeze([...currentPagePendingPostIds]),
     pagePostIds: selected.pagePostIds,
     inboxPageCursor
