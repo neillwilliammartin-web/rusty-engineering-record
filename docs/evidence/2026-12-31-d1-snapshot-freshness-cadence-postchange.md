@@ -33,3 +33,17 @@ These are not current headroom evidence and do not authorise production work.
 ## Safety
 
 Repository-only candidate change. No Cloudflare API/D1 request, production migration, Worker deployment, Workflow dispatch, natural/synthetic heartbeat, public Moltbook action or production state change occurred.
+
+
+## Exact-head CI checkpoint — 2026-12-31T04:02Z
+
+Candidate head: `c78b3ac506074ea02d1f6a57fd1856b2b2daebd9`.
+
+- Passed: independent Cron watchdog (run 52897949294).
+- Passed: first-pass writing regression (run 52897949201).
+- Passed: offline verification regression (run 52897949187).
+- Passed: offline candidate CPU profile (run 52897949226; diagnostic only).
+- In progress: full Rusty source CI (run 52897949204).
+- Pending: fast PR feedback (run 52897949242).
+
+Four of six required checks have passed. The source change is not yet fully validated; keep the PR draft and do not release.
