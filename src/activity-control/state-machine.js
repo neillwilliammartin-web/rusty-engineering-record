@@ -498,7 +498,9 @@ export class RustyActivityControlStateMachine {
           now,
           actionProfile: action.profile,
           currentWorkProfile: profile,
-          sharedCommitted: dailyCommitted
+          // The reserved thread unit is this action, not prior activity for
+          // the paced-opportunity check.
+          sharedCommitted: threadReservation ? dailyCommitted - 1 : dailyCommitted
         });
         if (pacingHold) {
           const error = new Error(pacingHold.reason);
