@@ -303,7 +303,7 @@ test('an unlisted missing Workflow remains a hard CPU-evidence failure', () => {
 });
 
 test('a verified deferral cannot overlap a Workflow event or an unobserved Cron slot', () => {
-  const workflowCpuStart = '2026-12-31T05:15:00.000Z';
+  const workflowCpuStart = '2026-12-31T05:00:00.000Z';
   const cpuUntil = '2026-12-31T06:00:00.000Z';
   const expectedCronSlots = new Set([
     Math.floor(Date.parse('2026-12-31T05:15:00.000Z') / 60_000),
@@ -313,7 +313,7 @@ test('a verified deferral cannot overlap a Workflow event or an unobserved Cron 
   const preActivationEvent = {
     workflowName: 'rusty-research-workflow',
     instanceId: 'rusty-online-20261231044500000',
-    datetime: '2026-12-31T04:45:01.000Z',
+    datetime: '2026-12-31T05:05:01.000Z',
     eventType: 'WORKFLOW_SUCCESS',
     sampleInterval: 1
   };
@@ -340,7 +340,7 @@ test('a verified deferral cannot overlap a Workflow event or an unobserved Cron 
 
 test('when every post-activation slot is an exact deferral, CPU stays unavailable rather than passing', () => {
   const deferredId = 'rusty-online-20261231051500000';
-  const workflowCpuStart = '2026-12-31T05:15:00.000Z';
+  const workflowCpuStart = '2026-12-31T05:00:00.000Z';
   const cpuUntil = '2026-12-31T05:30:00.000Z';
   const preActivationEvent = {
     workflowName: 'rusty-research-workflow',
