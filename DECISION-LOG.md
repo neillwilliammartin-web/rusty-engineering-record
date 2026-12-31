@@ -1,3 +1,9 @@
+## 2026-12-31T22:41:00Z UTC — inventory every D1 repository call before creating the independent runtime
+
+- The AI adapter slice is tested, but the existing Worker runtime still passes the D1 repository into the writer/verification runner and requires `env.DB`. The separate public-lane factory must not inherit that dependency. A source trace found distinct D1 method surfaces in public-action coordination, notification sync, research/discovery, heartbeat reporting and runtime context/history.
+- Decision: record the exact repository method inventory and mark which methods the current DO host implements versus missing. Use it as a required-port checklist for the new D1-independent runtime and its tests. Do not weaken the existing D1 factory guard, add a production binding, or claim that AI adapter coverage proves full stale-D1 operation.
+- Documentation-only source tracing. No production Worker, D1/DO/KV resource, binding, AI call or public action changed.
+
 ## 2026-12-31T22:39:00Z UTC — one-versus-three Workflow comparison recorded
 
 - Updated the activity-control architecture record with the measured 28-step/1,068-step single-heartbeat result and the estimated 2,172-step three-shard model. The next offline simulator must compare both against the same extended workload; no three-shard runtime is to be implemented based on the estimate alone.
