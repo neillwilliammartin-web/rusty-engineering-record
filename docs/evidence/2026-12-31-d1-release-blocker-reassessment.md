@@ -54,7 +54,7 @@ These controls bound the listed query families; they do **not** constitute a uni
 
 ## Migration 0012 integrity check
 
-**Recorded:** 2026-12-31T12:00:00.000Z UTC
+**Recorded:** 2026-12-31T01:41:57.533Z UTC
 
 - PR #1634 is merged to `main` as `4f408f9d0248446e25ec386ffdc1b3215f2ee626`. This is a repository merge only; no production D1 migration was run.
 - Independently recomputed SHA-256 over the exact `main` migration file `migrations/0012_research_scan_cursors_and_generations.sql`: `cc8a83628bfa5e26ff83d1f4dc58314dba7ef67045870973a06c3a6fc71c8599`. It matches the workflow's pinned expected digest exactly.
@@ -67,3 +67,17 @@ These controls bound the listed query families; they do **not** constitute a uni
 - Some high-cost day-ledger aggregates are preceded by a 1,001-row sentinel check, and some bounded candidate windows already have explicit maxima. This is useful evidence but is not yet a complete catalogue-wide proof: every admitted statement and batch needs its own bound and evidence for scanned rows, not only returned rows.
 - Remaining work: add an explicit per-query cost declaration, tie each declaration to indexed candidate windows or unique-key bounds, enforce it before provider preparation/batch execution, and fail closed for any unclassified query. Queries without a defensible finite bound must use a bounded candidate window plus overflow refusal.
 - Account-wide Insights still has no documented completeness watermark or maximum reporting delay. Its data must remain explicitly estimated; no source evidence supports claiming it complete. Preserve the reserve and close new D1 work whenever conservative estimated headroom is insufficient.
+
+
+## Current Cloudflare documentation cross-check
+
+**Recorded:** 2026-12-31T01:41:57.533Z UTC
+
+Official Cloudflare D1 documentation was rechecked:
+
+- The account-wide `GET /accounts/{account_id}/d1/insights/databases` endpoint totals every batch in the window, including queries, imports, exports, successful and failed batches, and uses the same data as billing and the GraphQL Analytics API. Cloudflare says usage is available “a few minutes” after a batch completes, but publishes no maximum reporting delay or completeness watermark in the response contract: https://developers.cloudflare.com/api/d1/insights/methods/databases/
+- The top-query endpoint is explicitly sampled/estimated and excludes imports/exports, so it cannot replace the account-wide database usage endpoint: https://developers.cloudflare.com/api/d1/insights/methods/queries/
+- D1's Workers Binding API returns precise per-query rows-read/rows-written metadata after execution. Cloudflare describes rows-read as rows scanned, not merely rows returned: https://developers.cloudflare.com/d1/observability/metrics-analytics/
+- The GraphQL analytics dataset records a point only when a request successfully reaches SQL execution. It therefore cannot alone account for calls failing before SQL starts. The billing-aligned database usage endpoint remains the best account-wide reconciliation source, but its documented delay is not a hard completeness guarantee.
+
+Decision unchanged: report measured historical windows as provider totals, current/incomplete windows as estimates with explicit uncertainty, and never call the live account-wide snapshot complete without a published guarantee or an independently proven mechanism. Query cost declarations must bound scanned rows before execution; observed post-execution metadata is validation evidence, not a pre-execution guard.
