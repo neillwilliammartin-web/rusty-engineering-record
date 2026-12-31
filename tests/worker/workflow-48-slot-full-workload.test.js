@@ -141,7 +141,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     'A sales bump after an advert is not proof; check the baseline and what else changed.',
     'Keep the sample window and traffic mix equal; otherwise that faster response figure is a dodgy comparison.',
     'Weather and occupancy matter too; the thermostat cannot claim credit for an empty building.',
-    'Check the published legislation and commencement date; headlines do not switch laws on.',
+    'Check the official legislation page and its commencement date; a headline is not the law.',
     'One phone is a clue, not a trend; I’d compare several devices on the same update.',
     'Look at reporting volume and definitions; fewer complaints can mean fewer reports, not fewer problems.',
     'Find the original study and its sample size; a tidy quote can hide a wobbly result.',
