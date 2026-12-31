@@ -2521,8 +2521,8 @@ test('daily AI usage report separates scheduled posts, comments, notifications a
   assert.equal(report.estimated, 8);
   assert.equal(report.pending, 50);
   assert.equal(report.committed, 110.5);
-  assert.equal(report.workingLimit, 6821);
-  assert.equal(report.remaining, 6710.5);
+  assert.equal(report.workingLimit, 6748);
+  assert.equal(report.remaining, 6637.5);
   assert.equal(report.paceStatus, 'on-track');
   assert.equal(report.projectedDailyUsage, 221);
   assert.equal(report.purposes['scheduled-posts'].used, 24.5);

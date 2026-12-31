@@ -2721,3 +2721,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Aligned the shared AI budget fixture in `tests/persistence/d1-heartbeat-repository.test.js` to the reviewed 6,748-neuron working ceiling and 3,252-neuron reserve. The D1 invocation-counter regression now expects 189 allowed calls, 11 denied calls and 189 persisted counter/reservation rows.
 - The runtime workload and durable invocation cap remain unchanged. This is test-fixture alignment only; the full Source CI still needs to complete successfully on the exact final head.
 - No production Worker, D1 data, AI request, model, deployment, public action, Cron, secret or live budget changed.
+
+## 2026-12-31T14:51:18.702Z UTC — AI usage report regression follows revised working ceiling (pre-change)
+
+- Re-read the exact Source CI failure log and the daily AI usage report test.
+- After the invocation-counter assertions were corrected, Source CI reached the full 2,913-test suite and found one remaining stale exact expectation: `report.workingLimit` still expected 6,821 and `report.remaining` expected 6,710.5. The actual revised workload returns 6,748 and 6,637.5 respectively; all other 2,912 tests passed.
+- Decision: update only those two expected report values. Keep the report calculation and actual 6,748/3,252 AI budget unchanged.
+- No production Worker, D1 data, AI request, model, deployment, public action, Cron, secret or live budget changed.
