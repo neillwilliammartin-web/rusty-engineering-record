@@ -971,8 +971,14 @@ export async function runPublicActionPreparationStep({
       if (!job || prepared.actionId !== job.id || prepared.kind !== job.kind ||
           (prepared.reservationId !== null &&
             (typeof prepared.reservationId !== 'string' || !prepared.reservationId.trim())) ||
-          typeof prepared.utcDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(prepared.utcDate)) {
-        throw new TypeError('prepared public action did not preserve its exact job, intent and reservation');
+          typeof prepared.utcDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(prepared.utcDate) ||
+          (prepared.kind === 'ordinary-comment' &&
+            (prepared.sourcePostReadback?.status !== 'available' ||
+              String(prepared.sourcePostReadback?.postId ?? '') !== String(job?.sourceId ?? '') ||
+              !Number.isInteger(prepared.sourcePostReadback?.contentLength) ||
+              prepared.sourcePostReadback.contentLength < 1 ||
+              typeof prepared.sourcePostReadback?.checkedAt !== 'string'))) {
+        throw new TypeError('prepared public action did not preserve its exact job, source proof and reservation');
       }
       if (typeof runtime.ports.storage?.savePublicActionPreparation !== 'function') {
         throw new TypeError('public-action preparation marker storage is unavailable');
@@ -1002,7 +1008,8 @@ export async function runPublicActionPreparationStep({
           actionId: prepared.actionId,
           reservationId: prepared.reservationId ?? null,
           kind: prepared.kind,
-          utcDate: prepared.utcDate
+          utcDate: prepared.utcDate,
+          ...(prepared.sourcePostReadback ? { sourcePostReadback: prepared.sourcePostReadback } : {})
         }),
         heartbeatState: result.heartbeatState ?? updatedHeartbeatState,
         profileCheckSummary: result.profileCheck ?? profileCheckSummary ?? null,
@@ -1350,6 +1357,7 @@ export async function runPublicActionSubmissionStep({
       intent,
       storage,
       reservation: reservationId ? { id: reservationId } : null,
+      sourcePostReadback: persisted.preparedPublicAction?.sourcePostReadback ?? null,
       nowProvider: runtime.ports.clock.now
     });
     if (!['started', 'already-started', 'receipt-saved', 'readback-saved'].includes(
