@@ -1881,6 +1881,42 @@ function nextMidnight(now) {
   return next.toISOString();
 }
 
+async function readOrdinaryCommentSourcePost(ports, job, now) {
+  const postId = job?.payload?.postId ?? job?.sourceId;
+  if (typeof postId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/u.test(postId)) {
+    return { status: 'held', reason: 'ordinary-comment-source-post-id-invalid' };
+  }
+  const readSourcePost = ports?.platform?.readSourcePost;
+  if (typeof readSourcePost !== 'function') {
+    return { status: 'held', reason: 'ordinary-comment-source-reader-unavailable' };
+  }
+  let response;
+  try {
+    response = await readSourcePost.call(ports.platform, postId);
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    const budgetExhausted = (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
+      error?.transportErrorCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED') && error?.notSent === true;
+    return {
+      status: 'deferred',
+      reason: budgetExhausted
+        ? 'ordinary-comment-source-read-budget-exhausted'
+        : 'ordinary-comment-source-read-unavailable',
+      nextAttemptAt: nextNaturalHeartbeatAt(now)
+    };
+  }
+  const post = response?.post ?? response?.data?.post ?? response?.data ?? response;
+  const returnedId = post?.id ?? post?.post_id ?? post?.postId ?? response?.postId ?? null;
+  const content = post?.content ?? post?.text ?? null;
+  const contentAvailable = typeof content === 'string' && content.trim().length > 0 ||
+    Number.isInteger(response?.contentLength) && response.contentLength > 0;
+  if (response?.available === false || returnedId === null || String(returnedId) !== postId ||
+      !contentAvailable) {
+    return { status: 'held', reason: 'ordinary-comment-source-post-invalid' };
+  }
+  return { status: 'available', postId, checkedAt: now };
+}
+
 /**
  * Select one eligible public action using the same priority and recovery order
  * as the heartbeat runner. Eligibility remains caller-owned so the scheduled
@@ -3447,6 +3483,24 @@ export async function runHeartbeat(input, ports) {
         await replaceAndSave(input, ports, job, held);
         return finish(input, ports, now, 'held', { job: held, reason: held.reason });
       }
+    }
+  }
+
+  if (job.kind === 'ordinary-comment' && !savedIntent && !previousOutcome &&
+      !isReadbackRecoveryJob(job)) {
+    const sourceRead = await readOrdinaryCommentSourcePost(ports, job, now);
+    if (sourceRead.status !== 'available') {
+      const updated = recreateJob(job, {
+        state: sourceRead.status === 'deferred' ? 'deferred' : 'held',
+        reason: sourceRead.reason,
+        ...(sourceRead.nextAttemptAt ? { nextAttemptAt: sourceRead.nextAttemptAt } : {})
+      });
+      await replaceAndSave(input, ports, job, updated);
+      return finish(input, ports, now, updated.state, {
+        job: updated,
+        reason: updated.reason,
+        ...(sourceRead.nextAttemptAt ? { nextAttemptAt: sourceRead.nextAttemptAt } : {})
+      });
     }
   }
 
