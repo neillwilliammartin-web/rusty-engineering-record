@@ -1,3 +1,11 @@
+## 2026-12-31T22:49:44.010Z UTC — in-progress Source CI log endpoint unavailable
+
+- Attempted to retrieve the Source CI job log while the re-run was still in progress. GitHub returned `NOT_FOUND / BlobNotFound`; the job remains active and its step summary is the available evidence. This is a log-availability limitation, not a test failure.
+- **Decision:** do not retry the log download or infer test results from missing logs. Continue checking the run/job status and wait for the full-suite step to complete.
+- No source change or production/public activity.
+
+---
+
 ## 2026-12-31T22:48:12.447Z UTC — saved-intent due jobs enter recovery ordering, never fresh submission
 
 - Updated the offline SQLite due-job selector to match the D1 distinction between fresh work and recovery work. Queued/deferred jobs with saved action intents are now returned in the recovery lane; they are no longer silently stranded. A running public job with a saved intent and no submission marker is also returned for interrupted-preparation reconciliation.
