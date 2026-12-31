@@ -853,6 +853,7 @@ export function createScheduledHandler({
     });
     preflightD1UsageMeter.setContext?.({ phase: 'preflight', workUnitKind: 'none' });
     let early = null;
+    let d1WorkAdmission = null;
     if (preflight) {
       try {
         const preflightOptions = { env, controller, scheduledTime, maxStepsPerCron, publicWriteGapMs };
@@ -878,63 +879,83 @@ export function createScheduledHandler({
           early = null;
         }
       }
+      if (early?.d1Reservation) d1WorkAdmission = { status: 'reserved' };
       if (early?.skip === true) {
         const last = early.result && typeof early.result === 'object'
           ? early.result
           : { ran: false, action: 'wait-for-normal-slot', operationMode: 'online', heartbeatStatus: 'waiting', publicWrites: 0 };
-        const d1BudgetDeferred = last.heartbeatStatus === 'd1-budget-deferred';
-        const statusOnlyResult = {
-          ...last,
-          heartbeatId: naturalHeartbeatIdForScheduledTime(scheduledTime),
-          statusOnly: true,
-          workflowStarted: false,
-          workflowD1WorkStarted: false,
-          publicActionsStarted: false,
-          reportDurability: 'cloudflare-worker-observability',
-          ...(d1BudgetDeferred
-            ? { resumeCondition: 'fresh-account-wide-d1-snapshot' } : {})
-        };
-        const batch = {
-          stepCount: 0,
-          publicWrites: 0,
-          maxStepsPerCron,
-          publicWriteGapMs,
-          finished: false
-        };
-        if (typeof logger?.info === 'function') {
-          logger.info({
-            event: 'rusty-worker-step-batch-finished',
-            cron: controller.cron,
-            scheduledTime,
-            stepCount: 0,
-            publicWrites: 0,
-            maxStepsPerCron,
-            action: last.action ?? 'wait-for-normal-slot',
-            ran: false,
-            operationMode: last.operationMode ?? 'online',
-            status: last.heartbeatStatus ?? last.status ?? 'waiting',
-            reason: last.reason ?? last.pauseReason ?? null,
-            heartbeatId: statusOnlyResult.heartbeatId,
-            errorCode: last.errorCode ?? null,
-            errorDescription: last.errorDescription ?? null,
+        if (last.heartbeatStatus === 'd1-budget-deferred') {
+          d1WorkAdmission = {
+            status: 'held',
+            reason: typeof last.reason === 'string' &&
+              /^[a-z][a-z0-9-]{0,95}$/u.test(last.reason)
+              ? last.reason : 'd1-account-usage-snapshot-stale',
+            errorCode: typeof last.errorCode === 'string' &&
+              /^[A-Z0-9-]{1,32}$/u.test(last.errorCode)
+              ? last.errorCode : 'RST-RES-006',
+            resumeCondition: 'fresh-account-wide-d1-snapshot'
+          };
+        } else {
+          const statusOnlyResult = {
+            ...last,
+            heartbeatId: naturalHeartbeatIdForScheduledTime(scheduledTime),
             statusOnly: true,
             workflowStarted: false,
             workflowD1WorkStarted: false,
             publicActionsStarted: false,
-            reportDurability: statusOnlyResult.reportDurability,
-            resumeCondition: statusOnlyResult.resumeCondition ?? null,
-            preflight: true
-          });
+            reportDurability: 'cloudflare-worker-observability'
+          };
+          const batch = {
+            stepCount: 0,
+            publicWrites: 0,
+            maxStepsPerCron,
+            publicWriteGapMs,
+            finished: false
+          };
+          if (typeof logger?.info === 'function') {
+            logger.info({
+              event: 'rusty-worker-step-batch-finished',
+              cron: controller.cron,
+              scheduledTime,
+              stepCount: 0,
+              publicWrites: 0,
+              maxStepsPerCron,
+              action: last.action ?? 'wait-for-normal-slot',
+              ran: false,
+              operationMode: last.operationMode ?? 'online',
+              status: last.heartbeatStatus ?? last.status ?? 'waiting',
+              reason: last.reason ?? last.pauseReason ?? null,
+              heartbeatId: statusOnlyResult.heartbeatId,
+              errorCode: last.errorCode ?? null,
+              errorDescription: last.errorDescription ?? null,
+              statusOnly: true,
+              workflowStarted: false,
+              workflowD1WorkStarted: false,
+              publicActionsStarted: false,
+              reportDurability: statusOnlyResult.reportDurability,
+              resumeCondition: null,
+              preflight: true
+            });
+          }
+          return { ...statusOnlyResult, preflight: true, d1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }), stepBatch: batch, steps: [] };
         }
-        return { ...statusOnlyResult, preflight: true, d1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }), stepBatch: batch, steps: [] };
       }
+    }
+
+    if (d1WorkAdmission?.status === 'held' && env.RUSTY_WORKFLOW_REQUIRED !== 'true') {
+      const error = new TypeError('A D1-held heartbeat requires the mandatory Rusty Workflow binding');
+      const details = recordScheduledError(logger, error, 'workflow-binding', {
+        cron: controller.cron, scheduledTime, heartbeatId: naturalHeartbeatIdForScheduledTime(scheduledTime)
+      });
+      return failedWakeResult(details, 'd1-held-heartbeat-requires-workflow');
     }
 
     if (env.RUSTY_WORKFLOW_REQUIRED === 'true') {
       return startScheduledWorkflow({
         controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs,
         preflightD1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }),
-        preflightD1Reservation: early?.d1Reservation ?? null
+        preflightD1Reservation: early?.d1Reservation ?? null,
+        d1WorkAdmission
       }).then(result => ({ ...result, d1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }) }));
     }
 
