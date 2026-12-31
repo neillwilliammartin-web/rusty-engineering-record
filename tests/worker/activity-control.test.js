@@ -445,9 +445,10 @@ function shardEvent(day, slotIndex) {
 
 function shardSeed(day, overrides = {}) {
   return {
-    verified: true,
-    postCountReadbackVerified: true,
-    dayUtc: day,
+    ...overrides,
+    verified: overrides.verified ?? true,
+    postCountReadbackVerified: overrides.postCountReadbackVerified ?? true,
+    dayUtc: overrides.dayUtc ?? day,
     dailyState: {
       commentReplyCommitted: 3,
       postsCommitted: 1,
@@ -462,8 +463,7 @@ function shardSeed(day, overrides = {}) {
       lastPublicActionAt: null,
       lastPostAttemptAt: null,
       ...(overrides.continuityState ?? {})
-    },
-    ...overrides
+    }
   };
 }
 
