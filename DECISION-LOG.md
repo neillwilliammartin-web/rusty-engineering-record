@@ -1,3 +1,11 @@
+## 2026-12-31T20:32:54Z UTC — isolate the extra five AI calls in the 48-slot replay
+
+- The latest fast-lane replay passes the per-heartbeat profile-check assertion but then fails at postDraft=10 where five scheduled original posts are expected. The earlier notification assertion and all 55 public-write checks pass before this point.
+- The test AI fake classifies any prompt without the notification marker as a post draft, so the count may include non-post inference calls or repair attempts. Do not assume ten original posts were published: the five scheduled post jobs are all completed and total public writes remain 55.
+- Decision: add bounded diagnostic context to the failing postDraft assertion (call time and short prompt classification only) so the extra five AI invocations can be attributed to their actual lane. Keep the five-post cap and 20-call workload assertion unchanged until the cause is identified. No production/live activity or resource changed.
+
+---
+
 ## 2026-12-31T20:29:54Z UTC — keep the idle Profile A test's lease state consistent with its call
 
 - The latest CPU profile now passes the heartbeat-port validation for both idle-profile fixtures. One Profile A assertion remains: the test seeds an active lease for the current heartbeat but does not provide the exact lease-continuation tuple, so the heartbeat engine correctly returns skipped rather than reacquiring or assuming ownership.
