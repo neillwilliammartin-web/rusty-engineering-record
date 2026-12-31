@@ -105,6 +105,9 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   const db = createD1();
   const clock = createFakeClock(`${DAY}T00:15:00.000Z`);
   const platform = createFakePlatform();
+  // Use the runtime's metered source-reader fallback, not the fake platform's
+  // in-memory stub, so the replay observes real bounded GETs.
+  delete platform.readSourcePost;
   const aiCalls = [];
   const writeTimes = [];
   const writeEvents = [];
@@ -713,12 +716,17 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   assert.equal(fetchPaths.includes('/api/v1/notifications'), true);
   const ordinaryCommentWrites = writeEvents.filter(event => event.kind === 'ordinary-comment');
   assert.equal(ordinaryCommentWrites.length, 35);
-  assert.equal(platform.sourcePostReads.length, 35,
-    'each new ordinary comment must perform one exact source-post GET through the bounded platform read port');
+  const sourcePostGets = fetchPaths.filter(path =>
+    /^\/api\/v1\/posts\/community-post-[1-9]\d*$/u.test(path)
+  );
+  assert.equal(sourcePostGets.length, 35,
+    'each new ordinary comment must perform one exact source-post GET through the metered runtime reader: ' +
+      JSON.stringify({ sourcePostGets, fetchPaths }));
   assert.deepEqual(
-    [...new Set(platform.sourcePostReads)].sort(),
-    Array.from({ length: 35 }, (_, index) => `community-post-${index + 1}`).sort(),
-    'the source-post reads must match the exact 35 discovered discussion posts');
+    [...new Set(sourcePostGets)].sort(),
+    Array.from({ length: 35 }, (_, index) => `/api/v1/posts/community-post-${index + 1}`).sort(),
+    'the source-post GETs must match the exact 35 discovered discussion posts'
+  );
   assert.deepEqual(
     ordinaryCommentWrites.map(event => event.sourceId),
     Array.from({ length: 35 }, (_, index) => `community-post-${index + 1}`),
