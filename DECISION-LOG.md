@@ -1,3 +1,12 @@
+## 2026-12-31T23:42:00Z UTC — regression assertion corrected
+
+- Updated `tests/worker/runtime-factory.test.js` so the concurrent Challenge Check regression asserts the unordered pair {Gemma 4 26B, GLM 4.7 Flash}, rather than assuming which provider enters the fake binding first. Both calls must still use the 512-token ceiling; the test still checks exactly two calls and measured usage of 14 Neurons.
+- Runtime model assignments were not changed. Gemma remains the primary Challenge Check solver and all writing lanes; GLM remains the independent second parse/critic only.
+- The source/test patch is at the current branch head. Exact-head focused and full CI are pending; the previous run had one failure caused by the positional assertion and was cancelled before dry-run completion.
+- No live service or public activity used.
+
+---
+
 ## 2026-12-31T23:41:00Z UTC — make parallel verification model regression order-independent
 
 - Re-read the challenge solver implementation, runtime model assignments, accounted AI runner and failing test at exact head 97df5b77781599372ccbb70c5275cc8eb887040b.
