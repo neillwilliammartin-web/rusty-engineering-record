@@ -1,3 +1,13 @@
+## 2027-01-01T01:23:00Z UTC — bind thread release to durable original transport history
+
+- Re-read the current SQLite `recordPublicOutcome` append-only history, `getPublicOutcomeHistory`, thread `recordActionResult`, D1 executor outcome writes, release tests and stale-run action-state reader at exact PR head 8d7620d248e23cf8813ae6ad6333e22ee781bc43.
+- Confirmed the release predicate still trusts `proof.transportOutcome` supplied to `recordActionResult`; it is not bound to the durable original `action_outcome` history. The mutable `slot_released` projection is also not reflected in that append-only history, so stale-run inspection can retain an unresolved/uncertain latest outcome after the reservation is released.
+- Decision: for every thread result, require a saved outcome chain whose action ID and idempotency key match the saved thread intent and whose first transport outcome is valid and immutable across history. Every rendered readback proof must carry that same transport value. On a proven not-visible + original not-sent/rejected release, append an idempotent non-retryable not-visible marker to outcome history in the same SQLite transaction as the reservation and slot projection. Replays must verify the marker; never reopen the action or permit another POST.
+- Add regressions for missing/mismatched outcome, accepted/unknown transport mismatch, append-only release marker and stale-run terminal state. Keep D1 executor behavior unchanged; its existing outcome writes already carry action ID, intent idempotency key and transport result. No production integration.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2026-12-31T23:54:30Z UTC — pre-fix audit: GET-only release recovery returns idempotent too early
 
 - Re-read the exact current release state machine, recovery test, and failed fast-feedback output at PR head 07ad8d567fe5994329ae25e3dd444b001fc2063e (source blob ec8a16652220638834ba56dd5ae49919625adee0, test blob bf20f32aafa0750acd292af6ba190589537b9989).
