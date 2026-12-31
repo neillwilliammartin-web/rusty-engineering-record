@@ -1,8 +1,9 @@
-# Current handover pointer — 2026-12-29T02:31:00Z UTC
+# Current handover pointer — 2026-12-31T03:59:14Z UTC
 
-Latest operational checkpoint: [CURRENT-HANDOVER-2026-12-29-0229.md](CURRENT-HANDOVER-2026-12-29-0229.md). It supersedes the 28 December handover for current production/release-policy status; historical audit entries below remain preserved.
+Latest operational checkpoint: [CURRENT-HANDOVER-2026-12-31-0359.md](CURRENT-HANDOVER-2026-12-31-0359.md). It supersedes the 29 December handover for current production/release status. The migration 0013 production readback is now independently verified; PR #1611 remains draft until separate Worker-deployment approval.
 
-**Release-policy update:** PR #1568 is merged. Zero expected post-deployment natural CPU slots are explicitly pending (not a CPU PASS) and no longer block another otherwise-safe release. All other release gates, including 96/96 historical Cron completeness and strict below-11-ms measured CPU, remain mandatory.
+**Release status:** Migration 0012 and 0013 are applied and verified. PR #1611 exact head `a596405365a0f31b35fa066608036e53e8f5cb23` has all six required workflows green, but remains open/draft/unmerged/undeployed. Merging it starts the controlled Worker deployment, so fresh explicit owner approval is required.
+
 
 ---
 
