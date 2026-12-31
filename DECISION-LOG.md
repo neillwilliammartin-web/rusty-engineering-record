@@ -2675,3 +2675,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - A two-instance half-day split is not accepted as a workaround: it would need one shared cross-instance daily cap ledger, stale-D1-independent state transfer, and exact-once recovery across failures. None is implemented or proven.
 - Decision: retain the separate SQLite Durable Object as the leading control-plane prototype, but do not open its production budget gate until measured local usage plus reliable account-wide headroom with the 25% reserve are proven. The daily Workflow alternative remains research-only.
 - No Worker, Workflow instance, namespace, binding, D1/KV state, deployment, public action, Cron, secret, model or budget changed.
+
+## 2026-12-31T14:44:23.839Z UTC — two-shard Workflow coordinator envelope proposed
+
+- Using exact Worker API step counts (maximum 39 in the 15 observed current-day instances), designed a candidate with two sequential 12-hour Workflow instances per UTC day, 24 natural heartbeat events per shard and a strict 40-step per-heartbeat ceiling.
+- Conservative planning envelope: 1,920 heartbeat steps + 48 event-wait steps + 6 shard-level seed/AI/handoff/finalisation steps = **1,974/day**, below the 2,250 working ceiling after 25% reserve by 276. Per shard: 987 steps, below the 1,024 Free per-instance limit by 37.
+- The first shard creates the second with a complete handoff; the second creates the next day's first shard with rollover state. Missing or conflicting handoff holds public work. Public POST steps must disable retries and resolve only by readback/quarantine.
+- This remains a planning envelope, not proof: 40 steps is only one above the observed maximum; full discovery/notification/community/AI and 55-action worst case still need offline tests. No Workflow instance, event, restart, deployment, Worker, DO, D1/KV, Cron, secret, model, public action or budget changed.
