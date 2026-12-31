@@ -1,3 +1,16 @@
+## 2026-12-31T09:36:00Z UTC — current production and workspace checkpoint
+
+- Production release branch `rusty-production-release-20261211`: `84e9c9de8041a45dc81d41e65ebcdeef0fb1793f`.
+- Main documentation branch at the archive-register update: `ce16bb4a0781b9cfc6e186afe7dcee80c6e55adc`.
+- Worker `rusty-moltbook-live`: version `ed286880-b8d2-4d7a-8f2b-93a936b0f16a`, deployment `1368d8ed-5b5f-4397-81c9-4e6cde0c67ff`, 100% traffic; deployment created 09:31:05.784909Z. Cron `15,45 * * * *` unchanged.
+- Controlled release run 52939753299 succeeded. Deployment success does not prove natural heartbeat/public activity acceptance.
+- Open PR inventory read at 09:36:00.036Z: zero.
+- Three merged branch refs archived at exact verified SHAs: #1668 `87e623e3812ef08cfb7b2138aee62984dbe565ff`; #1670 `de9778b3e99cd50b9bebb9f40155eeb22cc57960`; #1672 `165d51a67504b4c7b690b0ed9a405c9b2798ab4d`. Original refs retained.
+- Recycle-bin register update commit: `ce16bb4a0781b9cfc6e186afe7dcee80c6e55adc`.
+- No runtime, production, D1/KV, Worker/Workflow, Cron or public Moltbook action during housekeeping.
+
+---
+
 ## 2026-12-31T09:06:04.750Z UTC — exact 05:15 pre-Workflow deferral proven; PR #1669 under validation
 
 - Current production release branch head: `98d7b6bac1dac1e2b925f815ca38f1560597c704` (PR #1668 merge).
