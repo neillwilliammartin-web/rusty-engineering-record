@@ -28,7 +28,9 @@ The production code creates the first durable step as `rusty-research:<heartbeat
 
 This was a step-name classification defect, not proof that the account-wide daily working allowance had been exhausted. The lease diagnostic followed because the initialization callback never ran.
 
-A separate **05:15 UTC** scheduled heartbeat is absent from both the Workflow instance inventory and the heartbeat-specific production event readback. No manual or synthetic heartbeat was used to fill that gap; its missing scheduled invocation remains a separate investigation item.
+The 05:15 event's telemetry also shows only the normal scheduled invocation and two bounded D1 runtime-record reads; no research batch or public write ran. Its complete scheduled invocation CPU was 7 ms, under the strict 10 ms target.
+
+The **05:15 UTC** natural Cron invocation is present in Observability (scheduled time 05:15:46 UTC; Worker CPU 7 ms; Worker outcome `ok`). It was held safely during preflight with `status=d1-budget-deferred`, `reason=d1-account-usage-snapshot-stale`, `errorCode=RST-RES-006`, `stepCount=0` and `publicWrites=0`; accordingly no Workflow instance was created. This is a separate D1 snapshot-freshness hold, not a missing Cron event. The 05:45 preflight had a fresh snapshot again, so the underlying freshness interruption appears transient; no stale-snapshot guard was bypassed.
 
 ## User-provided public activity evidence
 
