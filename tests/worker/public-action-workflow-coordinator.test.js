@@ -857,7 +857,13 @@ test('Profile B can prepare a fresh ordinary comment but cannot publish unrelate
           actionId: commentJob.id,
           kind: 'ordinary-comment',
           reservationId,
-          utcDate: '2026-12-22'
+          utcDate: '2026-12-22',
+          sourcePostReadback: {
+            status: 'available',
+            postId: commentJob.sourceId,
+            contentLength: 80,
+            checkedAt: now
+          }
         },
         publicWrites: 0
       };
