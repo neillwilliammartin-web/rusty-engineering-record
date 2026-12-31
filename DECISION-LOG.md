@@ -2524,3 +2524,10 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 
 - Exact-head CI on candidate `9f75408201e1818d5f744deaa0806658ac56cf13` still reports 2,918/2,919 tests passing. The only failure is the offline 48-slot workload test's fifth notification reply fixture: `Interesting one, Number 1. I'd check who measured it and when.` It is 62 characters and the quality checker classifies the trailing `when` as `incomplete-final-word`. The gate correctly rejects that fixture; do not weaken the writing-quality gate or change production acceptance logic to make the test pass.
 - Decision: change only the simulated reply to a clearly complete, context-appropriate sentence ending in a concrete noun (for example, `I'd check the source and the date.`). Preserve the existing first-pass quality checks and the test's requirement that all 15 replies complete.
+
+
+## 2026-12-31T15:39:29.837Z UTC — 48-slot workload test uses the wrong AI lane mix (pre-change)
+
+- Exact-head source CI on candidate `72ade9098cd254e22a4915d40eed90f26943d886` still fails only the 48-slot workload test. The log shows ordinary-comment quality rejections, repeated openings, output-limited responses, provider errors and eventual `ai-daily-neuron-quota-exhausted` in the test harness.
+- Root cause: the test seeds 35 jobs as `ordinary-comment`, but the production daily AI budget reserves 23 ordinary comments, 10 initial-discussion comments, 2 conversation returns and 15 notification replies (50 total comments/replies), plus five posts. The test overloads the ordinary-comment lane by 12 and also routes every non-notification AI prompt through a post-oriented generic fixture. This is a fixture/model mismatch, not evidence that the production daily AI allowance should be increased.
+- Decision: make the offline 48-slot test use the real 23/10/2/15 lane allocation and provide varied, complete, lane-appropriate fixture drafts. Preserve the 9,670 working-neuron allowance, the protected lane reservations, first-pass quality checks and fail-closed quota behavior. Do not increase production AI limits to make the test pass.
