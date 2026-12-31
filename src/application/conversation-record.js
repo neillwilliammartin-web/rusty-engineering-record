@@ -5,9 +5,19 @@ export async function saveConfirmedConversationRecord({ job, now, readback, stor
   if (job?.kind !== 'thread-participation' || typeof storage?.saveResearchRecord !== 'function') return true;
   const payload = job.payload ?? {};
   const threadId = payload.threadId ?? job.sourceId;
-  const joinedAt = payload.followUp === true ? (payload.joinedAt ?? job.createdAt ?? now) : now;
+  const existing = typeof storage.getResearchRecord === 'function'
+    ? await storage.getResearchRecord(`conversation:${threadId}`)
+    : null;
+  // A retry after public confirmation may arrive after the conversation row
+  // was saved but a later persistence step failed. Preserve its original
+  // join/creation times and comment history rather than resetting them.
+  const joinedAt = existing?.joinedAt ??
+    (payload.followUp === true ? (payload.joinedAt ?? job.createdAt ?? now) : now);
   const remoteId = readback?.remoteId ?? readback?.commentId ?? null;
-  const previousIds = Array.isArray(payload.lastCommentIds) ? payload.lastCommentIds : [];
+  const previousIds = [
+    ...(Array.isArray(existing?.lastCommentIds) ? existing.lastCommentIds : []),
+    ...(Array.isArray(payload.lastCommentIds) ? payload.lastCommentIds : [])
+  ];
   const record = {
     id: `conversation:${threadId}`,
     kind: 'joined-conversation', lane: 'moltbook', subjectId: threadId, threadId,
@@ -23,7 +33,7 @@ export async function saveConfirmedConversationRecord({ job, now, readback, stor
     pendingReplyJobId: null,
     followUpCount: payload.followUpCount ?? 0,
     status: 'active', nextCheckAt: new Date(Date.parse(now) + 30 * 60_000).toISOString(),
-    createdAt: joinedAt
+    createdAt: existing?.createdAt ?? joinedAt
   };
   await storage.saveResearchRecord(record);
   if (Array.isArray(payload.creativeInspirationIds) || Array.isArray(payload.creativeResearchIds)) {
