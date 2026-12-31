@@ -670,6 +670,7 @@ export class RustyActivityControlStateMachine {
   recordActionResult({ actionId, claimToken, proof = null, now = new Date().toISOString() }) {
     actionId = requiredString(actionId, 'action-id', 128);
     claimToken = requiredString(claimToken, 'claim-token', 128);
+    const resultAtMs = isoTime(now, 'action-result-time');
     return this.storage.transactionSync(() => {
       const action = one(this.sql,
         'SELECT action_id, status, claim_token, profile, kind, target_id, content_hash, started_at, day_utc, payload_json FROM rusty_activity_actions WHERE action_id=?',
@@ -681,7 +682,6 @@ export class RustyActivityControlStateMachine {
       const threadReservation = action.kind === 'thread'
         ? this._getThreadReservationForAction(action, 'started')
         : null;
-      if (threadReservation) isoTime(now, 'action-result-time');
       const accountingAt = threadReservation ? `${action.day_utc}T23:59:59.999Z` : null;
       const threadBudgetBefore = threadReservation
         ? this.getSharedCommentReplyBudgetSnapshot(accountingAt)
@@ -696,7 +696,7 @@ export class RustyActivityControlStateMachine {
       const readbackTimeValid = readbackAt !== null &&
         Number.isFinite(startedAtMs) &&
         readbackAt >= startedAtMs &&
-        readbackAt <= Date.now();
+        readbackAt <= resultAtMs;
       const safeOutcomeRef = typeof proof?.outcomeRef === 'string' &&
         proof.outcomeRef.length > 0 && proof.outcomeRef.length <= 256 ? proof.outcomeRef : null;
       const expectedVerificationSource = action.kind === 'post'
@@ -2411,7 +2411,7 @@ export class RustyActivityControlStateMachine {
       : null;
     const postsCommitted = Number(day.posts_seeded) + postsReserved;
     const followReserved = Number(one(this.sql,
-      "SELECT COALESCE(SUM(amount),0) AS count FROM rusty_activity_community_reservations WHERE day_utc=? AND bucket='follow' AND status IN ('pending','uncertain','settled')",
+      "SELECT COALESCE(SUM(amount),0) AS count FROM rusty_activity_community_reservations WHERE day_utc=? AND bucket='follow' AND status IN ('pending','started','uncertain','settled')",
       day.day_utc)?.count ?? 0);
     const followCommitted = Number(day.follow_seeded ?? 0) + followReserved;
     return {
