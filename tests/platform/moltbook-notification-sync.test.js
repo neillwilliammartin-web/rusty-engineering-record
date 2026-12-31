@@ -208,8 +208,8 @@ test('page-bound scan cursor survives inbox page shrink and resets only when the
   });
   assert.deepEqual(narrowed.posts, [],
     'a smaller view of the same page must not restart at already-scanned posts');
-  assert.deepEqual(narrowed.currentPagePendingPostIds, [],
-    'all posts in the smaller page are already behind the saved cursor');
+  assert.deepEqual(narrowed.currentPagePendingPostIds, ['page-post-9', 'page-post-10'],
+    'posts omitted by the smaller GET remain pending in the stable page inventory');
 
   const nextApiPage = planNotificationPostQueueWorkUnit({
     now: '2026-12-22T00:15:00.000Z',
@@ -262,6 +262,21 @@ test('post queue holds a conflicting page inventory instead of resetting its sav
   assert.equal(result.status, 'unavailable');
   assert.equal(result.reason, 'notification-page-post-inventory-conflict');
   assert.deepEqual(result.posts, []);
+});
+
+test('page-bound scan cursor fails closed when the same inbox cursor returns a conflicting inventory', () => {
+  const result = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:45:00.000Z',
+    currentPagePostIds: ['different-post-1', 'different-post-2'],
+    pageCursor: null,
+    lastPostId: 'page-post-8',
+    lastPostPageCursor: null,
+    lastPostPagePostIds: Array.from({ length: 10 }, (_, index) => 'page-post-' + (index + 1)),
+    limit: 1
+  });
+  assert.equal(result.pageInventoryConflict, true);
+  assert.deepEqual(result.posts, []);
+  assert.equal(result.nextScanCursor, null);
 });
 
 test('post queue does not guess a missing scan cursor after a repository read failure', async () => {
