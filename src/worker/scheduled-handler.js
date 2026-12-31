@@ -1,6 +1,7 @@
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 import { ERROR_CODE_CATALOGUE, safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../application/error-catalogue.js';
 import { createD1UsageMeter } from '../persistence/d1-usage-meter.js';
+import { D1_DAILY_GOVERNOR_LIMITS } from '../persistence/d1-daily-governor.js';
 
 export const OFFICIAL_CRON = '15,45 * * * *';
 
@@ -786,7 +787,10 @@ export function createScheduledHandler({
       throw error;
     }
 
-    const preflightD1UsageMeter = createD1UsageMeter();
+    const preflightD1UsageMeter = createD1UsageMeter({
+      maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve,
+      maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve
+    });
     let early = null;
     if (preflight) {
       try {
@@ -854,6 +858,11 @@ export function createScheduledHandler({
         preflightD1Reservation: early?.d1Reservation ?? null
       }).then(result => ({ ...result, d1Usage: preflightD1UsageMeter.snapshot() }));
     }
+
+    preflightD1UsageMeter.setCostBudget({
+      maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead,
+      maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten
+    });
 
     let runtime;
     try {
