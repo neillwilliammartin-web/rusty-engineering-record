@@ -1,3 +1,12 @@
+## 2027-01-01T01:10:00Z UTC — close the follow-agent bypass of Activity-Control claims
+
+- Re-read the current `executeCommunityActionJob` guard, follow-agent branch, Activity-Control manifest allowlist and D1-backed executor tests at exact PR head 9e64792b43fe2a053443efc8f7c482bc4bf5752b.
+- Finding: the shared executor's early-return guard only blocks `thread-participation` when the supplied store exposes `claimAction`. The same executor handles `follow-agent`, but Activity-Control does not yet have a follow manifest kind/atomic claim. A DO-backed store could therefore reserve and submit a follow directly without the claim authority. This is a future activation bypass even though no production DO is currently wired.
+- Decision: make the guard apply to every community action handled by this executor whenever `storage.claimAction` exists. Keep the D1-backed path unchanged because it has no `claimAction` method. Add a follow-agent regression that asserts zero reservation and zero submit. This deliberately holds DO-backed follows until the matching atomic follow lifecycle exists.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, production resource, deployment or public activity.
+
+---
+
 ## 2027-01-01T00:56:00Z UTC — remove duplicate report formatting pass
 
 - Re-read the saved-report contract, exact `buildHeartbeatReport` and `saveHeartbeatProgress` implementations, and the focused unit test at PR head 13192bf7381bdcda902335178d5e4cfde6c00010 after the change.
