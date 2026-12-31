@@ -1,3 +1,11 @@
+## 2026-12-31T22:44:50.355Z UTC — deferred saved-intent due-lane regression added
+
+- Extended the due-job selector regression to create both a queued and a deferred job with a saved public-action intent. Both are expected to remain outside the fresh due list; ordinary due jobs retain the expected priority ordering.
+- This covers both fresh states admitted by the D1 selector without granting readback-recovery permission. Full GET-only recovery remains unimplemented and is still a hold.
+- **Validation:** fresh exact-head CI pending. No live D1, AI, Moltbook or production actions.
+
+---
+
 ## 2026-12-31T22:44:37.299Z UTC — expand saved-intent due-lane regression to deferred jobs
 
 - The due-lane safety test currently proves a queued job with a saved intent is excluded. The D1 contract also allows deferred jobs into the fresh lane only when no saved intent exists.
