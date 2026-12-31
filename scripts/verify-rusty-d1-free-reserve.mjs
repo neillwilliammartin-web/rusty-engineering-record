@@ -1168,7 +1168,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     ],
     failedStepErrorName: 'D1DailyGovernorError',
     failedStepErrorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
-    resolution: 'Exact Cloudflare-read-back Workflow admission failure on Worker version d9035d8e-8cb4-4d2d-844d-a649979ecad5, deployed at 05:02:45Z before PR #1668 merged its exact three-part unsuffixed initialization classifier repair at 08:58:08Z. The application supplies the unsuffixed :initialize name; Cloudflare's persisted -1 suffix is a display/attempt suffix, not the classifier input. PR #1668 contains the runtime repair. This historical instance remains errored and conservatively charged at the 49-step reserve.'
+    resolution: 'Exact Cloudflare-read-back Workflow admission failure on Worker version d9035d8e-8cb4-4d2d-844d-a649979ecad5, deployed at 05:02:45Z before PR #1668 merged its exact three-part unsuffixed initialization classifier repair at 08:58:08Z. The application supplies the unsuffixed :initialize name; The Cloudflare persisted -1 suffix is a display/attempt suffix, not the classifier input. PR #1668 contains the runtime repair. This historical instance remains errored and conservatively charged at the 49-step reserve.'
   }),
   Object.freeze({
     id: 'rusty-online-20261231064500000',
@@ -1185,7 +1185,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     ],
     failedStepErrorName: 'D1DailyGovernorError',
     failedStepErrorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
-    resolution: 'Exact Cloudflare-read-back Workflow admission failure on Worker version d9035d8e-8cb4-4d2d-844d-a649979ecad5, deployed at 05:02:45Z before PR #1668 merged its exact three-part unsuffixed initialization classifier repair at 08:58:08Z. The application supplies the unsuffixed :initialize name; Cloudflare's persisted -1 suffix is a display/attempt suffix, not the classifier input. PR #1668 contains the runtime repair. This historical instance remains errored and conservatively charged at the 49-step reserve.'
+    resolution: 'Exact Cloudflare-read-back Workflow admission failure on Worker version d9035d8e-8cb4-4d2d-844d-a649979ecad5, deployed at 05:02:45Z before PR #1668 merged its exact three-part unsuffixed initialization classifier repair at 08:58:08Z. The application supplies the unsuffixed :initialize name; The Cloudflare persisted -1 suffix is a display/attempt suffix, not the classifier input. PR #1668 contains the runtime repair. This historical instance remains errored and conservatively charged at the 49-step reserve.'
   }),
   Object.freeze({
     id: 'rusty-online-20261231081500000',
@@ -1202,7 +1202,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     ],
     failedStepErrorName: 'D1DailyGovernorError',
     failedStepErrorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
-    resolution: 'Exact Cloudflare-read-back Workflow admission failure on Worker version d9035d8e-8cb4-4d2d-844d-a649979ecad5, deployed at 05:02:45Z before PR #1668 merged its exact three-part unsuffixed initialization classifier repair at 08:58:08Z. The application supplies the unsuffixed :initialize name; Cloudflare's persisted -1 suffix is a display/attempt suffix, not the classifier input. PR #1668 contains the runtime repair. This historical instance remains errored and conservatively charged at the 49-step reserve.'
+    resolution: 'Exact Cloudflare-read-back Workflow admission failure on Worker version d9035d8e-8cb4-4d2d-844d-a649979ecad5, deployed at 05:02:45Z before PR #1668 merged its exact three-part unsuffixed initialization classifier repair at 08:58:08Z. The application supplies the unsuffixed :initialize name; The Cloudflare persisted -1 suffix is a display/attempt suffix, not the classifier input. PR #1668 contains the runtime repair. This historical instance remains errored and conservatively charged at the 49-step reserve.'
   }),
   Object.freeze({
     id: 'rusty-online-20261231091500000',
@@ -1219,7 +1219,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     ],
     failedStepErrorName: 'D1DailyGovernorError',
     failedStepErrorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
-    resolution: 'Exact Cloudflare-read-back Workflow admission failure on Worker version d9035d8e-8cb4-4d2d-844d-a649979ecad5, deployed at 05:02:45Z before PR #1668 merged its exact three-part unsuffixed initialization classifier repair at 08:58:08Z. The application supplies the unsuffixed :initialize name; Cloudflare's persisted -1 suffix is a display/attempt suffix, not the classifier input. PR #1668 contains the runtime repair. This historical instance remains errored and conservatively charged at the 49-step reserve.'
+    resolution: 'Exact Cloudflare-read-back Workflow admission failure on Worker version d9035d8e-8cb4-4d2d-844d-a649979ecad5, deployed at 05:02:45Z before PR #1668 merged its exact three-part unsuffixed initialization classifier repair at 08:58:08Z. The application supplies the unsuffixed :initialize name; The Cloudflare persisted -1 suffix is a display/attempt suffix, not the classifier input. PR #1668 contains the runtime repair. This historical instance remains errored and conservatively charged at the 49-step reserve.'
   })
 ]);
 
