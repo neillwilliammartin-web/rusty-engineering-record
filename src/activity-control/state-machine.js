@@ -147,6 +147,10 @@ export class RustyActivityControlStateMachine {
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_heartbeat_counts (day_utc TEXT NOT NULL, heartbeat_id TEXT NOT NULL, comment_reply_count INTEGER NOT NULL, PRIMARY KEY(day_utc, heartbeat_id))");
   }
 
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_budget (singleton INTEGER PRIMARY KEY CHECK(singleton=1), day_utc TEXT NOT NULL, daily_neuron_limit INTEGER NOT NULL, working_neuron_limit INTEGER NOT NULL, invocation_limit INTEGER NOT NULL, bucket_limits_json TEXT NOT NULL, quota_lock_json TEXT)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_reservations (reservation_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL, estimated_neurons INTEGER NOT NULL, actual_neurons INTEGER, purpose TEXT NOT NULL, reserved_at TEXT NOT NULL, settled_at TEXT, usage_source TEXT, status TEXT NOT NULL CHECK(status IN ('pending','settled')))");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_ai_day_bucket ON rusty_activity_ai_reservations(day_utc,bucket,status)");
+
   seedDay({
     dayUtc,
     fingerprint,
@@ -392,6 +396,159 @@ export class RustyActivityControlStateMachine {
       return { status, actionId, idempotent: false };
     });
   }
+
+
+  // Offline-only allowance seed. Production remains blocked by the enclosing DO's
+  // permanently rejecting budget-grant verifier; this state machine is not bound.
+  seedAiAllowance({ dayUtc, verified, dailyNeuronLimit, workingNeuronLimit, invocationLimit, bucketLimits }) {
+    const day = one(this.sql, 'SELECT day_utc FROM rusty_activity_day WHERE singleton=1');
+    if (!day || day.day_utc !== dayUtc) throw new Error('ai-allowance-day-not-seeded');
+    if (verified !== true || dailyNeuronLimit !== 10_000 ||
+        !Number.isSafeInteger(workingNeuronLimit) || workingNeuronLimit < 1 || workingNeuronLimit > 7_500 ||
+        invocationLimit !== 189 || !bucketLimits || typeof bucketLimits !== 'object' || Array.isArray(bucketLimits)) {
+      throw new Error('ai-allowance-unverified-or-out-of-range');
+    }
+    const entries = Object.entries(bucketLimits);
+    if (!entries.length || entries.some(([bucket, limit]) =>
+      !/^[a-zA-Z][a-zA-Z0-9]{1,63}$/u.test(bucket) ||
+      !Number.isSafeInteger(limit) || limit < 1 || limit > workingNeuronLimit)) {
+      throw new Error('invalid-ai-bucket-limits');
+    }
+    const total = entries.reduce((sum, [, limit]) => sum + limit, 0);
+    if (total > workingNeuronLimit) throw new Error('ai-bucket-limits-exceed-working-limit');
+    const bucketJson = JSON.stringify(Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b))));
+    return this.storage.transactionSync(() => {
+      const existing = one(this.sql, 'SELECT * FROM rusty_activity_ai_budget WHERE singleton=1');
+      if (existing) {
+        if (existing.day_utc !== dayUtc || existing.daily_neuron_limit !== dailyNeuronLimit ||
+            existing.working_neuron_limit !== workingNeuronLimit || existing.invocation_limit !== invocationLimit ||
+            existing.bucket_limits_json !== bucketJson) throw new Error('conflicting-ai-allowance-seed');
+        return { status: 'already-seeded', dayUtc };
+      }
+      this.sql.exec(
+        'INSERT INTO rusty_activity_ai_budget(singleton,day_utc,daily_neuron_limit,working_neuron_limit,invocation_limit,bucket_limits_json,quota_lock_json) VALUES(1,?,?,?,?,?,NULL)',
+        dayUtc, dailyNeuronLimit, workingNeuronLimit, invocationLimit, bucketJson
+      );
+      return { status: 'seeded', dayUtc };
+    });
+  }
+
+  reserveUsage(bucket, estimatedNeurons, reservationId, at) {
+    requiredString(bucket, 'ai-bucket', 64);
+    requiredString(reservationId, 'ai-reservation-id', 160);
+    isoTime(at, 'ai-reservation-time');
+    if (!Number.isSafeInteger(estimatedNeurons) || estimatedNeurons < 1) throw new Error('invalid-ai-neuron-estimate');
+    const purpose = reservationId.startsWith('ai-') && reservationId.includes(':')
+      ? reservationId.slice(3, reservationId.indexOf(':')) : 'unspecified';
+    if (!/^[a-z0-9-]{2,40}$/u.test(purpose)) throw new Error('invalid-ai-reservation-purpose');
+    return this.storage.transactionSync(() => {
+      const budget = one(this.sql, 'SELECT * FROM rusty_activity_ai_budget WHERE singleton=1');
+      if (!budget || budget.day_utc !== at.slice(0, 10)) return { ok: false, reason: 'ai-allowance-unseeded-or-stale' };
+      if (budget.quota_lock_json) return { ok: false, reason: 'ai-daily-quota-locked' };
+      const existing = one(this.sql, 'SELECT * FROM rusty_activity_ai_reservations WHERE reservation_id=?', reservationId);
+      if (existing) {
+        if (existing.day_utc !== budget.day_utc || existing.bucket !== bucket ||
+            existing.estimated_neurons !== estimatedNeurons || existing.reserved_at !== at ||
+            existing.purpose !== purpose) throw new Error('conflicting-ai-reservation-id');
+        return { ok: true, reservation: { id: existing.reservation_id, status: existing.status } };
+      }
+      const bucketLimits = JSON.parse(budget.bucket_limits_json);
+      const bucketLimit = bucketLimits[bucket];
+      if (!Number.isSafeInteger(bucketLimit)) return { ok: false, reason: 'unknown-ai-bucket' };
+      const totals = one(this.sql,
+        "SELECT COUNT(*) AS invocations, COALESCE(SUM(CASE WHEN status='settled' THEN actual_neurons ELSE estimated_neurons END),0) AS neurons, COALESCE(SUM(CASE WHEN bucket=? THEN CASE WHEN status='settled' THEN actual_neurons ELSE estimated_neurons END ELSE 0 END),0) AS bucket_neurons FROM rusty_activity_ai_reservations WHERE day_utc=?",
+        bucket, budget.day_utc);
+      if (Number(totals.invocations) >= budget.invocation_limit) return { ok: false, reason: 'ai-invocation-limit' };
+      if (Number(totals.neurons) + estimatedNeurons > Math.min(budget.working_neuron_limit, budget.daily_neuron_limit)) {
+        return { ok: false, reason: 'ai-neuron-limit' };
+      }
+      if (Number(totals.bucket_neurons) + estimatedNeurons > bucketLimit) return { ok: false, reason: 'ai-bucket-limit' };
+      this.sql.exec(
+        "INSERT INTO rusty_activity_ai_reservations(reservation_id,day_utc,bucket,estimated_neurons,actual_neurons,purpose,reserved_at,settled_at,usage_source,status) VALUES(?,?,?,?,NULL,?,?,NULL,NULL,'pending')",
+        reservationId, budget.day_utc, bucket, estimatedNeurons, purpose, at
+      );
+      return { ok: true, reservation: { id: reservationId, status: 'pending' } };
+    });
+  }
+
+  settleUsage(reservationId, actualNeurons, { usageSource = 'estimated' } = {}) {
+    requiredString(reservationId, 'ai-reservation-id', 160);
+    if (!Number.isSafeInteger(actualNeurons) || actualNeurons < 0 ||
+        !['estimated', 'measured'].includes(usageSource)) throw new Error('invalid-ai-settlement');
+    const settledAt = new Date().toISOString();
+    return this.storage.transactionSync(() => {
+      const reservation = one(this.sql, 'SELECT * FROM rusty_activity_ai_reservations WHERE reservation_id=?', reservationId);
+      if (!reservation) throw new Error('unknown-ai-reservation');
+      if (reservation.status === 'settled') {
+        if (reservation.actual_neurons !== actualNeurons || reservation.usage_source !== usageSource) {
+          throw new Error('conflicting-ai-settlement');
+        }
+        return true;
+      }
+      const budget = one(this.sql, 'SELECT * FROM rusty_activity_ai_budget WHERE singleton=1');
+      const totals = one(this.sql,
+        "SELECT COALESCE(SUM(CASE WHEN status='settled' THEN actual_neurons ELSE estimated_neurons END),0) AS neurons FROM rusty_activity_ai_reservations WHERE day_utc=?",
+        reservation.day_utc);
+      const projected = Number(totals.neurons) - reservation.estimated_neurons + actualNeurons;
+      this.sql.exec(
+        "UPDATE rusty_activity_ai_reservations SET actual_neurons=?,settled_at=?,usage_source=?,status='settled' WHERE reservation_id=? AND status='pending'",
+        actualNeurons, settledAt, usageSource, reservationId
+      );
+      if (budget && projected > Math.min(budget.working_neuron_limit, budget.daily_neuron_limit)) {
+        const lock = {
+          dayUtc: reservation.day_utc, lockedAt: settledAt,
+          resetAt: new Date(Date.parse(reservation.day_utc + 'T00:00:00.000Z') + 86_400_000).toISOString(),
+          reason: 'measured-ai-usage-exceeded-working-reserve', model: null
+        };
+        this.sql.exec('UPDATE rusty_activity_ai_budget SET quota_lock_json=? WHERE singleton=1', JSON.stringify(lock));
+      }
+      return true;
+    });
+  }
+
+  getAiQuotaLock(dayUtc) {
+    const budget = one(this.sql, 'SELECT day_utc,quota_lock_json FROM rusty_activity_ai_budget WHERE singleton=1');
+    if (!budget || budget.day_utc !== dayUtc || !budget.quota_lock_json) return null;
+    return JSON.parse(budget.quota_lock_json);
+  }
+
+  saveAiQuotaLock(lock) {
+    if (!lock || typeof lock !== 'object' || !validDay(lock.dayUtc)) throw new Error('invalid-ai-quota-lock');
+    const lockedAtMs = isoTime(lock.lockedAt, 'ai-quota-locked-at');
+    const resetAtMs = isoTime(lock.resetAt, 'ai-quota-reset-at');
+    if (lock.resetAt !== new Date(Date.parse(lock.dayUtc + 'T00:00:00.000Z') + 86_400_000).toISOString() ||
+        lockedAtMs < Date.parse(lock.dayUtc + 'T00:00:00.000Z') || lockedAtMs >= resetAtMs ||
+        typeof lock.reason !== 'string' || !lock.reason || lock.reason.length > 100) throw new Error('invalid-ai-quota-lock');
+    const budget = one(this.sql, 'SELECT day_utc,quota_lock_json FROM rusty_activity_ai_budget WHERE singleton=1');
+    if (!budget || budget.day_utc !== lock.dayUtc) throw new Error('ai-quota-lock-day-not-seeded');
+    if (!budget.quota_lock_json) {
+      this.sql.exec('UPDATE rusty_activity_ai_budget SET quota_lock_json=? WHERE singleton=1', JSON.stringify({
+        dayUtc: lock.dayUtc, lockedAt: lock.lockedAt, resetAt: lock.resetAt,
+        reason: lock.reason, model: typeof lock.model === 'string' ? lock.model.slice(0, 120) : null
+      }));
+    }
+    return { saved: true, duplicate: Boolean(budget.quota_lock_json) };
+  }
+
+  listRecentPublicComments(limit = 10) {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) throw new Error('invalid-public-comment-history-limit');
+    const records = rows(this.sql,
+      "SELECT action_id,kind,readback_json,started_at FROM rusty_activity_actions WHERE kind IN ('comment','reply') AND status='verified' AND verified_badge=1 AND readback_json IS NOT NULL ORDER BY started_at DESC LIMIT ?",
+      limit);
+    return records.flatMap(record => {
+      let proof;
+      try { proof = JSON.parse(record.readback_json); } catch { return []; }
+      const publicText = typeof proof.publicText === 'string' ? proof.publicText : null;
+      if (!publicText || proof.visible !== true) return [];
+      return [{
+        actionId: record.action_id, createdAt: record.started_at,
+        publicText: publicText.slice(0, 320), publicReadback: { visible: true },
+        kind: record.kind, submolt: typeof proof.submolt === 'string' ? proof.submolt.slice(0, 80) : '',
+        inspirationIds: Array.isArray(proof.inspirationIds) ? proof.inspirationIds.slice(0, 6) : []
+      }];
+    });
+  }
+
 
   getDayStatus() {
     const day = one(this.sql, 'SELECT * FROM rusty_activity_day WHERE singleton=1');
