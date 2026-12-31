@@ -192,7 +192,8 @@ function validateState(state) {
       state.shardIndex >= SHARDS_PER_DAY || state.shardName !== SHARD_NAMES[state.shardIndex] ||
       !Number.isSafeInteger(state.nextSlotInShard) || state.nextSlotInShard < 0 ||
       state.nextSlotInShard > HEARTBEATS_PER_SHARD ||
-      !Array.isArray(state.bufferedEvents) || !Array.isArray(state.processedEvents)) {
+      !Array.isArray(state.bufferedEvents) || !Array.isArray(state.processedEvents) ||
+      !Array.isArray(state.completedHeartbeatIds) || !Array.isArray(state.previousDayHeartbeatIds)) {
     throw new Error('invalid-workflow-shard-state');
   }
 }
@@ -237,16 +238,16 @@ function reservedActionCounts(continuityState) {
   return { commentReplies, posts };
 }
 
-function createState({ dayUtc, shardIndex, dailyState, continuityState, previousHandoffId = null }) {
+function createState({
+  dayUtc, shardIndex, dailyState, continuityState, previousHandoffId = null,
+  completedHeartbeatIds = [], previousDayUtc = null, previousDayHeartbeatIds = []
+}) {
   return {
-    version: 1,
-    dayUtc,
-    shardIndex,
-    shardName: SHARD_NAMES[shardIndex],
+    version: 1, dayUtc, shardIndex, shardName: SHARD_NAMES[shardIndex],
     workflowId: 'rusty-shard:' + dayUtc + ':' + SHARD_NAMES[shardIndex],
-    nextSlotInShard: 0,
-    bufferedEvents: [],
-    processedEvents: [],
+    nextSlotInShard: 0, bufferedEvents: [], processedEvents: [],
+    completedHeartbeatIds: [...completedHeartbeatIds],
+    previousDayUtc, previousDayHeartbeatIds: [...previousDayHeartbeatIds],
     dailyState: cloneJson(dailyState, 'daily-state'),
     continuityState: cloneJson(continuityState, 'continuity-state'),
     previousHandoffId
@@ -262,8 +263,16 @@ export function createInitialWorkflowShardState({ dayUtc, seed } = {}) {
 export function bufferWorkflowHeartbeatEvent(state, event) {
   validateState(state);
   const normalized = normaliseEvent(event);
-  if (normalized.shardIndex !== state.shardIndex ||
-      normalized.scheduledAt.slice(0, 10) !== state.dayUtc) {
+  const eventDayUtc = normalized.scheduledAt.slice(0, 10);
+  if (eventDayUtc === state.previousDayUtc &&
+      state.previousDayHeartbeatIds.includes(normalized.heartbeatId)) {
+    return { status: 'duplicate-previous-day', state };
+  }
+  if (eventDayUtc === state.dayUtc && normalized.slotIndex < state.shardIndex * HEARTBEATS_PER_SHARD &&
+      state.completedHeartbeatIds.includes(normalized.heartbeatId)) {
+    return { status: 'duplicate-processed', state };
+  }
+  if (normalized.shardIndex !== state.shardIndex || eventDayUtc !== state.dayUtc) {
     throw new Error('heartbeat-event-outside-active-shard');
   }
   if (normalized.slotInShard < state.nextSlotInShard) {
@@ -300,15 +309,14 @@ export function completeNextWorkflowHeartbeatEvent(state, outcome = {}) {
     [commentReplyStarts, 3, 'comment-reply-starts'],
     [postsStarted, 1, 'posts-started'],
     [publicWrites, 4, 'public-writes'],
-    [commentReplyCommitted, 3, 'comment-reply-committed'],
-    [postsCommitted, 1, 'posts-committed']
+    [commentReplyCommitted, 50, 'comment-reply-committed'],
+    [postsCommitted, 5, 'posts-committed']
   ]) {
     if (!Number.isSafeInteger(value) || value < 0 || value > max) {
       throw new Error('invalid-heartbeat-' + field);
     }
   }
-  if (publicWrites > commentReplyStarts + postsStarted ||
-      commentReplyCommitted > commentReplyStarts || postsCommitted > postsStarted) {
+  if (publicWrites > commentReplyStarts + postsStarted) {
     throw new Error('heartbeat-outcome-exceeds-started-actions');
   }
   const dailyState = validateDailyState({
@@ -323,7 +331,7 @@ export function completeNextWorkflowHeartbeatEvent(state, outcome = {}) {
       ? { aiAllowanceState: outcome.aiAllowanceState } : {})
   }, 'updated-daily-state');
   const continuityState = outcome.continuityState === undefined
-    ? state.continuityState
+    ? cloneJson(state.continuityState, 'continuity-state')
     : validateContinuityState(outcome.continuityState, 'updated-continuity-state');
   const reserved = reservedActionCounts(continuityState);
   if (dailyState.commentReplyCommitted + reserved.commentReplies > 50 ||
@@ -333,8 +341,8 @@ export function completeNextWorkflowHeartbeatEvent(state, outcome = {}) {
   if (outcome.lastPublicActionAt !== undefined) {
     const next = outcome.lastPublicActionAt === null ? null
       : isoTime(outcome.lastPublicActionAt, 'last-public-action-at');
-    if (state.continuityState.lastPublicActionAt !== null && next !== null &&
-        Date.parse(next) < Date.parse(state.continuityState.lastPublicActionAt)) {
+    if (state.continuityState.lastPublicActionAt !== null &&
+        (next === null || Date.parse(next) < Date.parse(state.continuityState.lastPublicActionAt))) {
       throw new Error('workflow-shard-public-pacing-regressed');
     }
     continuityState.lastPublicActionAt = next;
@@ -342,11 +350,21 @@ export function completeNextWorkflowHeartbeatEvent(state, outcome = {}) {
   if (outcome.lastPostAttemptAt !== undefined) {
     const next = outcome.lastPostAttemptAt === null ? null
       : isoTime(outcome.lastPostAttemptAt, 'last-post-attempt-at');
-    if (state.continuityState.lastPostAttemptAt !== null && next !== null &&
-        Date.parse(next) < Date.parse(state.continuityState.lastPostAttemptAt)) {
+    if (state.continuityState.lastPostAttemptAt !== null &&
+        (next === null || Date.parse(next) < Date.parse(state.continuityState.lastPostAttemptAt))) {
       throw new Error('workflow-shard-post-pacing-regressed');
     }
     continuityState.lastPostAttemptAt = next;
+  }
+  if (state.continuityState.lastPublicActionAt !== null &&
+      (continuityState.lastPublicActionAt === null ||
+        Date.parse(continuityState.lastPublicActionAt) < Date.parse(state.continuityState.lastPublicActionAt))) {
+    throw new Error('workflow-shard-public-pacing-regressed');
+  }
+  if (state.continuityState.lastPostAttemptAt !== null &&
+      (continuityState.lastPostAttemptAt === null ||
+        Date.parse(continuityState.lastPostAttemptAt) < Date.parse(state.continuityState.lastPostAttemptAt))) {
+    throw new Error('workflow-shard-post-pacing-regressed');
   }
   const processedEvents = [...state.processedEvents, {
     ...event,
@@ -367,6 +385,7 @@ export function completeNextWorkflowHeartbeatEvent(state, outcome = {}) {
       nextSlotInShard: state.nextSlotInShard + 1,
       bufferedEvents,
       processedEvents,
+      completedHeartbeatIds: [...state.completedHeartbeatIds, event.heartbeatId],
       dailyState,
       continuityState
     }
@@ -385,6 +404,11 @@ export function createWorkflowShardHandoff(state) {
   if (JSON.stringify(processedIds) !== JSON.stringify(expectedIds)) {
     throw new Error('workflow-shard-handoff-slot-mismatch');
   }
+  const expectedCompletedIds = Array.from({ length: (state.shardIndex + 1) * HEARTBEATS_PER_SHARD }, (_, index) =>
+    slotForIndex(state.dayUtc, index).heartbeatId);
+  if (JSON.stringify(state.completedHeartbeatIds) !== JSON.stringify(expectedCompletedIds)) {
+    throw new Error('workflow-shard-handoff-completed-history-mismatch');
+  }
   return {
     version: 1,
     handoffId: 'rusty-handoff:' + state.dayUtc + ':' + state.shardName,
@@ -394,6 +418,7 @@ export function createWorkflowShardHandoff(state) {
     sourceWorkflowId: state.workflowId,
     completedSlotCount: HEARTBEATS_PER_SHARD,
     processedHeartbeatIds: processedIds,
+    completedHeartbeatIds: [...state.completedHeartbeatIds],
     dailyState: cloneJson(state.dailyState, 'handoff-daily-state'),
     continuityState: cloneJson(state.continuityState, 'handoff-continuity-state')
   };
@@ -411,13 +436,20 @@ export function acceptWorkflowShardHandoff({ dayUtc, shardIndex, handoff, newDay
       handoff.completedSlotCount !== HEARTBEATS_PER_SHARD ||
       handoff.sourceWorkflowId !== 'rusty-shard:' + handoff.dayUtc + ':' + handoff.sourceShardName ||
       !Array.isArray(handoff.processedHeartbeatIds) ||
-      handoff.processedHeartbeatIds.length !== HEARTBEATS_PER_SHARD) {
+      handoff.processedHeartbeatIds.length !== HEARTBEATS_PER_SHARD ||
+      !Array.isArray(handoff.completedHeartbeatIds) ||
+      handoff.completedHeartbeatIds.length !== (sourceShardIndex + 1) * HEARTBEATS_PER_SHARD) {
     throw new Error('invalid-workflow-shard-handoff');
   }
   const expectedIds = Array.from({ length: HEARTBEATS_PER_SHARD }, (_, index) =>
     slotForIndex(handoff.dayUtc, sourceShardIndex * HEARTBEATS_PER_SHARD + index).heartbeatId);
   if (JSON.stringify(handoff.processedHeartbeatIds) !== JSON.stringify(expectedIds)) {
     throw new Error('workflow-shard-handoff-slot-mismatch');
+  }
+  const expectedCompletedIds = Array.from({ length: (sourceShardIndex + 1) * HEARTBEATS_PER_SHARD }, (_, index) =>
+    slotForIndex(handoff.dayUtc, index).heartbeatId);
+  if (JSON.stringify(handoff.completedHeartbeatIds) !== JSON.stringify(expectedCompletedIds)) {
+    throw new Error('workflow-shard-handoff-completed-history-mismatch');
   }
   const dailyState = validateDailyState(handoff.dailyState, 'handoff-daily-state');
   const continuityState = validateContinuityState(handoff.continuityState, 'handoff-continuity-state');
@@ -434,7 +466,8 @@ export function acceptWorkflowShardHandoff({ dayUtc, shardIndex, handoff, newDay
       shardIndex,
       dailyState,
       continuityState,
-      previousHandoffId: handoff.handoffId
+      previousHandoffId: handoff.handoffId,
+      completedHeartbeatIds: handoff.completedHeartbeatIds
     });
   }
 
@@ -456,7 +489,9 @@ export function acceptWorkflowShardHandoff({ dayUtc, shardIndex, handoff, newDay
     shardIndex: 0,
     dailyState: nextDayDailyState,
     continuityState,
-    previousHandoffId: handoff.handoffId
+    previousHandoffId: handoff.handoffId,
+    previousDayUtc: handoff.dayUtc,
+    previousDayHeartbeatIds: handoff.completedHeartbeatIds
   });
 }
 
