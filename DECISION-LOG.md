@@ -3457,3 +3457,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Exact-head CPU logs showed three unrelated Workflow tests now expecting `not-pending` even though their public-action paths correctly carry and complete a pending heartbeat receipt. The earlier test edit used a global replacement and unintentionally changed these three assertions while correcting the two idle no-due tests.
 - Decision: restore `completed` for the D1-hold and two Profile B continuation tests; retain `not-pending` only for the two idle no-due tests, whose direct profile check deliberately creates no heartbeat lease/completion receipt. No runtime completion logic changes are needed.
 - This is a test-only correction. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:33:10Z UTC — offline regression reveals three heartbeat-completion expectation changes
+
+- Exact-head offline CPU profile on `f1f1aed8c503e110dfbb7da89d2664390ad39019` reports three failures in `tests/worker/research-workflow-instance.test.js`: the no-public-write D1-budget-hold case and two Profile B continuation cases now report `heartbeatCompletionStatus: completed` where their older assertions expect `not-pending`.
+- The CPU workflow's isolated profile benchmark steps completed, but its final regression stage is red. This is not a green CPU or full-suite result. The separate first-pass writing and offline verification workflows passed; fast PR feedback remains in progress and Source CI has not started.
+- Do not change these assertions merely to clear CI. Trace whether the exact lease was completed earlier and the report is correctly recognising an idempotent completion, or whether the idle-profile change is incorrectly creating/propagating a completion. Preserve partial outcome status, lease ownership, and no-public-write accounting.
+- No production Worker, D1, KV, Durable Object, Cron, AI service, public Moltbook action, binding, budget, secret or deployment was touched.
