@@ -222,7 +222,7 @@ test('D1 discovery context can omit candidate inventory for a selected candidate
   assert.deepEqual(context.candidates, []);
   const query = db.calls.at(-1);
   assert.match(query.sql, /discussion_candidate_window AS/u);
-  assert.match(query.sql, /WHERE kind = 'discussion-candidate' AND 0/u);
+  assert.match(query.sql, /SELECT NULL AS id, NULL AS created_at, NULL AS subject_id, NULL AS payload_json\\s+WHERE 0/u);
   assert.doesNotMatch(query.sql, /discussion_candidate_window[\s\S]*?LIMIT \?/u);
   assert.deepEqual(query.values, [2001, 2001, 2001]);
 });
@@ -762,12 +762,11 @@ test('discussion discovery query windows use the indexed kind/created history pa
       assert.equal(researchScans.length, 0,
         'all four active source windows must use bounded kind/created index searches: ' + details.join(' | '));
     } else {
-      assert.ok(query.sql.includes("kind = 'discussion-candidate' AND 0"),
-        'the no-candidate query must keep its discussion-candidate window disabled');
-      assert.equal(researchScans.length, 1,
-        'only the deliberately disabled AND 0 candidate CTE may appear as a scan: ' + details.join(' | '));
-      assert.ok(researchScans[0].includes('idx_rusty_research_created_id'),
-        'the scan-shaped plan entry belongs only to the zero-row disabled CTE: ' + details.join(' | '));
+      assert.ok(query.sql.includes('SELECT NULL AS id, NULL AS created_at, NULL AS subject_id, NULL AS payload_json'));
+      assert.ok(query.sql.includes('WHERE 0'),
+        'the no-candidate query must use a constant zero-row candidate CTE');
+      assert.equal(researchScans.length, 0,
+        'the no-candidate query must not scan the research history table: ' + details.join(' | '));
     }
     assert.deepEqual(query.values, index === 0
       ? [2001, 2001, 2001, since, 2001]
