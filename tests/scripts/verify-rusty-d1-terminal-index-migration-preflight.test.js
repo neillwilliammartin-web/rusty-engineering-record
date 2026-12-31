@@ -48,7 +48,7 @@ function fixtures() {
         success: true,
         results: [
           { kind: 'migration', value: migration0012 },
-          { kind: 'counts', value: JSON.stringify({ totalRuntimeRows: 1_000, terminalJobs: 100 }) }
+          { kind: 'counts', value: JSON.stringify({ totalRuntimeRows: 1_000, terminalJobs: 100, maxTerminalRecordIdBytes: 40 }) }
         ],
         meta: { rows_read: 1_000, rows_written: 0 }
       }]
@@ -69,7 +69,9 @@ test('migration preflight includes account-wide reserve, reporting tail and inde
   assert.equal(result.terminalJobs, 100);
   assert.equal(result.estimatedIndexBuildReads, 1_000);
   assert.equal(result.estimatedIndexBuildWrites, 200);
-  assert.equal(result.estimatedIndexBytes, 12_800);
+  assert.equal(result.maxTerminalRecordIdBytes, 40);
+  assert.equal(result.estimatedIndexBytesPerEntry, 256);
+  assert.equal(result.estimatedIndexBytes, 25_600);
   assert.equal(result.completenessStatus, 'unverified-estimate');
   assert.ok(result.projectedRowsRead < result.protectedRowsReadLimit);
   assert.ok(result.projectedRowsWritten < result.protectedRowsWrittenLimit);
@@ -104,7 +106,7 @@ test('migration preflight reserves the account-wide five-minute usage tail', () 
 test('migration preflight reserves twice the terminal index entries for writes', () => {
   const data = fixtures();
   data.d1Preflight.result[0].results.find(row => row.kind === 'counts').value =
-    JSON.stringify({ totalRuntimeRows: 70_000, terminalJobs: 40_000 });
+    JSON.stringify({ totalRuntimeRows: 70_000, terminalJobs: 40_000, maxTerminalRecordIdBytes: 40 });
   assert.throws(() => evaluate(data), /projected D1 migration write cost/u);
 });
 
@@ -112,4 +114,36 @@ test('migration preflight rejects a D1 preflight that wrote rows', () => {
   const data = fixtures();
   data.d1Preflight.result[0].meta.rows_written = 1;
   assert.throws(() => evaluate(data), /unexpectedly wrote rows/u);
+});
+
+
+test('migration preflight estimates index bytes from the actual maximum terminal ID length', () => {
+  const data = fixtures();
+  data.d1Preflight.result[0].results.find(row => row.kind === 'counts').value =
+    JSON.stringify({ totalRuntimeRows: 1_000, terminalJobs: 100, maxTerminalRecordIdBytes: 300 });
+  const result = evaluate(data);
+  assert.equal(result.estimatedIndexBytesPerEntry, 396);
+  assert.equal(result.estimatedIndexBytes, 39_600);
+});
+
+test('migration preflight refuses an index whose conservative size breaches the database reserve', () => {
+  const data = fixtures();
+  data.databaseList.result[0].file_size = 374_990_000;
+  data.d1Preflight.result[0].results.find(row => row.kind === 'counts').value =
+    JSON.stringify({ totalRuntimeRows: 1_000, terminalJobs: 100, maxTerminalRecordIdBytes: 300 });
+  assert.throws(() => evaluate(data), /per-database storage reserve/u);
+});
+
+test('migration preflight fails closed when the maximum terminal ID length is missing', () => {
+  const data = fixtures();
+  data.d1Preflight.result[0].results.find(row => row.kind === 'counts').value =
+    JSON.stringify({ totalRuntimeRows: 1_000, terminalJobs: 100 });
+  assert.throws(() => evaluate(data), /invalid maximum terminal-job record ID byte length/u);
+});
+
+test('migration preflight requires a zero maximum ID length when no terminal jobs exist', () => {
+  const data = fixtures();
+  data.d1Preflight.result[0].results.find(row => row.kind === 'counts').value =
+    JSON.stringify({ totalRuntimeRows: 1_000, terminalJobs: 0, maxTerminalRecordIdBytes: 1 });
+  assert.throws(() => evaluate(data), /inconsistent with its terminal-job count/u);
 });

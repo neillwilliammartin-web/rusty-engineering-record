@@ -98,7 +98,7 @@ jobs:
             --data-urlencode "until=$recent_until" --data-urlencode "limit=1000" \
             "$api/d1/insights/databases" > "$RUNNER_TEMP/rusty-d1-recent-usage.json"
           root="$api/d1/database/7d3e71bd-77c5-4840-9e72-f38686a900b6/query"
-          sql="SELECT 'migration' AS kind,name AS value FROM d1_migrations WHERE name IN ('0012_research_scan_cursors_and_generations.sql','0013_rusty_terminal_job_updated_index.sql') UNION ALL SELECT 'counts' AS kind,json_object('totalRuntimeRows',COUNT(*),'terminalJobs',COALESCE(SUM(CASE WHEN record_type='job' AND state IN ('held','completed','failed') THEN 1 ELSE 0 END),0)) AS value FROM rusty_runtime_records"
+          sql="SELECT 'migration' AS kind,name AS value FROM d1_migrations WHERE name IN ('0012_research_scan_cursors_and_generations.sql','0013_rusty_terminal_job_updated_index.sql') UNION ALL SELECT 'counts' AS kind,json_object('totalRuntimeRows',COUNT(*),'terminalJobs',COALESCE(SUM(CASE WHEN record_type='job' AND state IN ('held','completed','failed') THEN 1 ELSE 0 END),0),'maxTerminalRecordIdBytes',COALESCE(MAX(CASE WHEN record_type='job' AND state IN ('held','completed','failed') THEN LENGTH(CAST(record_id AS BLOB)) END),0)) AS value FROM rusty_runtime_records"
           curl --fail --silent --show-error -X POST \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
             --data "$(jq -n --arg sql "$sql" '{sql:$sql}')" "$root" > "$RUNNER_TEMP/rusty-d1-migration-preflight.json"
