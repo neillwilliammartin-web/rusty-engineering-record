@@ -356,6 +356,10 @@ function validateWorkflowPayload(event) {
   const d1WorkAdmission = validateD1WorkAdmission(
     payload.d1WorkAdmission, preflightD1Reservation
   );
+  const d1ReportPoolAdmission = validateD1ReportPoolAdmission(
+    payload.d1ReportPoolAdmission, expectedHeartbeatId, normalizedScheduledAt,
+    d1WorkAdmission, preflightD1Reservation
+  );
   return Object.freeze({
     heartbeatId: expectedHeartbeatId,
     scopeId: expectedHeartbeatId,
@@ -363,10 +367,39 @@ function validateWorkflowPayload(event) {
     workProfile: expectedProfile,
     ...(preflightD1Usage ? { preflightD1Usage } : {}),
     ...(preflightD1Reservation ? { preflightD1Reservation } : {}),
-    ...(d1WorkAdmission ? { d1WorkAdmission } : {})
+    ...(d1WorkAdmission ? { d1WorkAdmission } : {}),
+    ...(d1ReportPoolAdmission ? { d1ReportPoolAdmission } : {})
   });
 }
 
+
+function validateD1ReportPoolAdmission(value, heartbeatId, scheduledAt, d1WorkAdmission, reservation) {
+  if (value === undefined || value === null) return null;
+  const date = new Date(scheduledAt);
+  const expectedSlot = date.getUTCHours() * 2 + (date.getUTCMinutes() === 45 ? 1 : 0);
+  const expectedExpiry = new Date(Date.parse(scheduledAt.slice(0, 10) + 'T00:00:00.000Z') +
+    86_400_000).toISOString();
+  if (!d1WorkAdmission || d1WorkAdmission.status !== 'held' || reservation ||
+      !value || typeof value !== 'object' || Array.isArray(value) ||
+      value.status !== 'available' || value.poolId !== 'daily-status-report-v1' ||
+      value.dayUtc !== scheduledAt.slice(0, 10) || value.heartbeatId !== heartbeatId ||
+      value.slotIndex !== expectedSlot ||
+      value.reservedRowsRead !== D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead ||
+      value.reservedRowsWritten !== D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten ||
+      value.expiresAt !== expectedExpiry) {
+    throw new TypeError('research Workflow status report pool admission is invalid');
+  }
+  return Object.freeze({
+    status: 'available',
+    poolId: value.poolId,
+    dayUtc: value.dayUtc,
+    heartbeatId: value.heartbeatId,
+    slotIndex: value.slotIndex,
+    reservedRowsRead: value.reservedRowsRead,
+    reservedRowsWritten: value.reservedRowsWritten,
+    expiresAt: value.expiresAt
+  });
+}
 
 function validateD1WorkAdmission(value, reservation) {
   if (value === undefined || value === null) {
