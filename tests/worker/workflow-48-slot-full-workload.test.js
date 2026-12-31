@@ -379,6 +379,10 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       clockAfterSlot: clock.now(),
       writes: writeEvents.slice(writesBeforeSlot),
       continuation: outcome.continuationDiagnostics ?? null,
+      notificationStatus: outcome.notificationStatus ?? null,
+      notificationReplyStatus: outcome.notificationReplyStatus ?? null,
+      notificationReplyAcknowledgementStatus: outcome.notificationReplyAcknowledgementStatus ?? null,
+      notificationPageCursorStatus: outcome.notificationPageCursorStatus ?? null,
       postScheduling: outcome.postScheduling ?? null
     });
     assert.equal(outcome.heartbeatId, heartbeatId);
