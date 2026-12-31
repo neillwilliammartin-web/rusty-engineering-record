@@ -306,3 +306,25 @@ Replay safety requirements for the handoff:
 
 This is now the leading offline architecture candidate because it avoids adding a new Durable Object namespace and its account-wide SQLite row quota. It is **not approved for deployment** until the simulator, exact Workflows retry semantics, event delivery/replay tests and worst-case AI/public step budget all pass. The Durable Object prototype remains a fallback design only while its account-wide quota headroom is unproven.
 
+
+### Superseding refinement: three eight-hour shards
+
+The two-shard/40-step model above is superseded by the current offline calculator. Three sequential coordinator instances per UTC day each handle 16 natural heartbeat slots: 00:15–07:45, 08:15–15:45 and 16:15–23:45. Each shard hands its complete state to the next; the final shard hands unresolved state and cross-midnight pacing timestamps to the next day's first shard.
+
+The existing `src/worker/workflow-envelope.js` permits up to **50 total durable steps per heartbeat** (48 work steps plus two overhead). A naive 48-step work allowance would consume 2,352 steps/day before the additional event waits and handoffs, exceeding the 2,250 working ceiling. The new offline target therefore caps **all per-heartbeat durable work at 44 steps**, six below the existing 50-step envelope. This is five above the observed maximum of 39, but the observed sample is not a guaranteed worst case. Safe read-only notification and discussion-candidate work will need batching to prove this reduction without dropping intended work.
+
+| Budget | Steps |
+| --- | ---: |
+| Heartbeat work: 48 × 44 | 2,112 |
+| Event waits: 3 × 16 | 48 |
+| Seed, AI budget, handoff and finalisation reserve: 3 × 4 | 12 |
+| **Total planning envelope** | **2,172** |
+| Workers Free daily steps | 3,000 |
+| 25% provider reserve | 750 |
+| **Rusty working ceiling** | **2,250** |
+| **Remaining working headroom** | **78** |
+
+Per shard: 16 × 44 + 16 waits + 4 overhead = **724**, below the 1,024-step instance limit by **300**. The pure calculator in `src/activity-control/daily-workflow-budget.js` enforces these numerical limits and rejects any heartbeat over 44, any instance over 1,024 or any daily plan over 2,250. It also requires four durable steps to remain before a public action can begin (claim, POST, readback and terminal verification).
+
+**This is still a planning guard, not an end-to-end proof.** The full 50 comment/reply plus five post workload, notifications, three fresh thread reads, discovery, 189 AI invocations, 6,748-Neuron reserve, community reservations, immediate rendered readback, handoff and rollover must all fit the 44-step cap. The calculator does not yet simulate or execute those operations. If a heartbeat would exceed 44, the workflow must batch safe reads or carry the remaining work forward; it must not start a public action unless all four completion steps remain. The existing per-heartbeat 50-step envelope is not changed in production.
+
