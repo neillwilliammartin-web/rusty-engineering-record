@@ -2916,6 +2916,14 @@ test('stale interrupted conversation reply saves its joined-conversation record 
       lastCommentIds: ['human-8'], newCommentsSinceJoin: 6,
       creativeInspirationIds: ['inspiration-stale'], creativeResearchIds: ['research-stale'] }
   });
+  await runtime.researchRepository.saveResearchRecord({
+    id: 'conversation:stale-thread', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'stale-thread', threadId: 'stale-thread',
+    joinedAt: '2026-12-08T04:30:00.000Z',
+    createdAt: '2026-12-08T04:30:00.000Z',
+    lastCommentIds: ['older-human-comment'], lastCommentCount: 7,
+    status: 'active'
+  });
   await runtime.repository.saveJob(job);
   await runtime.repository.acquireHeartbeatLease('stale-thread-run', clock.now(), 60_000);
   const intent = { id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
@@ -2938,8 +2946,12 @@ test('stale interrupted conversation reply saves its joined-conversation record 
   assert.equal(record.pendingReplyJobId, null);
   assert.equal(record.followUpCount, 2);
   assert.equal(record.ourCommentId, 'stale-visible-comment');
+  assert.equal(record.joinedAt, '2026-12-08T04:30:00.000Z');
+  assert.equal(record.createdAt, '2026-12-08T04:30:00.000Z');
   assert.equal(record.lastCommentCount, 9);
-  assert.deepEqual(record.lastCommentIds, ['human-8', 'stale-visible-comment']);
+  assert.deepEqual(record.lastCommentIds, [
+    'older-human-comment', 'human-8', 'stale-visible-comment'
+  ]);
   const creativeUse = await runtime.researchRepository.listResearchRecords({ kind: 'creative-use' });
   assert.equal(creativeUse.length, 1);
   assert.deepEqual(creativeUse[0].inspirationIds, ['inspiration-stale']);
