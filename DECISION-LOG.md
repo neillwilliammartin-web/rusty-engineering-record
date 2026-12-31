@@ -1,3 +1,12 @@
+## 2026-12-31T22:43:35.415Z UTC — latest Source CI run cancelled before full-suite execution
+
+- Exact candidate `befb2e88c036342189b2e4af2ae59d175e3e09e4` passed targeted research/editorial regressions, dependency installation, workflow YAML validation, release-approval fixture tests and protected-workflow parity checks.
+- The Source CI job was then cancelled while `Run full offline test suite` was in progress. Exact-head full-suite result is therefore **not available**; proof generation and dry-run build stages were skipped.
+- The run cancellation coincided with a documentation-only audit commit. No test failure was reported. The latest branch head now includes that audit entry; no fresh workflow run is currently listed for the docs-only head.
+- **Decision:** do not infer success from completed pre-suite steps. Keep the candidate unaccepted until a fresh source-changing commit triggers and completes the full suite and all required workflows. No deployment or public activity.
+
+---
+
 ## 2026-12-31T22:43:02.507Z UTC — live Source CI log retrieval unavailable while job is running
 
 - Attempted to retrieve logs for Source CI job `164270318425` while the full offline suite was still in progress. GitHub returned HTTP 404 `BlobNotFound`; no test failure was reported by this response.
