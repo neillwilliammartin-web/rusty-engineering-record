@@ -2610,3 +2610,9 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Decision: reject thread-participation manifests explicitly in this offline prototype until the community reservation port is implemented. Preserve the shared 50/day counting semantics for ordinary comments and notification replies; do not fake a thread reservation or allow an unreserved thread claim.
 - Also correcting the malformed SQL literal found by exact-head fast feedback; preserve the `started`-status and matching-claim-token predicate.
 - No production Worker, Cloudflare namespace, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
+
+## 2026-12-31T14:33:19.691Z UTC — duplicate thread guard removed
+
+- A concurrent safety correction had already added the canonical `thread-community-reservation-port-required` guard and matching regression. The earlier prototype patch had left a second guard immediately above it, producing the wrong error code despite both paths being fail-closed.
+- Removed only the redundant first guard. The canonical reservation-required error and dedicated test remain. No thread action is admitted; the community reservation port remains unimplemented.
+- Exact-head CI is required to confirm the cleanup. No production Worker, Cloudflare resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
