@@ -525,7 +525,8 @@ async function runResearchWorkflowWork({
   env,
   runtimeFactory = createRustyWorkerRuntime,
   publicActionPreparationStep = runPublicActionPreparationStep,
-  publicActionReadbackStep = runPublicActionReadbackStep
+  publicActionReadbackStep = runPublicActionReadbackStep,
+  nowProvider = Date.now
 } = {}) {
   if (!step || typeof step.do !== 'function') {
     throw new TypeError('research Workflow instance requires durable step.do');
@@ -2996,7 +2997,8 @@ export async function runResearchWorkflowInstance(input = {}) {
     const result = await runResearchWorkflowWork({
       ...input,
       step: meteredStep,
-      runtimeFactory: meteredRuntimeFactory
+      runtimeFactory: meteredRuntimeFactory,
+      nowProvider
     });
     const finalization = await runWorkflowHeartbeatReportStep({
       step: meteredStep,
