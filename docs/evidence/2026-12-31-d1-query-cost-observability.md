@@ -80,6 +80,21 @@ Review of the new phase-specific budget exposed a wiring gap: the governor class
 - Exact same code head passed offline CPU profile run `52948350193` and first-pass writing run `52948350051`. Fast PR feedback run `52948350056` remains pending at the time of this audit.
 - PR `#1675` remains draft and unmerged. These are repository/offline checks only; no production deployment, D1/KV write, migration, Workflow dispatch, synthetic heartbeat or public Moltbook action occurred.
 
+
+## Decision — treat a denied next-step budget as a resumable hold — 2026-12-31T10:32:48Z
+
+A final control-flow review found that the D1 `beforeStep` guard correctly rejects a next step before its callback or provider query runs, but the top-level Workflow catch still reports every such guard denial as a failed Workflow and rethrows. The D1 job remains durable, but the Workflow status is unnecessarily a failure for a normal resource-admission decision.
+
+The candidate will distinguish only these four safe pre-step admission reasons as resumable holds:
+- `d1-governor-heartbeat-read-budget-exhausted`
+- `d1-governor-heartbeat-write-budget-exhausted`
+- `d1-governor-step-read-budget-exhausted`
+- `d1-governor-step-write-budget-exhausted`
+
+For those four reasons only, the Workflow will record a warning/deferred event, settle the already-protected reservation using its reserved finalization/settlement tail, and return `completed-with-holds` if settlement succeeds. The still-pending job is picked up on a later natural heartbeat. If reporting or settlement cannot be completed safely, the Workflow remains fail-closed.
+
+Do not swallow query-level cost-budget errors, unknown/malformed usage, stale/invalid snapshots, unknown step classes, reservation errors or runtime failures. Those are not proven safe resumable holds. No query is started with a reduced bound. No manual replay or public action is introduced.
+
 ## Guardrails
 
 - Keep the 128 fixed plus 12 generated cost bounds unchanged unless a reviewed query-plan proof requires a higher bound.
