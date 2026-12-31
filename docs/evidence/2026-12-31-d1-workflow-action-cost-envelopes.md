@@ -73,7 +73,7 @@ A single heartbeat cannot guarantee an unlimited number of maximum-cost work uni
 
 ## Full reservation
 
-The governor no longer starts a heartbeat with a partial reservation above a small minimum. It requires the full 200,000-read / 18,440-write heartbeat burst before D1-dependent Workflow work begins. If either dimension cannot be reserved, preflight denies D1 work; the merged status-only path can record the natural slot without launching D1-dependent work or attempting a public action. It never claims unfinished research/public activity succeeded.
+The governor no longer starts a heartbeat with a partial reservation above a small minimum. It requires the full 200,000-read / 18,440-write heartbeat burst before D1-dependent Workflow work begins. If either dimension cannot be reserved, preflight denies D1 work; the current status-only path logs and returns a structured status without launching a Workflow, D1-dependent work or a public action. It does not persist a durable heartbeat report. It never claims unfinished research/public activity succeeded.
 
 Unused reservation is released at normal settlement. The 75% working ceilings, 25% Free reserve, daily caps, per-query bounds and account-wide database accounting are unchanged.
 
