@@ -726,3 +726,41 @@ test('research and learning history reads use composite indexes without temporar
   assert.match(learningDetails, /idx_rusty_learning_observed_id/u);
   assert.doesNotMatch(researchDetails + learningDetails, /USE TEMP B-TREE FOR ORDER BY/u);
 });
+
+
+test('discussion discovery query windows use the indexed kind/created history path', async () => {
+  const db = createD1();
+  const originalPrepare = db.prepare.bind(db);
+  const captured = [];
+  db.prepare = sql => {
+    const prepared = originalPrepare(sql);
+    if (!sql.includes('WITH joined_discussion_window AS')) return prepared;
+    return {
+      bind(...values) {
+        captured.push({ sql, values });
+        return prepared.bind(...values);
+      }
+    };
+  };
+  const repo = createD1ResearchRepository(db);
+  const since = '2026-12-30T00:00:00.000Z';
+  await repo.listDiscussionDiscoveryContext({ limit: 2000, includeCandidates: true, since });
+  await repo.listDiscussionDiscoveryContext({ limit: 2000, includeCandidates: false, since });
+  assert.equal(captured.length, 2, 'both bounded discovery query variants must be captured');
+
+  for (const [index, query] of captured.entries()) {
+    const plan = await originalPrepare('EXPLAIN QUERY PLAN ' + query.sql).bind(...query.values).all();
+    const details = plan.results.map(row => row.detail);
+    const indexedWindows = details.filter(detail =>
+      detail.includes('SEARCH rusty_research_records USING INDEX idx_rusty_research_kind_created_id')
+    );
+    const expectedWindows = index === 0 ? 4 : 3;
+    assert.equal(indexedWindows.length, expectedWindows,
+      'each active source CTE must use the existing kind/created composite index: ' + details.join(' | '));
+    assert.ok(!details.some(detail => detail.includes('SCAN rusty_research_records')),
+      'the bounded discovery query must not scan the research history table: ' + details.join(' | '));
+    assert.deepEqual(query.values, index === 0
+      ? [2001, 2001, 2001, since, 2001]
+      : [2001, 2001, 2001]);
+  }
+});

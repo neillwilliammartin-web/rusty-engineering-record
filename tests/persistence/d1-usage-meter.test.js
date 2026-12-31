@@ -647,3 +647,12 @@ test('catalogued ordinary batch rejects unbound or unadmitted statements before 
   assert.equal(results.length, 1);
   assert.deepEqual(providerCalls.map(call => call.method), ['prepare', 'bind', 'batch']);
 });
+
+
+test('research discovery without candidates reserves all three 2,001-row source windows', () => {
+  assert.deepEqual(getD1QueryCostBound('research-discussion-discovery-context-without-candidates-read'), {
+    rowsRead: 6003,
+    rowsWritten: 0,
+    basis: 'three-bounded-2001-history-windows-including-overflow-sentinels'
+  });
+});

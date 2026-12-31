@@ -131,7 +131,7 @@ The table lists all 128 fixed query IDs and the single generated-family pattern 
 | `research-discussion-candidate-work-units-read` | 2,000 | 0 | indexed-2000-candidate-window |
 | `research-discussion-checkpoint-window` | 2,001 | 0 | primary-id-range-overflow-sentinel |
 | `research-discussion-discovery-context-with-candidates-read` | 10,000 | 0 | four-bounded-2000-history-windows-and-join-lookups |
-| `research-discussion-discovery-context-without-candidates-read` | 6,000 | 0 | three-bounded-2000-history-windows |
+| `research-discussion-discovery-context-without-candidates-read` | 6,003 | 0 | three-bounded-2001-history-windows-including-overflow-sentinels |
 | `research-due-joined-conversations-read` | 2,200 | 0 | bounded-2000-due-window-and-join-lookups |
 | `research-finalization-plan-cleanup` | 1 | 5 | plan-row-delete-plus-primary-and-three-secondary-indexes |
 | `research-finalization-record-upsert` | 1 | 5 | finalization-row-plus-primary-and-three-secondary-indexes |

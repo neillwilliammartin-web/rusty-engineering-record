@@ -56,7 +56,7 @@ const readOverrides = Object.freeze({
   'research-record-by-id-read': bound(1, 0, 'primary-research-record-key'),
   'research-discussion-checkpoint-window': bound(2001, 0, 'primary-id-range-overflow-sentinel'),
   'research-discussion-discovery-context-with-candidates-read': bound(10000, 0, 'four-bounded-2000-history-windows-and-join-lookups'),
-  'research-discussion-discovery-context-without-candidates-read': bound(6000, 0, 'three-bounded-2000-history-windows'),
+  'research-discussion-discovery-context-without-candidates-read': bound(6003, 0, 'three-bounded-2001-history-windows-including-overflow-sentinels'),
   'research-due-joined-conversations-read': bound(2200, 0, 'bounded-2000-due-window-and-join-lookups'),
   'research-next-joined-conversation-work-unit-read': bound(2000, 0, 'indexed-2000-recent-joined-conversation-window'),
   'research-scan-cursor-read': bound(1, 0, 'primary-cursor-key'),
