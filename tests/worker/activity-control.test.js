@@ -1656,6 +1656,46 @@ test('SQLite research history is bounded, upsertable and filtered by kind', () =
   }), /invalid-research-record/u);
 });
 
+test('SQLite due-job selector returns only fresh due work in D1 priority order', () => {
+  const { storage, control } = machine();
+  seed(control, []);
+  const rpc = new RustyActivityControl({ storage });
+  const at = '2026-12-31T14:30:00.000Z';
+  const makeJob = (id, overrides = {}) => ({
+    id, idempotencyKey: 'due-key-' + id, kind: 'ordinary-comment',
+    priority: 3, state: 'queued',
+    createdAt: '2026-12-31T13:00:00.000Z',
+    scheduledAt: '2026-12-31T14:00:00.000Z',
+    payload: { postId: 'post-' + id },
+    ...overrides
+  });
+  const jobs = [
+    makeJob('due-lower-priority', { priority: 3 }),
+    makeJob('due-high-priority', { priority: 1, scheduledAt: '2026-12-31T14:10:00.000Z' }),
+    makeJob('future-scheduled', { priority: 0, scheduledAt: '2026-12-31T15:00:00.000Z' }),
+    makeJob('future-retry', { priority: 0, nextAttemptAt: '2026-12-31T14:31:00.000Z' }),
+    makeJob('expired-comment', { priority: 0, createdAt: '2026-12-30T13:29:59.000Z', scheduledAt: '2026-12-30T13:29:59.000Z' }),
+    makeJob('boundary-comment', { priority: 2, createdAt: '2026-12-30T14:30:00.000Z', scheduledAt: '2026-12-30T14:30:00.000Z' }),
+    makeJob('expired-notification', {
+      kind: 'notification-reply', priority: 0,
+      payload: { notificationReceivedAt: '2026-12-28T14:29:59.000Z' }
+    }),
+    makeJob('running-job', { state: 'running', priority: 0 }),
+    makeJob('held-job', { state: 'held', priority: 0 }),
+    makeJob('completed-job', { state: 'completed', priority: 0 })
+  ];
+  for (const job of jobs) rpc.saveJob(job);
+  const selected = rpc.listDueJobs(at, 10);
+  assert.deepEqual(selected.map(job => job.id), [
+    'due-high-priority', 'boundary-comment', 'due-lower-priority'
+  ]);
+  assert.deepEqual(rpc.listDueJobs(at, 2).map(job => job.id), [
+    'due-high-priority', 'boundary-comment'
+  ]);
+  assert.throws(() => rpc.listDueJobs(at, 501), /invalid-due-job-limit/u);
+  assert.throws(() => rpc.listDueJobs('not-a-timestamp', 10), /invalid/u);
+});
+
 test('SQLite notification draft pacing is monotonic and stale release cannot clear a newer reservation', () => {
   const { storage, control } = machine();
   const rpc = new RustyActivityControl({ storage });
