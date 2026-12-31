@@ -156,7 +156,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
 
   for (const scheduledAt of wakeTimes) {
     clock.set(scheduledAt);
-    const heartbeatId = 'rusty-cron-' + scheduledAt.replace(/[-:.TZ]/gu, '');
+    const heartbeatId = 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
     const workProfile = scheduledAt.slice(14, 16) === '15' ? 'a' : 'b';
     const step = durableStepStore(clock);
     const outcome = await runResearchWorkflowInstance({
