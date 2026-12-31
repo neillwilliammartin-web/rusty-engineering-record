@@ -2479,7 +2479,7 @@ async function runD1StatusOnlyWorkflow({ step, payload, logger = console } = {})
       queryCount: null,
       unknownMetadataCount: null
     });
-    return Object.freeze({
+    const result = Object.freeze({
       status: 'completed-with-holds',
       heartbeatStatus: 'completed-with-holds',
       ran: true,
@@ -2518,35 +2518,44 @@ async function runD1StatusOnlyWorkflow({ step, payload, logger = console } = {})
       executedSteps: 1,
       workflowInstanceId: payload.heartbeatId
     });
+    if (typeof logger?.info === 'function') {
+      logger.info({
+        event: 'rusty-heartbeat-status-only-completed',
+        heartbeatId: result.heartbeatId,
+        scheduledTime: result.scheduledAt,
+        workProfile: result.workProfile,
+        ran: true,
+        status: 'completed-with-holds',
+        d1WorkAdmissionStatus: 'held',
+        reason: result.reason,
+        errorCode: result.errorCode,
+        workflowD1WorkStarted: false,
+        publicActionsStarted: false,
+        publicWrites: 0,
+        reportDurability: 'cloudflare-worker-observability',
+        heartbeatReportPersisted: false,
+        resumeCondition: result.resumeCondition,
+        d1UsageStatus: result.d1Usage?.status ?? 'unknown',
+        d1RowsRead: Number.isSafeInteger(result.d1Usage?.rowsRead) ? result.d1Usage.rowsRead : null,
+        d1RowsWritten: Number.isSafeInteger(result.d1Usage?.rowsWritten) ? result.d1Usage.rowsWritten : null,
+        d1QueryCount: Number.isSafeInteger(result.d1Usage?.queryCount) ? result.d1Usage.queryCount : null,
+        d1UnknownMetadataCount: Number.isSafeInteger(result.d1Usage?.unknownMetadataCount)
+          ? result.d1Usage.unknownMetadataCount : null
+      });
+    }
+    return result;
   });
   if (!persisted || persisted.heartbeatId !== payload.heartbeatId ||
       persisted.status !== 'completed-with-holds' ||
       persisted.d1WorkAdmissionStatus !== 'held' ||
       persisted.d1WorkAdmissionReason !== admission.reason ||
+      persisted.resumeCondition !== admission.resumeCondition ||
       persisted.workflowD1WorkStarted !== false ||
       persisted.publicActionsStarted !== false ||
-      persisted.publicWrites !== 0) {
+      persisted.publicWrites !== 0 ||
+      persisted.reportDurability !== 'cloudflare-worker-observability' ||
+      persisted.heartbeatReportPersisted !== false) {
     throw new TypeError('durable D1 status-only Workflow result did not match its held admission');
-  }
-  if (typeof logger?.info === 'function') {
-    logger.info({
-      event: 'rusty-heartbeat-status-only-completed',
-      heartbeatId: persisted.heartbeatId,
-      scheduledTime: persisted.scheduledAt,
-      workProfile: persisted.workProfile,
-      ran: true,
-      status: 'completed-with-holds',
-      d1WorkAdmissionStatus: 'held',
-      reason: persisted.reason,
-      errorCode: persisted.errorCode,
-      workflowD1WorkStarted: false,
-      publicActionsStarted: false,
-      publicWrites: 0,
-      reportDurability: 'cloudflare-worker-observability',
-      heartbeatReportPersisted: false,
-      resumeCondition: persisted.resumeCondition,
-      d1UsageStatus: persisted.d1Usage?.status ?? 'unknown'
-    });
   }
   return persisted;
 }
