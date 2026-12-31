@@ -112,6 +112,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   const notificationReadTimes = [];
   let postDraft = 0;
   let notificationDraft = 0;
+  let notificationFeedDrained = false;
 
   const notificationSourceComments = [
     'Case 1: The kettle goes cold before the meeting ends; would a lid help?',
@@ -198,28 +199,42 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     fetchPaths.push(target.pathname);
     if (target.pathname === '/api/v1/notifications') {
       notificationReadTimes.push(clock.now());
-      // Expose only the notification arriving at this natural slot. Repeated
-      // reads in the same heartbeat cannot replay an already-delivered event.
-      const slotNumber = Math.floor(
-        (Date.parse(clock.now()) - Date.parse(`${DAY}T00:15:00.000Z`)) / (30 * 60_000)
-      ) + 1;
-      const item = notifications.find(candidate =>
-        candidate.availableSlot === slotNumber && candidate.deliveredAt === undefined
-      );
-      if (!item) {
+      // Keep the exact inbox cursor when its next page has not arrived yet.
+      // A page is exposed only at its assigned natural slot and advances only
+      // after the synchroniser has fully processed it.
+      const cursor = target.searchParams.get('cursor');
+      if (cursor === null && notificationFeedDrained) {
         return new Response(JSON.stringify({
           success: true,
           data: { notifications: [], next_cursor: null, has_more: false }
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
+      const pageIndex = cursor === null ? 0 : Number(cursor.replace(/^page-/u, ''));
+      if (!Number.isSafeInteger(pageIndex) || pageIndex < 0 || pageIndex >= notifications.length) {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { notifications: [], next_cursor: null, has_more: false }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      const item = notifications[pageIndex];
+      const slotNumber = Math.floor(
+        (Date.parse(clock.now()) - Date.parse(`${DAY}T00:15:00.000Z`)) / (30 * 60_000)
+      ) + 1;
+      if (item.availableSlot > slotNumber) {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { notifications: [], next_cursor: cursor, has_more: cursor !== null }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
       item.receivedAt ??= clock.now();
-      item.deliveredAt = clock.now();
+      const nextCursor = pageIndex + 1 < notifications.length ? `page-${pageIndex + 1}` : null;
+      if (nextCursor === null) notificationFeedDrained = true;
       return new Response(JSON.stringify({
         success: true,
         data: {
           notifications: [{ ...item, created_at: item.receivedAt }],
-          next_cursor: null,
-          has_more: false
+          next_cursor: nextCursor,
+          has_more: nextCursor !== null
         }
       }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
