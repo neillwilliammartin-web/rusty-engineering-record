@@ -1,3 +1,12 @@
+## 2026-12-31T04:52:55.717Z UTC — readback-recovery repair merged; exact historical release reconciliation underway
+
+- PR #1649 merged to `rusty-production-release-20261211` as `b84acca5e54403cfa4328eaba6f87824f24fee52`. It preserves the exact `WORKER_SUBREQUEST_BUDGET_EXHAUSTED && notSent === true` signal through the primary comment-read and outer public-readback catches. The existing heartbeat engine then records that the blocked GET was not performed. The recovery lane remains 8; total Workflow requests remain 49.
+- Exact-head Source CI, fast feedback and first-pass writing passed; the post-merge controlled release's offline CPU profile passed. Release run [52903604236](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52903604236) stopped at the reserve preflight before any Worker upload/staging/activation/traffic change.
+- The preflight found five exact errored Workflow instances on version `48986623-1e17-47c2-87a5-c4cc902e58e3`, all with `RangeError: Workflow request-budget lane is exhausted: readback-recovery`, no failed steps. Their exact metadata is recorded in `docs/evidence/2026-12-31-exact-readback-history-prechange.md`.
+- Current repository change registers only those five incidents under the existing exact historical mechanism. They remain errored and fully charged at 49 steps each. Explicit empty failed-step matching is added; all mismatches/new errors remain hard blockers.
+- Do not treat the historical records as successful, retry or replay them. Do not raise quotas, lane limits, or bypass the reserve gate. No production action occurred in this continuation.
+- Next: complete exact-head CI for the historical reconciliation PR, then use only the controlled release path. If the natural :45 heartbeat or any other current Workflow error appears, it must be independently diagnosed and exactly reconciled before promotion; never assume the five-record set is complete.
+
 ## 2026-12-31T02:02:20.486Z UTC — D1 per-step ceilings aligned with admitted query maxima
 
 - Exact query-cost catalogue review found previous Workflow ceilings below admitted worst-case operations: initialization 30,000/500 versus 30,006-row due/open query bounds and a 2,000-write community reconciliation bound; finalization 145 writes versus a 2,000-write source cleanup plus three one-row finalization writes.
