@@ -1705,7 +1705,8 @@ export async function runNotificationInboxPageCursorCommitStep({
   }
 
   if (persisted.committed.status === 'committed') {
-    const persistedPageCursor = persisted.committed.pageCursorHasMore ? nextCursor : null;
+    const persistedPageCursor = persisted.committed.pageCursorHasMore
+      ? (pageCommit.hasMore ? nextCursor : pageCursorAtStart) : null;
     const completed = advanceHeartbeatWorkflowEnvelope(active, {
       phase: 'notification-page',
       workUnit: null,
@@ -1733,7 +1734,8 @@ export async function runNotificationInboxPageCursorCommitStep({
       completedWorkUnit: true,
       cursor: {
         notificationPageCursor: cursorPersisted
-          ? (persisted.committed.pageCursorHasMore ? nextCursor : null)
+          ? (persisted.committed.pageCursorHasMore
+            ? (pageCommit.hasMore ? nextCursor : pageCursorAtStart) : null)
           : pageCursorAtStart
       },
       subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
