@@ -778,6 +778,60 @@ const readbackRecoveryErroredFixtures = Object.freeze([
   })
 ]);
 
+
+const readbackRecoveryPostReleaseErroredFixtures = Object.freeze([
+  Object.freeze({
+    id: 'rusty-online-20261230164500000',
+    createdOn: '2026-12-30T16:45:48.496Z',
+    scheduledAt: '2026-12-30T16:45:00.000Z',
+    startedAt: '2026-12-30T16:45:48.638Z',
+    endedAt: '2026-12-30T16:47:29.360Z',
+    stepCount: 33,
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    workProfile: 'b'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261230184500000',
+    createdOn: '2026-12-30T18:45:49.782Z',
+    scheduledAt: '2026-12-30T18:45:00.000Z',
+    startedAt: '2026-12-30T18:45:49.925Z',
+    endedAt: '2026-12-30T18:46:37.714Z',
+    stepCount: 20,
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    workProfile: 'b'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261230214500000',
+    createdOn: '2026-12-30T21:45:49.249Z',
+    scheduledAt: '2026-12-30T21:45:00.000Z',
+    startedAt: '2026-12-30T21:45:49.363Z',
+    endedAt: '2026-12-30T21:47:53.998Z',
+    stepCount: 34,
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    workProfile: 'b'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231014500000',
+    createdOn: '2026-12-31T01:45:48.300Z',
+    scheduledAt: '2026-12-31T01:45:00.000Z',
+    startedAt: '2026-12-31T01:45:48.389Z',
+    endedAt: '2026-12-31T01:47:51.287Z',
+    stepCount: 35,
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    workProfile: 'b'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231041500000',
+    createdOn: '2026-12-31T04:15:48.257Z',
+    scheduledAt: '2026-12-31T04:15:00.000Z',
+    startedAt: '2026-12-31T04:15:48.333Z',
+    endedAt: '2026-12-31T04:17:20.588Z',
+    stepCount: 37,
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    workProfile: 'a'
+  })
+]);
+
 function readbackRecoveryErroredInstance(expected) {
   return {
     id: expected.id,
@@ -1926,6 +1980,92 @@ test('excludes only the exact verified 07:45 historical Workflow failure from CP
       workflowStepEvents: unverified
     })
   }), /failed Workflow event WORKFLOW_FAILURE/u);
+});
+
+test('reconciles only the five exact 30–31 December v48986623 readback-recovery failures', () => {
+  const expectedErrorMessage = 'Workflow request-budget lane is exhausted: readback-recovery';
+  const expectedIds = readbackRecoveryPostReleaseErroredFixtures.map(item => item.id);
+  assert.equal(new Set(expectedIds).size, 5);
+
+  for (const fixture of readbackRecoveryPostReleaseErroredFixtures) {
+    const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item => item.id === fixture.id);
+    assert.ok(expected, 'each exact v48986623 failure must have its own historical record');
+    assert.equal(expected.versionId, fixture.versionId);
+    assert.equal(expected.scheduledAt, fixture.scheduledAt);
+    assert.equal(expected.workProfile, fixture.workProfile);
+    assert.equal(expected.startedAt, fixture.startedAt);
+    assert.equal(expected.endedAt, fixture.endedAt);
+    assert.equal(expected.stepCount, fixture.stepCount);
+    assert.deepEqual(expected.failedStepNames, [],
+      'the production detail explicitly reported no failed Workflow steps');
+
+    const instance = readbackRecoveryErroredWorkflowDetails(fixture).result;
+    assert.equal(verifyHistoricalWorkflowInstance(
+      instance, expected, '2026-12-31T05:00:00.000Z'
+    ), fixture.id);
+
+    const mismatches = [
+      { ...instance, params: { ...instance.params, scheduledAt: fixture.scheduledAt + 'x' } },
+      { ...instance, params: { ...instance.params, workProfile: fixture.workProfile === 'a' ? 'b' : 'a' } },
+      { ...instance, trigger: { source: 'manual' } },
+      { ...instance, versionId: 'different-workflow-version' },
+      { ...instance, start: '2026-12-31T00:00:00.000Z' },
+      { ...instance, end: '2026-12-31T00:00:00.000Z' },
+      { ...instance, status: 'complete' },
+      { ...instance, success: true },
+      { ...instance, error: { name: 'RangeError', message: expectedErrorMessage + ' changed' } },
+      { ...instance, step_count: fixture.stepCount + 1 },
+      { ...instance, steps: [{ name: 'unexpected-failed-step', success: false,
+        attempts: [{ success: false, error: { name: 'RangeError', message: expectedErrorMessage } }] }] }
+    ];
+    for (const mismatch of mismatches) {
+      assert.throws(() => verifyHistoricalWorkflowInstance(
+        mismatch, expected, '2026-12-31T05:00:00.000Z'
+      ), /exact approved historical incident/u);
+    }
+  }
+
+  const currentDayFailure = readbackRecoveryPostReleaseErroredFixtures.find(item =>
+    item.id === 'rusty-online-20261231041500000'
+  );
+  const result = evaluate({
+    since: '2026-12-31T00:00:00.000Z',
+    until: '2026-12-31T04:55:00.000Z',
+    workflowActivatedOn: null,
+    workflowResponse: activeRustyWorkflow({
+      created_on: '2026-12-30T02:30:00.000Z',
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 5,
+        complete: 40, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([
+      readbackRecoveryErroredInstance(currentDayFailure)
+    ]),
+    verifiedHistoricalErroredWorkflowInstanceIds: expectedIds
+  });
+  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, expectedIds);
+  assert.equal(result.accountWideWorkflowInstancesToday, 1);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 49,
+    'the current-day failed instance remains charged at the full 49-step reserve');
+
+  assert.throws(() => evaluate({
+    since: '2026-12-31T00:00:00.000Z',
+    until: '2026-12-31T04:55:00.000Z',
+    workflowActivatedOn: null,
+    workflowResponse: activeRustyWorkflow({
+      created_on: '2026-12-30T02:30:00.000Z',
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 5,
+        complete: 40, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([
+      readbackRecoveryErroredInstance(currentDayFailure)
+    ]),
+    verifiedHistoricalErroredWorkflowInstanceIds: expectedIds.slice(1)
+  }), /active or errored instances/u,
+  'an unregistered exact error must still block release');
 });
 
 test('reconciles only the exact 01:45 D1 invocation-limit failure and both failed steps', () => {

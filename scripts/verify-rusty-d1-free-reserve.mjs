@@ -412,6 +412,79 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     resolution: 'PR #1559 marks a protected readback rejected with notSent: true as not performed, so the Workflow envelope does not charge a request that never reached the network. The recovery lane remains capped at eight; this exact historical instance is still charged at the full 49-step reserve ceiling.'
   }),
 
+  // Five exact post-release accounting failures on Workflow v48986623. PR #1649
+  // fixes the swallowed notSent signal; each incident remains errored and fully charged.
+  Object.freeze({
+    id: 'rusty-online-20261230164500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-30T16:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-30T16:45:48.638Z',
+    endedAt: '2026-12-30T16:47:29.360Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 33,
+    failedStepNames: [],
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'PR #1649 (merge b84acca5e54403cfa4328eaba6f87824f24fee52) preserves the exact notSent=true budget rejection through nested public readback catches, allowing the heartbeat engine to record that the blocked GET was not performed. The eight-request recovery lane and 49-request Workflow ceiling are unchanged. This exact instance remains errored and is still charged at the full 49-step conservative reserve; post-deployment repair is confirmed only by natural heartbeats.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261230184500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-30T18:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-30T18:45:49.925Z',
+    endedAt: '2026-12-30T18:46:37.714Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 20,
+    failedStepNames: [],
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'PR #1649 (merge b84acca5e54403cfa4328eaba6f87824f24fee52) preserves the exact notSent=true budget rejection through nested public readback catches, allowing the heartbeat engine to record that the blocked GET was not performed. The eight-request recovery lane and 49-request Workflow ceiling are unchanged. This exact instance remains errored and is still charged at the full 49-step conservative reserve; post-deployment repair is confirmed only by natural heartbeats.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261230214500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-30T21:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-30T21:45:49.363Z',
+    endedAt: '2026-12-30T21:47:53.998Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 34,
+    failedStepNames: [],
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'PR #1649 (merge b84acca5e54403cfa4328eaba6f87824f24fee52) preserves the exact notSent=true budget rejection through nested public readback catches, allowing the heartbeat engine to record that the blocked GET was not performed. The eight-request recovery lane and 49-request Workflow ceiling are unchanged. This exact instance remains errored and is still charged at the full 49-step conservative reserve; post-deployment repair is confirmed only by natural heartbeats.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231014500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-31T01:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-31T01:45:48.389Z',
+    endedAt: '2026-12-31T01:47:51.287Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 35,
+    failedStepNames: [],
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'PR #1649 (merge b84acca5e54403cfa4328eaba6f87824f24fee52) preserves the exact notSent=true budget rejection through nested public readback catches, allowing the heartbeat engine to record that the blocked GET was not performed. The eight-request recovery lane and 49-request Workflow ceiling are unchanged. This exact instance remains errored and is still charged at the full 49-step conservative reserve; post-deployment repair is confirmed only by natural heartbeats.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231041500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-31T04:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-31T04:15:48.333Z',
+    endedAt: '2026-12-31T04:17:20.588Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 37,
+    failedStepNames: [],
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'PR #1649 (merge b84acca5e54403cfa4328eaba6f87824f24fee52) preserves the exact notSent=true budget rejection through nested public readback catches, allowing the heartbeat engine to record that the blocked GET was not performed. The eight-request recovery lane and 49-request Workflow ceiling are unchanged. This exact instance remains errored and is still charged at the full 49-step conservative reserve; post-deployment repair is confirmed only by natural heartbeats.'
+  }),
+
   // Exact 29 Dec 2026 D1 daily-read-limit incidents below were independently read back from Cloudflare.
   // This evidence file is a guarded-release trigger input; its edits still require all release gates.
   // Keep each record identity-specific; never replace this evidence with a broad error-message exception.
@@ -1026,7 +1099,8 @@ export function verifyHistoricalWorkflowInstance(instance, expected, until) {
   const expectedFailedStepNames = Array.isArray(expected.failedStepNames)
     ? expected.failedStepNames
     : expected.failedStepName ? [expected.failedStepName] : [];
-  const failedStepsMatch = expectedFailedStepNames.length === 0 || (
+  const hasFailedStepConstraint = Array.isArray(expected.failedStepNames) || Boolean(expected.failedStepName);
+  const failedStepsMatch = !hasFailedStepConstraint || (
     Array.isArray(instance?.steps) &&
     instance.steps.filter(step => step?.success === false).length === expectedFailedStepNames.length &&
     expectedFailedStepNames.every(expectedStepName => instance.steps.some(step =>
