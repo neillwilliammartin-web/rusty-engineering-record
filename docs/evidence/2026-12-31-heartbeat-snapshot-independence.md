@@ -541,3 +541,16 @@ The 13:44 provisional ledger above used a fresh hand-count of the coordinator me
 The conservative planning ceilings of 100 reads / 100 writes per supported comment/reply and 1,500 reads / 100 writes per post still exceed these corrected path sums. The illustrative 35,000-read / 15,000-write candidate envelope remains a planning hypothesis only; no activity pool has been allocated. The earlier 13:44 normal-path subtotals should not be used; this correction supersedes them.
 
 **Safety:** no source code or production resource changed during this correction. PR remains draft and unmerged.
+
+
+## 2026-12-31T13:49:04.350Z UTC — notification reply acknowledgement cost and safe deferral
+
+Traced `runNotificationReplyAcknowledgementStep` separately from the public reply submission/readback path. The reply itself is already counted in the prepared comment/reply action envelope; acknowledgement is a later local D1 step and does not create another public write.
+
+**Acknowledgement query ceiling:** `selectReplyAcknowledgementWorkUnit` reads up to 500 pending notification/job rows (catalogue bound 1,000 reads), then looks up public-action states in chunks of 90 job IDs. The public-action-state query is bounded at 360 reads per chunk; 500 candidate IDs require up to six chunks (2,160 reads). The selected exact reply is then rechecked by `acknowledgeReplyWorkUnit`: notification point read (1), job point read (1), one exact-ID public-action-state chunk (360), followed by the repository acknowledgement's notification read (1), job read (1), and acknowledgement CAS (1 read / 3 writes). This gives a conservative one-step ceiling of approximately **3,525 reads / 3 writes** if all 500 notifications are candidates. A single-candidate step is lower, but admission must not assume that.
+
+**Safe stale-lane handling:** do not run the broad acknowledgement selector while the account-wide snapshot is stale. A successfully submitted notification reply has its exact completed job and saved public outcome; `pendingNotificationsNeedingRecovery` only returns unlinked jobs or held/deferred retryable jobs, not completed jobs. Therefore deferring acknowledgement does not redraft or resubmit that completed reply. The next fresh-snapshot heartbeat can run the normal acknowledgement step, which still requires the exact green-Verified rendered evidence before marking the notification acknowledged. If the stale-only lane cannot preserve the completed job/outcome, it must not send the reply.
+
+**Cost-ledger correction:** the current prepared ordinary-comment/notification-reply public action remains 40 reads / 48 writes (plus up to four ambiguous-CAS verification reads) after lease-only optimisation. The optional broad acknowledgement step is not included; it is intentionally deferred and separately bounded. The planning ceiling of 100 reads / 100 writes therefore applies only to the prepared action submission/readback path, not the later notification acknowledgement step.
+
+**Decision:** no acknowledgement selector or notification cursor work is included in the stale-gap public-action lane. Keep it pending until a fresh snapshot. This avoids adding an unbounded/broad queue scan to the stale lane and does not compromise no-resend safety for a completed reply.
