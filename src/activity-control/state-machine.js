@@ -740,7 +740,8 @@ export class RustyActivityControlStateMachine {
       // accepted/timeout/unknown into a pre-POST rejection.
       const originalTransportAllowsRelease = action.status === 'started'
         ? ['not-sent', 'rejected'].includes(transportOutcome)
-        : previousProof?.transportOutcome === transportOutcome &&
+        : previousProof?.visible !== true &&
+          previousProof?.transportOutcome === transportOutcome &&
           ['not-sent', 'rejected'].includes(previousProof?.transportOutcome);
       const slotReleased = notVisibleConfirmed && originalTransportAllowsRelease;
       if (action.status === 'quarantined' && !slotReleased) {
