@@ -2449,3 +2449,11 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Offline regressions were added for the 90-minute boundary, full-gap tail estimate, rejection of regressed snapshots, account-wide other-database usage, reservation/Workflow refresh and status-only no-Workflow behaviour. These tests have not yet run; exact-head CI is required.
 - No production Worker/Workflow/Cron/D1/KV mutation, schema migration, manual/synthetic heartbeat, challenge replay or public Moltbook action occurred. No secrets, model, limits or protected reserves changed.
 - Next: open one draft PR to trigger the existing exact-head read-only CI lanes; inspect all results and repair only this candidate. Do not merge or deploy until every required gate passes.
+
+
+## 2026-12-31T10:07:07.105Z UTC — draft PR #1673 opened; exact-head validation running
+
+- Draft PR: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1673. Base `rusty-production-release-20261211` at `84e9c9de8041a45dc81d41e65ebcdeef0fb1793f`; head `35965c91ae741341a48e9f74c6e6ed3f07c65b0a`. One candidate only; no competing open PR existed at creation.
+- Exact-head runs started: Source CI `52945062173`; fast feedback `52945062165`; first-pass writing `52945062264`; offline CPU profile `52945062161`.
+- First-pass writing has passed. Source CI, fast feedback and offline CPU profile were still in progress at this checkpoint. No test suite or production release is yet declared passed.
+- Draft PR creation does not deploy production. No merge, Cloudflare mutation, D1/KV production write, Workflow dispatch, synthetic heartbeat or public Moltbook action occurred.
