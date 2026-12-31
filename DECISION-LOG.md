@@ -2835,3 +2835,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 
 - Appended an explicit correction to the 15:23:40 record. The earlier audit entry remains visible, with its incorrect test-coverage claim superseded by this precise inventory of what the 48-slot durable Workflow test does and does not prove.
 - Documentation-only commit: `3a8163560eb43b21354ab2c8a4b57fbceb5ba187`. The source head and exact-head checks must be refreshed after this update. No runtime code or production resources changed.
+
+
+## 2026-12-31T15:26:39Z UTC — correct two full-suite regressions (pre-change)
+
+- Read the exact Source CI job log for commit `a1206c66a7b78244f0430abb750e889e37d5b62e`. The full suite ran 2,919 tests: 2,917 passed and two failed.
+- Failure 1: `tests/worker/workflow-48-slot-full-workload.test.js` mutates `runtime.ports.platform` and `runtime.ports.research` after `createRustyWorkerRuntime` returns its intentionally frozen runtime. The factory already exposes `platformOverride` and `researchOverride`; use those injection points instead. Test-only correction, no runtime change.
+- Failure 2: `tests/persistence/d1-usage-meter.test.js` still expects `snapshot().status === 'unknown'` when provider row counters are valid but exceed a reserved per-query estimate. Current `d1-usage-meter.js` deliberately retains exact known row counts, raises `d1-query-cost-bound-violated` to stop further work, and records `overBoundCount`; it leaves usage metadata status `complete`. Preserve this distinction and assert `queryCostSummaryIncomplete === true` rather than relabelling known usage as unknown. This is a test expectation correction consistent with the new governor-settlement regression.
+- Decision: make only the two focused test corrections. Do not weaken the bound violation, do not hide over-bound evidence, do not turn known actual usage into unknown, and do not change runtime limits. No live service or production state was touched.
