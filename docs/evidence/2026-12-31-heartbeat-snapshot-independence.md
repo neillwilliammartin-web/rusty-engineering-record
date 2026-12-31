@@ -448,3 +448,16 @@ These corrected sums still exclude activity-pool claims, lease acquisition/compl
 **Revised cold-isolate source floor:** comment/reply/thread action lease checks now require three singleton reads across submission preflight, submission callback and readback, while matching state is carried into completion. Original-post path retains the full count read (up to 1,000 ledger rows) in addition to lease reads. This reduces the previous worst-case comment state-read estimate, but the full end-to-end action cost still includes all exact-record, marker, outcome, reservation, job, community, lease and finalization operations. The provisional combined path sums recorded in the preceding section must be re-derived against this exact source head before use as pool maxima.
 
 **Decision:** this is a useful query reduction, not permission to fund stale-gap public writes. No numeric activity reserve is approved. Do not merge/deploy until the complete per-kind query ledger (including thread/community and notification branches), deterministic claim/poison accounting, external request reserves and daily cap regressions are proven. No production action or public Moltbook write was performed.
+
+
+## 2026-12-31T13:40:49.015Z UTC — post-limit regression guard and latest exact-head validation
+
+PR #1675 advanced to test-only head `f63298859b5513cb782485aaa97356acdff614ee`. The only file changed in this commit is `tests/worker/public-action-workflow-coordinator.test.js`; it adds an assertion that when the authoritative daily post-attempt count has reached five, the job is persisted with the exact `utc-daily-post-limit-reached` deferral reason and no POST occurs. No production or application source changed in this commit.
+
+All four required exact-head checks passed on `f63298859b5513cb782485aaa97356acdff614ee`:
+- Source CI `52974369955` — passed.
+- Fast PR feedback `52974370040` — passed.
+- Offline CPU profile `52974369868` — passed.
+- First-pass writing regression `52974369893` — passed.
+
+This is offline test evidence only. The PR remains draft/unmerged, and no production Worker, D1/KV data, public Moltbook activity, credentials, model, budget or Cron changed.
