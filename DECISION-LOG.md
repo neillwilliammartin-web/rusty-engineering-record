@@ -1,3 +1,12 @@
+## 2026-12-31T20:50:56Z UTC — restore exact source verification immediately before public transport
+
+- Restored the source-read gate in submitPublicActionWorkUnit. For ordinary comments it calls platform.readSourcePost using the saved postId/sourceId, then requires available=true, an exact matching post ID and positive content length before platform.submit can run.
+- Missing reader, read error, mismatched ID or empty content now produces a definitive not-sent receipt with a safe reason; platform.submit is not called. Notification replies, posts and thread-participation retain their existing source/readback paths.
+- Runtime factory supplies the production readSourcePost adapter from researchThreadReadClient, which is already limited to three protected discussion reads per heartbeat. Offline fake adapter records exact source IDs. Direct unit tests cover success/order, mismatch, empty content and read failure; the full replay asserts 35 distinct exact source-post reads for 35 ordinary comments.
+- Source change: `d886559e`. Validation pending. No production/live activity/resources changed.
+
+---
+
 ## 2026-12-31T20:50:38Z UTC — restore the single source-post gate in the submission function
 
 - The latest CPU profile shows the new direct submission tests are reaching platform.submit() without calling readSourcePost(). Inspection of the current branch confirms the source gate was absent from submitPublicActionWorkUnit, so the full replay's sourcePostReads counter could not be satisfied.
