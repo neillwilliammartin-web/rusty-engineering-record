@@ -54,7 +54,7 @@ test('readback rejects a query plan that does not name the reviewed index', () =
   assert.throws(() => verifyTerminalIndexReadback({
     schemaResponse: goodSchema,
     planResponse: response([{ detail: 'SCAN rusty_runtime_records' }])
-  }), /does not show use/u);
+  }), /does not show an indexed search/u);
 });
 
 test('readback fails closed on malformed or unsuccessful provider responses', () => {
