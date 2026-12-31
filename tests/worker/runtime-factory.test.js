@@ -806,10 +806,14 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].model, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(aiCalls[1].model, '@cf/zai-org/glm-4.7-flash');
-  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 512, 'the primary Gemma Challenge Check parse stays within the configured token budget');
-  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 512, 'the independent GLM parse stays within the configured token budget');
+  assert.deepEqual(
+    aiCalls.map(call => call.model).sort(),
+    ['@cf/google/gemma-4-26b-a4b-it', '@cf/zai-org/glm-4.7-flash'].sort(),
+    'the independent challenge parses use Gemma and GLM regardless of concurrent provider-call order'
+  );
+  assert.ok(aiCalls.every(call =>
+    (call.input.max_completion_tokens ?? call.input.max_tokens) === 512
+  ), 'both independent Challenge Check parses stay within the configured token budget');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
