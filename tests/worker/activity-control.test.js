@@ -1705,6 +1705,37 @@ test('SQLite heartbeat lease is owner-bound and never steals an expired run', ()
   assert.equal(staleRpc.getHeartbeatLeaseState().activeRun.runId, 'expired-run');
 });
 
+test('SQLite due-job candidate bound ignores terminal jobs outside the D1 candidate population', () => {
+  const { storage, control } = machine();
+  seed(control, []);
+  const rpc = new RustyActivityControl({ storage });
+  const insert = storage.db.prepare(
+    "INSERT INTO rusty_activity_notification_records " +
+    "(record_type,record_id,state,created_at,updated_at,parent_id,attempt_number,payload_json) " +
+    "VALUES ('job',?,'completed',?,?,NULL,NULL,?)"
+  );
+  storage.transactionSync(() => {
+    for (let index = 0; index < 5001; index += 1) {
+      const id = 'old-completed-ordinary-' + index;
+      const createdAt = '2026-12-01T00:00:00.000Z';
+      const job = {
+        id, idempotencyKey: 'completed-key-' + index,
+        kind: 'ordinary-comment', state: 'completed', priority: 9,
+        createdAt, scheduledAt: createdAt
+      };
+      insert.run(id, createdAt, createdAt, JSON.stringify(job));
+    }
+  });
+  rpc.saveJob({
+    id: 'new-due-job', idempotencyKey: 'new-due-job-key',
+    kind: 'ordinary-comment', state: 'queued', priority: 1,
+    createdAt: '2026-12-31T14:00:00.000Z',
+    scheduledAt: '2026-12-31T14:00:00.000Z'
+  });
+  assert.deepEqual(rpc.listDueJobs('2026-12-31T14:30:00.000Z', 10).map(job => job.id),
+    ['new-due-job']);
+});
+
 test('SQLite due-job selector returns only fresh due work in D1 priority order', () => {
   const { storage, control } = machine();
   seed(control, []);
