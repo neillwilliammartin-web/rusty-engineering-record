@@ -409,3 +409,16 @@ The trace below follows the current coordinator for an already-prepared action w
 **Decision:** The narrow prepared-action route now has a useful source-derived starting cost, but it is not yet a complete end-to-end reserve. Do not assign a pool amount or implement stale-gap public writes until the claim, lease, report, notification and thread-participation branches are bounded and a fake-D1 regression asserts the actual query-ID counts. Until then, stale snapshots still produce the truthful status-only hold; no D1-dependent public action is attempted.
 
 **Production safety:** No production Worker/D1/KV change, migration, synthetic/manual heartbeat, Workflow dispatch, restart/pause, public Moltbook action, credential change, model change, Cron change, paid service or budget increase was performed.
+
+
+## 2026-12-31T13:36:09.614Z UTC — readback regression added; revised cold-isolate state-read envelope
+
+Added a readback regression proving that when the exact heartbeat state is carried from the submission step, GET-only recovery refreshes only the persisted lease singleton and does not run the daily post-attempt count query. If a matching workflow state is absent, the code deliberately retains the full state read. This preserves state needed by later heartbeat completion while removing an unrelated count refresh from the normal continuation path.
+
+**Revised source-derived cold-isolate state-read envelope for a prepared action:**
+- Comment/reply/thread: submission preflight 1 read; submission callback 1 read; readback lease refresh 1 read; heartbeat completion reuses the matching carried state. Total **3 singleton reads** for these lease checks, instead of the previous up-to-4,004 read floor.
+- Original post: the same two 1-read lease checks, plus the full callback state refresh (1 singleton + up to 1,000 submitted-post-attempt rows), plus one readback lease refresh: up to **1,004 reads** for these state/count checks. The full post-count refresh and five-post cap remain mandatory.
+
+These figures exclude exact action/job/intent/marker/outcome/reservation reads, writes, job transitions, governor settlement/finalization, and all external requests. They are not the complete per-action price and do not justify an activity-pool allocation by themselves.
+
+**Exact-head validation:** This readback-test commit is the latest candidate change. New CI runs have not yet appeared for this exact head at the time of this audit. Prior-head passes do not validate this commit; wait for all four checks on the latest head. Production remains unchanged.
