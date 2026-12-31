@@ -139,7 +139,7 @@ Exact code/test head `3a4bbcc6b616da9a6f9e9b4bbb2c2a1df24756d0` passed Source CI
 - No production D1/KV writes, migrations, manual/synthetic heartbeats, Workflow dispatches, Worker restarts/pauses, public action replays or changes to Gemma 4 26B.
 - £0 budget; Cloudflare Free only; Barry Onions untouched.
 
-This audit records existing implementation findings and candidate-only regression tests. Tests remain pending exact-head CI; no production release is claimed.
+This audit records candidate implementation and regression coverage. Exact-head source CI, fast feedback, offline CPU profile and first-pass writing regression passed as recorded above; the separate release blockers in the latest review still prevent merge or deployment.
 
 
 ## 2026-12-31T10:25:04Z — integrate action-path cost envelopes
