@@ -278,7 +278,7 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
 
   return Object.freeze({
     recordResult, recordUnknown, addSnapshot, snapshot, reset, setContext, queryCostSnapshot,
-    reserveCost, setCostBudget, reservedCostSnapshot
+    recordQueryReservation, reserveCost, setCostBudget, reservedCostSnapshot
   });
 }
 
@@ -499,7 +499,7 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
           rowsWritten: presentCosts.reduce((sum, cost) => sum + cost.rowsWritten, 0),
           basis: 'admitted-batch-sum'
         });
-        presentCosts.forEach(recordQueryReservation);
+        presentCosts.forEach(cost => meter.recordQueryReservation?.(cost));
       }
       const statements = admitted.map(({ sql, values, costBound }) =>
         wrapStatement(db.prepare(sql).bind(...values), { alreadyBound: true, costBound }));
