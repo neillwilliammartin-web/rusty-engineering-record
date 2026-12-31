@@ -207,3 +207,12 @@ The pool is still funded only from a fresh verified account-wide snapshot, count
 ## 2026-12-31T13:11:52.311Z UTC — PR description reconciled with current implementation and blockers
 
 Updated the PR #1675 description to remove the obsolete statement that the natural-heartbeat lifecycle fix was still missing. It now distinguishes the implemented status-only Workflow lifecycle from the two unimplemented pools: the protected report allowance (design bound 25 reads / 11 writes per slot, 1,200 / 528 per day including poison CAS) and the separate stale-gap public-action reserve. The PR remains draft and explicitly blocked from merge/deploy. This was a documentation/metadata change only; no source code or production resource changed.
+
+
+## 2026-12-31T13:14:58.280Z UTC — report-pool healthy-snapshot funding defect found before fix
+
+The current governor allocation path calls `calculateD1DailyReservation` before deciding whether to fund the report pool, then reads `unpooledDecision.remainingRowsRead` and `remainingRowsWritten`. The denied result exposes those fields, but the allowed result only exposes its nested `reservation`; it omits the remaining-headroom fields. Consequently, a fresh snapshot with enough capacity for a normal full heartbeat does not satisfy the pool-allocation condition, leaving `statusReportPool` as `unfunded`. The existing test `fresh verified snapshot funds the full daily status-report pool before heartbeat capacity is calculated` covers this healthy case and should fail on the current source.
+
+**Planned minimal correction:** Return the already-calculated non-negative `remainingRowsRead` and `remainingRowsWritten` at the top level for the allowed result as well as the denied result. This does not change the reservation size or admission threshold; it only exposes the headroom already computed so the existing funding decision can reserve 1,200 reads / 528 writes before the full heartbeat reservation is recalculated. Retain the existing test that proves the full heartbeat still receives its complete 200,000 / 18,440 reservation after pool funding. Re-run exact-head Source CI and fast feedback before treating the report pool as active.
+
+No source change has been made yet at this timestamp. Production remains unchanged.
