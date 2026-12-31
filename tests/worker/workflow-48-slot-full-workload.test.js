@@ -51,6 +51,8 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   };
 
   const notifications = Array.from({ length: 15 }, (_, index) => ({
+    id: `notice-event-${index + 1}`,
+    type: 'comment_reply',
     post_id: `notice-post-${index + 1}`,
     comment_id: `notice-comment-${index + 1}`
   }));
@@ -102,7 +104,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         (Date.parse(clock.now()) - Date.parse(`${DAY}T00:15:00.000Z`)) / (30 * 60_000)
       );
       const slotNotifications = slotIndex >= 0 && slotIndex < notifications.length
-        ? [notifications[slotIndex]] : [];
+        ? [{ ...notifications[slotIndex], created_at: clock.now() }] : [];
       return new Response(JSON.stringify({ success: true, data: { notifications: slotNotifications } }), {
         status: 200,
         headers: { 'content-type': 'application/json' }
@@ -229,7 +231,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     finalRuntime.repository.getJob(`notification-reply:notice-comment-${index + 1}`)
   ));
   const notificationsSaved = await Promise.all(Array.from({ length: 15 }, (_, index) =>
-    finalRuntime.repository.getNotification(`moltbook-notification:notice-comment-${index + 1}`)
+    finalRuntime.repository.getNotification(`moltbook-notification:notice-event-${index + 1}`)
   ));
 
   const dailyWorkflowSteps = perSlotSteps.reduce((total, slot) => total + slot.envelopeSteps + 1, 0);
