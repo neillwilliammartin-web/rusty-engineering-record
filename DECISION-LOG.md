@@ -1,3 +1,13 @@
+## 2026-12-31T20:02:00Z UTC — align existing cursor regressions with page-bound checkpoint semantics
+
+- Re-read the exact-head CPU-profile failure log and the affected planner tests.
+- The first page-bound implementation intentionally makes a saved post cursor meaningful only with its matching inbox cursor and ordered page inventory. Three older selector tests still supplied only a bare post ID, so they exercised the legacy unbound shape and incorrectly expected it to resume. Updated those fixtures to provide the saved same-page identity and inventory. This preserves their original coverage of completed-page exclusion, home-feed rotation and forward progression through saved notifications.
+- The shrink regression now expects posts nine and ten to remain pending when a later five-item GET omits them after the scan has reached post eight. The conflict regression continues to require an explicit conflict result; the synchronizer wrapper holds that lane as unavailable rather than guessing.
+- No runtime limits, public-action rules, model, resource, or verification gates changed in this test-only correction. No production/live resource or public activity touched.
+- Exact-head Source CI, CPU profile and fast feedback must still pass; the full 48-slot replay remains the acceptance gate.
+
+---
+
 ## 2026-12-31T20:02:00Z UTC — correct legacy cursor and current-page accounting regressions
 
 - The first page-bound cursor regression run exposed four existing/new selector failures. The new metadata path was resetting legacy post-only cursors even when their post ID was still present, and page-hold accounting was incorrectly using the wider saved page inventory rather than the current GET page.
