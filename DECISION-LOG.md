@@ -3220,3 +3220,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Commits `08ea3fa5530f0e88982edf818fdbc12275590b2f`, `db01177c0c0a89b07df46eada8784c10d223d410`, and `062e9dc1fb0c420c698a0d41267488b74bcc45b4` add compact offline diagnostics for selected post IDs, current-page pending IDs/count, stable page inventory, inbox-page cursor, next scan cursor, scan-cursor checkpoint status, and persisted inbox cursor. The test failure payload now records these values per natural slot.
 - This is diagnostic-only: queue selection, cursor decisions, page limits, public caps, AI reservations, editorial checks, verification and retry behaviour are unchanged. The purpose is to identify exactly which post IDs keep the current inbox page held on the final 12 wakes.
 - Validation is pending on the new exact candidate head. No production Worker/Workflow/D1/KV/DO, Cron, AI service, public Moltbook action, binding, budget, secret or deployment was touched.
+
+
+## 2026-12-31T19:56:00Z UTC — replay diagnostic projection gap identified (pre-correction)
+
+- Re-read the latest fast-feedback failure log and the 48-slot workload assertion at candidate code commit `062e9dc1fb0c420c698a0d41267488b74bcc45b4`.
+- The diagnostic-only source fields are present in the per-slot test record, but the failing assertion's `notificationScanByHeartbeat` projection still emits only the older summary fields. The test therefore failed again at 13/15 without displaying the selected post IDs, pending-page IDs/count, page inventory or cursor values that the previous diagnostic patch was intended to reveal.
+- Decision: correct the test-only failure projection to include those already-recorded fields, then rerun the affected worker/platform tests. Do not change runtime selection or cursor semantics until the complete per-slot trace identifies the exact repeated post or held checkpoint.
+- No production or live Rusty resources/actions were touched.
