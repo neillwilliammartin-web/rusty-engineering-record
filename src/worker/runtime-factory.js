@@ -520,8 +520,23 @@ export function createRustyWorkerRuntime(env, {
   });
   const publicWritesEnabled = env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true';
   const selectedPlatform = platformOverride ?? liveHeartbeatPlatform;
+  const readSourcePost = typeof selectedPlatform.readSourcePost === 'function'
+    ? selectedPlatform.readSourcePost.bind(selectedPlatform)
+    : async postId => {
+      const response = await researchThreadReadClient.getPost(postId);
+      const post = response?.post ?? response?.data?.post ?? response?.data ?? response;
+      const returnedId = post?.id ?? post?.post_id ?? post?.postId ?? null;
+      const content = post?.content ?? post?.text ?? null;
+      return {
+        available: returnedId !== null && String(returnedId) === String(postId) &&
+          typeof content === 'string' && content.trim().length > 0,
+        postId: returnedId === null ? null : String(returnedId),
+        contentLength: typeof content === 'string' ? content.trim().length : 0
+      };
+    };
   const platform = Object.freeze({
     ...selectedPlatform,
+    readSourcePost,
     submit: publicWritesEnabled
       ? selectedPlatform.submit
       : async () => {
@@ -1603,7 +1618,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
   // createD1HeartbeatRuntime. Attach these runtime-factory ports to that
   // same object before freezing it; a copied wrapper would leave scheduled
   // post/comment work unable to see the accounted AI writer.
-  Object.assign(runtime.ports, { writing, researchRepository, firstPassOnly, discussionSourceReader: researchThreadReadSources });
+  Object.assign(runtime.ports, { writing, researchRepository, firstPassOnly });
   const runtimePorts = Object.freeze(runtime.ports);
   const getSubrequestBudgetSnapshot = () => makeSubrequestBudgetSnapshot(workProfile, budgetScopeId, {
     'core-reads': coreReadFetch,
