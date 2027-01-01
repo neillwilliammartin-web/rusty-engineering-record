@@ -4365,3 +4365,56 @@ test('an exact rendered comment card lets a pending reply yield to independent P
   assert.equal(result.actionId, independentComment.id);
   assert.deepEqual(calls, [['save-preparation', independentComment.id]]);
 });
+test('Workflow public-action preparation stops at the D1 handoff fence before a submit work unit exists', async () => {
+  const step = durableStep();
+  const calls = [];
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs() { return [job]; }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation() {
+          calls.push('prepare');
+          throw new Error('rusty-public-action-authority-fenced');
+        },
+        async beginPublicActionSubmission() {
+          calls.push('begin');
+          return { status: 'started' };
+        }
+      },
+      platform: {
+        async submit() {
+          calls.push('POST');
+          return { accepted: true };
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+
+  await assert.rejects(() => runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => ({
+      status: 'research-pending',
+      job,
+      preparedPublicAction: {
+        actionId,
+        kind: 'notification-reply',
+        reservationId: 'usage-reservation:fenced',
+        utcDate: '2026-12-22'
+      },
+      publicWrites: 0
+    })
+  }), /rusty-public-action-authority-fenced/u);
+
+  assert.deepEqual(calls, ['prepare']);
+  assert.equal(step.calls.length, 1);
+});
+
