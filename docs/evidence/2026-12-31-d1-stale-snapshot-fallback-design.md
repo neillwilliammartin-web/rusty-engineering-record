@@ -73,3 +73,21 @@ At the reviewed source head, stale fallback admission is restricted to a snapsho
 - Old Workflow drain: no active queued/running instances remain; unresolved public actions still require D1 `action_submission` inventory and exact public readback/quarantine reconciliation.
 - DO namespace/object inventory: complete; account-wide resource headroom: not proven.
 - Stale-D1 status-only natural-heartbeat evidence: still outstanding; no Workflow instances were found for 1 January in the earlier query, and the exact status-only observability event remains to be evidenced.
+
+
+## Superseding estimate-admission implementation — 2027-01-01T15:45Z UTC
+
+The provider-verified-only admission correction described in the earlier section above was superseded by the current candidate implementation because Cloudflare D1 Insights does not supply a completeness watermark for these account-wide snapshots. The current implementation does **not** label an estimate as provider-verified.
+
+Current candidate behaviour:
+
+- A fresh provider-verified snapshot remains admissible under the normal 35-minute freshness rule.
+- A fresh or stale estimate-only snapshot is admissible only when the validator recomputes and matches the persisted `post-release-observed-window-rate-x2` estimate and its explicit estimated status.
+- Stale estimated admission requires the natural-slot caller's explicit opt-in and remains bounded to 90 minutes from retrieval; the reporting-window end may be up to 95 minutes old, retaining the five-minute Insights offset.
+- The estimate extends the full reporting gap and uses the greater of the fixed post-release baseline rate and the observed current-day average, multiplied by two.
+- Reservation admission then includes the estimated account-wide read/write totals, external database usage, pending reservations, the complete next-heartbeat envelope and existing finalisation/report reserves. It cannot override a working-ceiling denial.
+- Workflow step refresh uses the same bounded fallback and rejects a regressed snapshot.
+
+The exact regression covers stale estimated admission through natural-slot reservation and subsequent Workflow snapshot refresh, plus denial when the estimated total crosses the working ceiling and denial beyond the 90-minute boundary.
+
+**Proof boundary:** this is candidate code and offline regression coverage, not proof of natural production heartbeat behaviour or provider-complete account-wide usage. The estimate remains explicitly estimated. The stale-D1 activity lane, 25% reserve proof, AI reservation integration into an independent stale runtime, and production headroom remain release gates.
