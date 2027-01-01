@@ -1,3 +1,15 @@
+## 2027-01-01T01:32:00Z — sole consolidated candidate validated
+
+- Exactly one open PR: **#1675**, draft/open/unmerged.
+- Branch: `feat/d1-query-cost-observability-20261231`.
+- Exact head: `dbcfb72c435988d2067659f695aed40aa45645fd`.
+- Base: `rusty-production-release-20261211`, exact SHA `0321f9409484816a26a87e89d6c9eb95ece80007`.
+- Exact-head checks: 5/5 passed; Source CI 3,054/3,054.
+- Ordinary-comment producer is implemented and offline-tested for fresh global-feed posts; community posts remain thread-participation.
+- DO notification inbox persistence/idempotency and atomic page/scan cursor commit have offline integration coverage; full notification sync/public reply path remains outstanding.
+- Keep follow-up work consolidated in #1675; do not create parallel runtime candidates.
+
+---
 ## 2027-01-01T01:25:00Z — sole consolidated candidate validated
 
 - Exactly one open PR: **#1675**, draft/open/unmerged.
