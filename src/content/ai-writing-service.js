@@ -2412,7 +2412,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const neuronBucket = reservationBucketOverride ?? neuronBuckets[purpose] ?? 'aiCommunityComments';
     let reservation;
     try {
-      reservation = await repository.reserveUsage(neuronBucket, callReservationEstimate, jobId, now);
+      reservation = await repository.reserveUsage(neuronBucket, callReservationEstimate, jobId, now, {
+        provider: 'cloudflare-workers-ai', providerModel: resolvedModel
+      });
     } catch (cause) {
       // A reservation exception occurs before the provider call. Preserve its
       // error chain for D1 quota classification and mark it as no inference.
@@ -2649,7 +2651,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         criticReservation = await repository.reserveUsage(criticBucket, criticReservationEstimate,
           stableReservationScopeId
             ? `ai-writing-critic:${purpose}:${stableReservationScopeId}:attempt-${repairAttempt}`
-            : 'ai-writing-critic:' + crypto.randomUUID(), clock.now());
+            : 'ai-writing-critic:' + crypto.randomUUID(), clock.now(), {
+              provider: 'cloudflare-workers-ai', providerModel: criticModel
+            });
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         criticReview = { status: 'provider-error', model: criticModel, failure: 'reservation-error' };
@@ -2832,7 +2836,9 @@ export function createAccountedAiRunner({ ai, repository, clock, purpose = 'othe
         ? `ai-${purpose}:${compactReservationScope}`
         : `ai-${purpose}:${crypto.randomUUID()}`;
       const neuronBucket = purpose === 'notification-reply' ? 'aiNotificationReplies' : 'aiVerificationChecks';
-      const reservation = await repository.reserveUsage(neuronBucket, estimate, reservationId, clock.now());
+      const reservation = await repository.reserveUsage(neuronBucket, estimate, reservationId, clock.now(), {
+        provider: 'cloudflare-workers-ai', providerModel: resolvedModel
+      });
       if (reservation?.ok !== true || reservation.reservation?.status !== 'pending') {
         throw new Error('ai-neuron-budget-reservation-denied');
       }
