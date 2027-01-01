@@ -70,7 +70,10 @@ function publicCommentVerificationStatus(readback, intent, state) {
     .includes(intent?.kind);
   if (!commentAction) return readback?.verificationStatus ?? 'unknown';
   const remoteId = typeof readback?.remoteId === 'string' ? readback.remoteId : '';
+  const threadOrParentRelationConfirmed = readback?.threadListed === true ||
+    (readback?.profileListed === true && readback?.parentRelationConfirmed === true);
   const exactVerifiedCommentBadge = state === 'visible' &&
+    threadOrParentRelationConfirmed &&
     readback?.verificationStatus === 'verified' &&
     readback?.renderedVerificationStatus === 'verified' &&
     readback?.renderedBadgeEvidence?.found === true &&
