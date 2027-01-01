@@ -6894,3 +6894,16 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 **Commits:** `f986e3780b6dc8c1d179aac0639888e118805ac0` (narrow legacy exception); `e70dccbcb17b6d7c5d363bd63f14fd0d01c82809a` (regression tests).
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:42:00Z UTC — negative coverage for the legacy visible-thread exception
+
+**Before:** The D1 snapshot verifier allowed a narrowly scoped historical exception for outcomes without an `action_submission` row: completed thread-participation jobs with an explicit visible resolution and positive public-readback evidence. The positive fixture proved the intended historical shape, but the two principal fail-closed boundaries were not independently tested.
+
+**Change:** Added regression cases proving that the exception rejects (1) a thread owner that is not completed and (2) a visible resolution whose public-readback evidence explicitly says visibility is false. Both cases must fail as `action-outcome-submission-orphan`. No production or projection code was changed.
+
+**After:** The exception now has positive and negative fixture coverage. The normal current-action rule remains unchanged: a durable submission owner is required. Snapshot fixture tests and exact-head CI must pass before considering this validation slice complete.
+
+**Commit:** `47be021a819edb7a6f16a68281a9c648beb2fec7`.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
