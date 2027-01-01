@@ -211,7 +211,7 @@ test('one-shot fixture staging verifies the complete stored snapshot and every r
   const verified = await verifyD1ActivitySnapshotFixtureImport(storage, dayUtc);
   assert.equal(verified.status, 'verified');
   assert.equal(verified.fingerprint, snapshot.fingerprint);
-  assert.equal(verified.totalRows, 4);
+  assert.equal(verified.totalRows, 5);
   storage.sql.exec(
     "UPDATE rusty_activity_d1_import_fixture_rows SET row_json='{}' WHERE section='researchHistoryGenerations'"
   );
