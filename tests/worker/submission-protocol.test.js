@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { createPreparedSubmission, createSubmissionProtocolStore, transitionSubmission } from '../../src/activity-control/submission-protocol.js';
+import { createPreparedSubmission, createSubmissionProtocolStore, getSubmissionRecoveryMode, transitionSubmission } from '../../src/activity-control/submission-protocol.js';
 
 function fixture() {
   const db = new DatabaseSync(':memory:');
