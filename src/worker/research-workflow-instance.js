@@ -2641,13 +2641,13 @@ function createStatusReportPoolQueryCatalogue() {
 }
 
 async function persistD1StatusReportFromPool({
-  env, payload, admission, preflightUsage
+  env, payload, admission, preflightUsage, nowProvider = Date.now
 } = {}) {
   if (!admission || admission.status !== 'available') {
     return Object.freeze({ status: 'unavailable', persisted: false, usage: null });
   }
   if (!Number.isFinite(Date.parse(admission.expiresAt)) ||
-      Date.now() >= Date.parse(admission.expiresAt)) {
+      nowProvider() >= Date.parse(admission.expiresAt)) {
     return Object.freeze({ status: 'expired', persisted: false, usage: null });
   }
   let database;
@@ -2683,7 +2683,8 @@ async function persistD1StatusReportFromPool({
     claim = await governor.claimStatusReportSlot({
       heartbeatId: payload.heartbeatId,
       scheduledAt: payload.scheduledAt,
-      poolId: admission.poolId
+      poolId: admission.poolId,
+      now: new Date(nowProvider()).toISOString()
     });
   } catch {
     const poisonResult = await poison('status-report-claim-unknown');
@@ -2772,7 +2773,7 @@ async function persistD1StatusReportFromPool({
   return Object.freeze({ status: 'saved', persisted: true, usage: measured });
 }
 
-async function runD1StatusOnlyWorkflow({ step, payload, env, logger = console } = {}) {
+async function runD1StatusOnlyWorkflow({ step, payload, env, logger = console, nowProvider = Date.now } = {}) {
   if (!step || typeof step.do !== 'function') {
     throw new TypeError('D1-held heartbeat requires a durable Workflow status-only step');
   }
@@ -2795,7 +2796,8 @@ async function runD1StatusOnlyWorkflow({ step, payload, env, logger = console } 
         env,
         payload,
         admission: payload.d1ReportPoolAdmission,
-        preflightUsage
+        preflightUsage,
+        nowProvider
       });
     } catch {
       reportOutcome = Object.freeze({
@@ -2912,7 +2914,8 @@ export async function runResearchWorkflowInstance(input = {}) {
       step: input.step,
       payload,
       env: input.env,
-      logger: input.logger ?? console
+      logger: input.logger ?? console,
+      nowProvider
     });
   }
   if (input.env?.RUSTY_D1_DAILY_GOVERNOR_REQUIRED === 'true' && !payload.preflightD1Reservation) {
