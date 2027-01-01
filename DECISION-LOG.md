@@ -6868,3 +6868,16 @@ Decision: record this as account-level provider usage evidence only. It supersed
 **Exact correction commit:** `e5202f53495fc902a21c042bbf9cc3b2d49f083f`.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:38:30Z UTC — D1 snapshot outcome/submission ownership fence
+
+**Before:** Snapshot reconciliation required every action outcome to reference an existing action intent and matching idempotency key, but did not require the durable submission row. That allowed an internally inconsistent imported snapshot to contain an outcome without the submission lifecycle record that authorises and records the send boundary.
+
+**Change:** Snapshot verification now rejects an outcome when its corresponding durable submission is absent (`action-outcome-submission-orphan`). Added a focused regression fixture containing a valid job and intent plus an orphaned outcome. This is a fail-closed cross-ledger validation change only; it does not project or activate imported state.
+
+**After:** Outcome rows must now have both their intent and submission owner before the snapshot can verify. Exact-head CI and the focused regression test must pass before treating this check as validated. Other cross-ledger and operational projection work remains open.
+
+**Commits:** `8ae60d95f4684b47bdb2c921a852177e585762b0` (validator); `b3dac155f951dbb82c44e6cedf666ffc53b1ef37` (regression test).
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
