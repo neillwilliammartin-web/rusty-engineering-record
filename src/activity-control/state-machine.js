@@ -2636,6 +2636,8 @@ export class RustyActivityControlStateMachine {
     return {
       seeded: true,
       dayUtc: day.day_utc,
+      seedFingerprint: day.fingerprint,
+      seededAt: day.seeded_at,
       followSeeded: Number(day.follow_seeded ?? 0),
       followReserved,
       followCommitted,
