@@ -1,8 +1,17 @@
 const MAX_DURABLE_STEPS_PER_HEARTBEAT = 45;
 
-export function classifyHeartbeatWorkflowStepRole(stepName, { reportPhaseCount = 0 } = {}) {
+export function classifyHeartbeatWorkflowStepRole(stepName, {
+  reportPhaseCount = 0,
+  failureReportCount = 0,
+  settlementCount = 0
+} = {}) {
   if (typeof stepName !== 'string' || !stepName.trim()) return 'unknown';
-  if (stepName === 'rusty-d1-governor-settle-v1') return 'settlement';
+  if (stepName === 'rusty-d1-governor-settle-v1') {
+    if (!Number.isSafeInteger(settlementCount) || settlementCount < 0 ||
+        !Number.isSafeInteger(failureReportCount) || failureReportCount < 0) return 'unknown';
+    if (settlementCount > 0) return 'settlement-retry';
+    return failureReportCount > 0 ? 'settlement-after-failure' : 'settlement-first';
+  }
   if (stepName === 'rusty-heartbeat-initialize-v1') return 'initialization';
   if (stepName === 'rusty-heartbeat-finalize-v1') return 'final-report';
 
@@ -32,8 +41,7 @@ export function classifyHeartbeatWorkflowStepRole(stepName, { reportPhaseCount =
     case 'public-readback': return 'public-readback';
     case 'report':
       if (!Number.isSafeInteger(reportPhaseCount) || reportPhaseCount < 0) return 'unknown';
-      return reportPhaseCount === 0 ? 'report-or-completion'
-        : reportPhaseCount === 1 ? 'final-report' : 'unknown';
+      return reportPhaseCount === 0 ? 'report-or-completion' : 'final-report';
     case 'complete': return 'completion';
     default: return 'work';
   }
@@ -45,15 +53,17 @@ export function canAdmitHeartbeatWorkflowStep({ stepOrdinal, role } = {}) {
   switch (role) {
     case 'initialization': return stepOrdinal === 1;
     case 'work':
-    case 'public-action-preparation': return stepOrdinal <= 41;
-    case 'public-submit': return stepOrdinal <= 40;
-    case 'public-readback': return stepOrdinal <= 41;
-    case 'report-or-completion': return stepOrdinal <= 42;
+    case 'public-action-preparation': return stepOrdinal <= 40;
+    case 'public-submit': return stepOrdinal <= 39;
+    case 'public-readback': return stepOrdinal <= 40;
+    case 'report-or-completion': return stepOrdinal <= 41;
     case 'final-report':
-    case 'budget-hold-report': return stepOrdinal <= 43;
+    case 'budget-hold-report': return stepOrdinal <= 42;
     case 'failure-report': return stepOrdinal <= 44;
-    case 'settlement': return stepOrdinal <= 45;
-    case 'completion': return stepOrdinal <= 42;
+    case 'settlement-first': return stepOrdinal <= 43;
+    case 'settlement-after-failure':
+    case 'settlement-retry': return stepOrdinal <= 45;
+    case 'completion': return stepOrdinal <= 41;
     case 'status-only': return stepOrdinal === 1;
     default: return false;
   }
@@ -61,9 +71,9 @@ export function canAdmitHeartbeatWorkflowStep({ stepOrdinal, role } = {}) {
 
 export const HEARTBEAT_DURABLE_STEP_ADMISSION_LIMITS = Object.freeze({
   maxDurableStepsPerHeartbeat: MAX_DURABLE_STEPS_PER_HEARTBEAT,
-  maxEnvelopeStepsPerHeartbeat: 43,
+  maxEnvelopeStepsPerHeartbeat: 42,
   maxFailureReportStepsPerHeartbeat: 1,
-  maxSettlementStepsPerHeartbeat: 1,
+  maxSettlementStepsPerHeartbeat: 2,
   maxPostHogStepsPerHeartbeat: 1,
   maxDailySteps: 2_208,
   dailyWorkingSteps: 2_250,
