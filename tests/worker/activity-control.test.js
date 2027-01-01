@@ -2147,7 +2147,8 @@ test('Durable Object AI adapter verifies exact provider/model attribution', asyn
     settleUsage: async () => true,
     getAiQuotaLock: async () => null,
     saveAiQuotaLock: async () => ({ saved: true }),
-    listRecentPublicComments: async () => []
+    listAiReservations: async () => [],
+    listRecentPublicComments: async () => [],
   };
   const adapter = createActivityControlAiRepository(stub);
   await assert.rejects(() => adapter.reserveUsage('writing', 10, 'reservation-1', seededAt),
@@ -2165,7 +2166,8 @@ test('Durable Object AI adapter rejects malformed successful reservation receipt
     settleUsage: async () => true,
     getAiQuotaLock: async () => null,
     saveAiQuotaLock: async () => ({ saved: true }),
-    listRecentPublicComments: async () => []
+    listAiReservations: async () => [],
+    listRecentPublicComments: async () => [],
   };
   const adapter = createActivityControlAiRepository(stub);
   await assert.rejects(() => adapter.reserveUsage(
@@ -2185,6 +2187,7 @@ test('Durable Object AI adapter rejects mismatched quota locks and unverified hi
       resetAt: '2026-12-31T00:00:00.000Z', reason: 'wrong-day', model: null
     }),
     saveAiQuotaLock: async () => ({ saved: true }),
+    listAiReservations: async () => [],
     listRecentPublicComments: async () => [{
       actionId: 'unverified', publicText: 'Not confirmed on the rendered profile.',
       publicReadback: { visible: false }
