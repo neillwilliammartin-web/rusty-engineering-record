@@ -3967,3 +3967,16 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 - Remaining: operational D1→DO state projection, production fence and Workflow drain, D1-free stale runtime, durable AI provider/model attribution and account-wide reservation authority, current account-wide DO telemetry and measured workload envelope.
 - No production D1/KV/DO/AI/Workflow operation, migration, binding, deployment, heartbeat, public Moltbook write, paid resource or Barry Onions resource was used or changed.
 - Evidence: `docs/evidence/2027-01-01-d1-ai-do-blocker-progress.md`.
+
+
+## 2027-01-01T19:23:33Z UTC — all offline PR workflows green
+
+- Exact candidate head `167ebc3e22c6ed08a25253344b51c4721557393e`: all five required PR workflows passed, including full Rusty source CI, fast feedback, offline verification, first-pass writing regression and offline CPU profile.
+- The previous full-suite failure was a false-negative byte-ceiling fixture: its payload was smaller than the configured ceiling. The fixture now adds 2,048 bytes against a 1,024-byte limit; the full suite passed on the exact head.
+- D1 source reader is present and bounded: eight required sections, transactional batch, LIMIT cap+1 overflow sentinels and admitted query-cost envelope of 63,108 worst-case rows read / zero rows written. It has not been run against production D1.
+- Fixture import is crash-safe and verifies staged rows/fingerprints. It is not yet a complete operational projection into active Activity-Control state.
+- Remaining D1 blockers: operational cross-ledger state projection/parity, production sender authority fence plus old-Workflow drain proof, and D1-free stale-snapshot runtime proof.
+- AI blocker: durable provider/model attribution and account-wide reservation/settlement evidence remain incomplete; production AI seed stays hard-closed.
+- DO blocker: current account-wide request, duration/GB-second and SQLite row read/write evidence remains unavailable. Keep the protected 25% provider reserve; unknown is not spare capacity.
+- PR #1675 remains draft/open/unmerged/undeployed. No production operation, deployment, live binding, migration, public action, paid resource or Barry Onions resource was used or changed.
+- Evidence: `docs/evidence/2027-01-01-d1-ai-do-blocker-progress.md`.
