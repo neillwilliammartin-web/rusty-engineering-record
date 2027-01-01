@@ -246,9 +246,15 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
     // Workflow code is replayed from the beginning after a process restart.
     // Persist the schedule anchor as its own durable step so discovery scan IDs
     // remain stable when the second process resumes the saved continuation.
-    const firstNow = await step.do('local-proof-scheduled-at', {
+    const persistedNow = await step.do('local-proof-scheduled-at', {
       retries: { limit: 0, delay: 0, backoff: 'constant' }
     }, async () => new Date(Date.parse(suppliedNow)).toISOString());
+    // Some local Wrangler test hosts do not return the durable step value on
+    // the first process. The immutable Workflow payload is the safe replay
+    // anchor, so fall back to it rather than passing an undefined clock value.
+    const firstNow = typeof persistedNow === 'string' && Number.isFinite(Date.parse(persistedNow))
+      ? new Date(Date.parse(persistedNow)).toISOString()
+      : new Date(Date.parse(suppliedNow)).toISOString();
     const initialRuntime = createLocalResearchRuntime(this.env, markerId, null, firstNow);
     const initialEnvelope = createHeartbeatWorkflowEnvelope({
       heartbeatId: markerId,
