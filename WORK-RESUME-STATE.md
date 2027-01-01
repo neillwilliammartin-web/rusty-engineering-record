@@ -3926,3 +3926,18 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 - Production AI seed remains hard-closed pending provider attribution and account-wide Neuron/invocation authority. DO request, GB-second and SQLite read/write telemetry remains unknown; preserve the 25% provider reserve.
 - No production resource, deployment, binding, migration, public Moltbook action, paid resource or Barry Onions resource was used or changed.
 - Evidence: `docs/evidence/2027-01-01-post-ci-d1-ai-do-blocker-checkpoint.md`.
+
+
+## 2027-01-01T19:06:18Z — D1 fixture readback tamper coverage
+
+**Before:** Fixture staging readback already verified the reconstructed snapshot fingerprint and every expected row, with a row-content tamper test. Explicit regression coverage for a modified stored manifest snapshot and an extra staged row was absent.
+
+**Change:** Added fixture tests that mutate the stored manifest snapshot JSON and insert an unexpected staged row. Both must cause readback verification to fail closed. The tests use isolated in-memory SQLite only.
+
+**After:** Fixture readback now has direct regression coverage for row-content tampering, manifest tampering and unexpected extra rows, in addition to the resumable importer’s page digest, inventory, crash and replay checks. This proves staging integrity only; it does not project D1 records into the live activity-control schema or establish production import completeness.
+
+**Exact PR head:** `a03764709303d8ff422397b7b77c06755f29cebc`.
+
+**CI at this head:** offline verification and first-pass writing regression passed; fast PR feedback, offline CPU profile and full source CI were running when recorded.
+
+**Release gates unchanged:** D1-to-DO state projection/reconciliation and stale-D1 runtime proof remain incomplete; AI reservation authority remains closed; account-wide DO headroom and provider reserve remain unverified. No production resources, deployment, migration, heartbeat, public Moltbook write, paid resource, or Barry Onions resource was used or changed.
