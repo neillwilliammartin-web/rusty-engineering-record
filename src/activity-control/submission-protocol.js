@@ -68,6 +68,36 @@ function validateReceipt(receipt, transportOutcome) {
   return createPublicActionSubmissionReceipt(input);
 }
 
+function commandReplaySignature(current, command, at) {
+  switch (command.type) {
+    case 'claim-send':
+      return JSON.stringify(['claim-send', at, command.sendPermit ?? null]);
+    case 'record-transport': {
+      const receipt = validateReceipt(command.receipt, command.transportOutcome);
+      return JSON.stringify(['record-transport', at, command.transportOutcome, receipt]);
+    }
+    case 'record-no-send': {
+      const outcome = command.outcome ?? {};
+      return JSON.stringify([
+        'record-no-send', at, command.transportOutcome, command.reason,
+        outcome.actionId ?? null, outcome.idempotencyKey ?? null,
+        outcome.transportOutcome ?? null, outcome.publicReadback ?? null,
+        outcome.publicReadbackEvidence?.available ?? null,
+        outcome.publicReadbackEvidence?.visible ?? null,
+        outcome.submissionEvidence?.usageReservationId ?? null,
+        outcome.resolution?.state ?? null, outcome.recordedAt ?? null
+      ]);
+    }
+    case 'record-readback':
+      return JSON.stringify(['record-readback', at,
+        validateReadback(current.identity, command.proof, at)]);
+    case 'settle':
+      return JSON.stringify(['settle', at]);
+    default:
+      return JSON.stringify([command.type, at]);
+  }
+}
+
 function validateReadback(identity, proof, recordedAt) {
   if (!proof || typeof proof !== 'object' || Array.isArray(proof)) throw new Error('invalid-readback-proof');
   if (proof.source !== 'authoritative-rendered-get' || proof.readbackStatusCode !== 200 || proof.profile !== identity.profile ||
@@ -103,14 +133,17 @@ export function transitionSubmission(current, command) {
   }
   if (!command || typeof command !== 'object' || Array.isArray(command)) throw new Error('invalid-submission-command');
   const commandId = required(command.commandId, 'command-id', 128);
-  if (current.events.some(event => event.commandId === commandId)) {
-    const prior = current.events.find(event => event.commandId === commandId);
-    if (prior.type !== command.type) throw new Error('command-id-conflict');
-    return { state: clone(current), result: { status: current.status, idempotent: true, postAllowed: false } };
-  }
   const at = required(command.at, 'transition-time', 40);
   if (!Number.isFinite(Date.parse(at)) || new Date(Date.parse(at)).toISOString() !== at) throw new Error('invalid-transition-time');
-  const base = { commandId, at, type: command.type };
+  const signature = commandReplaySignature(current, command, at);
+  if (current.events.some(event => event.commandId === commandId)) {
+    const prior = current.events.find(event => event.commandId === commandId);
+    if (prior.type !== command.type || prior.commandSignature !== signature) {
+      throw new Error('command-id-conflict');
+    }
+    return { state: clone(current), result: { status: current.status, idempotent: true, postAllowed: false } };
+  }
+  const base = { commandId, at, type: command.type, commandSignature: signature };
   if (TERMINAL_STATES.has(current.status)) {
     if (command.type === 'settle') {
       return { state: clone(current), result: { status: current.status, idempotent: true, postAllowed: false, slotReleased: current.slotReleased } };
