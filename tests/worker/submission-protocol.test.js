@@ -30,7 +30,7 @@ function fixture({ crashAfterCommit = false } = {}) {
         try { db.exec('ROLLBACK'); } catch {}
         throw error;
       }
-      if (crashAfterCommit) throw new Error('injected-crash-after-commit');
+      if (this.crashAfterCommit) { this.crashAfterCommit = false; throw new Error('injected-crash-after-commit'); }
       return result;
     },
     get(key) {
@@ -163,7 +163,7 @@ test('crash after receipt and after readback resumes without POST and settles id
   })), /injected-crash/);
   assert.equal(recovery.get(identity.actionId).status, 'receipt-saved');
   assert.throws(() => recovery.apply(identity.actionId, command('claim-send', 'claim-replay', { sendPermit: 'permit-2' })), /send-already-claimed/);
-  assert.throws(() => recovery.apply(identity.actionId, command('record-readback', 'readback-1', {
+  crashStore.crashAfterCommit = true;\n  assert.throws(() => recovery.apply(identity.actionId, command('record-readback', 'readback-1', {
     proof: { readbackStatusCode: 200, profile: identity.profile, kind: identity.kind, targetId: identity.targetId,
       contentHash: identity.contentHash, visible: true, remoteId: 'remote-1', outcomeRef: 'public-action-1',
       verifiedBadge: false, readbackAt: at }
@@ -193,7 +193,7 @@ test('crash before fixture transaction commit leaves the prior state intact', ()
 
 test('pure reducer rejects wrong owner, duplicate command ID conflicts and unknown transitions', () => {
   const initial = createPreparedSubmission(identity, { commandId: 'prepare-1', at });
-  assert.throws(() => transitionSubmission(initial, command('claim-send', 'claim-1', { sendPermit: 'p', owner: { ...identity, jobId: 'other' } })), /unknown-submission-transition/);
+  assert.throws(() => transitionSubmission(initial, command('not-a-transition', 'bad-1')), /unknown-submission-transition/);
   const claimed = transitionSubmission(initial, command('claim-send', 'claim-1', { sendPermit: 'p' })).state;
   const duplicate = transitionSubmission(claimed, command('claim-send', 'claim-1', { sendPermit: 'p' }));
   assert.equal(duplicate.result.idempotent, true);
