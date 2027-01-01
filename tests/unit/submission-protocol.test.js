@@ -25,9 +25,9 @@ function fixtureStorage() {
     sql: {
       exec(statement, ...bindings) {
         const trimmed = statement.trim().toUpperCase();
-        if (/^(CREATE|DROP|ALTER)\\b/u.test(trimmed)) { db.exec(statement); return []; }
+        if (/^(CREATE|DROP|ALTER)\b/u.test(trimmed)) { db.exec(statement); return []; }
         const stmt = db.prepare(statement);
-        if (/^(SELECT|PRAGMA|WITH)\\b/u.test(trimmed)) return stmt.all(...bindings);
+        if (/^(SELECT|PRAGMA|WITH)\b/u.test(trimmed)) return stmt.all(...bindings);
         stmt.run(...bindings);
         return [];
       }
