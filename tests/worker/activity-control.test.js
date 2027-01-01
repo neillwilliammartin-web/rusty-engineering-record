@@ -2010,6 +2010,38 @@ test('Durable Object AI adapter exposes the writer contract without a D1 fallbac
   await assert.rejects(() => adapter.listRecentPublicComments(11), /public comment history limit/u);
 });
 
+test('AI reservations durably bind provider and exact model attribution', () => {
+  const { control } = machine();
+  seed(control, []);
+  control.seedAiAllowance({
+    dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
+    invocationLimit: 189, bucketLimits: { aiCommunityWriting: 6_748 }
+  });
+  const reservationId = 'ai-writing:community-comment:provider-attribution';
+  const attribution = {
+    provider: 'cloudflare-workers-ai',
+    providerModel: '@cf/google/gemma-4-26b-a4b-it'
+  };
+  assert.equal(control.reserveUsage(
+    'aiCommunityWriting', 151, reservationId, seededAt, attribution
+  ).ok, true);
+  const saved = control.sql.exec(
+    'SELECT provider,provider_model FROM rusty_activity_ai_reservations WHERE reservation_id=?',
+    reservationId
+  )[0];
+  assert.deepEqual(saved, attribution);
+  assert.throws(() => control.reserveUsage(
+    'aiCommunityWriting', 151, reservationId, seededAt, {
+      provider: 'cloudflare-workers-ai', providerModel: '@cf/google/other-model'
+    }
+  ), /conflicting-ai-reservation-id/u);
+  assert.throws(() => control.reserveUsage(
+    'aiCommunityWriting', 1, 'ai-writing:missing-model', seededAt, {
+      provider: 'cloudflare-workers-ai'
+    }
+  ), /incomplete-ai-provider-attribution/u);
+});
+
 test('Durable Object wrapper exposes D1-shaped community intent and outcome RPCs', () => {
   const { storage, control: machineControl } = machine();
   seed(machineControl, []);
