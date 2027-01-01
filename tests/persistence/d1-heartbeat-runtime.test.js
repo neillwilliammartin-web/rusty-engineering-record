@@ -3803,7 +3803,7 @@ test('lost completion acknowledgement after atomic lease release does not repeat
   });
   await runtime.repository.saveJob(job);
 
-  await assert.rejects(runtime.run({ runId: 'completion-ack-run-1', leaseMs: 60000 }), /simulated lost acknowledgement/);
+  await assert.rejects(runtime.run({ runId: 'completion-ack-run-1', logicalHeartbeatId: 'rusty-online-20261208030000000', leaseMs: 60000 }), /simulated lost acknowledgement/);
   const afterLostAck = await runtime.repository.getHeartbeatState();
   assert.equal(afterLostAck.activeRun, null);
   assert.equal(afterLostAck.lastRun.runId, 'completion-ack-run-1');
@@ -3811,7 +3811,7 @@ test('lost completion acknowledgement after atomic lease release does not repeat
   assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
   assert.equal(platform.writes.length, 1);
 
-  const retry = await runtime.run({ runId: 'completion-ack-run-2', leaseMs: 60000 });
+  const retry = await runtime.run({ runId: 'completion-ack-run-2', logicalHeartbeatId: 'rusty-online-20261208030000001', leaseMs: 60000 });
   assert.equal(retry.status, 'idle');
   assert.equal(retry.publicWrites, 0);
   assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
@@ -3990,7 +3990,7 @@ test('a disabled public action is saved as a hold, not a public attempt, in the 
     scheduledAt: clock.now()
   }));
 
-  const result = await runtime.run({ runId: 'disabled-post-report-run', leaseMs: 60_000 });
+  const result = await runtime.run({ runId: 'disabled-post-report-run', logicalHeartbeatId: 'rusty-online-20261210200500000', leaseMs: 60_000 });
   const report = await runtime.repository.getHeartbeatReport('disabled-post-report-run');
   const events = await runtime.repository.listHeartbeatEvents('disabled-post-report-run');
 
@@ -4313,6 +4313,7 @@ test('a public comment is counted only after exact public readback', async () =>
   }));
   const result = await runtime.run({
     runId: 'comment-required-visible',
+    logicalHeartbeatId: 'rusty-online-20261211041500000',
     leaseMs: 60000,
     wakeSlot: '2026-12-11T04:15:00.000Z',
   });
