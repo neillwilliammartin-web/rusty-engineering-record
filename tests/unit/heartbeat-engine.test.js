@@ -101,6 +101,51 @@ test('fresh ordinary-comment jobs attributed to another profile never read or su
   }
 });
 
+test('ordinary comments are cancelled when the notification lane already owns the source post', async () => {
+  const now = '2026-12-22T01:15:00.000Z';
+  const h = createHarness({ now });
+  let notificationChecks = 0;
+  h.storage.getNotificationCommentPageState = async postId => {
+    notificationChecks += 1;
+    assert.equal(postId, 'notification-owned-post');
+    return { postId, processedCommentIds: ['notification-comment-1'] };
+  };
+  const candidate = createJob({
+    id: 'ordinary-comment-superseded-by-notification',
+    idempotencyKey: 'moltbook:ordinary-comment-superseded-by-notification',
+    priority: 2,
+    reason: 'ordinary comment queued before notification lane handled source',
+    kind: 'ordinary-comment',
+    sourceId: 'notification-owned-post',
+    payload: {
+      postId: 'notification-owned-post',
+      ownerProfile: 'a',
+      text: 'A separate top-level comment that must now be retired.'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const result = await engine.runHeartbeat({
+    runId: 'ordinary-comment-notification-race',
+    logicalHeartbeatId: 'ordinary-comment-notification-race',
+    scheduledTime: Date.parse(now),
+    workProfile: 'a',
+    leaseMs: 60_000,
+    jobs: [candidate],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true
+  }, h.ports);
+  assert.equal(notificationChecks, 1);
+  assert.equal(result.job.state, 'cancelled');
+  assert.equal(result.job.reason, 'source-handled-by-notification-lane');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.events.includes('save-intent'), false,
+    'a notification-owned source must be retired before public intent persistence');
+});
+
 test('ordinary comment submission requires an exact source-post GET before transport', async () => {
   const events = [];
   let submissions = 0;
