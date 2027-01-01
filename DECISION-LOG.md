@@ -1,3 +1,13 @@
+## 2027-01-01T00:08:35Z UTC — after-fix audit: align frozen report day with scheduled slot
+
+- The first frozen-clock test update left reportDay on 2026-12-31 while its scheduledAt, heartbeat ID and frozen Date were 2027-01-01. Exact-head CPU profile correctly rejected that inconsistent admission payload.
+- Corrected reportDay to 2027-01-01 so the day, 12:15 scheduled slot, heartbeat ID, seeded governor state, pool expiry at 2027-01-02T00:00Z and frozen Date all agree.
+- The test now freezes Date at 2027-01-01T12:15:00.000Z and restores it with t.after. Production expiry logic remains unchanged; this is an offline fixture correction only.
+- Test commit 7d231fe3beaa4f9cb0be5d9280880e008b652603; exact-head fast feedback, full Source CI and offline CPU profile are pending.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or public action.
+
+---
+
 ## 2027-01-01T00:07:36Z UTC — after-doc audit: guarded release status aligned with code
 
 - Updated the architecture contract to reflect the exact-head validated offline SQLite implementation: additive `slot_released`, append-only original transport outcome history, exact authoritative rendered-page HTTP 200 not-visible proof, no re-prepare/resend, and retained heartbeat-start consumption.
