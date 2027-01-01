@@ -653,7 +653,8 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     fingerprint: source.fingerprint,
     sectionCounts: source.snapshotCounts,
     sourceRowCount: Object.values(source.snapshotCounts).reduce((sum, count) => sum + count, 0),
-    publicPostCountReadback: publicPostEvidence
+    publicPostCountReadback: publicPostEvidence,
+    d1SubmittedPostAttempts: source.d1SubmittedPostAttempts
   });
   const seedArguments = Object.freeze({
     dayUtc: source.dayUtc,
