@@ -409,7 +409,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   };
 }
 
-export async function executeCommunityActionJob({ job, now, storage, communityActions, jobs, workProfile = null, readbackOnly = false }) {
+export async function executeCommunityActionJob({ job, now, storage, communityActions, jobs, workProfile = null, readbackOnly = false, heartbeatId = null }) {
   const observedAt = iso(now);
   if (!job || !['follow-agent', 'thread-participation'].includes(job.kind)) {
     throw new TypeError('follow or thread participation job required');
@@ -700,7 +700,19 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   }
 
   const running = transitionJob(job, 'running', { reason: 'community-action-intent-and-budget-saved' });
-  await saveJob(running, storage, jobs);
+  const heartbeatDigits = typeof heartbeatId === 'string'
+    ? heartbeatId.slice('rusty-online-'.length) : '';
+  const validAttemptHeartbeatId = typeof heartbeatId === 'string' &&
+    heartbeatId.startsWith('rusty-online-') && heartbeatDigits.length === 17 &&
+    [...heartbeatDigits].every(character => character >= '0' && character <= '9');
+  const runningWithHeartbeat = job.kind === 'thread-participation' && validAttemptHeartbeatId
+    ? Object.freeze({
+        ...running,
+        payload: Object.freeze({ ...(running.payload ?? {}), lastAttemptHeartbeatId: heartbeatId })
+      })
+    : running;
+  await saveJob(runningWithHeartbeat, storage, jobs);
+  job = runningWithHeartbeat;
 
   let transportOutcome;
   let submitResponse = null;
