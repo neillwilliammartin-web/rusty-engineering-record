@@ -6933,3 +6933,20 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 **Code commits:** `4d5bbf8da3b760e8b22c942fc45ac7d4b7723eb3`, `2367d7cb8ea976aa1857706b35cc4a53f8bb71d4`, `36271049361758b1f988044de20937c17810c645`, `b173b48156fb74539dd09c0e506bda842d6ea3c6`.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:52:25.580Z UTC — conflict-safe research schedule import seed
+
+**Before:** The new Activity-Control research ledger API could update a schedule with D1-style upsert semantics, but it had no separate import-seed operation. Replaying a historical snapshot through the update API could overwrite a newer target schedule unless a projection layer performed its own read/compare/write sequence.
+
+**Change:** Added seedSchedule to the durable research ledger store and exposed it as seedResearchSchedule on the offline Activity-Control facade. It uses insert-if-absent followed by an exact value check in one SQLite transaction. Identical replay is idempotent; a differing existing value fails with research-ledger-schedule-conflict. Added regression coverage for both cases.
+
+**After:** The target now has distinct APIs for operational schedule updates and conflict-safe snapshot seeding. This closes only the schedule-seed primitive; no multi-ledger D1 projection has been implemented. Learning records, cursors and generations already have conflict-safe seed/create primitives. Research-record history and its generation relationship still need a lossless atomic target mapping before projection.
+
+**Exact candidate head:** 89efd1a9dfb206f44d07a6001bd814033844f48f.
+- Offline verification regression: passed.
+- First-pass writing regression: passed.
+- Source CI, fast PR feedback and offline CPU profile: running on this head at audit time.
+- No full-suite pass is claimed for this head yet.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
