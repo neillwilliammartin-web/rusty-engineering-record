@@ -1,3 +1,14 @@
+## 2027-01-01T15:20:59.455Z UTC — direct blocked DELETE evidence supersedes pending attribution
+
+- Exact fixture-shaped blocked DELETE from probe `probe-authority-delete-20270101-1514` now appears in D1 Insights: 1 execution, 0 reads / 0 writes. Direct evidence for that observed statement; audit #8284078941/#8284084923.
+- Keep separate from later 15:16 duplicate fingerprint (5 executions, aggregate 1/1, matching the successful cleanup DELETE and not isolating its blocked attempt).
+- Exact blocked INSERT remains 0/0; allowed evidence UPDATEs 2/2 each; candidate state-update bound 2/3.
+- Blocked readback-saved→started UPDATE fingerprint remains absent and cost unknown. Do not infer zero.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; audit #8284197885.
+- Before → after: exact blocked DELETE attribution 0% → 100% for observed statement; blocked UPDATE attribution 0% → 0% pending; production release 39% → 39%.
+
+---
+
 ## 2027-01-01T15:19:04.359Z UTC — DELETE trigger provider attribution qualified by delayed Insights
 
 - Exact BEFORE DELETE trigger abort and cleanup are confirmed. Delayed D1 Insights shows 5 executions / 1 read / 1 write total for the exact DELETE fingerprint. The one successful cleanup DELETE returned direct 1/1 metadata, so the aggregate is consistent with no additional row usage from the blocked attempt, but it does not isolate the failed attempt's counters. Do not claim direct 0/0.
