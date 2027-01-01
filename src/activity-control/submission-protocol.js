@@ -56,6 +56,8 @@ function sameIdentity(a, b) {
 function validateReceipt(receipt) {
   if (receipt == null) return null;
   if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt)) throw new Error('invalid-transport-receipt');
+  const allowed = new Set(['statusCode', 'remoteId', 'requestId']);
+  if (Object.keys(receipt).some(key => !allowed.has(key))) throw new Error('invalid-transport-receipt');
   const statusCode = receipt.statusCode;
   if (!Number.isInteger(statusCode) || statusCode < 100 || statusCode > 599) throw new Error('invalid-receipt-status-code');
   const remoteId = receipt.remoteId == null ? null : required(receipt.remoteId, 'receipt-remote-id', 256);
@@ -129,6 +131,7 @@ export function transitionSubmission(current, command) {
     case 'record-readback': {
       if (!['started', 'receipt-saved'].includes(current.status)) throw new Error('readback-requires-started-or-receipt');
       const proof = validateReadback(current.identity, command.proof, at);
+      if (Date.parse(proof.readbackAt) < Date.parse(current.startedAt)) throw new Error('readback-before-send-claim');
       const transportOutcome = current.transportOutcome ?? 'unknown';
       next = append({ ...current, status: 'readback-saved', transportOutcome, readback: proof, readbackAt: at }, base);
       result = { status: 'readback-saved', postAllowed: false };
@@ -199,6 +202,7 @@ export function createSubmissionProtocolStore(storage) {
         const existing = tx.get(key);
         if (existing) {
           if (!sameIdentity(existing.identity, state.identity)) throw new Error('conflicting-submission-owner');
+          if (existing.status !== 'prepared') throw new Error('submission-already-advanced');
           return { status: 'already-prepared', state: clone(existing) };
         }
         tx.put(key, state);
@@ -206,7 +210,11 @@ export function createSubmissionProtocolStore(storage) {
       });
     },
     get(actionId) {
-      return clone(storage.get(STORAGE_PREFIX + required(actionId, 'action-id', 128)) ?? null);
+      const key = STORAGE_PREFIX + required(actionId, 'action-id', 128);
+      const value = typeof storage.get === 'function'
+        ? storage.get(key)
+        : storage.transactionSync(tx => tx.get(key));
+      return clone(value ?? null);
     },
     apply(actionId, command) {
       const key = STORAGE_PREFIX + required(actionId, 'action-id', 128);
