@@ -561,6 +561,48 @@ test('D1 reservation rejects a stale snapshot before creating any reservation', 
   'a stale snapshot must not authorize another metered Workflow step either');
 });
 
+test('verified stale snapshot fallback is wired into natural heartbeat reservation with conservative headroom', async () => {
+  const db = createMockD1();
+  const staleVerified = snapshot({
+    retrievedAt: '2026-12-30T01:00:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T00:55:00.000Z' },
+    completenessWatermark: '2026-12-30T00:55:00.000Z'
+  });
+  db.seed('d1_account_usage_snapshot', 'latest', staleVerified);
+  const governor = createD1DailyGovernor(db);
+  const reserved = await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230021500000',
+    scheduledAt: '2026-12-30T02:15:00.000Z',
+    now: '2026-12-30T02:30:00.000Z'
+  });
+  assert.equal(reserved.reservation.snapshotFreshness, 'stale-fallback');
+  assert.equal(reserved.reservation.snapshotAgeMs, 90 * 60_000);
+  assert.equal(reserved.reservation.snapshotWindowAgeMs, 95 * 60_000);
+  assert.ok(reserved.reservation.estimatedRowsRead > staleVerified.accountWideRowsRead);
+  assert.ok(reserved.reservation.estimatedRowsWritten > staleVerified.accountWideRowsWritten);
+  assert.equal(reserved.reservation.reservedRowsRead, D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat);
+  assert.equal(reserved.reservation.reservedRowsWritten, D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat);
+
+  const blockedDb = createMockD1();
+  const nearCeiling = snapshot({
+    retrievedAt: '2026-12-30T01:00:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T00:55:00.000Z' },
+    completenessWatermark: '2026-12-30T00:55:00.000Z',
+    accountWideRowsRead: D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - 10_000,
+    primaryRowsRead: D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - 11_000,
+    otherDbRowsRead: 1_000
+  });
+  blockedDb.seed('d1_account_usage_snapshot', 'latest', nearCeiling);
+  const blockedGovernor = createD1DailyGovernor(blockedDb);
+  await assert.rejects(() => blockedGovernor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230021500000',
+    scheduledAt: '2026-12-30T02:15:00.000Z',
+    now: '2026-12-30T02:30:00.000Z'
+  }), error => error.code === 'daily-working-budget-exhausted');
+  assert.equal(blockedDb.get('d1_daily_governor', '2026-12-30'), null,
+    'the fallback estimate must not create a reservation when the full envelope cannot fit');
+});
+
 test('fresh verified snapshot funds the full daily status-report pool before heartbeat capacity is calculated', async () => {
   const db = createMockD1();
   const fresh = snapshot({
