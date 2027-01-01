@@ -588,3 +588,28 @@ test('repeated calls with the same durable step name retain one ordinal', async 
   ]);
   assert.deepEqual(observations.map(item => item.stepOrdinal), [1, 1, 2]);
 });
+
+
+test('generic Workflow step admission holds use the shared durable hold path', async () => {
+  const reason = 'workflow-step-budget-exhausted';
+  const step = multiStepStore();
+  const wrapped = createD1MeteredWorkflowStep(
+    step, createD1UsageMeter(), createD1UsageMeter(), {
+      beforeStep({ stepName, stepOrdinal, stepRole }) {
+        if (stepName !== 'work-at-limit') return;
+        const error = Object.assign(new Error('Workflow step reserve reached'), { code: reason });
+        Object.defineProperty(error, 'd1PreExecutionHold', {
+          value: { version: 1, reason, stepName, stepClass: stepRole }
+        });
+        assert.equal(stepOrdinal, 1);
+        throw error;
+      }
+    }
+  );
+
+  await assert.rejects(wrapped.do('work-at-limit', { retries: 0 }, async () => {
+    throw new Error('held work must not run');
+  }), error => error.name === 'WorkflowStepBudgetHoldError' &&
+    error.code === reason &&
+    error.d1PreExecutionHold?.stepClass === 'unknown');
+});
