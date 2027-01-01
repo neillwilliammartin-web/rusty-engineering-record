@@ -525,8 +525,16 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
   // Historical-rate fallback is diagnostic only. It cannot bound unknown
   // account-wide usage in an Insights reporting gap, so it must never admit D1 work.
   const checkedSnapshot = validateD1AccountUsageSnapshot(snapshot, { dayUtc: state.dayUtc, now, allowStaleFallback });
-  if (checkedSnapshot.status !== 'complete' ||
-      checkedSnapshot.completenessStatus !== 'verified') {
+  const providerVerifiedSource = snapshot?.status === 'complete' &&
+    snapshot?.completenessStatus === 'verified';
+  const freshProviderSnapshot = checkedSnapshot.status === 'complete' &&
+    checkedSnapshot.completenessStatus === 'verified' &&
+    checkedSnapshot.freshnessMode === 'fresh';
+  const boundedVerifiedFallback = allowStaleFallback && providerVerifiedSource &&
+    checkedSnapshot.status === 'estimated' &&
+    checkedSnapshot.completenessStatus === 'estimated' &&
+    checkedSnapshot.freshnessMode === 'stale-fallback';
+  if (!freshProviderSnapshot && !boundedVerifiedFallback) {
     return Object.freeze({ allowed: false, reason: 'account-snapshot-not-provider-verified' });
   }
   if (state.lastSnapshotTo && Date.parse(checkedSnapshot.queryWindow.to) < Date.parse(state.lastSnapshotTo)) {
