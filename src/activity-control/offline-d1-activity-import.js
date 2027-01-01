@@ -162,6 +162,16 @@ export async function stageD1ActivitySnapshotFixture(storage, snapshot, {
 
 export function readD1ActivitySnapshotFixtureImport(storage, dayUtc) {
   ensureFixtureStorage(storage);
+  const tableNames = new Set(storage.sql.exec(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name IN (?,?)",
+    'rusty_activity_d1_import_fixture_manifest',
+    'rusty_activity_d1_import_fixture_rows'
+  ).map(row => row.name));
+  if (tableNames.size === 0) return null;
+  if (!tableNames.has('rusty_activity_d1_import_fixture_manifest') ||
+      !tableNames.has('rusty_activity_d1_import_fixture_rows')) {
+    fail('fixture-import-tables-incomplete');
+  }
   const manifest = storage.sql.exec(
     'SELECT day_utc,fingerprint,snapshot_at,section_counts_json,total_rows,status ' +
     'FROM rusty_activity_d1_import_fixture_manifest WHERE day_utc=?',
