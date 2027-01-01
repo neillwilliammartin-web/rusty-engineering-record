@@ -37,3 +37,35 @@ Do not claim the new importer tests or full candidate are green until both runni
 ## Boundary
 
 This is offline fixture storage only. It does not wire the importer into the live Worker or production Durable Object, create a namespace/binding, seed a daily budget, grant AI allowance, create public-action claims or perform any production operation. PR #1675 remains draft, unmerged and undeployed.
+
+## Follow-up hardening — 2027-01-01T21:06:23.607Z UTC
+
+### Review finding and correction
+
+The first importer version indexed community owner candidates but did not reject more than one matching owner for a released historical row. The source snapshot verifier permits a released reservation to have no owner (valid historical case), but it also does not reject multiple owner candidates for that released row. That ambiguity must not be persisted as if it were an unambiguous owner reference.
+
+The importer now:
+- rejects more than one matching owner for every community reservation, including released rows;
+- permits zero owners only for released rows;
+- requires exactly one owner for pending, uncertain and settled rows;
+- checks the unique owner's action kind against the source reservation action type;
+- stores deterministic owner job IDs only after these checks.
+
+The owner kind is taken from the runtime job envelope, while the reservation key is read from the nested job payload. This follows the actual snapshot envelope structure.
+
+### Additional crash/restart coverage
+
+The post-commit crash replay test now creates a fresh storage adapter wrapper around the same committed SQLite database before replay. This models an adapter/process restart rather than reusing the original adapter instance. It verifies exact replay returns already-imported and the durable history row count remains unchanged.
+
+### Exact-head validation boundary
+
+Hardening commits:
+- importer owner validation: 92e468c0382c98988d7b80f4bab0a32fc9bb92ab
+- ambiguous-owner regression: c75603501db07917e71356b8ff07bbec2e14b172
+- runtime envelope kind alignment: 1fb61f4f40e2c219cacf525cfdcb0a2691bf5427
+- fixture envelope correction: 1dbc2adda1c7602e54408fa8b0590badce77836c
+- adapter restart replay test: aacb33df326ffbe17c9bd46aab3cdc3d10e9d732
+
+The exact latest PR head is aacb33df326ffbe17c9bd46aab3cdc3d10e9d732. GitHub had not returned workflows for this head when this checkpoint was recorded. Do not claim the new regression or full candidate passes until exact-head checks finish.
+
+No production resources, live D1 reads/writes, Durable Objects, Workers, AI, KV, Workflows, migrations, deployments or public Moltbook actions were used.
