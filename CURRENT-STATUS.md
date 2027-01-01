@@ -1,3 +1,15 @@
+## 2027-01-01T01:31:20Z — candidate validation and release blockers
+
+- Sole open PR #1675, draft/unmerged, exact head `dbcfb72c435988d2067659f695aed40aa45645fd`.
+- Exact-head checks: 5/5 passed; full offline suite and targeted ordinary-comment/research regressions green.
+- Normal-D1 global-feed ordinary-comment producer is implemented and tested. Fresh global posts become ordinary-comment jobs; community posts remain thread-participation jobs; saved jobs reconcile without redrafting. D1 candidate history/skip logic includes `comment-queued`.
+- Ordinary-comment source GETs are skipped when the shared daily cap or profile pacing already holds the action; source verification remains before intent persistence/submission.
+- Saved-report overwrite regression, 48-slot entrypoint/PostHog accounting and settlement identity replay tests pass.
+- Release blockers remain: full D1-independent stale-D1 activity, live DO reservation/control-plane integration and account-wide capacity evidence, stale-D1 AI reservation authority and full AI workload proof.
+- No merge, deployment, production D1/KV write/migration, synthetic heartbeat or public Moltbook action.
+- Work list and department scorecard: [current handover](CURRENT-HANDOVER-2027-01-01-0131.md).
+
+---
 ## 2027-01-01T01:32:00Z — DO notification storage/cursor proof; release still held
 
 - Sole open PR: #1675, draft/unmerged, exact head `dbcfb72c435988d2067659f695aed40aa45645fd`.
