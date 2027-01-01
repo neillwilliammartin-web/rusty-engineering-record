@@ -22,7 +22,7 @@ export function createD1() {
   return {
     prepare(sql) {
       let values = [];
-      const readOnly = /^(SELECT|PRAGMA|WITH)\\b/u.test(sql.trim().toUpperCase());
+      const readOnly = /^(SELECT|PRAGMA|WITH)\b/u.test(sql.trim().toUpperCase());
       return {
         readOnly,
         bind(...args) { if (args.length > 100) throw new Error('D1_ERROR: too many SQL variables'); values = args; return this; },
