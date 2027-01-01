@@ -61,6 +61,14 @@ function sourceEnvelope(snapshot, sections) {
   });
 }
 
+const IDENTITY_KEYS = Object.freeze({
+  researchRecords: 'id',
+  researchSchedules: 'name',
+  learningRecords: 'id',
+  researchScanCursors: 'cursor_id',
+  researchHistoryGenerations: 'kind'
+});
+
 function readback(sql, sections) {
   const actual = {
     researchRecords: rows(sql, 'SELECT id,kind,lane,subject_id,created_at,updated_at,payload_json FROM rusty_activity_research_records ORDER BY id'),
@@ -72,9 +80,13 @@ function readback(sql, sections) {
   for (const [section, expected] of Object.entries(sections)) {
     const found = actual[section];
     if (found.length !== expected.length) fail('readback-count-mismatch:' + section);
-    for (let index = 0; index < expected.length; index += 1) {
-      const keys = Object.keys(expected[index]);
-      if (keys.some(key => found[index][key] !== expected[index][key])) {
+    const identityKey = IDENTITY_KEYS[section];
+    const byIdentity = new Map(found.map(row => [row[identityKey], row]));
+    if (byIdentity.size !== expected.length) fail('readback-duplicate-identity:' + section);
+    for (const expectedRow of expected) {
+      const saved = byIdentity.get(expectedRow[identityKey]);
+      const keys = Object.keys(expectedRow);
+      if (!saved || keys.some(key => saved[key] !== expectedRow[key])) {
         fail('readback-row-mismatch:' + section);
       }
     }
@@ -136,8 +148,8 @@ export async function projectD1ResearchSectionsFixture(storage, snapshot, { cras
     const existingGenerations = rows(sql,
       'SELECT kind,generation FROM rusty_activity_research_history_generations ORDER BY kind');
     if (existingGenerations.length !== HISTORY_KINDS.length ||
-        existingGenerations.some(row => !HISTORY_KINDS.includes(row.kind))) {
-      fail('generation-target-inventory-conflict');
+        existingGenerations.some(row => !HISTORY_KINDS.includes(row.kind) || Number(row.generation) !== 0)) {
+      fail('generation-target-not-empty-or-inventory-conflict');
     }
 
     sql.exec(
