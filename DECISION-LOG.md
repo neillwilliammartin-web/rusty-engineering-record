@@ -6513,3 +6513,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Offline fixtures cover prepared and receipt-saved/uncertain actions, missing lifecycle evidence, and a terminal submission without its outcome. The D1 repository test asserts the bounded SQL join.
 - Exact head `e7c5744310e7c7785782486b989957771cd1b7d1` passed all five PR workflows: Source CI (full offline suite, reproducible builds and isolated dry-runs), offline CPU profile, fast PR feedback, offline verification and first-pass writing. The fast selector found no additional affected tests; the full offline suite and dedicated verification tests passed.
 - This accepts only the read-only D1 inventory increment. It does not mean unresolved reservations are imported, claimable or safe to submit. No live D1, KV, DO, Worker, AI or Moltbook activity; no public action, merge or deployment.
+
+
+## 2027-01-01T04:33:00Z UTC — D1 community action lifecycle inventory regressions accepted
+
+- Fixed three negative-path test adapters to implement the new bounded action-state lookup contract. The orphan, owner mismatch and candidate overflow assertions now reach their intended fail-closed branches; the production repository contract remains strict.
+- Exact code head `e7c5744310e7c7785782486b989957771cd1b7d1` passed all five PR workflows: full Source CI (including full offline suite and dry-run build stages), offline CPU profile, offline verification regressions, fast PR feedback and first-pass writing.
+- The inventory now distinguishes prepared, started, receipt-saved and readback-saved submissions, and checks matching durable outcome evidence. A started or receipt-saved action with uncertain outcome remains inventory-only; no DO import, claim, public POST, settlement or release is permitted by this change.
+- PR #1675 remains draft, open and unmerged. No production Worker, D1/KV, Durable Object, AI provider or Moltbook activity occurred; no merge or deployment.
