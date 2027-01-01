@@ -1375,7 +1375,7 @@ test('combines durable per-source results with community priority, deduplication
         diagnostic: { source: 'posts:new', status: 'available', itemCount: 2 },
         posts: [
           { id: 'duplicate', title: 'AI memory', content: 'A global version of the same AI discussion.' },
-          { id: 'global-only', title: 'AI reliability', content: 'A useful AI reliability discussion.' },
+          { id: 'global-only', title: 'AI reliability', content: 'A useful AI reliability discussion.', created_at: '2026-12-21T20:40:00.000Z' },
           {
             id: 'global-open-question',
             title: 'A generic global-feed question',
@@ -1404,7 +1404,7 @@ test('combines durable per-source results with community priority, deduplication
         sourceId: 'search:broad', type: 'search', status: 'available', broadDiscovery: true,
         diagnostic: { source: 'search:broad', status: 'available', itemCount: 1 },
         posts: [
-          { id: 'broad-only', title: 'An unusual subject', content: 'A discussion found through broad discovery.' }
+          { id: 'broad-only', title: 'An unusual subject', content: 'A discussion found through broad discovery.', created_at: '2026-12-21T20:40:00.000Z' }
         ]
       }
     ]
