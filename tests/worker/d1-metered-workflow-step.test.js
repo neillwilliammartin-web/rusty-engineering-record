@@ -404,10 +404,27 @@ test('durable D1 step preserves query-cost details and work-unit labels across r
 });
 
 
+
+function multiStepStore(initialResults = new Map()) {
+  const results = new Map(initialResults);
+  const calls = [];
+  return {
+    results,
+    calls,
+    async do(name, options, callback) {
+      calls.push({ name, options });
+      if (results.has(name)) return results.get(name);
+      const value = await callback();
+      results.set(name, value);
+      return value;
+    }
+  };
+}
+
 test('durable Workflow step ordinal counts new, replayed and pre-execution-held calls in invocation order', async () => {
   const firstMeter = createD1UsageMeter();
   const firstAggregate = createD1UsageMeter();
-  const first = storedStep();
+  const first = multiStepStore();
   const observed = [];
   const guarded = [];
   const wrapped = createD1MeteredWorkflowStep(first, firstMeter, firstAggregate, {
@@ -429,7 +446,7 @@ test('durable Workflow step ordinal counts new, replayed and pre-execution-held 
 
   // A fresh execution replays the first durable result. The second new step
   // must still receive ordinal 2, not ordinal 1.
-  const replayStep = storedStep(first.storedValue);
+  const replayStep = multiStepStore(new Map([['first-step', first.results.get('first-step')]]));
   const replayGuarded = [];
   const replayObserved = [];
   const replayWrapped = createD1MeteredWorkflowStep(
@@ -453,7 +470,7 @@ test('durable Workflow step ordinal counts new, replayed and pre-execution-held 
 test('durable pre-execution hold consumes its ordinal before the protected report step', async () => {
   const reason = 'd1-governor-step-read-budget-exhausted';
   const guardOrdinals = [];
-  const first = storedStep();
+  const first = multiStepStore();
   const wrapped = createD1MeteredWorkflowStep(
     first, createD1UsageMeter(), createD1UsageMeter(), {
       beforeStep({ stepName, stepOrdinal }) {
