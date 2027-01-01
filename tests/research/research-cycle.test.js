@@ -2002,7 +2002,7 @@ test('Profile B selects the three most overdue joined conversations within its p
   const runCycle = () => runAutonomousResearchCycle({
     workProfile: 'b',
     now: '2026-12-08T10:00:00Z',
-    settings: { maxConversationRepliesPerCycle: 3, maxConversationChecksPerCycle: 5 },
+    settings: { maxConversationRepliesPerCycle: 3, maxConversationChecksPerCycle: 1 },
     sources: {
       async getDiscussionThread(id) {
         const index = Number(id.split('-')[1]);
