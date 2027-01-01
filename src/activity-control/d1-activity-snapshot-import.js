@@ -130,15 +130,34 @@ export function createD1ActivitySnapshotImportStore(storage) {
   }
 
   return Object.freeze({
-    async begin(snapshot) {
+    async begin(snapshot, { maxSnapshotBytes = 64 * 1024 * 1024 } = {}) {
+      if (!Number.isSafeInteger(maxSnapshotBytes) || maxSnapshotBytes < 1 ||
+          maxSnapshotBytes > 128 * 1024 * 1024) {
+        throw new TypeError('snapshot import byte ceiling is invalid');
+      }
       const verification = await verifyD1ActivitySnapshot(snapshot);
+      let encodedBytes = new TextEncoder().encode(json({
+        version: snapshot.version,
+        dayUtc: snapshot.dayUtc,
+        snapshotAt: snapshot.snapshotAt,
+        recordTypeInventory: snapshot.recordTypeInventory
+      }, 'snapshot-header-serialization-failed')).byteLength;
+      if (encodedBytes > maxSnapshotBytes) fail('snapshot-byte-limit-exceeded');
       const pageDigests = {};
       for (const name of D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS) {
         pageDigests[name] = [];
-        for (const page of snapshot[name].pages) pageDigests[name].push(await digest(page));
+        for (const page of snapshot[name].pages) {
+          encodedBytes += new TextEncoder().encode(
+            json(page, 'page-serialization-failed')
+          ).byteLength;
+          if (encodedBytes > maxSnapshotBytes) fail('snapshot-byte-limit-exceeded');
+          pageDigests[name].push(await digest(page));
+        }
       }
       const manifest = manifestFor(snapshot, verification, pageDigests);
       const manifestJson = json(manifest, 'manifest-serialization-failed');
+      encodedBytes += new TextEncoder().encode(manifestJson).byteLength;
+      if (encodedBytes > maxSnapshotBytes) fail('snapshot-byte-limit-exceeded');
       const createdAt = snapshot.snapshotAt;
       return storage.transactionSync(() => {
         const existing = one(sql,
