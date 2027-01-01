@@ -220,3 +220,28 @@ test('one-shot fixture staging verifies the complete stored snapshot and every r
     /stored-row-content-mismatch:researchHistoryGenerations/u
   );
 });
+
+test('fixture readback rejects manifest tampering and extra staged rows', async () => {
+  const manifestStorage = storageFixture();
+  const snapshot = await snapshotFixture();
+  await stageD1ActivitySnapshotFixture(manifestStorage, snapshot);
+  manifestStorage.sql.exec(
+    "UPDATE rusty_activity_d1_import_fixture_manifest SET snapshot_json='{}' WHERE day_utc=?",
+    dayUtc
+  );
+  await assert.rejects(
+    verifyD1ActivitySnapshotFixtureImport(manifestStorage, dayUtc),
+    /d1-activity-snapshot-/u
+  );
+
+  const extraRowStorage = storageFixture();
+  await stageD1ActivitySnapshotFixture(extraRowStorage, snapshot);
+  extraRowStorage.sql.exec(
+    'INSERT INTO rusty_activity_d1_import_fixture_rows(day_utc,fingerprint,section,record_key,row_json) VALUES(?,?,?,?,?)',
+    dayUtc, snapshot.fingerprint, 'runtimeRecords', 'unexpected-extra-row', '{}'
+  );
+  await assert.rejects(
+    verifyD1ActivitySnapshotFixtureImport(extraRowStorage, dayUtc),
+    /stored-total-row-count-mismatch/u
+  );
+});
