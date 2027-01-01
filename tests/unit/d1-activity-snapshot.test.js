@@ -324,6 +324,34 @@ test('rejects a missing research history generation', async () => {
     /research-history-generation-missing:discussion-candidate/u);
 });
 
+test('rejects an action outcome without its durable submission record', async () => {
+  const rows = [
+    runtimeRecord('job', 'job-outcome', {
+      id: 'job-outcome', kind: 'ordinary-comment', idempotencyKey: 'outcome-key',
+      sourceId: 'outcome-source', payload: {}
+    }),
+    runtimeRecord('action_intent', 'job-outcome', {
+      intent: {
+        id: 'job-outcome', idempotencyKey: 'outcome-key',
+        kind: 'ordinary-comment', sourceId: 'outcome-source'
+      },
+      jobId: 'job-outcome', attemptNumber: 1
+    }, {
+      idempotency_key: 'outcome-key', parent_id: 'job-outcome', attempt_number: 1
+    }),
+    runtimeRecord('action_outcome', 'job-outcome', {
+      actionId: 'job-outcome', idempotencyKey: 'outcome-key',
+      transportOutcome: 'not-sent', resolution: { state: 'not-visible' }
+    }, {
+      idempotency_key: 'outcome-key', parent_id: 'job-outcome'
+    })
+  ];
+  const snapshot = addRuntime(baseSnapshot(), rows);
+  await seal(snapshot);
+  await assert.rejects(verifyD1ActivitySnapshot(snapshot),
+    /action-outcome-submission-orphan/u);
+});
+
 test('rejects a changed snapshot after its fingerprint was sealed', async () => {
   const snapshot = await seal(baseSnapshot());
   snapshot.researchSchedules = page([{ name: 'discussion', next_at: at }]);
