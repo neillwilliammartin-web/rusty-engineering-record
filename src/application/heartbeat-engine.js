@@ -563,12 +563,10 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   const remoteIdMatches = validRemoteId &&
     (submittedRemoteId === null || submittedRemoteId === readback.remoteId);
   const postListingConfirmed = intent.kind !== 'post' || (
-    remoteIdMatches && (
-      readback?.readbackSource === 'anonymous-public-individual-post-api' ||
-      (readback?.profileListed === true && readback?.renderedListed === true &&
-        ['anonymous-rendered-public-profile-posts-tab-and-api',
-          'rendered-public-profile-posts-tab-and-api'].includes(readback?.profileReadbackSource))
-    )
+    readback?.readbackSource === 'anonymous-public-individual-post-api' ||
+    (readback?.profileListed === true && readback?.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(readback?.profileReadbackSource))
   );
   const exactRenderedCommentCard = commentAction &&
     readback?.renderedBadgeEvidence?.found === true &&
