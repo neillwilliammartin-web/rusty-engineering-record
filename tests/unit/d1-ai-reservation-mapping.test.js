@@ -5,6 +5,7 @@ import {
   D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS,
   fingerprintD1ActivitySnapshot
 } from '../../src/activity-control/d1-activity-snapshot.js';
+import { collectAndReconcileD1AiReservations } from '../../src/activity-control/d1-ai-reservation-collection.js';
 import {
   D1_AI_RESERVATION_BUCKET_CHAINS,
   D1_AI_RESERVATION_PURPOSE_BUCKETS,
@@ -328,10 +329,90 @@ test('reconciles more than 189 AI records across multiple UTC days', async () =>
   snapshot.usageReservations = page(sourceReservations);
   await reseal(snapshot);
 
-  const result = await reconcileD1AiReservationLedger(snapshot, targetReservations);
+  const calls = [];
+  const result = await collectAndReconcileD1AiReservations(snapshot, async requestedDay => {
+    calls.push(requestedDay);
+    return targetReservations.filter(record => record.dayUtc === requestedDay);
+  });
+  assert.deepEqual(calls, [sourceDay, currentDay]);
+  assert.deepEqual(result.days, [sourceDay, currentDay]);
+  assert.equal(result.dayReadCount, 2);
   assert.equal(result.status, 'reconciled-historical-only');
-  assert.equal(result.sourceAiReservationCount, 190);
+  assert.equal(result.reconciliation.sourceAiReservationCount, 190);
   assert.equal(result.targetReservationCount, 190);
-  assert.equal(result.matchedCount, 190);
-  assert.equal(result.blockers.length, 0);
+  assert.equal(result.reconciliation.matchedCount, 190);
+  assert.equal(result.reconciliation.blockers.length, 0);
+  assert.equal(result.createsAuthority, false);
+});
+
+test('fails closed when a required day read is missing or incomplete', async () => {
+  const snapshot = await snapshotFixture();
+  const secondDay = '2027-01-02';
+  const secondJobId = 'ai-writing:community-comment:second-day:attempt-0';
+  snapshot.runtimeRecords.pages[0].rows.push({
+    ...snapshot.runtimeRecords.pages[0].rows[0],
+    record_id: secondJobId,
+    created_at: secondDay + 'T10:00:00.000Z',
+    updated_at: secondDay + 'T10:00:03.000Z',
+    payload_json: JSON.stringify({ id: secondJobId, kind: 'ai-writing', payload: {} })
+  });
+  snapshot.recordTypeInventory.job = 2;
+  snapshot.usageReservations.pages[0].rows.push({
+    ...snapshot.usageReservations.pages[0].rows[0],
+    id: await d1Id(secondJobId), job_id: secondJobId, day_utc: secondDay,
+    created_at: secondDay + 'T10:00:00.000Z',
+    updated_at: secondDay + 'T10:00:03.000Z'
+  });
+  await reseal(snapshot);
+
+  await assert.rejects(collectAndReconcileD1AiReservations(snapshot, async day => {
+    if (day === secondDay) return null;
+    return [];
+  }), /day read is missing/u);
+
+  const result = await collectAndReconcileD1AiReservations(snapshot, async day => {
+    if (day === secondDay) return [];
+    return [targetRecord(snapshot)];
+  });
+  assert.equal(result.status, 'blocked');
+  assert.ok(result.reconciliation.blockers.some(item =>
+    item.code === 'target-ai-reservation-missing'));
+});
+
+test('rejects a day response that repeats a previous UTC day', async () => {
+  const snapshot = await snapshotFixture();
+  const secondDay = '2027-01-02';
+  const secondJobId = 'ai-writing:community-comment:second-day:attempt-0';
+  snapshot.runtimeRecords.pages[0].rows.push({
+    ...snapshot.runtimeRecords.pages[0].rows[0], record_id: secondJobId,
+    created_at: secondDay + 'T10:00:00.000Z', updated_at: secondDay + 'T10:00:03.000Z',
+    payload_json: JSON.stringify({ id: secondJobId, kind: 'ai-writing', payload: {} })
+  });
+  snapshot.recordTypeInventory.job = 2;
+  snapshot.usageReservations.pages[0].rows.push({
+    ...snapshot.usageReservations.pages[0].rows[0], id: await d1Id(secondJobId),
+    job_id: secondJobId, day_utc: secondDay, created_at: secondDay + 'T10:00:00.000Z',
+    updated_at: secondDay + 'T10:00:03.000Z'
+  });
+  await reseal(snapshot);
+  await assert.rejects(collectAndReconcileD1AiReservations(snapshot, async day => {
+    const record = targetRecord(snapshot);
+    return [{ ...record, dayUtc: day === dayUtc ? dayUtc : dayUtc }];
+  }), /does not match request/u);
+});
+
+test('rejects duplicate identities and invalid per-day target rows', async () => {
+  const snapshot = await snapshotFixture();
+  const record = targetRecord(snapshot);
+  await assert.rejects(collectAndReconcileD1AiReservations(snapshot, async () => [
+    record, record
+  ]), /appears in multiple day reads/u);
+  await assert.rejects(collectAndReconcileD1AiReservations(snapshot, async day => [
+    { ...record, reservationId: '', dayUtc: day }
+  ]), /invalid identity/u);
+  await assert.rejects(collectAndReconcileD1AiReservations(snapshot, async day =>
+    Array.from({ length: 190 }, (_, index) => ({
+      ...record, reservationId: 'overflow-' + index, dayUtc: day
+    }))
+  ), /exceeds the daily limit/u);
 });
