@@ -1,3 +1,14 @@
+## 2027-01-01T00:11:20Z UTC — pre-update audit: refresh PR summary and exact-head validation
+
+- Re-read the PR description, exact Activity-Control thread reservation/prepare/claim/result paths, updated activity-control architecture document, and all five workflow results on the latest validated source candidate.
+- The PR body is stale in two material places: it still says thread participation is rejected with `thread-community-reservation-port-required`, although the offline SQLite state machine now supports thread actions only after an exact committed community reservation, matching owner job/intent, and atomic pending-to-started claim; and its validation section cites an older 31 December candidate and older run IDs.
+- Update only the PR description. Preserve the production blockers: no complete D1-independent stale-D1 community/notification/action runtime, no live D1-to-DO reservation port, no Workers AI reserve/settlement integration, no measured account-wide DO headroom, no production namespace/binding or deployment.
+- Latest validated candidate: PR head ac6dbedea6b023cdbf3c7e6e386e1e721c85629b (documentation-only timestamp correction atop the validated source). Source CI run 53060012146 completed successfully with 3,031/3,031 offline tests, exact-SHA acceptance proof, reproducible production build, and isolated/no-deployment dry-runs. Fast feedback 53060012169, offline verification 53060012138, first-pass writing 53060012109, and offline CPU profile 53060012133 all succeeded on the source-bearing candidate.
+- CPU evidence is local Node profiling only, not Cloudflare Worker CPU. Cold-import median was 1.836 ms baseline vs 1.845 ms candidate (-0.5% median); p95 was 2.289 ms vs 1.971 ms. Writing-quality, London-time CPU and idea-bank comparisons were skipped because those files were outside the changed benchmark scopes.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2027-01-01T00:10:38Z UTC — correct eight more audit headings to verified commit times
 
 - Continued the timestamp review using the GitHub commit author dates for the commits that introduced each audit entry. Corrected eight headings; technical content is unchanged:
