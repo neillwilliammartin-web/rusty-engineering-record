@@ -1,22 +1,20 @@
 import { verifyD1ActivitySnapshot } from './d1-activity-snapshot.js';
 
 const AI_PURPOSE_BUCKETS = Object.freeze({
-  'scheduled-post': 'aiScheduledPosts',
-  'scheduled-post-repair': 'aiScheduledPosts',
-  'community-comment': 'aiCommunityComments',
-  'community-comment-repair': 'aiCommunityCommentRepairs',
-  'conversation-follow-up': 'aiConversationReturns',
-  'conversation-follow-up-repair': 'aiConversationReturns',
-  'initial-discussion-comment': 'aiInitialDiscussionComments',
-  'initial-discussion-comment-repair': 'aiInitialDiscussionComments',
-  'notification-reply': 'aiNotificationReplies',
-  'notification-reply-repair': 'aiNotificationReplyRepairs',
-  'research-recommendation': 'aiResearchRecommendations',
-  'research-scout': 'aiResearchRecommendations',
-  'research-skeptic': 'aiResearchRecommendations',
-  'research-synthesizer': 'aiResearchRecommendations',
-  'writing-critic': 'aiWritingCritiques',
-  verification: 'aiVerificationChecks'
+  'scheduled-post': Object.freeze(['aiScheduledPosts']),
+  'community-comment': Object.freeze(['aiCommunityComments']),
+  'community-comment-repair': Object.freeze(['aiCommunityCommentRepairs']),
+  'conversation-follow-up': Object.freeze(['aiConversationReturns']),
+  'initial-discussion-comment': Object.freeze(['aiInitialDiscussionComments']),
+  // Notification repair retains the notification-reply reservation purpose
+  // while using its separate bucket override.
+  'notification-reply': Object.freeze(['aiNotificationReplies', 'aiNotificationReplyRepairs']),
+  'research-recommendation': Object.freeze(['aiResearchRecommendations']),
+  'research-scout': Object.freeze(['aiResearchRecommendations']),
+  'research-skeptic': Object.freeze(['aiResearchRecommendations']),
+  'research-synthesizer': Object.freeze(['aiResearchRecommendations']),
+  'writing-critic': Object.freeze(['aiWritingCritiques']),
+  verification: Object.freeze(['aiVerificationChecks'])
 });
 
 const AI_BUCKET_CHAINS = Object.freeze({
@@ -139,7 +137,7 @@ export async function reconcileD1AiReservationLedger(snapshot, targetReservation
     const purpose = purposeFromReservationId(jobId);
     if (!purpose || !Object.hasOwn(AI_PURPOSE_BUCKETS, purpose)) {
       add('source-ai-purpose-unmapped');
-    } else if (AI_PURPOSE_BUCKETS[purpose] !== row.bucket) {
+    } else if (!AI_PURPOSE_BUCKETS[purpose].includes(row.bucket)) {
       add('source-ai-purpose-bucket-mismatch');
     }
 
