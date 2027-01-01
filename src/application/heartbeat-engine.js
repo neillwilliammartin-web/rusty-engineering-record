@@ -374,12 +374,6 @@ function hasExactPublicListing(job, outcome) {
   const evidence = outcome?.publicReadbackEvidence ?? {};
   if (!['visible', 'visible-unverified'].includes(outcome?.publicReadback) ||
       evidence.available !== true || evidence.visible !== true) return false;
-  const validRemoteId = typeof evidence.remoteId === 'string' &&
-    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
-  const submittedRemoteId = outcome?.submissionEvidence?.remoteId;
-  const remoteIdMatches = validRemoteId &&
-    (typeof submittedRemoteId !== 'string' || submittedRemoteId === evidence.remoteId);
-  if (!remoteIdMatches) return false;
   if (job?.kind === 'post') {
     return evidence.readbackSource === 'anonymous-public-individual-post-api' ||
       (evidence.profileListed === true && evidence.renderedListed === true &&
@@ -387,6 +381,12 @@ function hasExactPublicListing(job, outcome) {
           'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource));
   }
   if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
+  const validRemoteId = typeof evidence.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+  const submittedRemoteId = outcome?.submissionEvidence?.remoteId;
+  const remoteIdMatches = validRemoteId &&
+    (typeof submittedRemoteId !== 'string' || submittedRemoteId === evidence.remoteId);
+  if (!remoteIdMatches) return false;
   const listedInThread = evidence.threadListed === true ||
     (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
   const exactRenderedCard = evidence.renderedBadgeEvidence?.found === true &&
