@@ -1,3 +1,8 @@
+## 2027-01-01T01:12:01Z — current candidate checkpoint
+
+See [CURRENT-HANDOVER-2027-01-01-0112.md](CURRENT-HANDOVER-2027-01-01-0112.md). PR #1675 is the sole open draft candidate at exact head `cdeae3a1454f1e8977044695873165c4fbc9ecc4`; all five exact-head checks pass, including 3,046/3,046 Source CI. Full-instance report preservation, 48-slot entrypoint/PostHog accounting, 2,208-step worst-case accounting and settlement identity replay are tested. Full stale-D1 public activity, production DO integration/capacity, AI reservation authority and complete AI workload proof remain blockers. No merge/deployment. Preserve £0 / Cloudflare Free, Gemma 4 26B, public-only, natural :15/:45 schedule, action caps, rendered green Verified requirement, no synthetic activity, no blind retry and manual-only emergency rollback.
+
+---
 ## 2027-01-01T01:05:27Z — current candidate checkpoint
 
 See [CURRENT-HANDOVER-2027-01-01-0105.md](CURRENT-HANDOVER-2027-01-01-0105.md). GitHub readback shows PR #1675 is the sole open candidate, draft/unmerged at exact head `786fc07ebc9c221760aee174c8f568378184301a`; all five exact-head checks pass. The report-persistence guard was narrowed to exact final-report step phases. Full-instance late-failure regression remains outstanding. Do not merge/deploy until the full stale-D1 public activity, DO integration/capacity, AI reservation and Workflow workload gates are proven. Preserve £0 / Cloudflare Free, Gemma 4 26B, public-only, natural :15/:45 schedule, action caps, rendered green Verified requirement, no synthetic activity, no blind retry and manual-only emergency rollback.
