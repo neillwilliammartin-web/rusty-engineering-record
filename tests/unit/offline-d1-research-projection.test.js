@@ -13,8 +13,7 @@ import { ResearchRecordStore } from '../../src/activity-control/research-record-
 const dayUtc = '2027-01-01';
 const at = '2027-01-01T21:00:00.000Z';
 
-function storageFixture() {
-  const db = new DatabaseSync(':memory:');
+function storageFixture(db = new DatabaseSync(':memory:')) {
   return {
     fixtureOnly: true,
     db,
@@ -221,13 +220,20 @@ test('post-commit crash is recovered by exact replay; tampering and a different 
   storage.injectCrash('after-commit');
   await assert.rejects(projectD1ResearchSectionsFixture(storage, snapshot),
     /injected-crash-after-commit/u);
-  assert.equal((await projectD1ResearchSectionsFixture(storage, snapshot)).status,
-    'already-imported');
 
-  storage.sql.exec(
+  // Recreate the storage adapter and stores around the same durable database,
+  // modelling a fresh Durable Object instance after the committed transaction.
+  const restartedStorage = storageFixture(storage.db);
+  assert.equal((await projectD1ResearchSectionsFixture(restartedStorage, snapshot)).status,
+    'already-imported');
+  const restartedRecords = new ResearchRecordStore(restartedStorage);
+  assert.deepEqual(restartedRecords.get('research-1'),
+    JSON.parse(snapshot.researchRecords.pages[0].rows[0].payload_json));
+
+  restartedStorage.sql.exec(
     "UPDATE rusty_activity_research_records SET lane='tampered' WHERE id='research-1'"
   );
-  await assert.rejects(projectD1ResearchSectionsFixture(storage, snapshot),
+  await assert.rejects(projectD1ResearchSectionsFixture(restartedStorage, snapshot),
     /readback-row-mismatch:researchRecords/u);
 
   const different = await snapshotFixture();
