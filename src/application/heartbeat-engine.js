@@ -1434,7 +1434,7 @@ export async function submitPublicActionWorkUnit({
   }
   let markerStatus = 'not-supported';
   const durableHeartbeatId = typeof heartbeatId === 'string' &&
-    /^rusty-online-\\d{17}$/u.test(heartbeatId) ? heartbeatId : null;
+    /^rusty-online-\d{17}$/u.test(heartbeatId) ? heartbeatId : null;
   const startedAt = timestamp(nowProvider());
   let submissionStartedAt = startedAt;
   const supportsPreparation = typeof storage?.savePublicActionPreparation === 'function';
