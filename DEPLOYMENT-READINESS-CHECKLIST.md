@@ -3,7 +3,7 @@
 **Last reconciled:** 2027-01-01 23:08 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Exact head checked:** `a6294bd393e1c5aabb8cd91570f163e4084e057b`  
+**Exact head checked:** `93ac4c22aa9a83135d4dc828f91aa251688f1752`  
 **Candidate state:** open, draft, unmerged, undeployed.  
 **Overall production-release progress:** **39% — BLOCKED** (existing tracked baseline; not increased by offline-only tests).
 
@@ -21,7 +21,7 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 | 4 | Complete D1 snapshot and source-row classification | **65%** | All eight sections, counts, cursors, overflow sentinels and fingerprint are complete; every row has an explicit exact/lossless, unsupported or conflicting classification. |
 | 5 | D1 runtime, notification, job and research projection parity | **65%** | Exact target mapping/readback for supported runtime types; unsupported heartbeat_report remains excluded until its dedicated store contract is proven. |
 | 6 | Usage/community reservation history and operational lifecycle parity | **90% offline / 0% operational** | Preserve both history families exactly, then prove owner, chain, claim/settle/release and restart semantics in the target without turning history into authority. |
-| 7 | One-generation snapshot → seed builder → DO import acknowledgement | **30%** | Derive every D1-sourced seed field from one verified fingerprint; import atomically, acknowledge that same fingerprint, verify both sides, and prove crash/replay/tamper handling. |
+| 7 | One-generation snapshot → seed builder → DO import acknowledgement | **35%** | Derive every D1-sourced seed field from one verified fingerprint; import atomically, acknowledge that same fingerprint, verify both sides, and prove crash/replay/tamper handling. |
 | 8 | Public-action inventory and uncertain-outcome reconciliation | **75%** | Resolve remaining uncertain/not-visible actions using GET/readback only; no POST replay. Preserve positive visibility and legacy evidence. |
 | 9 | D1 authority fence, legacy Workflow bypass audit and started-send drain | **90% offline / 0% production** | Prove atomic production INSERT/UPDATE fence, block every old entrypoint/retry, preserve immutable evidence, and drain or quarantine every already-started send. |
 | 10 | Atomic shared Activity-Control authority and live reservation/claim ports | **20%** | One atomic authority owns lease, profile/daily/heartbeat caps, pacing, resource reservations and submission claims; no legacy route can bypass it. |
@@ -30,13 +30,13 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 | 13 | Provider request-level AI attribution and account-wide resource/billing proof | **20%** | Obtain independently verifiable provider request IDs and exact reservation joins; prove current D1, AI and all five DO dimensions within 75% ceilings; close remaining D1 trigger-cost attribution. |
 | 14 | Final release governance and separately approved cutover | **20%** | Recheck Workflow drain, migration ledger, dependency policy and final exact-head CI; align audit docs; obtain separate explicit approval for merge, migration/fence, DO binding/seed, deployment and live validation. |
 
-**Current focus:** Job 7 — the reservation/owner seed, current-heartbeat comment count and pacing timestamps now derive from one complete, fingerprint-verified snapshot, with no second D1 read. Next derive the public comment/reply daily total and verified post count, then build the complete seed envelope and atomic DO acknowledgement/readback/crash proof. Job 1 is complete on exact head `a6294bd...`.
+**Current focus:** Job 7 — community reservation counts/owners, public-usage owner inventory, heartbeat comment-cap counts, and last-public-write/post-attempt timestamps now derive from one complete, fingerprint-verified snapshot, with no second D1 read. Next derive the shared daily comment/reply total and pending/unknown public-action inventory from the same generation, then validate authoritative public post-count readback, complete the seed envelope and implement atomic DO import acknowledgement/readback/crash proof. Job 1 is complete on exact head `93ac4c22...`.
 
 ## All remaining work before deployment
 
 | Workstream / acceptance requirement | Complete | Remaining / exit condition |
 |---|---:|---|
-| Exact-head CI and candidate build proof | **100%** | All five required workflows passed on exact head `a6294bd393e1c5aabb8cd91570f163e4084e057b`: Source CI `53213593812`, fast PR feedback `53213593784`, offline verification `53213593754`, first-pass writing `53213593832`, offline CPU profile `53213593882`. Source CI also passed full offline tests, one-day AI replay, repeatable production build, deployable-asset hashing/archive, exact prebuilt upload dry-run, proof attachment, manifest upload, and isolated D1/KV/DO-host dry-runs. Repeat on any later candidate code head. |
+| Exact-head CI and candidate build proof | **100%** | All five required workflows passed on exact head `93ac4c22aa9a83135d4dc828f91aa251688f1752`: Source CI `53214054822`, fast PR feedback `53214054798`, offline verification `53214054872`, first-pass writing `53214054779`, offline CPU profile `53214054781`. Source CI passed full offline tests, one-day AI replay, exact-commit acceptance proof, repeatable production build, deployable-asset hashing/archive, exact prebuilt upload dry-run, proof attachment, manifest upload, and isolated D1/KV/DO-host dry-runs. Repeat on any later candidate code head. |
 | D1 stale-estimate admission logic | **85%** | Candidate validates persisted estimator, 90-minute retrieval age / 95-minute reporting-window bound, full-gap x2 estimate and 75% working ceiling. Finish remaining edge-case/source audit; fail closed. Estimate-only data must never be called provider-verified. |
 | Natural stale-D1 / status-only proof | **0%** | No synthetic heartbeat. Observe a naturally scheduled production heartbeat proving D1-denied/stale path persists and reports status-only correctly, with attributable Worker/Workflow evidence. |
 | Full D1-independent public-activity runtime | **20%** | Implement and prove D1-free discovery, notification state, thread reads, drafting, comments/replies, thread participation and original posts. Normal and stale paths must share authority, caps, pacing and submission lifecycle. |
