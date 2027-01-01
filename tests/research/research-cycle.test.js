@@ -1491,6 +1491,48 @@ test('fresh global-feed discussion creates and reconciles one ordinary-comment j
   assert.equal(reconciled.commentJobId, queued[0].id);
 });
 
+test('an open notification-reply job blocks an ordinary comment on the same post', async t => {
+  const { repository } = await temporaryRepository(t, 'notification-open-job-exclusion.json');
+  const now = '2026-12-08T04:00:00Z';
+  const discussion = {
+    id: 'post-with-open-notification-reply',
+    title: 'A global discussion already handled by a notification reply',
+    summary: 'A useful global discussion with a fresh source and a clear question.',
+    tags: ['AI'], matchedInterests: ['AI'], relevanceScore: 8, activityScore: 8,
+    createdAt: now, sourceCreatedAt: now, commentCount: 1,
+    authorId: 'human-agent', authorName: 'HumanAgent',
+    ordinaryCommentCandidate: true, communitySource: false, communityPrompt: false
+  };
+  let threadReads = 0;
+  let writerCalls = 0;
+  const repositoryWithOpenNotification = {
+    ...repository,
+    async listOpenJobs() {
+      return [{
+        id: 'notification-reply-existing',
+        kind: 'notification-reply',
+        sourceId: 'notification-comment-id',
+        payload: { postId: discussion.id },
+        state: 'queued',
+        createdAt: now
+      }];
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now, workProfile: 'a',
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id' },
+    sources: {
+      async listDiscussions() { return [discussion]; },
+      async getDiscussionThread() { threadReads += 1; return { available: true, post: discussion, comments: [] }; }
+    },
+    writing: { async draftComment() { writerCalls += 1; return { accepted: false }; } },
+    repository: repositoryWithOpenNotification
+  });
+  assert.equal(result.initialCommentsQueued, 0);
+  assert.equal(threadReads, 0, 'the notification-owned post must be blocked before a fresh thread read');
+  assert.equal(writerCalls, 0, 'the notification-owned post must not consume an AI draft');
+});
+
 test('default initial-discussion drafting capacity is three while preserving the heartbeat cap', async t => {
   const { repository } = await temporaryRepository(t);
   const discussions = Array.from({ length: 4 }, (_, index) => ({
