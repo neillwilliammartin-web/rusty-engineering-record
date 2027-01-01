@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { RustyActivityControlStateMachine } from '../../src/activity-control/state-machine.js';
+import { createD1ActivitySnapshotImportStore } from '../../src/activity-control/d1-activity-snapshot-import.js';
+import { importVerifiedD1ActivitySeedIntoFixtureStateMachine } from '../../src/activity-control/d1-activity-control-seed-import.js';
 import {
   D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES,
   D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS,
@@ -36,6 +38,7 @@ function runtimeRecord(record_type, record_id, payload, metadata = {}) {
 function durableObjectFixtureStorage() {
   const db = new DatabaseSync(':memory:');
   return {
+    fixtureOnly: true,
     db,
     sql: {
       exec(statement, ...bindings) {
@@ -474,6 +477,82 @@ function verifiedPublicPostCountReadback(count = 2) {
     }))
   };
 }
+
+test('stages one verified snapshot generation, builds its seed and receives an exact fixture DO acknowledgement', async () => {
+  const snapshot = await snapshotFixture();
+  const runtimeRows = snapshot.runtimeRecords.pages[0].rows;
+  runtimeRows.push(runtimeRecord('heartbeat_state', 'singleton', {
+    postCountReadbackStatusByUtcDate: { [dayUtc]: 'available' },
+    postCountByUtcDate: { [dayUtc]: 2 }
+  }));
+  refreshSnapshot(snapshot);
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+
+  const d1StagingStorage = durableObjectFixtureStorage();
+  const staging = createD1ActivitySnapshotImportStore(d1StagingStorage);
+  const begun = await staging.begin(snapshot);
+  assert.equal(begun.status, 'staging');
+  for (const section of D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS) {
+    for (let pageIndex = 0; pageIndex < snapshot[section].pages.length; pageIndex += 1) {
+      await staging.appendPage({
+        dayUtc,
+        fingerprint: snapshot.fingerprint,
+        section,
+        pageIndex,
+        page: snapshot[section].pages[pageIndex]
+      });
+    }
+  }
+  const finalized = await staging.finalize({
+    dayUtc,
+    fingerprint: snapshot.fingerprint,
+    completedAt: seededAt
+  });
+  assert.equal(finalized.status, 'complete');
+
+  const staged = await staging.readComplete(dayUtc);
+  assert.equal(staged.verification.fingerprint, snapshot.fingerprint);
+  const seed = await buildD1ActivitySeedFromVerifiedSnapshot({
+    snapshot: staged.snapshot,
+    seededAt,
+    publicPostCountReadback: verifiedPublicPostCountReadback(2)
+  });
+  assert.equal(seed.sourceReady, true);
+  assert.equal(seed.seedArguments.fingerprint, staged.verification.fingerprint);
+
+  const grant = {
+    grantId: 'fixture-account-wide-budget-grant',
+    expiresAt: '2027-01-02T00:00:00.000Z'
+  };
+  const doStorage = durableObjectFixtureStorage();
+  const createMachine = storage => new RustyActivityControlStateMachine(storage, {
+    verifyBudgetGrant: candidate => candidate?.grantId === grant.grantId &&
+      candidate?.expiresAt === grant.expiresAt
+  });
+  const reviewedManifestInventory = {
+    status: 'verified',
+    fingerprint: seed.fingerprint,
+    explicitEmpty: true,
+    manifests: []
+  };
+  const imported = importVerifiedD1ActivitySeedIntoFixtureStateMachine({
+    seed,
+    stateMachine: createMachine(doStorage),
+    reviewedManifestInventory,
+    budgetGrant: grant
+  });
+
+  assert.equal(imported.status, 'acknowledged');
+  assert.equal(imported.fixtureOnly, true);
+  assert.equal(imported.fingerprint, snapshot.fingerprint);
+  assert.equal(imported.acknowledgement.snapshotImport.fingerprint, snapshot.fingerprint);
+  assert.deepEqual(imported.acknowledgement.snapshotImport.sectionCounts, staged.verification.counts);
+
+  const restarted = createMachine(doStorage);
+  const durableAcknowledgement = restarted.getSeedAcknowledgement(dayUtc);
+  assert.equal(durableAcknowledgement.fingerprint, staged.verification.fingerprint);
+  assert.deepEqual(durableAcknowledgement.dailyCounts, seed.seedArguments.dailyCounts);
+});
 
 test('composes the full D1-owned seed counts from one snapshot generation', async () => {
   const snapshot = await snapshotFixture();
