@@ -32,7 +32,10 @@ function evidence(overrides = {}) {
     source: 'fixture provider and reservation reconciliation',
     sourceReference: 'fixture://ai-usage/2027-01-01',
     invocations,
-    providerUsage: { complete: true, invocationCount: 1, measuredNeurons: 96 },
+    providerUsage: {
+      complete: true, invocationCount: 1, measuredNeurons: 96,
+      records: [{ providerRequestId: 'provider-001', actualNeurons: 96 }]
+    },
     ...overrides
   };
 }
@@ -95,6 +98,7 @@ test('enforces daily, invocation and per-bucket ceilings', () => {
   const input = evidence();
   input.invocations[0].actualNeurons = 1600;
   input.providerUsage.measuredNeurons = 1600;
+  input.providerUsage.records[0].actualNeurons = 1600;
   assert.throws(() => evaluateAiWorkloadEvidence(input, {
     expectedDayUtc: dayUtc, now, bucketLimits: { writing: 1000 }
   }), /bucket-neuron-limit-exceeded:writing/u);
@@ -129,7 +133,22 @@ test('enforces the measured working ceiling even when the reservation estimate w
   const input = evidence();
   input.invocations[0].actualNeurons = AI_WORKLOAD_PROOF_LIMITS.workingNeuronLimit + 1;
   input.providerUsage.measuredNeurons = input.invocations[0].actualNeurons;
+  input.providerUsage.records[0].actualNeurons = input.invocations[0].actualNeurons;
   assert.throws(() => evaluateAiWorkloadEvidence(input, {
     expectedDayUtc: dayUtc, now, bucketLimits
   }), /daily-neuron-limit-exceeded/u);
+});
+
+
+test('rejects provider request IDs or per-request measured Neurons that do not reconcile', () => {
+  const input = evidence();
+  input.providerUsage.records[0].providerRequestId = 'unmatched-provider-request';
+  assert.throws(() => evaluateAiWorkloadEvidence(input, {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  }), /provider-ledger-reconciliation-failed/u);
+  const mismatchedUsage = evidence();
+  mismatchedUsage.providerUsage.records[0].actualNeurons = 95;
+  assert.throws(() => evaluateAiWorkloadEvidence(mismatchedUsage, {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  }), /provider-ledger-reconciliation-failed/u);
 });
