@@ -3901,3 +3901,16 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 **Exact PR head checked:** `7e58b0aef8d3dcec49332728027532a3f32145fb`.
 
 **Release blockers unchanged:** production D1 activity import and stale-D1 D1-free runtime proof remain open; AI reservation authority remains hard-closed; account-wide Durable Object headroom and provider reserve evidence remain unverified. No production resource, deployment, migration, heartbeat, public Moltbook write, paid resource, or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:04:21Z — resumable D1 snapshot import readback and test correction
+
+**Before:** The snapshot import store had been extended to stage verified source pages incrementally, persist per-page digests and reconstruct/re-verify the complete snapshot before marking the import complete. A focused test assertion referred to a fixture variable outside its scope, so the test itself could fail independently of importer behaviour.
+
+**Change:** Corrected the assertion to compare readback rows against the source snapshot fixture. The current branch also contains a one-shot fixture staging readback verifier that checks the persisted snapshot fingerprint, manifest metadata, per-section counts, total rows and exact staged row contents. The resumable import store keeps pages quarantined until all expected pages reconstruct to a snapshot that passes the same D1 verifier.
+
+**After:** Offline import staging and readback integrity are covered by fixture tests; the one-shot staging and resumable page-store are separate offline paths. Neither projects staged data into executable DO action, AI, heartbeat, notification or pacing state. No production import or stale-D1 runtime proof is claimed.
+
+**Exact head at audit:** `dc52486f4b16571514446cb9e79c9fefb572d401`.
+
+**Release blockers unchanged:** complete production D1→DO import and D1-free stale-snapshot runtime path remain unproven; AI reservation authority remains closed pending a durable account-wide grant; account-wide DO usage/headroom evidence remains incomplete. No production calls, deployment, migration, heartbeat, public Moltbook write, paid resource or Barry Onions resource was used or changed.
