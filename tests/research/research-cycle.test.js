@@ -38,7 +38,9 @@ test('compact discussion body preserves the final question when long context is 
 async function temporaryRepository(t, name = 'research.json') {
   const dir = await mkdtemp(join(tmpdir(), 'rusty-research-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  return { dir, repository: createJsonResearchRepository({ filePath: join(dir, name) }) };
+  const repository = createJsonResearchRepository({ filePath: join(dir, name) });
+  repository.getNotificationCommentPageStates = async () => [];
+  return { dir, repository };
 }
 
 test('research cycle skips Rusty RSS writing context when no draft is needed', async t => {
