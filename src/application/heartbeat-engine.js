@@ -554,9 +554,8 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId) &&
     readback.renderedBadgeEvidence.commentId === readback.remoteId;
   const renderedBadgeConfirmed = readback?.renderedVerificationStatus === 'verified' &&
-    ((readback?.renderedBadgeEvidence?.found === true && readback?.renderedBadgeEvidence?.verified === true) ||
-      (intent.kind === 'post' && readback?.profileListed === true &&
-        readback?.renderedListed === true && postListingConfirmed));
+    readback?.renderedBadgeEvidence?.found === true &&
+    readback?.renderedBadgeEvidence?.verified === true;
   const commentBadgeMatches = !commentAction ||
     (typeof readback?.remoteId === 'string' &&
       readback.renderedBadgeEvidence?.commentId === readback.remoteId);
