@@ -789,6 +789,8 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     manifests: Object.freeze([]),
     dailyCounts,
     heartbeatCounts: source.heartbeatCounts,
+    heartbeatCountInventoryStatus: source.heartbeatCountInventoryStatus,
+    heartbeatCountInventoryIssues: source.heartbeatCountInventoryIssues,
     pendingPublicActions: source.publicActionInventory.pending,
     unknownPublicActions: source.publicActionInventory.unknown,
     pendingCommunityReservations: source.communitySeed.pendingCommunityReservations,
@@ -804,6 +806,8 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     lastPostAttemptAt: source.lastPostAttemptAt
   });
   const sourceReady = postCountReadbackVerified &&
+    source.heartbeatCountInventoryStatus === 'complete' &&
+    source.heartbeatCountInventoryIssues.length === 0 &&
     source.publicActionUsageCounts.sharedPending === 0 &&
     source.publicActionUsageCounts.sharedUncertain === 0 &&
     source.publicActionInventory.pending === 0 &&
