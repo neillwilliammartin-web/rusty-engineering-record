@@ -1,3 +1,15 @@
+## 2027-01-01T20:25:36.672Z UTC — regression diagnosis and correction
+
+**Observed:** fast PR feedback on 421fbd85 ran 3,195 tests, with 3,194 passing and one failure in the new research projection fixture. The SQLite adapter returned null-prototype row objects; deep strict equality against plain fixture objects failed despite identical field values.
+
+**Correction:** normalize SQLite rows to plain objects in the four direct readback assertions. Added two more fail-closed cases: reject a second-day projection into the single-snapshot target, and reject non-zero pre-existing history generations without overwriting them.
+
+**Validation boundary:** the failing run belongs to 421fbd85. The correction head 4aa184b79b238217eb668c8864abc95364228ef2 has not yet had fresh exact-head CI. The Source CI run on 421fbd85 was cancelled before the full suite finished. Do not describe the correction as passing until rerun.
+
+**Safety:** fixture-only; no live bindings or production writes. No AI allowance, public-action authority or claimable actions are created. All production release blockers remain open.
+
+---
+
 ## 2027-01-01T20:24:13.660Z UTC — research projection guard hardening
 
 **Decision:** compare target rows by their primary identity and verify all source fields, independent of collation/order differences. Reject target history-generation state unless all four known kinds exist at generation zero. This avoids overwriting pre-existing fixture state and prevents false mismatches from differing sort semantics.
