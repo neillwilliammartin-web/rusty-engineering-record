@@ -4086,3 +4086,13 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Overall D1 projection remains blocked; runtime mappings remain unsupported, reservation history remains historical-only, and no production import/authority is enabled.
 - AI provider usage reconciliation, durable AI reservation authority, D1-independent stale activity runtime and five-dimensional account-wide DO headroom remain separate blockers. Preserve 25% provider reserve.
 - No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T20:35:28Z UTC — submission command replay guard
+
+- PR #1675 remains open/draft/unmerged/undeployed. Latest code/test head: `02ddd041f62f35be5c388e85c67f925b55f63581`.
+- Found and fixed an idempotency weakness in `src/activity-control/submission-protocol.js`: duplicate command IDs were accepted based only on transition type. Same-ID replay now compares a deterministic signature of allowlisted semantic inputs. Reusing a claim-send command ID with a different send permit fails with `command-id-conflict`; exact replay remains idempotent and cannot authorise a second POST.
+- Added a regression test verifying original permit persistence after substituted-permit rejection. Receipt/readback signatures use existing sanitizers; arbitrary request fields are not stored. Legacy events lacking signatures fail closed on command-ID reuse.
+- Exact-head CI has not yet appeared for this new head; do not claim tests passed until exact-head workflows complete.
+- Next: wait for exact-head Source CI and fast PR feedback; inspect logs/steps. If green, continue auditing command-signature coverage for transport receipt, no-send evidence, readback proof and settlement. Keep PR draft.
+- D1 runtime projection, reservation history target, D1-independent stale activity runtime, production AI authority and account-wide five-dimensional DO headroom remain blockers. Preserve 25% reserve.
+- No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
