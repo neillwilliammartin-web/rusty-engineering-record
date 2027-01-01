@@ -42,11 +42,17 @@ export function createActivityControlAiRepository(stub) {
       if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean') {
         throw new Error('activity-control AI reservation response is invalid');
       }
-      if (result.ok === true && (result.reservation?.id !== reservationId ||
-          result.reservation?.status !== 'pending' ||
-          result.reservation?.provider !== attribution.provider ||
-          result.reservation?.providerModel !== attribution.providerModel)) {
-        throw new Error('activity-control AI reservation was not durably confirmed');
+      if (result.ok === true) {
+        const savedProviderModel = result.reservation?.providerModel ?? result.reservation?.provider_model;
+        if (result.reservation?.id !== reservationId ||
+            result.reservation?.status !== 'pending' ||
+            result.reservation?.provider !== attribution.provider ||
+            savedProviderModel !== attribution.providerModel) {
+          throw new Error('activity-control AI reservation was not durably confirmed');
+        }
+        return { ...result, reservation: {
+          ...result.reservation, providerModel: savedProviderModel
+        } };
       }
       if (result.ok === false && (typeof result.reason !== 'string' || !result.reason)) {
         throw new Error('activity-control AI reservation denial is unclassified');
