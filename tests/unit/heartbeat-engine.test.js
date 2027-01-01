@@ -3880,6 +3880,13 @@ test('verified reply examples require exact public thread readback and completed
     { name: 'pending', verified: false, verificationStatus: 'pending', expectSaved: false }
   ]) {
     const h = createHarness({ now });
+    const originalSubmit = h.ports.platform.submit.bind(h.ports.platform);
+    h.ports.platform.submit = async action => ({
+      ...(await originalSubmit(action)),
+      remoteId: 'public-comment-' + scenario.name,
+      verificationStatus: scenario.verificationStatus,
+      verified: scenario.verified
+    });
     const records = [];
     const reply = createJob({
       id: 'reply-example-' + scenario.name,
