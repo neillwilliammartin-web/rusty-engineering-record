@@ -1,3 +1,17 @@
+## 2027-01-01T21:00:01.910Z UTC — exact-head CI green; reservation lifecycle parity reviewed
+
+- PR #1675 exact head before this documentation checkpoint: df6c476dd9c34448aa5fa6fa1dd67ceadfc8c781; all five required workflows passed: Full Source CI, fast PR feedback, offline verification, first-pass writing regression and offline CPU profile.
+- PR remains open/draft/unmerged/undeployed. No live production resource changed.
+- Reviewed D1 community reservation SQL, D1 seed adapter, Activity-Control state machine/schema and AI accounting adapter.
+- Community lifecycle mismatch: D1 states pending/uncertain/settled/released; target additionally has started as the durable claim-before-POST state. D1 community rows do not carry target job_id; owner must be proven from job/intent/submission/receipt/readback/outcome. Seed adapter verifies unresolved owner evidence but seedDay rejects unresolved reservations; released D1 rows are not accepted by the current seed validator.
+- Usage/AI mismatch: D1 usage rows carry job_id, chain_json, fractional estimate/actual and pending/unknown/settled/released. Activity-Control AI ledger carries integer Neuron estimates, provider/model and pending/settled only, without job/chain or release semantics. Public-action usage owner inventory validates unresolved rows but does not import them into the AI ledger.
+- Decision/evidence: do not force source rows into operational AI/community stores. Added exact parity matrix and decision in docs/evidence/2027-01-01-reservation-history-reconciliation.md and DECISION-LOG.md.
+- Next: build a separate fixture-only, non-claimable reservation-history target for both source families; preserve full source rows and every state including released; add deterministic cross-ledger owner/chain validation; prove atomic transaction, crash injection, restart/replay, conflict rejection, full readback and zero claimability. Keep projection planner blocked.
+- Exact docs commits: evidence 1fc6f50d63a4ce3a47ac4b630dae30362c629dcc; decision log 4c4fe14d46b8fef07e4ec3297d75c8ce1f6cb3b4. Resume-state update is the next sequential write; recheck PR head after it.
+- Production D1/DO/KV/AI/Workflow/Worker, migration, deployment, heartbeat and public Moltbook actions remain prohibited without fresh explicit authorization. No Barry Onions resources touched.
+
+---
+
 ## 2027-01-01T20:25:36.672Z UTC — fixture regression found and corrected; rerun outstanding
 
 - Fast PR feedback on code head 421fbd85db42200539f8b060482ef5376b217b0f ran 3,195 tests: 3,194 passed and one fixture assertion failed because Node SQLite returns null-prototype row objects while the fixture expected plain objects. This was a test comparison issue; the displayed row values matched.
