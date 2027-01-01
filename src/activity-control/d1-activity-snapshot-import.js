@@ -108,8 +108,14 @@ function reconstruct(manifest, pageRows) {
  * Imported records remain quarantined in staging: this store does not seed
  * budgets, create claims, or make any public action executable.
  */
-export function createD1ActivitySnapshotImportStore(storage) {
+export function createD1ActivitySnapshotImportStore(storage, {
+  maxSnapshotBytes = 64 * 1024 * 1024
+} = {}) {
   validateStorage(storage);
+  if (!Number.isSafeInteger(maxSnapshotBytes) || maxSnapshotBytes < 1024 ||
+      maxSnapshotBytes > 128 * 1024 * 1024) {
+    throw new TypeError('D1 snapshot import byte ceiling is invalid');
+  }
   const sql = storage.sql;
   sql.exec('CREATE TABLE IF NOT EXISTS rusty_d1_snapshot_imports (day_utc TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, manifest_json TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN (\'staging\',\'complete\')), created_at TEXT NOT NULL, completed_at TEXT)');
   sql.exec('CREATE TABLE IF NOT EXISTS rusty_d1_snapshot_import_pages (day_utc TEXT NOT NULL, fingerprint TEXT NOT NULL, section TEXT NOT NULL, page_index INTEGER NOT NULL, page_digest TEXT NOT NULL, page_json TEXT NOT NULL, PRIMARY KEY(day_utc,fingerprint,section,page_index))');
