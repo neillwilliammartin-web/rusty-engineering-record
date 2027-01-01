@@ -130,7 +130,7 @@ test('ordinary comment jobs are created only from fresh global-feed candidates w
     draftSelfChecked: true, aiWriting, now
   }), /joined or muted/u);
   assert.throws(() => createOrdinaryCommentJob({
-    discussion: { ...source, sourceCreatedAt: '2026-12-06T00:00:00Z' },
+    discussion: { ...source, sourceCreatedAt: '2026-12-03T00:00:00Z' },
     commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
     draftSelfChecked: true, aiWriting, now
   }), /fresh source post timestamp/u);
