@@ -602,3 +602,18 @@ The D1 seed adapter now exposes a bounded inventory of unresolved public-comment
 - Offline tests cover both public-comment usage buckets, a cross-midnight unknown reservation, a Profile B notification-reply owner and an exact reservation-ID mismatch. Exact head `6fe0d94085cf045e44e1111d0efe34c58b3f9371` passed all five PR workflows, including 3,069/3,069 Source CI tests and all isolated build/runtime dry-runs.
 
 **Boundary:** this inventory is read-only evidence. It does not stage or import reservation rows into DO, create DO actions, make work claimable, settle or release D1 usage, or authorise public POSTs. Started/accepted/timeout/unknown outcomes remain GET-only and unresolved work remains held. The production D1 authority fence, old-Workflow send drain, immutable fingerprinted snapshot import, DO claim enforcement, Workers AI reservation authority, account-wide DO headroom and live binding are still mandatory before any cutover.
+
+
+## 2027-01-01T09:13:00Z UTC — unresolved public usage reservations block day seeding
+
+The DO day-seed API now explicitly requires:
+
+- `publicActionUsageReservationOwnerInventoryStatus: "complete"`
+- `pendingPublicActionUsageReservationOwners: []`
+- `unknownPublicActionUsageReservationOwners: []`
+
+Missing, unavailable, blocked or overflowed inventory, or either non-empty owner list, rejects the seed with `unresolved-public-action-usage-reservations-at-seed` before budget-grant verification or any seed transaction. This closes the omission path where a caller could supply zero community reservation counts while silently leaving pending/unknown `ordinaryComments` or `notificationReplies` usage reservations unaccounted for.
+
+The offline regression covers omitted, blocked, pending, unknown and complete-empty inventory. Exact code head `fc69e7012f6233dcfd4bc9fca27b0907b440b815` passed all five PR workflows, including 3,070/3,070 Source CI tests and all isolated build/runtime checks.
+
+This gate does not itself import any D1 record or make an action claimable. Production budget-grant verification remains closed; no live D1/DO binding or cutover is enabled.
