@@ -121,3 +121,18 @@ No production resources, Cloudflare bindings/namespaces, D1/KV rows, AI inferenc
 - PR #1675 remains draft, unmerged and undeployed.
 
 No live Cloudflare/D1/KV/AI/DO/Workflow operation, public Moltbook action, deployment, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T18:48:07Z UTC — D1 snapshot exporter query-cost admission corrected
+
+**Before:** The D1 activity snapshot reader used the admitted transactional batch and bounded each table read with a cap-plus-one sentinel. However, the snapshot query catalogue entries did not carry their registered cost bounds into the catalogue. The generic catalogue constructor defaults to no required cost bounds, so the batch could be admitted without reserving the read-cost envelope.
+
+**Change:** Each snapshot read catalogue entry now loads its exact registered bound from `d1-query-cost-policy.js`, verifies that the bound equals its SQL LIMIT and is read-only, and attaches that bound to the admitted entry. Missing or mismatched cost metadata fails closed before the provider batch. Fixture tests now assert all eight per-query reservations and the aggregate 63,108-row read ceiling, with zero writes.
+
+**After:** The exporter still performs one bounded transactional read-only batch; the meter now reserves the aggregate cost before provider execution and records each query reservation. This is an offline fixture/CI result, not a production export.
+
+**Exact branch head at checkpoint:** `cde31c2ca5feaeb4e25ef01ada6eddad212c2b16`.
+
+**Latest-head checks:** Offline verification regression and first-pass writing regression passed. Full source CI, fast PR feedback and offline CPU profile were still running at the checkpoint; no complete green claim is made.
+
+**Unchanged blockers:** A complete production D1 activity-lane import and natural stale-D1 runtime proof remain unproven; production AI reservation authority remains hard-closed; account-wide DO headroom remains unverified. No production resource use, deployment, migration, heartbeat, or public Moltbook write occurred.
