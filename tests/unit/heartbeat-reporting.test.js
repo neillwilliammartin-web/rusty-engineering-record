@@ -1413,13 +1413,13 @@ test('an exact rendered comment card counts as published while an API-only post 
   assert.equal(report.counts.publicActionsConfirmed, 1,
     'only the exact rendered public comment card proves publication');
   assert.equal(report.counts.commentsConfirmed, 1);
-  assert.equal(report.counts.commentsVerified, 0);
+  assert.equal(report.counts.commentsVerified, 1);
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisible, 0,
     'API-only profile data does not prove that the post is publicly visible');
   assert.equal(report.counts.postsVisibleButUnverified, 0);
-  assert.equal(report.counts.commentActionsNotVerified, 1,
-    'publication is confirmed while the separate badge-verification metric remains unverified');
+  assert.equal(report.counts.commentActionsNotVerified, 0,
+    'the exact rendered green badge proof verifies this comment');
   assert.equal(report.outcome, 'FAIL');
 });
 
