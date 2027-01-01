@@ -6,46 +6,17 @@ import { RustyActivityControl } from '../../src/activity-control/index.js';
 
 function fixture() {
   const db = new DatabaseSync(':memory:');
-  db.exec('CREATE TABLE kv (key TEXT PRIMARY KEY, value_json TEXT NOT NULL)');
-  return {
-    db, crashAfterCommit: false, crashBeforeCommit: false,
-    transactionSync(callback) {
-      db.exec('BEGIN IMMEDIATE');
-      let result;
-      try {
-        const tx = {
-          get(key) {
-            const row = db.prepare('SELECT value_json FROM kv WHERE key=?').get(key);
-            return row ? JSON.parse(row.value_json) : null;
-          },
-          put(key, value) {
-            db.prepare('INSERT INTO kv(key,value_json) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json')
-              .run(key, JSON.stringify(value));
-          }
-        };
-        result = callback(tx);
-        if (this.crashBeforeCommit) { this.crashBeforeCommit = false; throw new Error('injected-crash-before-commit'); }
-        db.exec('COMMIT');
-      } catch (error) { try { db.exec('ROLLBACK'); } catch {} throw error; }
-      if (this.crashAfterCommit) { this.crashAfterCommit = false; throw new Error('injected-crash-after-commit'); }
-      return result;
-    }
-  };
-}
-function durableObjectSqliteFixture() {
-  const db = new DatabaseSync(':memory:');
-  db.exec('CREATE TABLE kv (key TEXT PRIMARY KEY, value_json TEXT NOT NULL)');
   const storage = {
-    crashAfterCommit: false, crashBeforeCommit: false,
+    db, crashAfterCommit: false, crashBeforeCommit: false,
     sql: {
       exec(statement, ...bindings) {
         const trimmed = statement.trim().toUpperCase();
-        if (/^(CREATE|DROP|ALTER)\b/u.test(trimmed)) {
+        if (/^(CREATE|DROP|ALTER)\\b/u.test(trimmed)) {
           db.exec(statement);
           return [];
         }
         const stmt = db.prepare(statement);
-        if (/^(SELECT|PRAGMA|WITH)\b/u.test(trimmed)) return stmt.all(...bindings);
+        if (/^(SELECT|PRAGMA|WITH)\\b/u.test(trimmed)) return stmt.all(...bindings);
         stmt.run(...bindings);
         return [];
       }
@@ -54,31 +25,28 @@ function durableObjectSqliteFixture() {
       db.exec('BEGIN IMMEDIATE');
       let result;
       try {
-        const tx = {
-          get(key) {
-            const row = db.prepare('SELECT value_json FROM kv WHERE key=?').get(key);
-            return row ? JSON.parse(row.value_json) : null;
-          },
-          put(key, value) {
-            db.prepare('INSERT INTO kv(key,value_json) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json')
-              .run(key, JSON.stringify(value));
-          }
-        };
-        result = callback(tx);
-        if (storage.crashBeforeCommit) { storage.crashBeforeCommit = false; throw new Error('injected-crash-before-commit'); }
+        result = callback();
+        if (this.crashBeforeCommit) {
+          this.crashBeforeCommit = false;
+          throw new Error('injected-crash-before-commit');
+        }
         db.exec('COMMIT');
       } catch (error) {
         try { db.exec('ROLLBACK'); } catch {}
         throw error;
       }
-      if (storage.crashAfterCommit) {
-        storage.crashAfterCommit = false;
+      if (this.crashAfterCommit) {
+        this.crashAfterCommit = false;
         throw new Error('injected-crash-after-commit');
       }
       return result;
     }
   };
-  return { storage, db };
+  return storage;
+}
+function durableObjectSqliteFixture() {
+  const storage = fixture();
+  return { storage, db: storage.db };
 }
 
 const identity = Object.freeze({
@@ -87,7 +55,6 @@ const identity = Object.freeze({
   contentHash: 'a'.repeat(64), reservationId: 'reservation-1'
 });
 const at = '2027-01-01T10:00:00.000Z';
-const key = 'rusty:submission:v1:' + identity.actionId;
 const command = (type, commandId, extra = {}) => ({ type, commandId, at, ...extra });
 function prepared(storage = fixture()) {
   const protocol = createSubmissionProtocolStore(storage);
@@ -145,7 +112,7 @@ test('isolated RustyActivityControl wrapper persists protocol through SQLite DO 
   assert.equal(settled.status, 'published');
   assert.equal(settled.challengeVerified, false);
   assert.equal(restarted.getSubmission(identity.actionId).status, 'published');
-  assert.ok(db.prepare('SELECT COUNT(*) AS count FROM kv').get().count === 1);
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM rusty_activity_submissions').get().count, 1);
 });
 
 test('SQLite fixture: duplicate prepare is idempotent and immutable owner conflicts fail closed', () => {
