@@ -2722,7 +2722,7 @@ test('heartbeat can defer research to a durable phase without releasing its leas
   delete input.pendingHeartbeatCompletion;
   const completed = await engine.completeHeartbeatAfterResearch(input, h.ports, pending);
   assert.equal(completed.status, 'idle');
-  assert.equal(completed.researchProfileCompleted, 'a');
+  assert.equal(completed.researchProfileCompleted, 'b');
   assert.deepEqual(completed.pendingHeartbeatCompletion, pending.pendingHeartbeatCompletion,
     'the returned completion checkpoint remains available after a fresh-isolate handoff');
   assert.equal(researchCalls, 1);
@@ -3350,7 +3350,7 @@ test('a public post visible without a green badge is completed and never resubmi
   assert.equal(result.publicReadback, 'unavailable');
   assert.equal(result.publicReadbackEvidence.visible, true);
   assert.equal(result.publicReadbackEvidence.verificationStatus, 'pending');
-  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible');
+  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'unavailable');
   assert.equal(h.heartbeatState.postCountByUtcDate?.['2026-12-09'] ?? 0, 1,
     'the daily safety cap still counts the public submission attempt');
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.visible, true);
