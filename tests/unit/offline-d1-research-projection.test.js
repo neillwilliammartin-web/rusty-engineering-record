@@ -7,6 +7,8 @@ import {
   fingerprintD1ActivitySnapshot
 } from '../../src/activity-control/d1-activity-snapshot.js';
 import { projectD1ResearchSectionsFixture } from '../../src/activity-control/offline-d1-research-projection.js';
+import { ResearchLedgerStore } from '../../src/activity-control/research-ledger-store.js';
+import { ResearchRecordStore } from '../../src/activity-control/research-record-store.js';
 
 const dayUtc = '2027-01-01';
 const at = '2027-01-01T21:00:00.000Z';
@@ -82,7 +84,7 @@ async function snapshotFixture() {
     } else if (section === 'learningRecords') {
       rows = [{
         id: 'learning-1', post_id: 'post-1', observed_at: at, score: 0.75,
-        payload_json: JSON.stringify({ id: 'learning-1', postId: 'post-1', score: 0.75 })
+        payload_json: JSON.stringify({ id: 'learning-1', postId: 'post-1', observedAt: at, score: 0.75 })
       }];
     } else if (section === 'researchScanCursors') {
       rows = [{
@@ -140,6 +142,49 @@ test('projects all five research sections atomically and verifies every target f
   assert.equal(storage.sql.exec(
     'SELECT COUNT(*) AS count FROM rusty_activity_research_projection_imports'
   )[0].count, 1);
+});
+
+test('projected rows are readable through the actual stores and retain D1 generation mutation semantics', async () => {
+  const storage = storageFixture();
+  const snapshot = await snapshotFixture();
+  await projectD1ResearchSectionsFixture(storage, snapshot);
+
+  const records = new ResearchRecordStore(storage);
+  const ledgers = new ResearchLedgerStore(storage);
+  assert.deepEqual(records.get('research-1'), JSON.parse(snapshot.researchRecords.pages[0].rows[0].payload_json));
+  assert.equal(records.getGeneration('joined-discussion'), 2);
+  assert.equal(records.getGeneration('joined-conversation'), 12);
+  assert.equal(ledgers.getSchedule('discussion'), '2027-01-01T22:00:00.000Z');
+  assert.deepEqual(ledgers.getLearningRecord('learning-1'),
+    JSON.parse(snapshot.learningRecords.pages[0].rows[0].payload_json));
+  assert.deepEqual(ledgers.getScanCursor('cursor-1'), {
+    cursorId: 'cursor-1', scanType: 'joined-conversation', version: 4,
+    status: 'deferred', claimToken: null, claimExpiresAt: null,
+    stateJson: JSON.stringify({ afterId: 'post-9', retryAt: at }),
+    createdAt: at, updatedAt: at
+  });
+  assert.equal(ledgers.getHistoryGeneration('discussion-candidate'), 7);
+
+  records.save({
+    id: 'research-2', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'post-2', createdAt: at, updatedAt: at, title: 'inserted'
+  });
+  assert.equal(records.getGeneration('joined-conversation'), 13);
+  records.save({
+    id: 'research-2', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'post-2', createdAt: at, updatedAt: '2027-01-01T21:01:00.000Z',
+    title: 'updated'
+  });
+  assert.equal(records.getGeneration('joined-conversation'), 14);
+  records.save({
+    id: 'research-2', kind: 'joined-discussion', lane: 'moltbook',
+    subjectId: 'post-2', createdAt: at, updatedAt: '2027-01-01T21:02:00.000Z',
+    title: 'kind changed'
+  });
+  assert.equal(records.getGeneration('joined-conversation'), 15);
+  assert.equal(records.getGeneration('joined-discussion'), 3);
+  assert.equal(records.delete('research-2'), true);
+  assert.equal(records.getGeneration('joined-discussion'), 4);
 });
 
 test('all pre-commit crash points roll back every research table and the manifest', async () => {
