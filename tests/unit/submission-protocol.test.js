@@ -168,12 +168,17 @@ test('quarantine is recoverable by a later exact rendered GET, not a second POST
   const { store } = harness();
   prepare(store); claim(store);
   store.apply(identity.actionId, command('record-transport', 'receipt-1', { transportOutcome: 'unknown', receipt: null }));
-  store.apply(identity.actionId, command('settle', 'premature-settle')).status;
-  // Unknown transport with no conclusive public visibility remains quarantined.
   store.apply(identity.actionId, command('record-readback', 'readback-1', { proof: {
     source: 'authoritative-rendered-get', readbackStatusCode: 200, profile: identity.profile,
     kind: identity.kind, targetId: identity.targetId, contentHash: identity.contentHash,
     readbackAt: at, visible: false
+  }}));
+  store.apply(identity.actionId, command('settle', 'settle-1'));
+  assert.equal(store.get(identity.actionId).status, 'quarantined');
+  // A later authoritative GET can resolve the quarantined action without POST.
+  store.apply(identity.actionId, command('record-readback', 'readback-2', { proof: { source: 'authoritative-rendered-get',
+    readbackStatusCode: 200, profile: identity.profile, kind: identity.kind, targetId: identity.targetId,
+    contentHash: identity.contentHash, readbackAt: at, visible: true, remoteId: 'remote-1', outcomeRef: 'outcome-1'
   }}));
   assert.equal(store.get(identity.actionId).status, 'readback-saved');
   assert.equal(getSubmissionRecoveryMode(store.get(identity.actionId)), 'settle-only');
