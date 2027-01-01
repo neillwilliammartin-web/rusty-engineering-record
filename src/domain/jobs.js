@@ -1,16 +1,17 @@
-const states = new Set(['queued', 'running', 'completed', 'deferred', 'held', 'failed']);
+const states = new Set(['queued', 'running', 'completed', 'deferred', 'held', 'failed', 'cancelled']);
 const kinds = new Set([
   'post', 'ordinary-comment', 'notification-reply', 'discovery',
   'public-verification', 'rusty-research', 'project-research',
   'follow-agent', 'thread-participation'
 ]);
 const transitions = {
-  queued: new Set(['running', 'deferred', 'held', 'failed']),
-  running: new Set(['completed', 'deferred', 'held', 'failed']),
-  deferred: new Set(['queued', 'running', 'held', 'failed']),
-  held: new Set(['queued', 'deferred', 'failed']),
+  queued: new Set(['running', 'deferred', 'held', 'failed', 'cancelled']),
+  running: new Set(['completed', 'deferred', 'held', 'failed', 'cancelled']),
+  deferred: new Set(['queued', 'running', 'held', 'failed', 'cancelled']),
+  held: new Set(['queued', 'deferred', 'failed', 'cancelled']),
   completed: new Set(),
-  failed: new Set()
+  failed: new Set(),
+  cancelled: new Set()
 };
 
 function text(value, field) {
@@ -84,7 +85,7 @@ export function transitionJob(job, nextState, details = {}) {
     state: nextState,
     reason: details.reason === undefined ? job.reason : text(details.reason, 'reason'),
     nextAttemptAt: details.nextAttemptAt === undefined
-      ? (nextState === 'running' || nextState === 'completed' ? null : job.nextAttemptAt)
+      ? (nextState === 'running' || nextState === 'completed' || nextState === 'cancelled' ? null : job.nextAttemptAt)
       : date(details.nextAttemptAt, 'nextAttemptAt')
   });
 }
