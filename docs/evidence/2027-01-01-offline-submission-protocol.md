@@ -1,65 +1,63 @@
-# Offline public-action submission protocol — 2027-01-01T17:32:00Z
+# Offline public-action submission protocol — 2027-01-01
 
-**Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`.  
-**Scope:** pure offline transition protocol and deterministic crash-injection tests only.  
-**Production status:** no binding, import, seed, public-action integration, deployment or live resource use.
+**Recorded:** 2027-01-01T18:01:00Z  
+**Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`  
+**Exact tested head:** `63056b5684585989a2a6e812811cecad7c637b2b`  
+**Scope:** pure offline state transitions and SQLite-backed Durable Object storage fixture only.
 
 ## Implemented
 
-- Added `src/activity-control/submission-protocol.js`.
-- Added `tests/unit/activity-control-submission-protocol.test.js`.
-- The protocol models immutable owner identity (UTC day, profile, action/job IDs, idempotency key, kind, target, content hash and reservation ID).
-- The only POST authorisation is the durable `prepared → started` transition. Replays cannot receive another send permit.
-- Transport receipt is a separate bounded allowlist record; arbitrary response bodies are not persisted.
-- Recovery can save exact HTTP 200 readback from either `started` or `receipt-saved`; it never grants POST permission.
-- Publication is independent of green Verified challenge metadata. Visible readback settles as publication PASS even if the badge is absent.
-- Not-visible releases a slot only with an authoritative readback plus original `not-sent` or `rejected` transport. The action remains quarantined and cannot be resent. Timeout, unknown and accepted-but-not-visible remain quarantined with capacity held.
-- Event history is append-only; duplicate command IDs are idempotent only for the same transition type.
+- `src/activity-control/submission-protocol.js` defines a deterministic append-only transition reducer and a SQL-backed persistence adapter. It performs no network I/O.
+- The store uses the Durable Object storage shape already used by this repository: `storage.sql.exec(...)` and synchronous `storage.transactionSync(() => ...)`. It does not assume a transaction object is passed to the callback.
+- State is persisted in `rusty_activity_submissions`, keyed by immutable action ID, with owner JSON, status and complete event-history JSON.
+- Immutable owner identity includes UTC day, profile, action ID, job ID, idempotency key, action kind, target, content hash and a required exact reservation ID.
+- The durable `prepared → started` claim is the one-way send-permit boundary. Replaying a started action cannot create a second permit.
+- Transport outcomes remain distinct: `not-sent`, `rejected`, `accepted`, `timeout`, `unknown`. Receipts are allowlisted (status code, remote ID and request ID); arbitrary response bodies are rejected.
+- Authoritative rendered HTTP 200 readback binds profile, kind, target, content hash and timestamp. Public visibility is publication PASS independently of green Verified challenge metadata.
+- Settlement is reservation-bound. Accepted/timeout/unknown not-visible outcomes remain quarantined and keep capacity. Only authoritative not-visible readback with original `not-sent` or `rejected` transport can release the daily slot; the action remains unclaimable.
+- Quarantine remains GET-recoverable. A later exact rendered GET may resolve visibility, but never reopens POST.
+- The isolated `RustyActivityControl` host exposes prepare/apply/get protocol methods. The live Worker has no binding to this host and the production budget verifier remains closed.
 
-## Crash-injection coverage
+## SQLite fixture and crash-injection coverage
 
-The fixture-storage tests inject crashes before and after commit around claim, transport receipt, readback and settlement. They verify that an uncommitted claim grants no permit; a committed claim survives a crash and cannot grant a second POST; receipt/readback stages survive restart; settlement can be retried idempotently; and uncertain outcomes remain held.
+- `tests/worker/submission-protocol.test.js` uses Node `DatabaseSync` with a `sql.exec` adapter and synchronous `BEGIN IMMEDIATE` / commit / rollback fixture, matching the repository's Durable Object storage contract.
+- `tests/unit/submission-protocol.test.js` also exercises the reducer and storage adapter against SQLite.
+- Tests inject failures before commit and after commit, reconstruct the protocol store after restart, and verify durable state at every boundary:
+  - before claim commit: rollback leaves `prepared`;
+  - after claim commit, before POST: state is `started`, GET-only, no second send permit;
+  - after external POST, before receipt: state remains `started`, no replay;
+  - after receipt commit: `receipt-saved` survives restart;
+  - after readback commit: `readback-saved` survives restart and settlement only is permitted;
+  - after settlement commit: published state survives restart and settlement replay is idempotent.
+- Additional checks cover duplicate prepare, immutable-owner conflict, exact reservation ID, command-ID idempotency/conflict, serialised competing claims, bounded receipts, all five transport classes, visible-without-badge publication, uncertain outcomes, not-visible release conditions, and quarantine GET recovery.
 
-The tests use a deterministic transactional key/value fixture implementing the Durable Object transaction contract. This is not yet the repository's SQLite-backed DO fixture, nor does it prove Cloudflare SQLite persistence, transaction semantics, concurrency across isolates or D1 import parity. That is the next validation gap before the protocol can be considered ready for any integration.
+## Exact-head validation
 
-## Explicitly not done
+- Fast PR feedback run `53176962891`, job `164671701295`: **3,106 passed / 0 failed / 0 skipped**, including both submission protocol test files; duration 95.2 seconds.
+- Offline verification regression `53176963104`: passed.
+- Offline CPU profile `53176962895`: passed.
+- First-pass writing regression `53176962897`: passed.
+- Full Source CI run `53176962879` was cancelled during its first attempt and the same exact-head job was restarted as job `164672354711`; it was still running at the time of this note. Do not claim the complete Source CI/build proof has passed until that job completes.
 
-- No call from the existing `RustyActivityControlStateMachine`, Worker coordinator or D1 submission path.
-- No production namespace/binding, DO seed, D1 mutation, AI inference, Workflow mutation, KV write or Moltbook POST.
-- The AI reservation verifier remains hard-closed.
-- Account-wide DO requests, GB-seconds, SQLite rows read/written remain without current complete metrics; 25% reserve cannot be proven.
-- Stale-D1 public activity lane remains unimplemented. Status-only reporting is not equivalent to a complete D1-independent activity runtime.
+## Explicitly not done / remaining release gates
 
-## Next gates
-
-1. Run the new tests and all offline CI on the exact candidate head.
-2. Port the adapter tests onto the repository's actual SQLite/DO fixture and inject storage-commit failures at each durable boundary.
-3. Reconcile the protocol fields against the complete D1 `action_submission` receipt/readback schema and owner/reservation contracts; add import ordering, completeness, generation and conflict tests.
-4. Implement the D1-independent action/notification/discovery runtime and AI reservation authority against the same one-writer control plane.
-5. Obtain complete account-wide DO usage/headroom evidence preserving the 25% provider reserve. Until then, budget grant remains closed.
-6. Only after all offline gates pass, design a production migration/cutover. No production integration or deployment is approved by this work.
+- No D1→DO import fence, generation/completeness validation, or parity proof against every `action_submission` field.
+- The reducer is not yet atomically combined with the existing DO `claimAction` caps/lease/pacing/community-reservation checks. The send-permit interface is an offline protocol boundary, not proof of shared production action authority.
+- No D1-independent notification/discovery/public activity runtime or stale-D1 execution path.
+- AI reservation primitives remain offline-only; the production wrapper still rejects allowance seeding and there is no live AI reservation binding.
+- Account-wide DO requests, GB-seconds, SQLite rows read/written still lack a current complete usage watermark. Storage alone is not enough to prove the 25% provider reserve.
+- No production namespace/binding, DO seed, D1 mutation, migration, Worker/Workflow change, AI inference, public Moltbook POST or deployment occurred.
 
 ## Before → after
 
-| Work item | Before | After this code change |
+| Work item | Before | After this slice |
 |---|---:|---:|
-| Pure submission transition protocol | 0% | Implemented; exact-head CI pending |
-| Crash injection on transactional fixture | 0% | Implemented; exact-head CI pending |
-| Actual SQLite/DO fixture validation | 0% | 0% |
-| D1 receipt/readback import parity | 0% | 0% |
+| Pure submission transition protocol | 0% | Implemented |
+| SQLite-backed DO storage adapter | 0% | Implemented |
+| Crash injection and restart recovery | 0% | 6 durable boundaries exercised |
+| Exact-head fast offline suite | Pending | 3,106/3,106 pass |
+| D1 import and authority parity | 0% | 0% |
 | D1-independent public runtime | 20% | 20% |
-| AI reservation production authority | 0% | 0% |
-| Account-wide DO headroom | 35% | 35% (still unproven) |
+| Production AI reservation authority | 0% | 0% |
+| Account-wide DO headroom | 35% | 35% (unproven) |
 | Production release | 39% | 39% |
-
-
-
-## Exact-head CI follow-up — 2027-01-01T17:49:41Z
-
-- The first full fast-feedback run on source head `c3c369d1b6bf268bff16fbcd5e547acb66e76e57` executed 3,093 tests: **3,091 passed / 2 failed**. Both failures were test assertion ordering/expectation errors, not protocol transition or fixture persistence failures:
-  1. The malformed-receipt assertion was attempted after the record had already advanced to `receipt-saved`, so the state guard correctly rejected it before receipt-shape validation. The test now submits the malformed receipt while still `started`, then saves the valid receipt.
-  2. The no-resend assertion was made after settlement had moved the record to terminal `quarantined`; the test now expects the terminal-state guard (`submission-already-terminal`).
-- Corrected test file committed as `0d33ce74647e06b156e5e43d3007a8d546eaadec`. PR remains draft/open/unmerged/undeployed.
-- The connector-created file commit did not produce a new Actions run for that exact SHA. Therefore the corrected suite is **not yet green by exact-head CI**; do not claim validation complete. Re-run fast feedback and full Source CI on the corrected head when Actions can be triggered.
-- SQLite fixture coverage remains offline and deterministic. It is not a live Cloudflare DO persistence/concurrency proof and does not establish D1 import parity.
-- No live Rusty resource or production activity was changed.
