@@ -77,7 +77,7 @@ function storageFixture(db = new DatabaseSync(':memory:')) {
     injectCrash(point) { this.crashAt = point; },
     sql: { exec(statement, ...bindings) {
       const trimmed = statement.trim();
-      if (/^(SELECT|PRAGMA|WITH)\\b/iu.test(trimmed)) {
+      if (/^(SELECT|PRAGMA|WITH)\b/iu.test(trimmed)) {
         return db.prepare(statement).all(...bindings);
       }
       return db.prepare(statement).run(...bindings);
