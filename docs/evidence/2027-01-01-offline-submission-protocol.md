@@ -162,3 +162,15 @@ Read-only GraphQL query across all 9 namespaces returned current SQLite storage 
 - This validates the offline protocol and its SQLite fixture only. It does not prove production DO persistence under Cloudflare, D1→DO import completeness, cross-isolate production claim atomicity, shared lease/cap/pacing authority, or live public-action runtime.
 - **Still blocked:** stale-D1 D1-independent public activity and natural status-only proof; complete D1→DO import/outcome reconciliation and shared claim authority; production AI reservation binding/provider attribution; account-wide DO requests, GB-seconds and SQLite rows-read/written watermark plus 25% reserve proof. Current storage observation remains 47,702,016 bytes (~45.49 MiB; ~0.95% of decimal 5 GB); missing request/compute/row data is not zero usage.
 - No production Worker/DO binding, D1/KV/AI/Workflow mutation, namespace operation, public Moltbook action, deployment or paid resource use occurred. Production release remains 39% and blocked.
+
+## 2027-01-01T20:35:28Z UTC — command-ID payload conflict hardening
+
+**Before:** The reducer treated any repeated `commandId` with the same transition type as an idempotent replay. It did not compare the transition's meaningful input. A caller could therefore reuse a prior `claim-send` command ID with a different send permit and receive an idempotent response rather than an explicit conflict.
+
+**Change:** Each newly appended transition event now stores a replay signature built only from the command's allowlisted semantic fields. Exact replay returns idempotently; reuse of the same command ID with a different permit, receipt, readback proof or no-send evidence fails with `command-id-conflict`. Receipt and readback signatures use their existing sanitizers; no arbitrary request body or unknown nested fields are persisted in the signature.
+
+**Regression:** `tests/unit/submission-protocol.test.js` now verifies that the original permit is accepted once, exact replay is idempotent and non-authorising, and a substituted permit using the same command ID is rejected without changing the durable permit.
+
+**Validation:** Latest code/test head `02ddd041f62f35be5c388e85c67f925b55f63581`. Exact-head CI had not yet appeared at the time of this record. No test pass is claimed for this change.
+
+**Compatibility:** Existing records without a replay signature fail closed on command-ID reuse rather than silently assuming that a same-type command is identical. This is an offline protocol refinement only; it does not enable production import or authority.
