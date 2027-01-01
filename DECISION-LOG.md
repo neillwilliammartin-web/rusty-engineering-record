@@ -1,3 +1,15 @@
+## 2027-01-01T22:02:23Z UTC — provider usage proof requires independently attributable request records
+
+Reviewed `src/activity-control/ai-workload-proof.js` and retained account-level usage evidence. The evaluator requires a unique providerRequestId, provider/model and measured Neurons for every invocation, with exact joins to reservation and invocation records. Its complete flags and sourceReference strings are caller-supplied assertions; they do not independently prove source export completeness or account/time coverage.
+
+The retained 2026-12-31 Workers AI aggregate shows 100 invocations and 607.20038557 Neurons across Gemma 4 26B and GLM 4.7 Flash, but requestSource is unknown and no Worker/heartbeat/reservation attribution exists. No independently verified 2027-01-01 request-level export has been supplied. Do not fabricate providerRequestIds or split aggregates across reservations.
+
+Decision: keep strict request-level matching and AI production grant closed. Require independent verification of provider export account scope, UTC interval, pagination/completeness, failed/zero-Neuron attempts, request identities, model and measured usage. Evaluator success remains eligible for independent review only.
+
+PR #1675 at b22887379e3321667ef52f8a9e7575658dfcd639 had offline verification, writing regression and CPU profile passed; Source CI and fast feedback were still running. Evidence recorded in docs/evidence/2027-01-01-ai-reservation-mapping-evaluator.md, commit 5a238c68535291b967f38c5883fb135b6bd75fc3. No production resource, provider query, D1/DO write, AI invocation, migration, deployment, heartbeat or public action performed.
+
+---
+
 ## 2027-01-01T21:58Z UTC — AI ledger collector and independent timestamp semantics
 
 Source inspection of both persistence implementations found that D1 and Activity-Control stamp reservation and settlement operations independently. D1 writes created_at/updated_at in its own repository; Activity-Control writes reserved_at/settled_at in its own Durable Object transaction. Exact cross-store timestamp equality is not a reliable parity condition. The read-only mapper now preserves both timestamp pairs and checks that each store's settlement is no earlier than its own reservation. Exact reservation identity, UTC day, bucket, purpose, Neuron estimate/actual, usage source and provider/model attribution remain required.
