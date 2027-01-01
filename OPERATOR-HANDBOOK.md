@@ -1,3 +1,9 @@
+## 2027-01-01T01:33:00Z — current candidate checkpoint
+
+See [CURRENT-HANDOVER-2027-01-01-0133.md](CURRENT-HANDOVER-2027-01-01-0133.md). PR #1675 is the sole open draft candidate at exact head `dbcfb72c435988d2067659f695aed40aa45645fd`; all five exact-head checks pass, Source CI 3,054/3,054. The D1-backed ordinary-comment producer and AI bucket mapping, read-only D1-to-DO community seed adapter, and DO notification inbox/cursor proof are offline-tested only. Full stale-D1 public activity, live DO/AI integration and account-wide resource proof remain release blockers. No merge/deployment. Preserve £0 / Cloudflare Free, Gemma 4 26B, public-only, natural :15/:45 schedule, action caps, rendered green Verified requirement, no synthetic activity, no blind retry and manual-only emergency rollback.
+
+---
+
 ## 2027-01-01T01:31:20Z — current candidate checkpoint
 
 See [CURRENT-HANDOVER-2027-01-01-0131.md](CURRENT-HANDOVER-2027-01-01-0131.md). PR #1675 is the sole open draft candidate at exact head `dbcfb72c435988d2067659f695aed40aa45645fd`; all five exact-head checks pass. Normal-D1 global-feed ordinary-comment production is implemented and tested, with source freshness, AI proof, self-check, editorial review and replay safeguards. Community-feed threads remain separate. Source-post GETs are skipped when the shared cap/profile pacing blocks the action. Full-instance report protection and 48-slot entrypoint/PostHog accounting pass. Full stale-D1 public activity, production DO integration/capacity, stale-D1 AI authority and complete AI workload proof remain blockers. No merge/deployment. Preserve £0 / Cloudflare Free, Gemma 4 26B, public-only, natural :15/:45 schedule, action caps, rendered green Verified requirement, no synthetic activity, no blind retry and manual-only emergency rollback.
