@@ -58,6 +58,7 @@ export function evaluateAiWorkloadEvidence(evidence, {
   const providerIds = new Set();
   const bucketTotals = Object.create(null);
   let actualNeurons = 0;
+  let reservedNeurons = 0;
   for (const invocation of evidence.invocations) {
     if (!invocation || typeof invocation !== 'object' || Array.isArray(invocation) ||
         typeof invocation.invocationId !== 'string' || !invocation.invocationId.trim() ||
@@ -81,14 +82,18 @@ export function evaluateAiWorkloadEvidence(evidence, {
     }
     bucketTotals[invocation.bucket] = (bucketTotals[invocation.bucket] ?? 0) + invocation.actualNeurons;
     actualNeurons += invocation.actualNeurons;
-    if (!Number.isSafeInteger(actualNeurons)) fail('neuron-total-overflow');
+    reservedNeurons += invocation.reservedNeurons;
+    if (!Number.isSafeInteger(actualNeurons) || !Number.isSafeInteger(reservedNeurons)) {
+      fail('neuron-total-overflow');
+    }
   }
   if (!evidence.providerUsage || evidence.providerUsage.complete !== true ||
       evidence.providerUsage.invocationCount !== evidence.invocations.length ||
       evidence.providerUsage.measuredNeurons !== actualNeurons) {
     fail('provider-ledger-reconciliation-failed');
   }
-  if (actualNeurons > WORKING_NEURON_LIMIT || actualNeurons > DAILY_NEURON_LIMIT) {
+  if (actualNeurons > WORKING_NEURON_LIMIT || actualNeurons > DAILY_NEURON_LIMIT ||
+      reservedNeurons > WORKING_NEURON_LIMIT || reservedNeurons > DAILY_NEURON_LIMIT) {
     fail('daily-neuron-limit-exceeded');
   }
   for (const [bucket, total] of Object.entries(bucketTotals)) {
@@ -99,6 +104,7 @@ export function evaluateAiWorkloadEvidence(evidence, {
     dayUtc: expectedDayUtc,
     invocationCount: evidence.invocations.length,
     measuredNeurons: actualNeurons,
+    reservedNeurons,
     dailyNeuronLimit: DAILY_NEURON_LIMIT,
     workingNeuronLimit: WORKING_NEURON_LIMIT,
     invocationLimit: INVOCATION_LIMIT,
