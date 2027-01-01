@@ -29,7 +29,7 @@ The projection planner therefore continues to classify all runtime records as `u
 
 `src/activity-control/d1-activity-projection-plan.js` now emits a distinct reason for each known runtime type. The classifications remain unsupported, target remains null, and all authority flags remain false. Unknown types retain the explicit `unknown-runtime-record-type` reason.
 
-The pure, storage-free gap-catalogue test checks that all 16 known runtime types return their expected missing-parity reason and that an unrecognised type returns the conservative unknown-type reason. The planner's existing snapshot-verification gate remains responsible for rejecting invalid or inconsistent source fixtures before classification.
+The pure, storage-free gap-catalogue test checks that all 16 known runtime types return their expected missing-parity reason and that unrecognised and prototype-named values (`constructor`, `__proto__`, `toString`) return the conservative unknown-type reason rather than inherited object properties. The planner's existing snapshot-verification gate remains responsible for rejecting invalid or inconsistent source fixtures before classification.
 
 ## Why generic record storage is insufficient
 
