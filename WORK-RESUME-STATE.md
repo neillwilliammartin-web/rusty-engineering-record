@@ -4096,3 +4096,10 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Next: wait for exact-head Source CI and fast PR feedback; inspect logs/steps. If green, continue auditing command-signature coverage for transport receipt, no-send evidence, readback proof and settlement. Keep PR draft.
 - D1 runtime projection, reservation history target, D1-independent stale activity runtime, production AI authority and account-wide five-dimensional DO headroom remain blockers. Preserve 25% reserve.
 - No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T20:36:17Z UTC — expanded command replay regression coverage
+
+- Added same-command-ID substitution tests for accepted transport receipts and authoritative rendered readbacks, alongside the earlier substituted send-permit test.
+- Exact receipt/readback replay returns idempotently; changing remote identity under the same command ID fails with `command-id-conflict`; original persisted identity remains unchanged.
+- Latest code/test commit: `f98b5b9121236c76a5f24e60c4c5b5fe830761b2`. Exact-head CI has not yet appeared. Do not claim validation until it runs and passes.
+- Keep PR #1675 draft. No production integration or live resources.
