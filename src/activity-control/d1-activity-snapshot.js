@@ -40,7 +40,7 @@ const SECTION_LIMITS = Object.freeze({
 });
 
 const IDENTITIES = Object.freeze({
-  runtimeRecords: row => row.record_type + '\u0000' + row.record_id,
+  runtimeRecords: row => JSON.stringify([row.record_type, row.record_id]),
   usageReservations: row => row.id,
   communityActionReservations: row => row.idempotency_key,
   researchRecords: row => row.id,
@@ -92,7 +92,7 @@ function canonical(value) {
   }
   if (Array.isArray(value)) return value.map(canonical);
   if (!plainObject(value)) fail('non-json-value');
-  const output = {};
+  const output = Object.create(null);
   for (const key of Object.keys(value).sort()) {
     if (value[key] === undefined) fail('undefined-value');
     output[key] = canonical(value[key]);
