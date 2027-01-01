@@ -577,9 +577,11 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   const commentListingConfirmed = !commentAction || (
     remoteIdMatches && (
       readback?.threadListed === true ||
-      (readback?.profileListed === true && readback?.parentRelationConfirmed === true) ||
-      exactRenderedCommentCard
+      (readback?.profileListed === true && readback?.parentRelationConfirmed === true)
     )
+  );
+  const commentPublicVisibilityConfirmed = !commentAction || (
+    remoteIdMatches && (commentListingConfirmed || exactRenderedCommentCard)
   );
   const renderedBadgeConfirmed = readback?.renderedVerificationStatus === 'verified' &&
     readback?.renderedBadgeEvidence?.found === true &&
@@ -592,7 +594,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   // Public visibility is publication PASS; badge/challenge state is separate.
   const publicVisibilityConfirmed = intent.kind === 'post'
     ? postListingConfirmed
-    : commentAction ? commentListingConfirmed : readback?.visible === true;
+    : commentAction ? commentPublicVisibilityConfirmed : readback?.visible === true;
   const publicReadback = definitiveNoPublicResult ? 'not-visible'
     : readback?.available === true && readback?.visible === true && publicVisibilityConfirmed
       ? verified ? 'visible' : 'visible-unverified'
@@ -1682,9 +1684,11 @@ export async function readPublicActionWorkUnit({
     const commentListingConfirmed = !commentAction || (
       remoteIdMatches && (
         result?.threadListed === true ||
-        (result?.profileListed === true && result?.parentRelationConfirmed === true) ||
-        exactRenderedCommentVisible
+        (result?.profileListed === true && result?.parentRelationConfirmed === true)
       )
+    );
+    const commentPublicVisibilityConfirmed = !commentAction || (
+      remoteIdMatches && (commentListingConfirmed || exactRenderedCommentVisible)
     );
     const verifiedPublicResult = result?.visible === true &&
       result?.verified === true && verificationConfirmed &&
@@ -1692,7 +1696,7 @@ export async function readPublicActionWorkUnit({
       postListingConfirmed && commentListingConfirmed;
     const publicVisibilityConfirmed = intent.kind === 'post'
       ? postPublicVisibilityConfirmed
-      : commentAction ? commentListingConfirmed : result?.visible === true;
+      : commentAction ? commentPublicVisibilityConfirmed : result?.visible === true;
     const publicVerificationStatus = verifiedPublicResult
       ? 'verified'
       : (commentAction || intent.kind === 'post') && result?.verificationStatus === 'verified'
