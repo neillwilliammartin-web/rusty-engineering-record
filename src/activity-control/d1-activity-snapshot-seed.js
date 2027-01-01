@@ -613,6 +613,19 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     postsCommitted: postCountReadbackVerified ? publicPostEvidence.count : 0,
     followCommitted: source.communitySeed.followCommitted
   });
+  const unresolvedSharedUsage = source.publicActionUsageCounts.sharedPending > 0 ||
+    source.publicActionUsageCounts.sharedUncertain > 0;
+  const publicActionUsageReservationOwnerInventoryStatus = unresolvedSharedUsage
+    ? 'blocked'
+    : source.communitySeed.publicActionUsageReservationOwnerInventoryStatus;
+  const publicActionUsageReservationOwnerInventoryIssues = Object.freeze([
+    ...source.communitySeed.publicActionUsageReservationOwnerInventoryIssues,
+    ...(unresolvedSharedUsage ? [Object.freeze({
+      reason: 'shared-comment-reply-reservation-unresolved',
+      pending: source.publicActionUsageCounts.sharedPending,
+      uncertain: source.publicActionUsageCounts.sharedUncertain
+    })] : [])
+  ]);
   const seedArguments = Object.freeze({
     dayUtc: source.dayUtc,
     fingerprint: source.fingerprint,
@@ -624,14 +637,12 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     unknownPublicActions: source.publicActionInventory.unknown,
     pendingCommunityReservations: source.communitySeed.pendingCommunityReservations,
     uncertainCommunityReservations: source.communitySeed.uncertainCommunityReservations,
-    publicActionUsageReservationOwnerInventoryStatus:
-      source.communitySeed.publicActionUsageReservationOwnerInventoryStatus,
+    publicActionUsageReservationOwnerInventoryStatus,
     pendingPublicActionUsageReservationOwners:
       source.communitySeed.pendingPublicActionUsageReservationOwners,
     unknownPublicActionUsageReservationOwners:
       source.communitySeed.unknownPublicActionUsageReservationOwners,
-    publicActionUsageReservationOwnerInventoryIssues:
-      source.communitySeed.publicActionUsageReservationOwnerInventoryIssues,
+    publicActionUsageReservationOwnerInventoryIssues,
     communityReservations: source.communitySeed.communityReservations,
     lastPublicActionAt: source.lastPublicActionAt,
     lastPostAttemptAt: source.lastPostAttemptAt
@@ -643,7 +654,7 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     source.publicActionInventory.unknown === 0 &&
     source.communitySeed.pendingCommunityReservations === 0 &&
     source.communitySeed.uncertainCommunityReservations === 0 &&
-    source.communitySeed.publicActionUsageReservationOwnerInventoryStatus === 'complete' &&
+    publicActionUsageReservationOwnerInventoryStatus === 'complete' &&
     source.communitySeed.pendingPublicActionUsageReservationOwners.length === 0 &&
     source.communitySeed.unknownPublicActionUsageReservationOwners.length === 0 &&
     source.communitySeed.publicActionUsageReservationOwnerInventoryIssues.length === 0 &&
