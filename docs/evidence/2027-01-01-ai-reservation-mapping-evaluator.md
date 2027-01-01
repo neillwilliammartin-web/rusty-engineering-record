@@ -104,3 +104,34 @@ Exact code head 6a2e4a98076edc474002440110fe317b345375c3 passed all five workflo
 - Offline verification regression, first-pass writing regression and offline CPU profile passed.
 
 The first implementation used a broader repair-purpose map; source review corrected it before this exact-head validation. No test or production gate was weakened.
+
+
+## Multi-day ledger cardinality and timestamp source audit — 2027-01-01T21:48Z UTC
+
+### Daily list contract versus multi-day reconciliation
+
+The Activity-Control Durable Object RPC is intentionally day-scoped:
+- `listAiReservations(dayUtc)` validates the requested UTC day.
+- Its SQL filters `WHERE day_utc=?`, orders deterministically and reads at most 190 rows to detect overflow.
+- It rejects more than 189 records for that one day.
+- The adapter also requires every returned record's `dayUtc` to equal the requested day and enforces the 189-record daily bound.
+
+The mapper's 10,000-row input bound is therefore not a replacement for the production daily cap. It permits a caller to combine separately validated daily ledger reads across a multi-day D1 snapshot. The fixture regression includes 190 records across two UTC days and proves the mapper does not incorrectly apply the per-day 189 ceiling to a multi-day union. Each target row must still match the source row's exact day. The D1 snapshot verifier itself caps the source usage-reservation section at 10,000 rows.
+
+Operational requirement: a production caller must gather each UTC day's target list independently through the day-scoped RPC and concatenate only those validated results. A partial day list or missing day is not a complete reconciliation input. The current evaluator accepts an array and cannot itself prove that the caller queried every relevant target day; therefore its output is a parity result for the supplied union, not proof of ledger completeness. A future production-facing wrapper must derive the distinct days from the verified D1 snapshot, call the day-scoped RPC for each, reject missing/duplicate day responses and only then invoke this evaluator. Do not treat this evaluator alone as AI authority or full provider usage proof.
+
+### Settlement timestamp source verified
+
+D1 source SQL is explicit:
+- Reservation insert writes `created_at` and `updated_at` at reservation time.
+- The D1 settlement statement updates `status='settled'`, `actual`, `usage_source` and `updated_at=?` in one write, for rows in pending or unknown state.
+- The settled-row replay path does not update the row again; it rejects conflicting actual/usage-source values and treats exact replay as idempotent.
+- Therefore D1 `updated_at` is the settlement timestamp for a settled reservation, not an arbitrary later touch time.
+
+The target Activity-Control state machine writes an explicit `settled_at` timestamp in the same transaction as actual Neurons, usage source and settled status. Exact equality between D1 `updated_at` and target `settledAt` is a valid parity requirement for the inspected paths.
+
+### Provider attribution and target completeness boundary
+
+The target AI ledger read returns provider and providerModel, but legacy rows may contain nulls. The mapper intentionally blocks these. The day-scoped read can include pending records whose actualNeurons, settledAt and usageSource are null; the mapper intentionally rejects pending source rows and requires target matches to be settled with integer actual usage.
+
+This audit confirms the source field and per-day API contracts. It does not prove the supplied multi-day union is complete, that provider-side usage exports reconcile to it, or that every D1 source AI row has a target record. Those remain explicit blockers.
