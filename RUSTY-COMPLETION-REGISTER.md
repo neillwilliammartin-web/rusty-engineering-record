@@ -1,3 +1,19 @@
+## 2027-01-01T15:13:43.339Z UTC — exact authority-fence trigger result and query-cost correction
+
+The exact fixture-shaped blocked INSERT now appears in D1 Insights (1 execution, 0 rows read / 0 rows written). The exact fixture's allowed evidence UPDATE ran twice and reported 4/4 total, or 2/2 per execution. The wider candidate DB aggregate is 200/16; the visible top-query fingerprints do not fully reconcile it, so no complete reconciliation is claimed.
+
+Candidate source now raises only `heartbeat-action-submission-state-update-write` from 1 read / 3 writes to 2 reads / 3 writes and updates its basis to include the authority-fence lookup. `tests/persistence/d1-usage-meter.test.js` asserts the exact bound. This is a candidate-only correction; production fence schema/triggers are still absent. No live Rusty database, Worker, public action, migration or deployment was touched.
+
+**Before → after:**
+- Exact fixture blocked-INSERT attribution (observed SQL): 0% → 100%.
+- Allowed evidence-transition provider measurement (two observed transitions): 0% → 100%.
+- Candidate bound correction and exact regression assertion: 0% → 100%; latest exact-head CI still pending.
+- Production release: 39% → 39%.
+
+The previous five green workflows were on the earlier code head and do not validate this new bound change. Poll the five current exact-head workflows before relying on the change. Keep PR #1675 draft/unmerged until the full stale-D1, AI reservation, DO headroom, inventory/drain and dependency gates are closed.
+
+---
+
 ## 2027-01-01T15:11:48.247Z UTC — current consolidated candidate and D1 trigger-billing experiment
 
 **Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`. Current PR head `2759d648802921e57ceb505290435d244889392c`; base release SHA `0321f9409484816a26a87e89d6c9eb95ece80007`. PR remains open, draft, mergeable, unmerged and undeployed.
