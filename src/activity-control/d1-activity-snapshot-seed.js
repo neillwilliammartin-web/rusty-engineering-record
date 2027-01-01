@@ -258,13 +258,27 @@ function derivePublicActionInventory(snapshot) {
     }
   }
 
+  const jobs = new Map(rows.filter(row => row.record_type === 'job').map(row => [
+    row.record_id,
+    { row, job: parsePayload(row, 'job-payload-invalid') }
+  ]));
   let pending = 0;
   let unknown = 0;
   for (const [actionId, { row: intentRow, intent }] of intents) {
     const entry = submissions.get(actionId);
     const outcomeEntry = outcomes.get(actionId);
     if (!entry) {
-      if (outcomeEntry) fail('action-outcome-without-submission');
+      if (outcomeEntry) {
+        const owner = jobs.get(intentRow.parent_id);
+        const outcome = outcomeEntry.outcome;
+        const legacyVisibleThread = owner?.job?.kind === 'thread-participation' &&
+          owner.row.state === 'completed' &&
+          outcome.resolution?.state === 'visible' &&
+          (outcome.publicReadbackEvidence?.visible === true ||
+            outcome.publicReadback?.visible === true);
+        if (!legacyVisibleThread) fail('action-outcome-without-submission');
+        continue;
+      }
       pending += 1;
       continue;
     }
@@ -424,13 +438,13 @@ function makeSnapshotRepository(snapshot) {
 }
 
 /**
- * Derive community and public-action reservation seed evidence from one
- * complete, fingerprint-verified D1 snapshot. No D1 repository reads occur
- * after verification, so owner joins cannot straddle snapshot generations.
+ * Derive D1-owned Activity-Control seed evidence from one complete,
+ * fingerprint-verified snapshot. All joins are performed against the pinned
+ * snapshot; no D1 repository reads occur after verification.
  *
- * This returns the reservation portion of the seed only. Authoritative public
- * post-count readback, heartbeat counts, action manifests and the independent
- * account-wide budget grant remain separate required inputs to seedDay().
+ * The composed seed arguments remain non-authorising until the independent
+ * budget grant is verified and the separately governed manifest import is
+ * complete. The production state machine's budget verifier remains closed.
  */
 export async function buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt } = {}) {
   const verification = await verifyD1ActivitySnapshot(snapshot);
