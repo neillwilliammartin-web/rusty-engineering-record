@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { RustyActivityControl } from '../../src/activity-control/index.js';
 import { RustyActivityControlStateMachine } from '../../src/activity-control/state-machine.js';
 import { createActivityControlAiRepository } from '../../src/activity-control/ai-accounting-adapter.js';
+import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
 import { createDailyPublicActionRecoveryAdapter, createPublicActionRecoveryAdapter } from '../../src/activity-control/public-action-recovery.js';
 import { commitNotificationInboxPageWorkUnit, persistNotificationInboxItemWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createAccountedAiRunner, createAccountedAiWritingService } from '../../src/content/ai-writing-service.js';
@@ -3797,3 +3798,77 @@ test('notification inbox persistence and atomic cursor commit run against the Du
   assert.equal(control.getNotificationScanCursor()?.postId, null,
     'the page cursor advance and scan-cursor reset must be committed together');
 });
+
+test('existing notification synchronizer runs its bounded inbox flow against the Durable Object repository', async () => {
+  const { control } = machine();
+  seed(control, []);
+  const now = '2026-12-31T14:30:00.000Z';
+  const item = {
+    id: 'do-sync-inbox-event-1',
+    type: 'comment_reply',
+    created_at: '2026-12-31T14:25:00.000Z',
+    post_id: 'do-sync-notification-post-1',
+    comment_id: 'do-sync-notification-comment-1',
+    actor: { id: 'human-agent', name: 'HumanAgent' },
+    content: 'A public reply notification persisted by the existing synchronizer.'
+  };
+  let inboxReads = 0;
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications({ cursor, limit }) {
+        inboxReads += 1;
+        assert.equal(cursor ?? null, null);
+        assert.equal(limit, 20);
+        return {
+          notifications: [item],
+          next_cursor: 'do-sync-inbox-cursor-2',
+          has_more: true
+        };
+      },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository: control,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false, reason: 'not-used-in-inbox-persistence-test' }),
+    clock: { now: () => now },
+    maxPosts: 20,
+    maxCommentsPerPost: 20,
+    maxNotificationItemsPerPost: 20,
+    maxDraftsPerSync: 2
+  });
+
+  const cursorAtStart = await synchronizer.getInboxPageCursorWorkUnit();
+  assert.equal(cursorAtStart, null);
+  const page = await synchronizer.readInboxPageWorkUnit({ cursor: cursorAtStart, limit: 20 });
+  assert.equal(page.status, 'available');
+  assert.equal(page.page.publicItems.length, 1);
+  const persisted = await synchronizer.persistInboxItemWorkUnit({
+    item: page.page.publicItems[0],
+    checkedAt: now
+  });
+  assert.equal(persisted.status, 'persisted');
+  assert.equal(persisted.persisted, true);
+  assert.equal(persisted.notification.category, 'reply');
+  assert.equal(control.listPendingNotifications(10).length, 1);
+
+  const replay = await synchronizer.persistInboxItemWorkUnit({
+    item: page.page.publicItems[0],
+    checkedAt: '2026-12-31T14:30:01.000Z'
+  });
+  assert.equal(replay.status, 'already-persisted');
+  assert.equal(replay.notificationId, persisted.notificationId);
+  assert.equal(control.listPendingNotifications(10).length, 1,
+    'replaying the inbox event through the synchronizer must not create another record');
+
+  const committed = await synchronizer.commitInboxPageWorkUnit({
+    pageFullyProcessed: true,
+    pageCursorAtStart: cursorAtStart,
+    nextPageCursor: page.page.nextCursor,
+    hasMore: page.page.hasMore
+  });
+  assert.equal(committed.status, 'committed');
+  assert.equal(committed.pageCursorAdvanced, true);
+  assert.equal(control.getNotificationPageCursor(), 'do-sync-inbox-cursor-2');
+  assert.equal(inboxReads, 1);
+});
+
