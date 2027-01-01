@@ -50,7 +50,7 @@ function validateSnapshotImport(snapshotImport, { dayUtc, fingerprint, seededAt,
   if (!snapshotImport || typeof snapshotImport !== 'object' || Array.isArray(snapshotImport)) {
     throw new Error('invalid-snapshot-import-ack');
   }
-  const allowedKeys = ['snapshotAt', 'fingerprint', 'sectionCounts', 'sourceRowCount', 'publicPostCountReadback'];
+  const allowedKeys = ['snapshotAt', 'fingerprint', 'sectionCounts', 'sourceRowCount', 'publicPostCountReadback', 'd1SubmittedPostAttempts'];
   if (Object.keys(snapshotImport).sort().join('|') !== allowedKeys.sort().join('|')) {
     throw new Error('invalid-snapshot-import-ack-fields');
   }
@@ -95,6 +95,27 @@ function validateSnapshotImport(snapshotImport, { dayUtc, fingerprint, seededAt,
       !Array.isArray(readback.postIds) || readback.postIds.length !== readback.count) {
     throw new Error('snapshot-import-public-post-readback-invalid');
   }
+  const attempts = snapshotImport.d1SubmittedPostAttempts;
+  if (!attempts || typeof attempts !== 'object' || Array.isArray(attempts) ||
+      Object.keys(attempts).sort().join('|') !== [
+        'status', 'count', 'persistedCount', 'submissionMarkerCount', 'source'
+      ].sort().join('|') ||
+      !['available', 'derived-from-submission-markers', 'unavailable'].includes(attempts.status) ||
+      !Number.isSafeInteger(attempts.count) || attempts.count < 0 || attempts.count > 5 ||
+      (attempts.persistedCount !== null &&
+        (!Number.isSafeInteger(attempts.persistedCount) || attempts.persistedCount < 0 || attempts.persistedCount > 5)) ||
+      !Number.isSafeInteger(attempts.submissionMarkerCount) ||
+      attempts.submissionMarkerCount < 0 || attempts.submissionMarkerCount > 5 ||
+      attempts.source !== 'd1-started-public-submission-markers' ||
+      attempts.count !== Math.max(attempts.persistedCount ?? 0, attempts.submissionMarkerCount) ||
+      (attempts.status === 'available' && attempts.persistedCount === null) ||
+      (attempts.status === 'derived-from-submission-markers' &&
+        (attempts.persistedCount !== null || attempts.submissionMarkerCount === 0)) ||
+      (attempts.status === 'unavailable' &&
+        (attempts.persistedCount !== null || attempts.submissionMarkerCount !== 0)) ||
+      Number(dailyCounts.postsCommitted) !== Math.max(readback.count, attempts.count)) {
+    throw new Error('snapshot-import-post-attempt-lower-bound-invalid');
+  }
   const observedAtMs = isoTime(readback.observedAt, 'snapshot-import-public-readback-at');
   if (readback.observedAt.slice(0, 10) !== dayUtc ||
       observedAtMs < snapshotAtMs || observedAtMs > seededAtMs) {
@@ -116,12 +137,20 @@ function validateSnapshotImport(snapshotImport, { dayUtc, fingerprint, seededAt,
     count: readback.count,
     postIds
   };
+  const canonicalAttempts = {
+    status: attempts.status,
+    count: attempts.count,
+    persistedCount: attempts.persistedCount,
+    submissionMarkerCount: attempts.submissionMarkerCount,
+    source: attempts.source
+  };
   return Object.freeze({
     snapshotAt: snapshotImport.snapshotAt,
     fingerprint,
     sectionCountsJson: JSON.stringify(sectionCounts),
     sourceRowCount,
     publicPostCountReadbackJson: JSON.stringify(canonicalReadback),
+    d1SubmittedPostAttemptsJson: JSON.stringify(canonicalAttempts),
     acknowledgedAt: seededAt
   });
 }
@@ -325,7 +354,7 @@ export class RustyActivityControlStateMachine {
     this.verifyBudgetGrant = verifyBudgetGrant;
     this.tokenFactory = tokenFactory;
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_day (singleton INTEGER PRIMARY KEY CHECK(singleton=1), day_utc TEXT NOT NULL, fingerprint TEXT NOT NULL, seeded_at TEXT NOT NULL, comment_reply_seeded INTEGER NOT NULL, joined_comment_seeded INTEGER NOT NULL DEFAULT 0, posts_seeded INTEGER NOT NULL, follow_seeded INTEGER NOT NULL DEFAULT 0, seed_last_public_action_at TEXT, last_post_attempt_at TEXT, seed_last_post_attempt_at TEXT, budget_grant_id TEXT NOT NULL, budget_grant_expires_at TEXT NOT NULL)");
-    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_snapshot_import_ack (singleton INTEGER PRIMARY KEY CHECK(singleton=1), day_utc TEXT NOT NULL, snapshot_at TEXT NOT NULL, fingerprint TEXT NOT NULL, section_counts_json TEXT NOT NULL, source_row_count INTEGER NOT NULL, public_post_count_readback_json TEXT NOT NULL, acknowledged_at TEXT NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_snapshot_import_ack (singleton INTEGER PRIMARY KEY CHECK(singleton=1), day_utc TEXT NOT NULL, snapshot_at TEXT NOT NULL, fingerprint TEXT NOT NULL, section_counts_json TEXT NOT NULL, source_row_count INTEGER NOT NULL, public_post_count_readback_json TEXT NOT NULL, d1_submitted_post_attempts_json TEXT NOT NULL, acknowledged_at TEXT NOT NULL)");
     this.sql.exec("CREATE TRIGGER IF NOT EXISTS rusty_activity_snapshot_import_ack_immutable_update BEFORE UPDATE ON rusty_activity_snapshot_import_ack BEGIN SELECT RAISE(ABORT, 'snapshot-import-ack-immutable'); END");
     this.sql.exec("CREATE TRIGGER IF NOT EXISTS rusty_activity_snapshot_import_ack_immutable_delete BEFORE DELETE ON rusty_activity_snapshot_import_ack BEGIN SELECT RAISE(ABORT, 'snapshot-import-ack-immutable'); END");
     const dayColumns = new Set(rows(this.sql, 'PRAGMA table_info(rusty_activity_day)').map(column => column.name));
@@ -478,7 +507,8 @@ export class RustyActivityControlStateMachine {
               existingSnapshotAck.fingerprint !== fingerprint ||
               existingSnapshotAck.section_counts_json !== validatedSnapshotImport.sectionCountsJson ||
               Number(existingSnapshotAck.source_row_count) !== validatedSnapshotImport.sourceRowCount ||
-              existingSnapshotAck.public_post_count_readback_json !== validatedSnapshotImport.publicPostCountReadbackJson) {
+              existingSnapshotAck.public_post_count_readback_json !== validatedSnapshotImport.publicPostCountReadbackJson ||
+              existingSnapshotAck.d1_submitted_post_attempts_json !== validatedSnapshotImport.d1SubmittedPostAttemptsJson) {
             throw new Error('snapshot-import-ack-content-mismatch');
           }
         }
@@ -523,10 +553,10 @@ export class RustyActivityControlStateMachine {
       if (existingSnapshotAck) throw new Error('snapshot-import-ack-orphaned');
       if (validatedSnapshotImport) {
         this.sql.exec(
-          'INSERT INTO rusty_activity_snapshot_import_ack(singleton,day_utc,snapshot_at,fingerprint,section_counts_json,source_row_count,public_post_count_readback_json,acknowledged_at) VALUES(1,?,?,?,?,?,?,?)',
+          'INSERT INTO rusty_activity_snapshot_import_ack(singleton,day_utc,snapshot_at,fingerprint,section_counts_json,source_row_count,public_post_count_readback_json,d1_submitted_post_attempts_json,acknowledged_at) VALUES(1,?,?,?,?,?,?,?,?)',
           dayUtc, validatedSnapshotImport.snapshotAt, fingerprint,
           validatedSnapshotImport.sectionCountsJson, validatedSnapshotImport.sourceRowCount,
-          validatedSnapshotImport.publicPostCountReadbackJson, seededAt
+          validatedSnapshotImport.publicPostCountReadbackJson, validatedSnapshotImport.d1SubmittedPostAttemptsJson, seededAt
         );
       }
       if (lastPublicActionAt !== null) {
@@ -2835,9 +2865,11 @@ export class RustyActivityControlStateMachine {
     if (!ack) return { status: 'missing' };
     let sectionCounts;
     let publicPostCountReadback;
+    let d1SubmittedPostAttempts;
     try {
       sectionCounts = JSON.parse(ack.section_counts_json);
       publicPostCountReadback = JSON.parse(ack.public_post_count_readback_json);
+      d1SubmittedPostAttempts = JSON.parse(ack.d1_submitted_post_attempts_json);
     } catch {
       throw new Error('snapshot-import-ack-payload-corrupt');
     }
@@ -2849,6 +2881,7 @@ export class RustyActivityControlStateMachine {
       sectionCounts,
       sourceRowCount: Number(ack.source_row_count),
       publicPostCountReadback,
+      d1SubmittedPostAttempts,
       acknowledgedAt: ack.acknowledged_at
     };
   }
