@@ -3289,7 +3289,7 @@ test('runCloudflareFreeReserveCheck verifies every retained historical error and
     const response = await fetchImpl(url, options);
     if (String(url).includes('status=errored')) {
       const body = await response.json();
-      body.result.push({ id: unknownErroredInstanceId, status: 'errored' });
+      body.result.push({ id: unknownErroredInstanceId, status: 'errored', trigger_source: 'binding' });
       body.result_info.count += 1;
       body.result_info.total_count += 1;
       return new Response(JSON.stringify(body), {
