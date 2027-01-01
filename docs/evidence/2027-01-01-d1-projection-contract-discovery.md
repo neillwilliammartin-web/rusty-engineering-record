@@ -18,10 +18,10 @@ The eight-section D1 snapshot is complete as a bounded, fingerprinted source inv
 | `usageReservations` | `rusty_activity_ai_reservations` | Schema mismatch. D1 has job owner, chain, estimate/actual and reservation status; target requires purpose, provider/model attribution and settled usage source. No safe lossless mapping is established. Pending/unknown/released semantics also need explicit policy. |
 | `communityActionReservations` | `rusty_activity_community_reservations` | Partial field match. D1 rows do not carry the target's separate `started` lifecycle; owner job linkage and each pending/uncertain/settled/released transition need parity and conflict rules. |
 | `researchRecords` | `rusty_activity_notification_records` as `research_record` | Existing target record type and save/read methods exist, but exact source payload, timestamp and idempotent replay mapping still need tests. |
-| `researchSchedules` | No verified target table/API found in the inspected Activity-Control schema | Unsupported. Requires a target store or an explicit proof that schedule state is safely derivable elsewhere. |
-| `learningRecords` | No verified target table/API found in the inspected Activity-Control schema | Unsupported. Requires a target store or an explicit proof that this ledger is not required by stale-D1 operation. |
-| `researchScanCursors` | No verified equivalent with the same claim/version lifecycle | Unsupported. Must preserve scan type, version, status, claim token/expiry and state atomically. |
-| `researchHistoryGenerations` | No verified target generation store/API found | Unsupported. Must preserve all required generation counters and atomic compare/update semantics. |
+| `researchSchedules` | `rusty_activity_research_schedules` via `ResearchLedgerStore` | Storage/API now exists, including conflict-safe `seedSchedule`; this closes only the standalone schedule primitive, not snapshot projection. |
+| `learningRecords` | `rusty_activity_learning_records` via `ResearchLedgerStore` | Storage/API now exists with immutable idempotent save and post-identity conflict checks. Exact source read-order and replay parity still require fixture verification. |
+| `researchScanCursors` | `rusty_activity_research_scan_cursors` via `ResearchLedgerStore` | Version/lease compare-and-swap claim, checkpoint and completion APIs now exist. Projection still needs atomic exact-state seeding and restart/replay proof. |
+| `researchHistoryGenerations` | `rusty_activity_research_history_generations` via `ResearchLedgerStore` | Seed and compare-and-swap advance APIs now exist. They do not yet reproduce D1's mutation-trigger semantics during research-record import. |
 
 ## Non-negotiable projection rules
 
@@ -42,3 +42,19 @@ Do not start writing into the existing live-shaped Activity-Control tables yet. 
 ## Safety
 
 This is repository source/schema inspection and documentation only. No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## Re-check after the research-ledger storage slice — 2027-01-01 19:55 UTC
+
+The four standalone ledger primitives have since been added in `src/activity-control/research-ledger-store.js` and exposed through the offline `RustyActivityControl` facade:
+
+- Schedule rows preserve `name` and canonical `next_at`; snapshot seed is insert-if-absent and rejects a different existing value.
+- Learning rows preserve `id`, `post_id`, `observed_at`, `score` and the complete JSON payload; identical replay is idempotent and conflicting identity/content is rejected.
+- Scan cursors preserve `cursor_id`, `scan_type`, `version`, `status`, claim token/expiry, state JSON and timestamps. Claims/checkpoints/completion use version and lease compare-and-swap.
+- History generations have explicit seed/read/advance methods with monotonic compare-and-swap.
+
+**Important remaining gap — research records and generation triggers.** The existing Activity-Control `saveResearchRecord` / `listResearchRecords` path still stores records inside `rusty_activity_notification_records` and calls `_assertNotificationStateDay()`. It is not a verified equivalent of D1's `rusty_research_records` schema and it is not available as an independent stale-D1 research ledger. The D1 migration `0012_research_scan_cursors_and_generations.sql` increments generation counters automatically on insert, update (including kind changes) and delete for four research kinds. The new target's manual generation-advance API does not reproduce those triggers.
+
+A naive trigger on the target would also be insufficient for import: importing the current rows cannot reconstruct historical mutation counts, and trigger increments during bulk import could make the target generation differ from the source snapshot. The projection transaction therefore needs an explicit, atomic import mode that stages records without ordinary mutation increments, then restores and verifies the exact source generation values before commit. Normal post-import record mutations must increment old/new kinds exactly like D1.
+
+Until that research-record store and import-mode contract exist, the four new ledger APIs are **storage groundwork only**. Do not mark the research section projection-complete or activate it.
