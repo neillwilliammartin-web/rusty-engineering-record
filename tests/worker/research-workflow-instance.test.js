@@ -2420,7 +2420,8 @@ test('funded status-report pool writes one durable D1 report and does not repeat
     step,
     env: { RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true', DB: database },
     runtimeFactory: async () => { throw new Error('status-only Workflow must not construct business runtime'); },
-    logger: { info(entry) { logs.push(entry); } }
+    logger: { info(entry) { logs.push(entry); } },
+    nowProvider: () => Date.parse(reportScheduledAt)
   };
 
   const first = await runResearchWorkflowInstance(input);
