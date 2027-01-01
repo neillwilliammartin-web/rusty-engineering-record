@@ -1010,7 +1010,10 @@ export class RustyActivityControlStateMachine {
         "INSERT INTO rusty_activity_ai_reservations(reservation_id,day_utc,bucket,estimated_neurons,actual_neurons,purpose,reserved_at,settled_at,usage_source,status,provider,provider_model) VALUES(?,?,?,?,NULL,?,?,NULL,NULL,'pending',?,?)",
         reservationId, budget.day_utc, bucket, estimatedNeurons, purpose, at, provider, providerModel
       );
-      return { ok: true, reservation: { id: reservationId, status: 'pending' } };
+      return { ok: true, reservation: {
+        id: reservationId, status: 'pending',
+        ...(provider !== null ? { provider, providerModel } : {})
+      } };
     });
   }
 
