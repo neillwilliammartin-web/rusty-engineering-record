@@ -1,3 +1,16 @@
+## 2027-01-01T15:18:56.100Z UTC — delayed DELETE Insights reconciled only at aggregate level
+
+- Exact BEFORE DELETE probe aborted with `SQLITE_CONSTRAINT_TRIGGER`; readback preserved the prepared row; trigger/fence were removed; probe row was deleted after fence removal; final cleanup check was empty.
+- Delayed Insights now shows the exact DELETE fingerprint at 5 reported executions / 1 read / 1 write total. The successful cleanup DELETE returned direct metadata 1/1, so the aggregate is consistent with cleanup accounting for all visible row usage and no additional rows from the blocked attempt. However, the failed attempt is not individually isolated; do not call this direct 0/0 proof.
+- Candidate database aggregate in that window was 86 reads / 9 writes; visible query fingerprints do not fully reconcile it.
+- Blocked readback-saved→started UPDATE fingerprint remains absent; its cost remains unknown.
+- No further query-bound changes. The candidate state-update bound remains 2 reads / 3 writes; exact-head CI still required.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; audit #8284162202.
+- Before → after: DELETE execution/cleanup 0% → 100%; DELETE billing attribution 0% → 50% (aggregate consistent, not individually isolated); blocked UPDATE billing attribution 0% → 0% pending; production release 39% → 39%.
+- No live Rusty D1, Worker, public action, migration, deployment or Barry Onions resource touched.
+
+---
+
 ## 2027-01-01T15:17:45.621Z UTC — exact authority-fence DELETE probe executed; delayed billing pending
 
 - Exact fixture BEFORE DELETE trigger was tested only on Rusty's retired candidate-test D1 database. DELETE of a uniquely identified prepared action_submission aborted with `SQLITE_CONSTRAINT_TRIGGER` / `rusty-public-action-evidence-protected`; readback confirmed the row remained prepared.
