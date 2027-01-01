@@ -1,3 +1,57 @@
+## 2027-01-01T15:47:26.518Z UTC — stale-estimate, live usage and release-gate checkpoint
+
+**Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; observed head before this documentation commit `f52fdebe55783db05285b743af41c15860cfd9ba`. Open/draft/unmerged. Production release remains **39%**.
+
+### Candidate source changes and test status
+
+- D1 Insights does not provide a completeness watermark. Candidate admission now accepts either a fresh provider-verified snapshot or a validated estimate snapshot whose persisted calculation matches `post-release-observed-window-rate-x2`.
+- Stale estimated snapshots require explicit natural-slot opt-in and are bounded to 90 minutes from retrieval / 95 minutes from the reporting-window end. The estimate covers the complete gap, using the larger of the fixed post-release baseline and observed current-day rate, multiplied by two.
+- Reservation admission includes account-wide estimated usage, external database usage, pending reservations and the full heartbeat envelope under the 75% working ceilings; it does not override a budget denial.
+- A new integration regression exercises stale estimate admission through natural reservation and subsequent Workflow snapshot refresh. Boundary/over-ceiling denials are also covered.
+- Earlier fast-feedback run passed 3,072/3,072 after correcting fixtures to distinguish provider-verified fallback from estimate-only fallback. Later source changes have fresh checks running; do not claim final-head CI pass yet.
+
+### Read-only live evidence
+
+- Production Workflow API: 52 complete / 28 retained errored / 0 queued / 0 running. Summary counters show 35 errored / 52 complete; seven older terminal errors are outside the three-day detail retention. No Workflow was restarted, terminated or deleted.
+- Six retained errored Workflows contain public write/readback cases: accepted posts without rendered green Verified confirmation, not-visible thread actions, and unavailable reply recovery. They remain held/quarantined; no POST replay. The exact 10:15 post was visible in public API readback but its rendered green Verified badge was not found.
+- 1 Jan natural Cron invocations through 15:15 UTC each had one subrequest and no corresponding Workflow instance. Worker Logs contained 62 rows with no explicit status-only, stale, D1 or error message. The live Rusty D1 analytics query fingerprints total 125 reads / 16 writes, but generic runtime-record upserts do not expose record types; status-only persistence is not proven.
+- Nine Rusty-related Durable Object namespaces and 129 objects were fully paginated. No namespace is demonstrably unrelated; none was deleted. Historical GraphQL telemetry is not a current complete quota watermark for requests, GB-seconds, SQLite rows or storage.
+- Account D1 Analytics for 1 Jan at 15:36 UTC reported 6,669 reads / 68 writes across four databases (live Rusty 125/16; candidate test 712/52; restore scratch 5,255/0; isolated clean test 577/0). These are observed totals, not a remaining-capacity balance.
+- Account Workers AI analytics does not expose Worker/script identity; historical model totals cannot be attributed to Rusty or used as Rusty-only provider proof.
+
+### AI and dependencies
+
+- `AI_DAILY_WORKLOAD` sums to **189**, matching `AI_DAILY_INVOCATION_LIMIT`. The counter increments atomically with reservation admission before provider invocation and is not refunded on settlement/release. Gemma 4 26B remains the live writing brain; GLM handles independent checks; GPT-OSS is not selected for live writing or challenge solving.
+- Current lock retains Wrangler 4.172.1 with `undici@7.30.5` and `ws@8.23.4`. Blocking `npm audit --audit-level=high` reported zero vulnerabilities on the same lockfile; repeat on final head.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| D1 stale-estimate admission code/test path | 20% | 85% (exact-head CI pending) |
+| D1-independent stale public-activity runtime | 20% | 20% |
+| Natural status-only production proof | 0% | 0% |
+| D1 trigger billing evidence | 50% | 85% |
+| AI hard ceiling/source alignment | 0% | 100% (189) |
+| AI full workload/provider proof | 0% | 70% |
+| DO namespace/object inventory | 0% | 100% |
+| DO account-wide quota headroom | 0% | 25% (historical evidence only) |
+| Active Workflow drain | 0% | 100% |
+| Terminal public-action reconciliation | 0% | 70% (six retained cases classified; D1 inventory pending) |
+| Dependency advisory triage | 0% | 100% (zero high/critical in audit) |
+| Production release | 39% | 39% |
+
+### Next actions
+
+1. Finish exact-head Source CI, fast feedback and CPU profile after latest source/test changes.
+2. Continue offline implementation of the D1-independent activity-control gaps only after rereading the architecture and exact D1 lifecycle contracts: action_submission receipt/readback lifecycle, notification seed/synchronizer, discovery cursors, and independent runtime wiring. Do not create a production binding or seed.
+3. Obtain the durable `action_submission` inventory and reconcile six retained public-action cases by GET/readback only; no POST.
+4. Keep account-wide DO headroom, AI provider attribution, natural status-only proof, blocked-start trigger billing and migration 0012/0013 verification as release blockers.
+
+No live production D1 SQL, Worker/Workflow mutation, AI inference, public Moltbook write, migration, fence activation, Durable Object seed, deployment or Barry Onions operation occurred. Preserve the single consolidated candidate and do not merge/deploy.
+
+---
+
 ## 2027-01-01T15:44:36.612Z UTC — retained Workflow / Durable Object inventory checkpoint
 
 **Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; reviewed head `6549a9e73a6bb94207f766341c5eea9a18bfeaa8`. Read-only live evidence is appended to `docs/evidence/2026-12-31-d1-stale-snapshot-fallback-design.md` (commit `6549a9e73a6bb94207f766341c5eea9a18bfeaa8`).
