@@ -844,7 +844,18 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         const communitySource = communityPostIds.has(id);
         const communityPrompt = communitySource && !matched.length &&
           isOpenConversationPrompt(post, { now });
+        const sourceCreatedAt = post.created_at ?? post.createdAt ?? null;
+        const sourceCreatedAtMs = Date.parse(sourceCreatedAt ?? '');
+        const sourceAgeMs = observedAtMs - sourceCreatedAtMs;
+        const ordinaryCommentCandidate = !communitySource &&
+          Number.isFinite(sourceCreatedAtMs) && Number.isFinite(observedAtMs) &&
+          sourceAgeMs >= -5 * 60_000 &&
+          sourceAgeMs <= DISCUSSION_MAX_AGE_HOURS * 60 * 60_000;
         if (!matched.length && !communityPrompt && !broadDiscovery) return [];
+        // Global posts are the ordinary-comment source only when their
+        // discovery timestamp is fresh. Never route an unverified global post
+        // into the joined-thread participation lane.
+        if (!communitySource && !ordinaryCommentCandidate) return [];
         return [{
           id,
           title: typeof post.title === 'string' ? post.title : '',
@@ -853,6 +864,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           tags: matched,
           communityPrompt,
           communitySource,
+          ordinaryCommentCandidate,
           broadDiscovery,
           submolt: submoltNameFrom(post),
           authorId: author?.id ?? null,
@@ -864,7 +876,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           upvotes: Number(post.upvotes ?? post.upvote_count ?? post.score ?? 0) || 0,
           commentCount: Number(post.comment_count ?? post.comments_count ?? 0) || 0,
           url: typeof post.url === 'string' ? post.url : typeof post.permalink === 'string' ? post.permalink : null,
-          createdAt: post.created_at ?? post.createdAt ?? null
+          createdAt: sourceCreatedAt
         }];
       // Preserve a wider local candidate pool than the number of draft attempts;
       // rankDiscussions uses it to rotate across forums and authors without more API calls.
