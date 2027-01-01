@@ -4005,3 +4005,16 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 - Keep production AI seed and DO budget grant closed until evidence is complete. Preserve 25% provider reserve. Unknown account telemetry is not available headroom.
 - PR #1675 remains draft/open/unmerged/undeployed. No production resource, deployment, binding, migration, live heartbeat, public action, paid resource or Barry Onions resource was used or changed.
 - Evidence: `docs/evidence/2027-01-01-d1-ai-do-blocker-progress.md`.
+
+
+## 2027-01-01T19:47:50Z — durable research ledger storage slice added (offline validation pending)
+
+**Before:** The Activity-Control SQLite store had no dedicated equivalents for D1 research schedules, learning records, scan cursors or history generations. Existing research-record notification storage could not preserve the separate D1 schemas, and there was no version/lease CAS API for imported scan cursors.
+
+**Change:** Added `src/activity-control/research-ledger-store.js` with separate durable SQLite tables matching the D1 field sets for schedules, learning records, scan cursors and history generations. Added the corresponding Activity-Control RPC wrappers and `tests/worker/activity-control-research-ledger.test.js`. The store validates exact timestamps and JSON state, makes learning-record replay immutable/idempotent, uses version + lease compare-and-swap for cursor claims/checkpoints/completion, and requires an unchanged history generation before completing a scan. Research state is not tied to the UTC activity-day seed.
+
+**Safety boundary:** This is storage/API groundwork only. No D1 snapshot projection, production binding, scan dispatch, public-action authority, AI reservation authority or live resource operation was added. Existing production budget-grant rejection remains unchanged. Exact-head CI is running; no pass is claimed yet.
+
+**Code commits:** `4d5bbf8da3b760e8b22c942fc45ac7d4b7723eb3`, `2367d7cb8ea976aa1857706b35cc4a53f8bb71d4`, `36271049361758b1f988044de20937c17810c645`, `b173b48156fb74539dd09c0e506bda842d6ea3c6`.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
