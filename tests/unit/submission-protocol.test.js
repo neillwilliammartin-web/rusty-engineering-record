@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { DatabaseSync } from 'node:sqlite';
 import {
   createPreparedSubmission,
   createSubmissionProtocolStore,
@@ -26,12 +25,12 @@ function fixtureStorage() {
     sql: {
       exec(statement, ...bindings) {
         const trimmed = statement.trim().toUpperCase();
-        if (/^(CREATE|DROP|ALTER)\\b/u.test(trimmed)) {
+        if (/^(CREATE|DROP|ALTER)\b/u.test(trimmed)) {
           db.exec(statement);
           return [];
         }
         const stmt = db.prepare(statement);
-        if (/^(SELECT|PRAGMA|WITH)\\b/u.test(trimmed)) return stmt.all(...bindings);
+        if (/^(SELECT|PRAGMA|WITH)\b/u.test(trimmed)) return stmt.all(...bindings);
         stmt.run(...bindings);
         return [];
       }
