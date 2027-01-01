@@ -610,14 +610,14 @@ test('an exact rendered public profile listing proves post visibility without a 
     platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
     transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
-  assert.equal(observed.publicReadback, 'unavailable');
+  assert.equal(observed.publicReadback, 'visible');
   assert.equal(observed.publicReadbackEvidence.visible, true,
-    'raw listing evidence remains recorded without being accepted as verified publication');
+    'exact rendered profile listing is publication PASS without a green badge');
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, false);
 });
 
-test('Workflow readback does not promote a page-only green badge without exact thread listing proof', async () => {
+test('Workflow readback accepts an exact rendered comment card without a separate thread listing', async () => {
   const intent = {
     id: 'workflow-page-only-comment',
     idempotencyKey: 'moltbook:workflow-page-only-comment',
@@ -651,8 +651,8 @@ test('Workflow readback does not promote a page-only green badge without exact t
     transportOutcome: 'accepted',
     nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
-  assert.equal(observed.publicReadback, 'unavailable',
-    'a page-only badge without exact thread listing is quarantined');
+  assert.equal(observed.publicReadback, 'visible',
+    'an exact rendered comment card with the matching remote ID proves public listing');
   assert.equal(observed.publicReadbackEvidence.visible, true,
     'the raw rendered-card evidence remains available for GET-only recovery');
   assert.equal(observed.publicReadbackEvidence.renderedVerificationStatus, 'verified',
@@ -1340,9 +1340,9 @@ test('a publicly visible comment counts as published even when its green badge i
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.job.state, 'completed');
   const budget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', now);
-  assert.equal(budget.used, 0);
-  assert.equal(budget.uncertain, 1,
-    'accepted but unverified publication remains charged and quarantined');
+  assert.equal(budget.used, 1);
+  assert.equal(budget.uncertain, 0,
+    'exact public thread listing settles the reservation; badge metadata is separate');
 });
 
 test('a rejected and publicly absent comment releases its reservation instead of consuming daily usage', async () => {
@@ -3347,9 +3347,9 @@ test('a public post visible without a green badge is completed and never resubmi
     utcDateCount: 0,
     logicalHeartbeatId: 'heartbeat-visible-unverified'
   }, h.ports);
-  assert.notEqual(result.job.state, 'completed');
-  assert.equal(result.resolution.state, 'uncertain');
-  assert.equal(result.publicReadback, 'unavailable');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicReadbackEvidence.visible, true);
   assert.equal(result.publicReadbackEvidence.verificationStatus, 'pending');
   assert.equal(h.ports.storage.outcomes[0].publicReadback, 'unavailable');
@@ -3380,11 +3380,11 @@ test('a public comment without a green badge still counts as published', async (
     jobs: [job('comment-no-green', 'ordinary-comment', 2, now)],
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(result.publicReadback, 'unavailable');
+  assert.equal(result.publicReadback, 'visible');
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.verificationStatus, 'not-required');
-  assert.equal(result.resolution.state, 'uncertain');
-  assert.notEqual(result.job.state, 'completed');
-  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'unavailable');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible');
 });
 
 test('a visible comment completes and does not block the next heartbeat post', async () => {
@@ -3433,9 +3433,9 @@ test('a visible comment completes and does not block the next heartbeat post', a
     jobs: [job('pending-comment-1', 'ordinary-comment', 2, firstNow)],
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.notEqual(held.job.state, 'completed');
-  assert.equal(held.resolution.state, 'uncertain');
-  assert.equal(held.publicReadback, 'unavailable');
+  assert.equal(held.job.state, 'completed');
+  assert.equal(held.resolution.state, 'visible');
+  assert.equal(held.publicReadback, 'visible');
 
   h.clock.set('2026-12-09T09:15:00.000Z');
   const postNow = '2026-12-09T09:15:00.000Z';
