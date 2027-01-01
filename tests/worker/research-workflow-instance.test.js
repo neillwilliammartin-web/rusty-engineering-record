@@ -2296,10 +2296,10 @@ test('a stale-snapshot natural heartbeat completes one durable status-only Workf
 });
 
 test('funded status-report pool writes one durable D1 report and does not repeat it on Workflow replay', async () => {
-  const reportScheduledAt = '2026-12-31T12:15:00.000Z';
-  const reportHeartbeatId = 'rusty-online-20261231121500000';
-  const reportDay = '2026-12-31';
-  const state = createInitialD1DailyGovernorState(reportDay, '2026-12-31T00:00:00.000Z');
+  const reportScheduledAt = '2027-01-01T12:15:00.000Z';
+  const reportHeartbeatId = 'rusty-online-20270101121500000';
+  const reportDay = '2027-01-01';
+  const state = createInitialD1DailyGovernorState(reportDay, '2027-01-01T00:00:00.000Z');
   state.statusReportPool = {
     version: 1,
     dayUtc: reportDay,
@@ -2307,8 +2307,8 @@ test('funded status-report pool writes one durable D1 report and does not repeat
     reservedRowsRead: 10_800,
     reservedRowsWritten: 1_104,
     claims: [],
-    createdAt: '2026-12-31T00:00:00.000Z',
-    expiresAt: '2027-01-01T00:00:00.000Z'
+    createdAt: '2027-01-01T00:00:00.000Z',
+    expiresAt: '2027-01-02T00:00:00.000Z'
   };
   const records = new Map();
   const key = (type, id) => type + ':' + id;
