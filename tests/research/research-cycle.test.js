@@ -600,6 +600,10 @@ test('fresh global-feed candidates create ordinary-comment jobs while retaining 
     'the new public job must retain the exact profile that owns the source and submission');
   assert.equal(queued[0].payload.text, draftedText);
   assert.equal(queued[0].payload.budgetClass, 'ordinary-comment');
+  assert.equal(queued[0].payload.ownerProfile, 'a');
+  assert.equal(queued[0].payload.sourceAuthorId, 'human-agent');
+  assert.equal(draftInputs[0].purpose, 'community-comment');
+  assert.equal(draftInputs[0].reservationBucketOverride, undefined);
   assert.equal(draftInput.purpose, 'community-comment',
     'ordinary global-feed comments use the dedicated community-comment AI purpose');
   assert.equal(draftInput.reservationBucketOverride, undefined,
@@ -1379,6 +1383,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
 test('fresh global-feed discussion creates and reconciles one ordinary-comment job', async t => {
   const { repository } = await temporaryRepository(t, 'global-ordinary-comment.json');
   const queued = [];
+  const draftInputs = [];
   let writerCalls = 0;
   const discussion = {
     id: 'global-ordinary-source-1',
@@ -1406,7 +1411,8 @@ test('fresh global-feed discussion creates and reconciles one ordinary-comment j
     }
   };
   const writing = {
-    async draftComment() {
+    async draftComment(input) {
+      draftInputs.push(input);
       writerCalls += 1;
       return {
         accepted: true, selfChecked: true,
