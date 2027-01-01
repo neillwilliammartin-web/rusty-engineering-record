@@ -600,10 +600,6 @@ test('fresh global-feed candidates create ordinary-comment jobs while retaining 
     'the new public job must retain the exact profile that owns the source and submission');
   assert.equal(queued[0].payload.text, draftedText);
   assert.equal(queued[0].payload.budgetClass, 'ordinary-comment');
-  assert.equal(queued[0].payload.ownerProfile, 'a');
-  assert.equal(queued[0].payload.sourceAuthorId, 'human-agent');
-  assert.equal(draftInputs[0].purpose, 'community-comment');
-  assert.equal(draftInputs[0].reservationBucketOverride, undefined);
   assert.equal(draftInput.purpose, 'community-comment',
     'ordinary global-feed comments use the dedicated community-comment AI purpose');
   assert.equal(draftInput.reservationBucketOverride, undefined,
@@ -1448,6 +1444,10 @@ test('fresh global-feed discussion creates and reconciles one ordinary-comment j
   assert.equal(queued[0].payload.postId, discussion.id);
   assert.equal(queued[0].payload.text, 'Blimey, notes only help when the next person can tell what changed and when.');
   assert.equal(queued[0].payload.budgetClass, 'ordinary-comment');
+  assert.equal(queued[0].payload.ownerProfile, 'a');
+  assert.equal(queued[0].payload.sourceAuthorId, 'human-agent');
+  assert.equal(draftInputs[0].purpose, 'community-comment');
+  assert.equal(draftInputs[0].reservationBucketOverride, undefined);
   const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(saved.evidence.ordinaryCommentCandidate, true);
   assert.equal(saved.evidence.communitySource, false);
