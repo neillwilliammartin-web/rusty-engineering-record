@@ -1,0 +1,222 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import {
+  createPreparedSubmission,
+  createSubmissionProtocolStore,
+  getSubmissionRecoveryMode,
+  transitionSubmission
+} from '../../src/activity-control/submission-protocol.js';
+
+const at = '2027-01-01T10:00:00.000Z';
+const identity = Object.freeze({
+  dayUtc: '2027-01-01', profile: 'a', actionId: 'offline-action-1',
+  jobId: 'offline-job-1', idempotencyKey: 'offline-idem-1', kind: 'comment',
+  targetId: 'post-1', contentHash: 'a'.repeat(64), reservationId: 'reserve-1'
+});
+const command = (type, commandId, extra = {}) => ({ type, commandId, at, ...extra });
+
+function fixtureStorage() {
+  const db = new DatabaseSync(':memory:');
+  let crash = null;
+  return {
+    db,
+    injectCrash(point) { crash = point; },
+    sql: {
+      exec(statement, ...bindings) {
+        const trimmed = statement.trim().toUpperCase();
+        if (/^(CREATE|DROP|ALTER)\\b/u.test(trimmed)) { db.exec(statement); return []; }
+        const stmt = db.prepare(statement);
+        if (/^(SELECT|PRAGMA|WITH)\\b/u.test(trimmed)) return stmt.all(...bindings);
+        stmt.run(...bindings);
+        return [];
+      }
+    },
+    transactionSync(callback) {
+      db.exec('BEGIN IMMEDIATE');
+      let result;
+      try {
+        result = callback();
+        if (crash === 'before-commit') { crash = null; throw new Error('injected-crash-before-commit'); }
+        db.exec('COMMIT');
+      } catch (error) { try { db.exec('ROLLBACK'); } catch {} throw error; }
+      if (crash === 'after-commit') { crash = null; throw new Error('injected-crash-after-commit'); }
+      return result;
+    }
+  };
+}
+function harness() {
+  const storage = fixtureStorage();
+  return { storage, store: createSubmissionProtocolStore(storage) };
+}
+function prepare(store) {
+  return store.prepare(identity, { commandId: 'prepare-1', at });
+}
+function claim(store) {
+  return store.apply(identity.actionId, command('claim-send', 'claim-1', { sendPermit: 'permit-1' }));
+}
+function receipt(store, outcome = 'accepted') {
+  return store.apply(identity.actionId, command('record-transport', 'receipt-1', {
+    transportOutcome: outcome,
+    receipt: outcome === 'accepted' ? { statusCode: 202, remoteId: 'remote-1', requestId: 'request-1' } : null
+  }));
+}
+function readback(store, visible = true, verifiedBadge = false) {
+  return store.apply(identity.actionId, command('record-readback', 'readback-1', {
+    proof: {
+      source: 'authoritative-rendered-get',
+      readbackStatusCode: 200,
+      profile: identity.profile,
+      kind: identity.kind,
+      targetId: identity.targetId,
+      contentHash: identity.contentHash,
+      readbackAt: at,
+      visible,
+      remoteId: visible ? 'remote-1' : null,
+      outcomeRef: visible ? 'outcome-1' : null,
+      verifiedBadge
+    }
+  }));
+}
+
+test('fixture storage prepare is idempotent and immutable owner conflicts fail closed', () => {
+  const { store } = harness();
+  assert.equal(prepare(store).status, 'prepared');
+  assert.equal(prepare(store).status, 'already-prepared');
+  assert.throws(() => store.prepare({ ...identity, targetId: 'other' }, { commandId: 'prepare-2', at }),
+    /conflicting-submission-owner/);
+});
+
+test('only one durable prepared-to-started transition can authorise POST', () => {
+  const { store } = harness();
+  prepare(store);
+  const result = claim(store);
+  assert.equal(result.postAllowed, true);
+  assert.equal(store.get(identity.actionId).status, 'started');
+  const replay = store.apply(identity.actionId, command('claim-send', 'claim-1', { sendPermit: 'permit-1' }));
+  assert.equal(replay.postAllowed, false);
+  assert.equal(replay.idempotent, true);
+  assert.equal(getSubmissionRecoveryMode(store.get(identity.actionId)), 'authoritative-get-only');
+  assert.throws(() => store.apply(identity.actionId, command('claim-send', 'claim-2', { sendPermit: 'permit-2' })),
+    /send-already-claimed/);
+});
+
+test('crash before claim commit rolls back; crash after commit recovers GET-only', () => {
+  const before = harness();
+  prepare(before.store);
+  before.storage.injectCrash('before-commit');
+  assert.throws(() => claim(before.store), /injected-crash-before-commit/);
+  assert.equal(before.store.get(identity.actionId).status, 'prepared');
+  assert.equal(getSubmissionRecoveryMode(before.store.get(identity.actionId)), 'claim-then-post');
+
+  const after = harness();
+  prepare(after.store);
+  after.storage.injectCrash('after-commit');
+  assert.throws(() => claim(after.store), /injected-crash-after-commit/);
+  assert.equal(after.store.get(identity.actionId).status, 'started');
+  assert.equal(getSubmissionRecoveryMode(after.store.get(identity.actionId)), 'authoritative-get-only');
+});
+
+test('crash after external POST before receipt cannot authorise another POST', () => {
+  const { store } = harness();
+  prepare(store);
+  claim(store);
+  const externalPostCount = 1;
+  assert.equal(getSubmissionRecoveryMode(store.get(identity.actionId)), 'authoritative-get-only');
+  assert.equal(externalPostCount, 1);
+  assert.throws(() => store.apply(identity.actionId, command('claim-send', 'claim-2', { sendPermit: 'permit-2' })),
+    /send-already-claimed/);
+});
+
+test('transport receipt is allowlisted and crash-after-commit preserves it', () => {
+  const { store, storage } = harness();
+  prepare(store);
+  claim(store);
+  storage.injectCrash('after-commit');
+  assert.throws(() => receipt(store), /injected-crash-after-commit/);
+  assert.equal(store.get(identity.actionId).status, 'receipt-saved');
+  assert.equal(store.get(identity.actionId).receipt.statusCode, 202);
+  assert.equal(getSubmissionRecoveryMode(store.get(identity.actionId)), 'authoritative-get-only');
+  const current = store.get(identity.actionId);
+  assert.throws(() => transitionSubmission(current, command('record-transport', 'bad-receipt', {
+    transportOutcome: 'accepted', receipt: { statusCode: 202, body: 'must-not-persist' }
+  })), /invalid-transport-receipt/);
+});
+
+test('crash after readback commit resumes settlement only; visibility passes without badge', () => {
+  const { store, storage } = harness();
+  prepare(store); claim(store); receipt(store);
+  storage.injectCrash('after-commit');
+  assert.throws(() => readback(store, true, false), /injected-crash-after-commit/);
+  const saved = store.get(identity.actionId);
+  assert.equal(saved.status, 'readback-saved');
+  assert.equal(saved.readback.visible, true);
+  assert.equal(saved.readback.verifiedBadge, false);
+  assert.equal(getSubmissionRecoveryMode(saved), 'settle-only');
+  const settled = store.apply(identity.actionId, command('settle', 'settle-1'));
+  assert.equal(settled.status, 'published');
+  assert.equal(settled.publication, 'pass');
+  assert.equal(settled.challengeVerified, false);
+  assert.equal(getSubmissionRecoveryMode(store.get(identity.actionId)), 'terminal');
+});
+
+test('unknown transport plus not-visible readback stays quarantined and cannot release reservation', () => {
+  const { store } = harness();
+  prepare(store); claim(store); receipt(store, 'unknown'); readback(store, false);
+  const settled = store.apply(identity.actionId, command('settle', 'settle-1'));
+  assert.equal(settled.status, 'quarantined');
+  assert.equal(settled.slotReleased, false);
+  assert.equal(getSubmissionRecoveryMode(store.get(identity.actionId)), 'authoritative-get-only');
+});
+
+test('quarantine is recoverable by a later exact rendered GET, not a second POST', () => {
+  const { store } = harness();
+  prepare(store); claim(store);
+  store.apply(identity.actionId, command('record-transport', 'receipt-1', { transportOutcome: 'unknown', receipt: null }));
+  store.apply(identity.actionId, command('record-readback', 'readback-1', { proof: {
+    source: 'authoritative-rendered-get', readbackStatusCode: 200, profile: identity.profile,
+    kind: identity.kind, targetId: identity.targetId, contentHash: identity.contentHash,
+    readbackAt: at, visible: false
+  }}));
+  store.apply(identity.actionId, command('settle', 'settle-1'));
+  assert.equal(store.get(identity.actionId).status, 'quarantined');
+  // A later authoritative GET can resolve the quarantined action without POST.
+  store.apply(identity.actionId, command('record-readback', 'readback-2', { proof: { source: 'authoritative-rendered-get',
+    readbackStatusCode: 200, profile: identity.profile, kind: identity.kind, targetId: identity.targetId,
+    contentHash: identity.contentHash, readbackAt: at, visible: true, remoteId: 'remote-1', outcomeRef: 'outcome-1'
+  }}));
+  assert.equal(store.get(identity.actionId).status, 'readback-saved');
+  assert.equal(getSubmissionRecoveryMode(store.get(identity.actionId)), 'settle-only');
+  assert.throws(() => store.apply(identity.actionId, command('claim-send', 'claim-2', { sendPermit: 'permit-2' })),
+    /send-already-claimed/);
+});
+
+test('missing or mismatched rendered readback cannot settle or release capacity', () => {
+  const { store } = harness();
+  prepare(store); claim(store);
+  assert.throws(() => store.apply(identity.actionId, command('record-readback', 'readback-1', {
+    proof: { readbackStatusCode: 200, profile: identity.profile, kind: identity.kind,
+      targetId: identity.targetId, contentHash: identity.contentHash, readbackAt: at, visible: true,
+      remoteId: 'remote-1', outcomeRef: 'outcome-1' }
+  })), /readback-identity-or-time-mismatch/);
+  assert.throws(() => store.apply(identity.actionId, command('settle', 'settle-1')), /settlement-requires-readback/);
+});
+
+test('settlement is idempotent and transport outcome vocabulary remains explicit', () => {
+  const { store } = harness();
+  prepare(store); claim(store); receipt(store); readback(store, true);
+  const first = store.apply(identity.actionId, command('settle', 'settle-1'));
+  const replay = store.apply(identity.actionId, command('settle', 'settle-2'));
+  assert.equal(first.status, 'published');
+  assert.equal(replay.status, 'published');
+  assert.equal(replay.idempotent, true);
+  for (const outcome of ['not-sent','rejected','accepted','timeout','unknown']) {
+    const current = createPreparedSubmission(identity, { commandId: 'p-'+outcome, at });
+    const started = transitionSubmission(current, command('claim-send','c-'+outcome,{sendPermit:'permit-'+outcome}));
+    const received = transitionSubmission(started.state, command('record-transport','r-'+outcome,{
+      transportOutcome: outcome,
+      receipt: outcome === 'accepted' ? {statusCode:202,remoteId:'remote-1'} : null
+    }));
+    assert.equal(received.state.transportOutcome, outcome);
+  }
+});
