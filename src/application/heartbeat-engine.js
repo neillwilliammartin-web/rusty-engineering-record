@@ -374,19 +374,25 @@ function hasExactPublicListing(job, outcome) {
   const evidence = outcome?.publicReadbackEvidence ?? {};
   if (!['visible', 'visible-unverified'].includes(outcome?.publicReadback) ||
       evidence.available !== true || evidence.visible !== true) return false;
+  const validRemoteId = typeof evidence.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+  const submittedRemoteId = outcome?.submissionEvidence?.remoteId;
+  const remoteIdMatches = validRemoteId &&
+    (typeof submittedRemoteId !== 'string' || submittedRemoteId === evidence.remoteId);
+  if (!remoteIdMatches) return false;
   if (job?.kind === 'post') {
-    return evidence.profileListed === true && evidence.renderedListed === true &&
-      ['anonymous-rendered-public-profile-posts-tab-and-api',
-        'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
+    return evidence.readbackSource === 'anonymous-public-individual-post-api' ||
+      (evidence.profileListed === true && evidence.renderedListed === true &&
+        ['anonymous-rendered-public-profile-posts-tab-and-api',
+          'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource));
   }
   if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
   const listedInThread = evidence.threadListed === true ||
     (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
-  const validRemoteId = typeof evidence.remoteId === 'string' &&
-    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
   const exactRenderedCard = evidence.renderedBadgeEvidence?.found === true &&
-    validRemoteId && evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
+    evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
   return listedInThread || exactRenderedCard;
+}
 }
 
 function isPubliclyVisiblePostOutcome(job, outcome) {
@@ -551,46 +557,46 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
 
   const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
   const verificationConfirmed = readback?.verificationStatus === 'verified';
-  // Exact rendered presence in the public profile posts tab establishes
-  // publication. Green-badge verification is separate metadata.
-  const postListingConfirmed = intent.kind !== 'post' || (
-    readback?.profileListed === true && readback?.renderedListed === true &&
-    ['anonymous-rendered-public-profile-posts-tab-and-api',
-      'rendered-public-profile-posts-tab-and-api'].includes(readback?.profileReadbackSource)
-  );
-  const validRemoteCommentId = typeof readback?.remoteId === 'string' &&
+  const validRemoteId = typeof readback?.remoteId === 'string' &&
     /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId);
+  const submittedRemoteId = typeof submissionEvidence?.remoteId === 'string'
+    ? submissionEvidence.remoteId : null;
+  const remoteIdMatches = validRemoteId &&
+    (submittedRemoteId === null || submittedRemoteId === readback.remoteId);
+  const postListingConfirmed = intent.kind !== 'post' || (
+    remoteIdMatches && (
+      readback?.readbackSource === 'anonymous-public-individual-post-api' ||
+      (readback?.profileListed === true && readback?.renderedListed === true &&
+        ['anonymous-rendered-public-profile-posts-tab-and-api',
+          'rendered-public-profile-posts-tab-and-api'].includes(readback?.profileReadbackSource))
+    )
+  );
   const exactRenderedCommentCard = commentAction &&
     readback?.renderedBadgeEvidence?.found === true &&
-    validRemoteCommentId &&
+    remoteIdMatches &&
     readback.renderedBadgeEvidence.commentId === readback.remoteId;
-  const commentListingConfirmed = !commentAction || readback?.threadListed === true ||
-    (readback?.profileListed === true && readback?.parentRelationConfirmed === true) ||
-    exactRenderedCommentCard;
+  const commentListingConfirmed = !commentAction || (
+    remoteIdMatches && (
+      readback?.threadListed === true ||
+      (readback?.profileListed === true && readback?.parentRelationConfirmed === true) ||
+      exactRenderedCommentCard
+    )
+  );
   const renderedBadgeConfirmed = readback?.renderedVerificationStatus === 'verified' &&
     readback?.renderedBadgeEvidence?.found === true &&
     readback?.renderedBadgeEvidence?.verified === true;
   const commentBadgeMatches = !commentAction ||
-    (validRemoteCommentId && readback.renderedBadgeEvidence?.commentId === readback.remoteId);
-  const commentVerificationSourceConfirmed = !commentAction || [
-    'anonymous-public-thread-comments+rendered-public-post-page',
-    'anonymous-public-thread-comments-retry+rendered-public-post-page',
-    'public-agent-profile-comments+rendered-public-post-page',
-    'anonymous-public-agent-comments+rendered-public-post-page',
-    'authenticated-thread-comments+rendered-public-post-page',
-    'public-thread-comments-fallback+rendered-public-post-page'
-  ].includes(readback?.readbackSource);
+    (remoteIdMatches && readback.renderedBadgeEvidence?.commentId === readback.remoteId);
   const verified = readback?.visible === true && readback?.verified === true &&
     verificationConfirmed && renderedBadgeConfirmed && commentBadgeMatches &&
-    commentVerificationSourceConfirmed && postListingConfirmed && commentListingConfirmed;
-  // Publication is established by the exact public listing. The green badge
-  // remains a separate challenge-verification signal and never blocks PASS.
+    postListingConfirmed && commentListingConfirmed;
+  // Public visibility is publication PASS; badge/challenge state is separate.
   const publicVisibilityConfirmed = intent.kind === 'post'
     ? postListingConfirmed
     : commentAction ? commentListingConfirmed : readback?.visible === true;
   const publicReadback = definitiveNoPublicResult ? 'not-visible'
     : readback?.available === true && readback?.visible === true && publicVisibilityConfirmed
-      ? 'visible'
+      ? verified ? 'visible' : 'visible-unverified'
       : readback?.available === false ||
           (readback?.available === true && readback?.visible === true && !publicVisibilityConfirmed)
         ? 'unavailable' : 'not-visible';
@@ -1653,38 +1659,48 @@ export async function readPublicActionWorkUnit({
       : null;
     const renderedBadgeConfirmed = result?.renderedVerificationStatus === 'verified' &&
       renderedBadgeEvidence?.found === true && renderedBadgeEvidence?.verified === true;
+    const validRemoteId = typeof result?.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId);
+    const submittedRemoteId = typeof submissionResult?.remoteId === 'string'
+      ? submissionResult.remoteId : null;
+    const remoteIdMatches = validRemoteId &&
+      (submittedRemoteId === null || submittedRemoteId === result.remoteId);
     const commentBadgeMatches = !commentAction ||
-      (typeof result?.remoteId === 'string' && renderedBadgeEvidence?.commentId === result.remoteId);
-    // The exact public profile listing proves publication; badge metadata is separate.
+      (remoteIdMatches && renderedBadgeEvidence?.commentId === result.remoteId);
     const postListingConfirmed = intent.kind !== 'post' || (
       result?.profileListed === true && result?.renderedListed === true &&
       ['anonymous-rendered-public-profile-posts-tab-and-api',
         'rendered-public-profile-posts-tab-and-api'].includes(result?.profileReadbackSource)
     );
-    const commentListingConfirmed = !commentAction || result?.threadListed === true ||
-      (result?.profileListed === true && result?.parentRelationConfirmed === true);
-    const exactRenderedCommentVisible = commentAction && commentListingConfirmed &&
+    const directIndividualPostReadback = intent.kind === 'post' &&
+      result?.readbackSource === 'anonymous-public-individual-post-api' && remoteIdMatches;
+    const postPublicVisibilityConfirmed = intent.kind !== 'post' ||
+      (remoteIdMatches && (postListingConfirmed || directIndividualPostReadback));
+    const exactRenderedCommentVisible = commentAction &&
       renderedBadgeEvidence?.found === true &&
-      renderedBadgeEvidence?.verified === true &&
-      result?.renderedVerificationStatus === 'verified' &&
-      typeof result?.remoteId === 'string' &&
-      /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId) &&
+      remoteIdMatches &&
       renderedBadgeEvidence.commentId === result.remoteId;
-    const verifiedPostListingConfirmed = postListingConfirmed;
+    const commentListingConfirmed = !commentAction || (
+      remoteIdMatches && (
+        result?.threadListed === true ||
+        (result?.profileListed === true && result?.parentRelationConfirmed === true) ||
+        exactRenderedCommentVisible
+      )
+    );
     const verifiedPublicResult = result?.visible === true &&
       result?.verified === true && verificationConfirmed &&
       renderedBadgeConfirmed && commentBadgeMatches &&
-      verifiedPostListingConfirmed && (commentListingConfirmed || exactRenderedCommentVisible);
-    const publicVisibilityConfirmed = intent.kind === 'post' || commentAction
-      ? verifiedPublicResult
-      : result?.visible === true;
+      postListingConfirmed && commentListingConfirmed;
+    const publicVisibilityConfirmed = intent.kind === 'post'
+      ? postPublicVisibilityConfirmed
+      : commentAction ? commentListingConfirmed : result?.visible === true;
     const publicVerificationStatus = verifiedPublicResult
       ? 'verified'
       : (commentAction || intent.kind === 'post') && result?.verificationStatus === 'verified'
         ? 'unverified'
         : typeof result?.verificationStatus === 'string' ? result.verificationStatus : 'unknown';
     publicReadback = result?.available === true && result?.visible === true && publicVisibilityConfirmed
-      ? 'visible'
+      ? verifiedPublicResult ? 'visible' : 'visible-unverified'
       : result?.available === false ||
           (result?.available === true && result?.visible === true && !publicVisibilityConfirmed)
         ? 'unavailable' : 'not-visible';
