@@ -40,7 +40,7 @@ test('exports an empty activity ledger without treating absent record types as m
   assert.equal(snapshot.runtimeRecords.rowCount, 0);
   assert.equal(snapshot.usageReservations.rowCount, 0);
   assert.equal(snapshot.communityActionReservations.rowCount, 0);
-  assert.equal(snapshot.recordTypeInventory.job, undefined);
+  assert.equal(snapshot.recordTypeInventory.job, 0);
   assert.equal((await verifyD1ActivitySnapshot(snapshot)).status, 'verified');
 });
 
