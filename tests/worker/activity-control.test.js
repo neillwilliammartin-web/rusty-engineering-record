@@ -3970,7 +3970,8 @@ test('D1 community reservation seed adapter imports only settled rows and expose
     },
     dayUtc, seededAt
   });
-  assert.equal(usageInventory.publicActionUsageReservationOwnerInventoryStatus, 'complete');
+  assert.equal(usageInventory.publicActionUsageReservationOwnerInventoryStatus, 'complete',
+    JSON.stringify(usageInventory.publicActionUsageReservationOwnerInventoryIssues));
   assert.deepEqual(usageInventory.pendingPublicActionUsageReservationOwners.map(owner => ({
     reservationId: owner.reservationId,
     bucket: owner.bucket,
