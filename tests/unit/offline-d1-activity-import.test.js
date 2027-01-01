@@ -141,6 +141,24 @@ test('rolls back manifest and partial section writes at injected crash points, t
   assert.equal(readD1ActivitySnapshotFixtureImport(storage, dayUtc).records.length, 5);
 });
 
+test('every manifest and section crash point rolls back atomically and permits a clean restart', async () => {
+  const checkpoints = [
+    'after-manifest',
+    ...D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS.map(section => 'after-section:' + section),
+    'before-commit'
+  ];
+  for (const crashAt of checkpoints) {
+    const storage = createStorage();
+    const snapshot = await makeSnapshot();
+    await assert.rejects(stageD1ActivitySnapshotFixture(storage, snapshot, { crashAt }),
+      new RegExp('fixture-crash:' + crashAt.replace(/[.*+?^${}()|[\]\\]/gu, '\\test('replaying the exact same snapshot is idempotent after restart', async () => {'), 'u'));
+    assert.equal(readD1ActivitySnapshotFixtureImport(storage, dayUtc), null, crashAt);
+    const restarted = await stageD1ActivitySnapshotFixture(storage, snapshot);
+    assert.equal(restarted.status, 'staged', crashAt);
+    assert.equal(readD1ActivitySnapshotFixtureImport(storage, dayUtc).records.length, 5, crashAt);
+  }
+});
+
 test('replaying the exact same snapshot is idempotent after restart', async () => {
   const storage = createStorage();
   const snapshot = await makeSnapshot();
