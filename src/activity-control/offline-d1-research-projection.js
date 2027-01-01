@@ -134,6 +134,10 @@ export async function projectD1ResearchSectionsFixture(storage, snapshot, { cras
         ))
       });
     }
+    if (Number(one(sql,
+      'SELECT COUNT(*) AS count FROM rusty_activity_research_projection_imports')?.count ?? 0) !== 0) {
+      fail('different-day-import-already-present');
+    }
 
     for (const [section, table] of [
       ['researchRecords', 'rusty_activity_research_records'],
