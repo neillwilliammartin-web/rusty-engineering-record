@@ -546,8 +546,10 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   // A rendered public comment card with the exact returned comment ID proves
   // visibility even when the green Verified badge is absent. Keep this separate
   // from renderedBadgeConfirmed below, which is challenge metadata only.
-  const exactRenderedCommentVisible = commentAction &&
+  const exactRenderedCommentVisible = commentAction && commentListingConfirmed &&
+    readback?.renderedVerificationStatus === 'verified' &&
     readback?.renderedBadgeEvidence?.found === true &&
+    readback?.renderedBadgeEvidence?.verified === true &&
     typeof readback?.remoteId === 'string' &&
     /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId) &&
     readback.renderedBadgeEvidence.commentId === readback.remoteId;
@@ -1640,9 +1642,12 @@ export async function readPublicActionWorkUnit({
     );
     const commentListingConfirmed = !commentAction || result?.threadListed === true ||
       (result?.profileListed === true && result?.parentRelationConfirmed === true);
-    const exactRenderedCommentVisible = commentAction &&
+    const exactRenderedCommentVisible = commentAction && commentListingConfirmed &&
       renderedBadgeEvidence?.found === true &&
+      renderedBadgeEvidence?.verified === true &&
+      result?.renderedVerificationStatus === 'verified' &&
       typeof result?.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId) &&
       renderedBadgeEvidence.commentId === result.remoteId;
     const verifiedPostListingConfirmed = postListingConfirmed;
     const verifiedPublicResult = result?.visible === true &&
