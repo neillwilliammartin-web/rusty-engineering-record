@@ -138,6 +138,8 @@ function seed(control, manifests, options = {}) {
       options.pendingPublicActionUsageReservationOwners ?? [],
     unknownPublicActionUsageReservationOwners:
       options.unknownPublicActionUsageReservationOwners ?? [],
+    publicActionUsageReservationOwnerInventoryIssues:
+      options.publicActionUsageReservationOwnerInventoryIssues ?? [],
     communityReservations: options.communityReservations ?? [],
     lastPublicActionAt: options.lastPublicActionAt ?? null,
     lastPostAttemptAt: options.lastPostAttemptAt ?? null,
@@ -301,6 +303,7 @@ test('production Durable Object budget gate rejects all grants', () => {
     publicActionUsageReservationOwnerInventoryStatus: 'complete',
     pendingPublicActionUsageReservationOwners: [],
     unknownPublicActionUsageReservationOwners: [],
+    publicActionUsageReservationOwnerInventoryIssues: [],
     lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
   }), /account-wide-durable-object-budget-unverified/u);
   assert.deepEqual(control.getDayStatus(), { seeded: false });
@@ -317,6 +320,7 @@ test('DO day seed rejects missing, blocked, pending and unknown public usage res
     dailyCounts: dailyCounts(), heartbeatCounts: [],
     pendingPublicActions: 0, unknownPublicActions: 0,
     pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
+    publicActionUsageReservationOwnerInventoryIssues: [],
     lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
   };
   assert.throws(() => control.seedDay(base),
@@ -326,25 +330,29 @@ test('DO day seed rejects missing, blocked, pending and unknown public usage res
     ...base,
     publicActionUsageReservationOwnerInventoryStatus: 'blocked',
     pendingPublicActionUsageReservationOwners: [],
-    unknownPublicActionUsageReservationOwners: []
+    unknownPublicActionUsageReservationOwners: [],
+    publicActionUsageReservationOwnerInventoryIssues: []
   }), /unresolved-public-action-usage-reservations-at-seed/u);
   assert.throws(() => control.seedDay({
     ...base,
     publicActionUsageReservationOwnerInventoryStatus: 'complete',
     pendingPublicActionUsageReservationOwners: [{ reservationId: 'pending-usage' }],
-    unknownPublicActionUsageReservationOwners: []
+    unknownPublicActionUsageReservationOwners: [],
+    publicActionUsageReservationOwnerInventoryIssues: []
   }), /unresolved-public-action-usage-reservations-at-seed/u);
   assert.throws(() => control.seedDay({
     ...base,
     publicActionUsageReservationOwnerInventoryStatus: 'complete',
     pendingPublicActionUsageReservationOwners: [],
-    unknownPublicActionUsageReservationOwners: [{ reservationId: 'unknown-usage' }]
+    unknownPublicActionUsageReservationOwners: [{ reservationId: 'unknown-usage' }],
+    publicActionUsageReservationOwnerInventoryIssues: []
   }), /unresolved-public-action-usage-reservations-at-seed/u);
   assert.deepEqual(control.seedDay({
     ...base,
     publicActionUsageReservationOwnerInventoryStatus: 'complete',
     pendingPublicActionUsageReservationOwners: [],
-    unknownPublicActionUsageReservationOwners: []
+    unknownPublicActionUsageReservationOwners: [],
+    publicActionUsageReservationOwnerInventoryIssues: []
   }), { status: 'seeded', dayUtc, actionCount: 0 });
 });
 
@@ -361,6 +369,7 @@ test('Durable Object exposes the AI writer ledger RPCs without opening the produ
     publicActionUsageReservationOwnerInventoryStatus: 'complete',
     pendingPublicActionUsageReservationOwners: [],
     unknownPublicActionUsageReservationOwners: [],
+    publicActionUsageReservationOwnerInventoryIssues: [],
     lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
   }), { status: 'seeded', dayUtc, actionCount: 0 });
   const allowance = {
@@ -396,6 +405,7 @@ test('SQLite intent and outcome repository aliases match the D1 contract', () =>
     publicActionUsageReservationOwnerInventoryStatus: 'complete',
     pendingPublicActionUsageReservationOwners: [],
     unknownPublicActionUsageReservationOwners: [],
+    publicActionUsageReservationOwnerInventoryIssues: [],
     lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
   });
 
@@ -2079,6 +2089,7 @@ test('accounted writer runs through the Durable Object AI adapter with no D1 rep
     publicActionUsageReservationOwnerInventoryStatus: 'complete',
     pendingPublicActionUsageReservationOwners: [],
     unknownPublicActionUsageReservationOwners: [],
+    publicActionUsageReservationOwnerInventoryIssues: [],
     lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
   });
   const rpc = {
