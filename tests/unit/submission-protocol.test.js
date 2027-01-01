@@ -145,8 +145,11 @@ test('transport receipt is allowlisted and crash-after-commit preserves it', () 
   assert.equal(restarted.get(identity.actionId).status, 'receipt-saved');
   assert.equal(restarted.get(identity.actionId).receipt.statusCode, 202);
   assert.equal(getSubmissionRecoveryMode(restarted.get(identity.actionId)), 'authoritative-get-only');
-  const current = restarted.get(identity.actionId);
-  assert.throws(() => transitionSubmission(current, command('record-transport', 'bad-receipt', {
+  const preparedState = createPreparedSubmission(identity, { commandId: 'bad-receipt-prepare', at });
+  const startedState = transitionSubmission(preparedState, command('claim-send', 'bad-receipt-claim', {
+    sendPermit: 'permit-bad-receipt'
+  })).state;
+  assert.throws(() => transitionSubmission(startedState, command('record-transport', 'bad-receipt', {
     transportOutcome: 'accepted', receipt: { statusCode: 202, body: 'must-not-persist' }
   })), /invalid-transport-receipt/);
 });
