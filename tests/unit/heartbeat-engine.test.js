@@ -1327,9 +1327,9 @@ test('a publicly visible comment counts as published even when its green badge i
   });
   h.ports.platform.readPublic = async () => ({
     available: true, visible: true, verified: false,
-    verificationStatus: 'pending', threadListed: true,
+    verificationStatus: 'pending', remoteId: 'visible-pending-badge', threadListed: true,
     readbackSource: 'anonymous-public-thread-comments',
-    evidence: 'comment-is-public-but-badge-is-pending'
+    evidence: 'exact comment is public but its green badge is pending'
   });
   const result = await runHeartbeat({
     runId: 'visible-pending-badge', leaseMs: 60_000,
