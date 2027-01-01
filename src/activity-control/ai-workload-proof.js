@@ -87,9 +87,34 @@ export function evaluateAiWorkloadEvidence(evidence, {
       fail('neuron-total-overflow');
     }
   }
+  const providerRecords = evidence.providerUsage?.records;
   if (!evidence.providerUsage || evidence.providerUsage.complete !== true ||
-      evidence.providerUsage.invocationCount !== evidence.invocations.length ||
-      evidence.providerUsage.measuredNeurons !== actualNeurons) {
+      !Array.isArray(providerRecords) || providerRecords.length !== evidence.invocations.length ||
+      evidence.providerUsage.invocationCount !== providerRecords.length) {
+    fail('provider-ledger-reconciliation-failed');
+  }
+  const providerById = new Map();
+  let providerMeasuredNeurons = 0;
+  for (const record of providerRecords) {
+    if (!record || typeof record !== 'object' || Array.isArray(record) ||
+        typeof record.providerRequestId !== 'string' || !record.providerRequestId.trim() ||
+        !Number.isSafeInteger(record.actualNeurons) || record.actualNeurons < 0 ||
+        providerById.has(record.providerRequestId)) {
+      fail('provider-ledger-reconciliation-failed');
+    }
+    providerById.set(record.providerRequestId, record.actualNeurons);
+    providerMeasuredNeurons += record.actualNeurons;
+    if (!Number.isSafeInteger(providerMeasuredNeurons)) fail('neuron-total-overflow');
+  }
+  for (const invocation of evidence.invocations) {
+    if (!providerById.has(invocation.providerRequestId) ||
+        providerById.get(invocation.providerRequestId) !== invocation.actualNeurons) {
+      fail('provider-ledger-reconciliation-failed');
+    }
+  }
+  if (providerById.size !== providerIds.size ||
+      providerMeasuredNeurons !== actualNeurons ||
+      evidence.providerUsage.measuredNeurons !== providerMeasuredNeurons) {
     fail('provider-ledger-reconciliation-failed');
   }
   if (actualNeurons > WORKING_NEURON_LIMIT || actualNeurons > DAILY_NEURON_LIMIT ||
