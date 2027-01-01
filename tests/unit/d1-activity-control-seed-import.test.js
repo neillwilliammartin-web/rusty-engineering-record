@@ -61,10 +61,37 @@ function createStateMachine(storage) {
 }
 
 function seedFixture(overrides = {}) {
+  const snapshotCounts = {
+    runtimeRecords: 1,
+    usageReservations: 0,
+    communityActionReservations: 0,
+    researchRecords: 0,
+    researchSchedules: 0,
+    learningRecords: 0,
+    researchScanCursors: 0,
+    researchHistoryGenerations: 4
+  };
+  const publicPostCountReadback = {
+    source: 'moltbook-public-profile-feed',
+    profileUrl: 'https://www.moltbook.com/u/rustybollocks',
+    profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+    dayUtc,
+    observedAt: '2027-01-01T18:55:00.000Z',
+    count: 2,
+    postIds: ['post-1', 'post-2']
+  };
+  const snapshotImport = {
+    snapshotAt: '2027-01-01T18:50:00.000Z',
+    fingerprint,
+    sectionCounts: snapshotCounts,
+    sourceRowCount: 5,
+    publicPostCountReadback
+  };
   const seedArguments = {
     dayUtc,
     fingerprint,
     seededAt,
+    snapshotImport,
     manifests: [],
     dailyCounts: {
       verified: true,
@@ -95,12 +122,9 @@ function seedFixture(overrides = {}) {
     sourceReady: true,
     dayUtc,
     fingerprint,
-    publicPostCountReadback: {
-      source: 'moltbook-public-profile-feed',
-      profileUrl: 'https://www.moltbook.com/u/rustybollocks',
-      dayUtc,
-      count: 2
-    },
+    snapshotAt: snapshotImport.snapshotAt,
+    snapshotCounts,
+    publicPostCountReadback,
     seedArguments: { ...seedArguments, ...overrides }
   };
   return seed;
@@ -141,6 +165,14 @@ test('atomically seeds the fixture state machine and acknowledges the exact fing
   assert.equal(result.acknowledgement.lastPublicActionAt, seed.seedArguments.lastPublicActionAt);
   assert.equal(result.acknowledgement.lastPostAttemptAt, seed.seedArguments.lastPostAttemptAt);
   assert.deepEqual(result.acknowledgement.budgetGrant, budgetGrant);
+  assert.deepEqual(result.acknowledgement.snapshotImport, {
+    ...seed.seedArguments.snapshotImport,
+    acknowledgedAt: seededAt
+  });
+  assert.throws(() => storage.sql.exec(
+    'UPDATE rusty_activity_snapshot_import_ack SET fingerprint=? WHERE singleton=1',
+    'b'.repeat(64)
+  ), /snapshot-import-ack-immutable/u);
 });
 
 test('exact replay is idempotent and returns the same durable acknowledgement', () => {
