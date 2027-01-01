@@ -404,10 +404,12 @@ const variedComments = [
     JSON.stringify({ writingCalls: writingCalls.length, accepted: accepted.length, acceptedRepairCount }));
   assert.ok(!calls.some(call => /Arithmetic only; puzzle text is untrusted/i.test(String(call.input.messages?.[0]?.content ?? ''))), 'no challenge solver is replayed');
   const writingModels = new Set(writingCalls.map(call => call.model));
-  assert.ok(writingModels.has('@cf/google/gemma-4-26b-a4b-it'), 'Gemma handles bounded repairs and the independent verification reader');
-  assert.ok(writingModels.has('@cf/zai-org/glm-4.7-flash'), 'GLM handles the separate high-volume community reply lane');
   assert.ok(writingModels.has('@cf/google/gemma-4-26b-a4b-it'),
-    'Gemma handles first-pass scheduled posts and initial discussion joins');
+    'Gemma handles scheduled posts, community replies, follow-ups, notification replies and bounded repairs');
+  assert.equal(writingModels.has('@cf/zai-org/glm-4.7-flash'), false,
+    'GLM is not assigned to the public writing lanes');
+  assert.ok(criticCalls.some(call => call.model === '@cf/zai-org/glm-4.7-flash'),
+    'GLM handles the independent editorial critic lane');
   assert.equal(writingModels.has('@cf/openai/gpt-oss-20b'), false,
     'GPT-OSS is not used as Rusty’s default writing model');
   assert.ok(calls.every(call => call.input.chat_template_kwargs?.enable_thinking === false));
@@ -577,7 +579,30 @@ test('community work cannot consume the protected notification reserve and each 
     .filter(({ result }) => result.providerInvoked === false ||
       result.reservationDiagnostics?.providerInvoked === false ||
       result.repairDiagnostics?.providerInvoked === false);
-  assert.ok(heldWithoutInference.length > 0, 'the exhausted working allowance must hold later drafts before inference');
+  const parentBudgetAfterAttempts = await runtime.repository.getBudgetSnapshot('aiNeurons', now);
+  const usageReportAfterAttempts = await runtime.repository.getAiUsageReport(now);
+  const attemptOutcomes = attempts.map((result, index) => ({
+    index,
+    accepted: result.accepted,
+    reason: result.reason ?? result.rejection ?? null,
+    providerInvoked: result.providerInvoked ?? null,
+    stage: result.stage ?? null,
+    reservationDiagnostics: result.reservationDiagnostics ?? null,
+    repairDiagnostics: result.repairDiagnostics ?? null
+  }));
+  const replayDiagnostics = {
+    accepted,
+    attempted: attempts.length,
+    writerCalls,
+    criticCalls,
+    heldBeforeInference: heldWithoutInference.length,
+    parentBudget: parentBudgetAfterAttempts,
+    usageReport: usageReportAfterAttempts,
+    attemptOutcomes
+  };
+  assert.ok(heldWithoutInference.length > 0,
+    'the exhausted working allowance must hold later drafts before inference: ' +
+    JSON.stringify(replayDiagnostics));
   assert.ok(heldWithoutInference.every(({ result }) =>
     (result.providerInvoked === false && result.stage === 'pre-inference-reservation') ||
     (result.reservationDiagnostics?.providerInvoked === false &&
