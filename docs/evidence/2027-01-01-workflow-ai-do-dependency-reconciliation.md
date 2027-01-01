@@ -21,7 +21,7 @@ Cloudflare documentation:
 
 # 1 January 2027 — Workflow, AI, Durable Objects and dependency reconciliation
 
-**Evidence time:** 2027-01-01T15:46:53.952Z UTC  
+**Evidence time:** 2027-01-01T15:52:31.838Z UTC  
 **Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`  
 **Code head at review:** `33c735fc4ff463af46fc3f77574107e705a460a7`
 
@@ -30,10 +30,11 @@ Cloudflare documentation:
 The research Workflow resource is `rusty-research-workflow`, bound to `rusty-moltbook-live` and class `RustyResearchWorkflow`.
 
 - Resource-level aggregate reports 35 errored and 52 complete, with zero queued, running, paused, waiting, terminated, unknown, waitingForPause or rollingBack instances.
-- The instance-list endpoint returns 80 retained instances: 28 errored and 52 complete. The errored-only endpoint independently returns 28.
-- No live instance remains queued or active. No Workflow was restarted, resumed, terminated, deleted or otherwise changed.
+- At 15:40Z, the retained instance list contained 80 instances (28 errored / 52 complete). At 15:52:31Z, it contained 79 (27 errored / 52 complete); the errored-only endpoint independently returned 27 IDs, with no cursor.
+- The 29 Dec 15:45:48Z error `rusty-online-20261229154500000` disappeared from the retained list between those snapshots as it crossed the three-day Free retention boundary. The aggregate remains 35 errored / 52 complete, so the aggregate-only historical count grew from seven to eight without a new failure. This directly demonstrates the aggregate/detail retention difference.
+- All 27 currently retained errored IDs match exact immutable allowlist entries; no unmatched ID. The eight aggregate-only historical errors have no retained details; only the one observed expiry is individually identified. No Workflow was restarted, resumed, terminated, deleted or otherwise changed.
 - The diagnostics Workflow `rusty-diagnostics-workflow-20261125` has zero instances.
-- The oldest instance in the retained list is `rusty-online-20261229154500000`, created 2026-12-29 15:45:48Z.
+- The oldest currently retained instance is `rusty-online-20261229161500000`, created 2026-12-29 16:15:49Z.
 
 ### Classification of the 28 retained errored instances
 
@@ -96,9 +97,9 @@ The existing Rusty Source CI already runs `npm audit --audit-level=high` after `
 
 | Work item | Before | After |
 |---|---:|---:|
-| Retained Workflow instance inventory | 0% | 100% (80 listed, all statuses counted) |
-| Exact retained Workflow error classification | 27/28 | 28/28 identity records represented in allowlist |
-| Aggregate 35 vs retained 28 discrepancy | 0% | 0% (seven IDs still unverified) |
+| Retained Workflow instance inventory | 0% | 100% (79 listed, 27 errored / 52 complete) |
+| Exact retained Workflow error classification | 27/28 | 27/27 current retained IDs match exact allowlist |
+| Aggregate 35 vs retained 27 discrepancy | 0% | 100% retention-aware reconciliation; eight aggregate-only historical errors, one expiry observed directly |
 | 189-call AI source/workload alignment | 0% | 100% static source reconciliation |
 | Full AI workload/replay CI proof | 0% | Pending exact-head CI |
 | DO namespace/class inventory | 0% | 100% (9/100 classes) |
