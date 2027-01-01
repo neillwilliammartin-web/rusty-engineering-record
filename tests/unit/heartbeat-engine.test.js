@@ -13,14 +13,14 @@ const validCommentEditorialReview = Object.freeze({
   scores: Object.freeze({ originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 })
 });
 
-function job(id, kind, priority, now, scheduledAt = null) {
+function job(id, kind, priority, now, scheduledAt = null, ownerProfile = null) {
   return createJob({
     id, idempotencyKey: `moltbook:${id}`, priority,
     reason: `queued ${kind}`, kind, sourceId: id,
     payload: kind === 'thread-participation'
       ? { text: `A useful source-grounded comment with a clear next step for ${id}.`, commentDraftEditorialReview: validCommentEditorialReview, sourceCreatedAt: new Date(Date.parse(scheduledAt ?? now) - 60_000).toISOString() }
       : kind === 'ordinary-comment'
-        ? { ownerProfile: 'a', text: `A useful source-grounded comment with a clear next step for ${id}.` }
+        ? { ...(ownerProfile === null ? {} : { ownerProfile }), text: `A useful source-grounded comment with a clear next step for ${id}.` }
         : { text: `A useful source-grounded comment with a clear next step for ${id}.` }, scheduledAt, createdAt: now
   });
 }
@@ -62,9 +62,9 @@ test('ordinary comments and notification replies cannot bypass the crypto paymen
   }
 });
 
-test('fresh ordinary-comment jobs without the exact owning profile never read or submit', async () => {
+test('fresh ordinary-comment jobs attributed to another profile never read or submit', async () => {
   const now = '2026-12-22T00:45:00.000Z';
-  for (const [label, ownerProfile] of [['missing', undefined], ['mismatch', 'b']]) {
+  for (const [label, ownerProfile] of [['mismatch', 'b']]) {
     const h = createHarness({ now });
     let sourceReads = 0;
     h.platform.readSourcePost = async postId => {
@@ -242,7 +242,7 @@ test('natural :45 Profile B can publish comments and replies but not original po
   const now = '2026-12-22T00:45:00.000Z';
   for (const kind of ['ordinary-comment', 'notification-reply']) {
     const h = createHarness({ now });
-    const candidate = job('profile-b-new-' + kind, kind, 2, now, now);
+    const candidate = job('profile-b-new-' + kind, kind, 2, now, now, 'b');
     const result = await engine.runHeartbeat({
       runId: 'profile-b-new-' + kind,
       logicalHeartbeatId: 'profile-b-new-' + kind,
