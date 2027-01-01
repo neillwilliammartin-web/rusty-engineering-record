@@ -2624,7 +2624,13 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
     logicalHeartbeatId: 'logical-notification-16-15',
     scheduledSlot: '2026-12-07T16:15:00.000Z'
   });
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'processed', JSON.stringify({
+    status: result.status,
+    notificationSync: result.notificationSync,
+    pendingWork: result.pendingWork,
+    problems: result.problems,
+    job: result.job
+  }));
   assert.equal(result.job.kind, 'notification-reply');
   assert.equal(platform.writes.length, 1);
   assert.equal(platform.writes[0].payload.parentCommentId, 'comment-99');
