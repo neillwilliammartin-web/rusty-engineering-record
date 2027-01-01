@@ -109,11 +109,11 @@ function reconstruct(manifest, pageRows) {
  * budgets, create claims, or make any public action executable.
  */
 export function createD1ActivitySnapshotImportStore(storage, {
-  maxSnapshotBytes = 64 * 1024 * 1024
+  maxSnapshotBytes: defaultMaxSnapshotBytes = 64 * 1024 * 1024
 } = {}) {
   validateStorage(storage);
-  if (!Number.isSafeInteger(maxSnapshotBytes) || maxSnapshotBytes < 1024 ||
-      maxSnapshotBytes > 128 * 1024 * 1024) {
+  if (!Number.isSafeInteger(defaultMaxSnapshotBytes) || defaultMaxSnapshotBytes < 1024 ||
+      defaultMaxSnapshotBytes > 128 * 1024 * 1024) {
     throw new TypeError('D1 snapshot import byte ceiling is invalid');
   }
   const sql = storage.sql;
@@ -153,7 +153,7 @@ export function createD1ActivitySnapshotImportStore(storage, {
   }
 
   return Object.freeze({
-    async begin(snapshot, { maxSnapshotBytes = maxSnapshotBytes } = {}) {
+    async begin(snapshot, { maxSnapshotBytes = defaultMaxSnapshotBytes } = {}) {
       if (!Number.isSafeInteger(maxSnapshotBytes) || maxSnapshotBytes < 1 ||
           maxSnapshotBytes > 128 * 1024 * 1024) {
         throw new TypeError('snapshot import byte ceiling is invalid');
