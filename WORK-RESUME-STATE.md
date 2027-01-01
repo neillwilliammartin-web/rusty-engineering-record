@@ -1,3 +1,13 @@
+## 2027-01-01T20:25:36.672Z UTC — fixture regression found and corrected; rerun outstanding
+
+- Fast PR feedback on code head 421fbd85db42200539f8b060482ef5376b217b0f ran 3,195 tests: 3,194 passed and one fixture assertion failed because Node SQLite returns null-prototype row objects while the fixture expected plain objects. This was a test comparison issue; the displayed row values matched.
+- Corrected four row assertions to compare plain-object copies. Added guards/tests for cross-day reuse of the single-snapshot target and for preserving non-zero pre-existing history generations.
+- Current branch head: 4aa184b79b238217eb668c8864abc95364228ef2. These corrections and added cases have not yet been validated by a fresh exact-head run. The previous Source CI run was cancelled before full suite completion; the previous fast-feedback run failed on the assertion described above.
+- Three other checks on code head 421fbd85: offline verification, first-pass writing and offline CPU profile passed. No complete green CI claim.
+- No production integration, deployment or live Cloudflare operations. Reservation history, runtime/action mappings, AI authority and account-wide DO headroom remain release blockers.
+
+---
+
 ## 2027-01-01T20:24:13.660Z UTC — exact target readback and generation guard hardened
 
 - Hardened the fixture-only research projection readback to compare rows by stable identity rather than relying on SQL ordering matching JavaScript locale ordering.
