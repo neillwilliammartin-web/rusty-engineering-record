@@ -1,3 +1,13 @@
+## 2027-01-01T00:12:28Z UTC — after-fix audit: refresh PR scope and exact validation
+
+- Updated PR #1675's description to match the validated offline thread-reservation implementation and latest exact-head evidence. Removed the stale statement that thread participation is categorically rejected; the description now distinguishes the offline reservation-backed state machine from the still-missing live D1-to-DO reservation port and stale-D1 runtime.
+- Replaced the obsolete 31 December validation section with the exact source/test candidate `bb51a1483f6eb806a0534abe03de203b11410c66` and current 1 January workflow IDs.
+- Evidence on that exact source/test head: Source CI run 53060012146 passed 3,031/3,031 offline tests and all build reproducibility, exact-SHA proof, artifact dry-run and isolated host/Worker checks; fast feedback 53060012169, offline verification 53060012138, first-pass writing 53060012109 and offline CPU profile 53060012133 all passed.
+- Preserved the release holds: no merge, deployment, live namespace/binding, production D1 write, AI inference or Moltbook action. PR remains draft.
+- CPU profile results are local Node measurements only. They do not prove a Cloudflare Worker CPU improvement. Full stale-D1 public activity, live community reservation integration, AI reservation integration and account-wide DO headroom remain unproven.
+
+---
+
 ## 2027-01-01T00:11:20Z UTC — pre-update audit: refresh PR summary and exact-head validation
 
 - Re-read the PR description, exact Activity-Control thread reservation/prepare/claim/result paths, updated activity-control architecture document, and all five workflow results on the latest validated source candidate.
