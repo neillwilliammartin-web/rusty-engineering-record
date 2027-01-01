@@ -2007,6 +2007,9 @@ test('Durable Object AI adapter exposes the writer contract without a D1 fallbac
     ok: true,
     reservation: { id: 'ai-community-comment:adapter', status: 'pending' }
   });
+  await assert.rejects(() => adapter.reserveUsage(
+    'aiCommunityWriting', 151, 'ai-community-comment:missing-attribution', seededAt
+  ), /provider attribution is required/u);
   assert.equal(await adapter.settleUsage(reservation.reservation.id, 18, { usageSource: 'measured' }), true);
   assert.equal(await adapter.getAiQuotaLock(dayUtc), null);
   assert.deepEqual(await adapter.listRecentPublicComments(10), []);
