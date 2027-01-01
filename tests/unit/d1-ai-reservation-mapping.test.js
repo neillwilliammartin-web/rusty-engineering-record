@@ -352,6 +352,7 @@ test('fails closed when a required day read is missing or incomplete', async () 
   snapshot.runtimeRecords.pages[0].rows.push({
     ...snapshot.runtimeRecords.pages[0].rows[0],
     record_id: secondJobId,
+    day_utc: secondDay,
     created_at: secondDay + 'T10:00:00.000Z',
     updated_at: secondDay + 'T10:00:03.000Z',
     payload_json: JSON.stringify({ id: secondJobId, kind: 'ai-writing', payload: {} })
@@ -385,6 +386,7 @@ test('rejects a day response that repeats a previous UTC day', async () => {
   const secondJobId = 'ai-writing:community-comment:second-day:attempt-0';
   snapshot.runtimeRecords.pages[0].rows.push({
     ...snapshot.runtimeRecords.pages[0].rows[0], record_id: secondJobId,
+    day_utc: secondDay,
     created_at: secondDay + 'T10:00:00.000Z', updated_at: secondDay + 'T10:00:03.000Z',
     payload_json: JSON.stringify({ id: secondJobId, kind: 'ai-writing', payload: {} })
   });
