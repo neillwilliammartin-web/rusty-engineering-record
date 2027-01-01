@@ -50,7 +50,7 @@ export function isDiscussionCandidateExpired(item, nowMs, maxAgeHours = DISCUSSI
 
 export function isDiscussionCandidateTemporarilySkipped(item, nowMs) {
   if (!item || typeof item !== 'object' || !Number.isFinite(nowMs)) return true;
-  if (item.status === 'join-queued' || isTerminallySkippedDiscussionCandidate(item)) return true;
+  if (['join-queued', 'comment-queued'].includes(item.status) || isTerminallySkippedDiscussionCandidate(item)) return true;
   if (item.status === 'ai-skipped' && item.skipUntil &&
       Date.parse(item.skipUntil) > nowMs &&
       !isLegacyMisclassifiedPipelineCandidate(item)) return true;
