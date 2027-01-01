@@ -1,3 +1,5 @@
+import { DISCUSSION_MAX_AGE_HOURS } from '../research/discussion-candidate-policy.js';
+
 function postsFrom(response) {
   const value = response?.posts ?? response?.data?.posts ?? response?.results ?? response?.data?.results;
   return Array.isArray(value) ? value : [];
@@ -593,7 +595,10 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           tags: matched,
           communityPrompt,
           communitySource,
-          ordinaryCommentCandidate: !communitySource,
+          ordinaryCommentCandidate: !communitySource &&
+            Number.isFinite(Date.parse(post.created_at ?? post.createdAt ?? '')) &&
+            Date.parse(now) - Date.parse(post.created_at ?? post.createdAt ?? '') >= -5 * 60_000 &&
+            Date.parse(now) - Date.parse(post.created_at ?? post.createdAt ?? '') <= DISCUSSION_MAX_AGE_HOURS * 60 * 60_000,
           broadDiscovery,
           submolt: submoltNameFrom(post),
           authorId: author?.id ?? null,
