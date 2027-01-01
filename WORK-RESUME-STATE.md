@@ -3941,3 +3941,15 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 **CI at this head:** offline verification and first-pass writing regression passed; fast PR feedback, offline CPU profile and full source CI were running when recorded.
 
 **Release gates unchanged:** D1-to-DO state projection/reconciliation and stale-D1 runtime proof remain incomplete; AI reservation authority remains closed; account-wide DO headroom and provider reserve remain unverified. No production resources, deployment, migration, heartbeat, public Moltbook write, paid resource, or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:12:02Z UTC — offline AI and Durable Object evidence contracts
+
+- PR #1675 remains draft/open/unmerged/undeployed.
+- Added `ai-workload-proof.js`: complete measured provider-to-reservation reconciliation, all inference paths/profiles/workflows, unique IDs, per-bucket limits, and both reserved/measured Neuron ceilings. Added focused unit tests.
+- Added `durable-object-budget-proof.js`: requires account-wide Workers/namespaces/other-workload coverage and all four DO usage dimensions (requests, GB-seconds, SQLite rows read/written); projected usage must retain 25% provider reserve. Added focused unit tests.
+- Neither evaluator grants production authority; both return `productionGrantAllowed: false`. AI seed remains hard-closed in the DO wrapper.
+- Exact code head: `edad840a8986e25b726b17c3eb1a30caa21776e5`. Offline verification and first-pass writing regressions passed; source CI queued; fast feedback and CPU profile running at checkpoint. Recheck exact latest head.
+- Still open: full source-backed D1 export and cross-ledger target-state import parity; D1-free stale-D1 runtime proof; measured provider AI usage attribution; complete account-wide DO usage report. Missing telemetry remains unknown, not free headroom.
+- No production resource, migration, binding, deployment, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+- Evidence: `docs/evidence/2027-01-01-post-ci-d1-ai-do-blocker-checkpoint.md`.
