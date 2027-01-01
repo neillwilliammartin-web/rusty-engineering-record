@@ -10,7 +10,7 @@ export function classifyHeartbeatWorkflowStepRole(stepName, {
   if (stepName === 'rusty-d1-governor-settle-v1') {
     if (!Number.isSafeInteger(settlementCount) || settlementCount < 0 ||
         !Number.isSafeInteger(failureReportCount) || failureReportCount < 0) return 'unknown';
-    if (settlementCount > 0) return 'settlement-retry';
+    if (settlementCount > 0) return 'unknown';
     return failureReportCount > 0 ? 'settlement-after-failure' : 'settlement-first';
   }
   if (stepName === 'rusty-heartbeat-initialize-v1') return 'initialization';
@@ -63,8 +63,7 @@ export function canAdmitHeartbeatWorkflowStep({ stepOrdinal, role } = {}) {
     case 'budget-hold-report': return stepOrdinal <= 43;
     case 'failure-report': return stepOrdinal <= 44;
     case 'settlement-first': return stepOrdinal <= 42;
-    case 'settlement-after-failure':
-    case 'settlement-retry': return stepOrdinal <= 45;
+    case 'settlement-after-failure': return stepOrdinal <= 45;
     case 'completion': return stepOrdinal <= 40;
     case 'status-only': return stepOrdinal === 1;
     default: return false;
