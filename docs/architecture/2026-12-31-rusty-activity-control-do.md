@@ -554,3 +554,25 @@ A source/configuration review after the read-only inventory work confirms that t
 6. Only after these gates are proven offline should production binding/configuration and measured account-wide DO capacity be reconsidered.
 
 Exact head `acbfaf0999b4ae83a42e7436f56e2f7795378704` passed all five workflows. This review produced no production wiring or configuration changes. The DO budget verifier remains closed; no production namespace binding, live D1/KV/DO/Worker/AI/Moltbook activity, merge or deployment.
+
+
+## 2027-01-01T04:47:00Z UTC — D1-to-DO ownership transfer: required fencing and drain protocol
+
+The current D1 lifecycle has two different write windows:
+
+1. Preparation reads the owning job, intent and usage reservation, then inserts an action-submission marker in state prepared.
+2. A later Workflow step re-reads the lease/job/intent/marker, atomically changes prepared → started using a SQL compare-and-set, and then performs the external POST in the same durable Workflow callback.
+
+A prepared marker is therefore not proof that its old Workflow can no longer submit. A Workflow can resume a previously prepared durable step. The heartbeat lease check is useful for normal ownership but is not a permanent migration fence. Checking a fence only before the SQL operation would also leave a race.
+
+**Required handoff protocol (not implemented):**
+
+- While D1 is still writable, create a durable one-way public-action authority fence for the day/generation. It must be stored separately from mutable heartbeat-state fields so normal heartbeat updates cannot erase it.
+- Enforce the fence atomically in both the prepared-marker INSERT and the prepared → started compare-and-set UPDATE. The check must be part of the same D1 statement/transaction that performs each transition. A preflight read is insufficient.
+- Establish a drain barrier for every already-started submission. A started marker means the POST may already be in flight. It must have a durable receipt/readback, or the originating Workflow/send must be conclusively finished before the handoff proceeds. Unresolved accepted, timeout, unknown or interrupted sends remain quarantined and GET-only; they are never converted back to prepared.
+- After the fence and drain, read one bounded, immutable D1 snapshot containing reservations, exact owner jobs, intents, submission markers and ordered outcome history. Bind the snapshot to a deterministic generation and fingerprint.
+- Import that snapshot into the DO in a staged, nonclaimable state. Retry of the same generation/fingerprint is idempotent; any changed or incomplete snapshot conflicts and remains held. The DO must acknowledge exact imported counts and fingerprint before any action can become claimable.
+- Keep the D1 fence permanent after successful handoff. If the D1 fence cannot be committed because D1 is already exhausted/unavailable, or if the Workflow drain cannot be proved, do not activate the DO action lane. A safe hold is preferable to two possible send authorities.
+- Only after exact import verification may prepared actions be considered for DO claim, and then only if the account-wide DO capacity/budget grant is independently proven. Started/receipt-saved/unknown actions remain GET-only/quarantined. Existing shared caps, profile ownership, spacing, verification and no-resend rules remain in force.
+
+This design has an important availability consequence: the handoff cannot safely be improvised after D1 has already exhausted its write allowance. The D1 fence and import reserve must be planned and funded in the bounded D1 daily budget before the stale-D1 condition. No live D1/DO state, binding, Worker, AI or Moltbook activity is authorised by this design note.
