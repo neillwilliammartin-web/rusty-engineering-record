@@ -40,20 +40,13 @@ function resultRows(result, index) {
 }
 
 export function createD1ActivitySnapshotQueryCatalogueEntries() {
-  return SOURCES.flatMap(source => {
+  return SOURCES.map(source => {
     const limit = D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS[source.name] + 1;
-    return [
-      {
-        id: 'activity-snapshot-' + source.name + '-count-read',
-        sql: 'SELECT COUNT(*) AS count FROM (SELECT 1 FROM ' + source.table + ' LIMIT ?)',
-        validateBindings: values => values.length === 1 && values[0] === limit
-      },
-      {
-        id: 'activity-snapshot-' + source.name + '-rows-read',
-        sql: 'SELECT * FROM ' + source.table + ' ORDER BY ' + source.order + ' LIMIT ?',
-        validateBindings: values => values.length === 1 && values[0] === limit
-      }
-    ];
+    return {
+      id: 'activity-snapshot-' + source.name + '-rows-read',
+      sql: 'SELECT * FROM ' + source.table + ' ORDER BY ' + source.order + ' LIMIT ?',
+      validateBindings: values => values.length === 1 && values[0] === limit
+    };
   });
 }
 
@@ -108,18 +101,10 @@ export async function readD1ActivitySnapshot(db, {
     fail('byte-limit-out-of-range');
   }
 
-  const specifications = [];
-  for (const source of SOURCES) {
-    const limit = D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS[source.name] + 1;
-    specifications.push({
-      queryId: 'activity-snapshot-' + source.name + '-count-read',
-      values: [limit]
-    });
-    specifications.push({
-      queryId: 'activity-snapshot-' + source.name + '-rows-read',
-      values: [limit]
-    });
-  }
+  const specifications = SOURCES.map(source => ({
+    queryId: 'activity-snapshot-' + source.name + '-rows-read',
+    values: [D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS[source.name] + 1]
+  }));
 
   let batch;
   try {
@@ -143,14 +128,10 @@ export async function readD1ActivitySnapshot(db, {
   for (let index = 0; index < SOURCES.length; index += 1) {
     const source = SOURCES[index];
     const limit = D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS[source.name];
-    const countRows = resultRows(batch[index * 2], index * 2);
-    const dataRows = resultRows(batch[index * 2 + 1], index * 2 + 1);
-    const sourceCount = countRows[0]?.count;
-    if (!Number.isSafeInteger(sourceCount) || sourceCount < 0) {
-      fail('source-count-invalid:' + source.name);
-    }
-    if (sourceCount > limit || dataRows.length > limit) fail('section-limit-exceeded:' + source.name);
-    if (dataRows.length !== sourceCount) fail('source-count-mismatch:' + source.name);
+    const dataRows = resultRows(batch[index], index);
+    // LIMIT cap+1 is an overflow sentinel: <= cap means the query returned
+    // the entire table; cap+1 proves the source is too large to export safely.
+    if (dataRows.length > limit) fail('section-limit-exceeded:' + source.name);
     snapshot[source.name] = makePages(source, dataRows, pageSize);
   }
 
