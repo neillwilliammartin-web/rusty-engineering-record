@@ -76,3 +76,23 @@ The full Source CI run completed successfully on exact tested code head `63056b5
 - Fast PR feedback: passed; offline verification, first-pass writing and offline CPU profile all passed on the same tested head.
 
 This closes the offline implementation/fixture-validation gate for the pure submission protocol. It does **not** close D1→DO import parity, shared cap/lease/heartbeat authority, the D1-independent stale activity runtime, production AI reservation authority, natural status-only runtime proof, or account-wide DO headroom. No production integration or deployment was performed.
+
+
+## D1 receipt compatibility and latest exact-head validation — 2027-01-01T18:14:00Z UTC
+
+**Exact tested code head:** `e6a34eadaae9b61bf2dbb908ef58a09a6fbc0bce`.
+
+Latest protocol refinement:
+- Aligns transport receipts with the existing D1 `createPublicActionSubmissionReceipt` contract: explicit transport outcome plus the same allowlisted `submissionResult` fields. Arbitrary body/challenge data is not persisted.
+- Allows a null reservation for `post` actions, which have no D1 usage-reservation row; non-post actions still require their exact reservation identity.
+- Keeps a not-sent post attempt's daily post slot reserved; only eligible non-post not-sent/rejected outcomes can release a slot, and no quarantined action can be POSTed again.
+- Added tests for D1-shaped receipt sanitisation, post reservation semantics and crash recovery.
+
+Exact-head checks on `e6a34eadaae9b61bf2dbb908ef58a09a6fbc0bce`:
+- Full Source CI `53178519394`, job `164676683841`: **3,109 passed / 0 failed**; one-day AI Neuron replay, exact-commit proof generation, production build dry-run, byte-for-byte reproducibility, artifact hashing/archive and isolated D1/KV/DO host build all passed.
+- Fast PR feedback `53178519382`, job `164676641465`: passed.
+- Offline CPU profile `53178519367`: passed.
+- Offline verification regression `53178519385`: passed.
+- First-pass writing regression `53178519389`: passed.
+
+The pure protocol and SQLite fixture-validation gate is complete offline. This does not authorize integration: the reducer is still not atomic with `claimAction` caps/lease/pacing/community reservation; no D1→DO import fence or complete action_submission parity exists; no D1-independent stale activity runtime exists; production AI allowance remains hard-closed; and account-wide DO request/GB-second/SQLite-row headroom and the 25% reserve remain unproven. No live production resources, Worker binding, namespace, D1/KV/DO write, Workflow, AI inference, public action or deployment was changed.
