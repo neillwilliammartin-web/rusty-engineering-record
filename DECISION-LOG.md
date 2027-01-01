@@ -6974,3 +6974,16 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 **After:** The fixture now matches the adapter's declared RPC contract. A fresh Source CI run is in progress on the newer branch head; no rerun pass is claimed yet.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:58:32Z UTC — research-ledger crash/restart regression added
+
+**Before:** The new durable research-ledger APIs had replay and compare-and-swap coverage, but lacked explicit injected-storage-failure coverage proving that a failed cursor claim or learning-record insert rolls back completely and can be retried after reconstructing the Activity-Control facade.
+
+**Change:** Added two fixture-only crash-injection tests to `tests/worker/activity-control-research-ledger.test.js`. One throws during a scan-cursor claim update and verifies that a restarted facade sees the original version and no claim before a successful retry. The other throws during learning-record insertion and verifies that restart sees no partial record, then identical replay writes exactly one row.
+
+**After:** These tests exercise transaction rollback/restart behavior using in-memory SQLite only. They do not test D1 projection, production DO storage, live claims or public-action authority. Exact-head CI must complete before the new tests are considered validated.
+
+**Test commit:** `88cbb7deadd29b1009616df019e02ed8ccd07fd9`.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
