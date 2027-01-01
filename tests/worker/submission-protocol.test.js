@@ -7,7 +7,7 @@ function fixture() {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE kv (key TEXT PRIMARY KEY, value_json TEXT NOT NULL)');
   return {
-    db, crashAfterCommit: false,
+    db, crashAfterCommit: false, crashBeforeCommit: false,
     transactionSync(callback) {
       db.exec('BEGIN IMMEDIATE');
       let result;
@@ -23,6 +23,7 @@ function fixture() {
           }
         };
         result = callback(tx);
+        if (this.crashBeforeCommit) { this.crashBeforeCommit = false; throw new Error('injected-crash-before-commit'); }
         db.exec('COMMIT');
       } catch (error) { try { db.exec('ROLLBACK'); } catch {} throw error; }
       if (this.crashAfterCommit) { this.crashAfterCommit = false; throw new Error('injected-crash-after-commit'); }
@@ -43,6 +44,7 @@ function prepared(storage = fixture()) {
   protocol.prepare(identity, { commandId: 'prepare-1', at });
   return { storage, protocol };
 }
+function reopen(ctx) { return { ...ctx, protocol: createSubmissionProtocolStore(ctx.storage) }; }
 function claim(ctx, id = 'claim-1') {
   return ctx.protocol.apply(identity.actionId, command('claim-send', id, { sendPermit: 'permit-' + id }));
 }
@@ -82,6 +84,7 @@ test('crash after claim commit but before POST leaves started and prevents repla
   const ctx = prepared();
   ctx.storage.crashAfterCommit = true;
   assert.throws(() => claim(ctx), /injected-crash-after-commit/);
+  ctx = reopen(ctx);
   assert.equal(ctx.protocol.get(identity.actionId).status, 'started');
   assert.throws(() => claim(ctx, 'claim-replay'), /send-already-claimed/);
 });
@@ -130,6 +133,7 @@ test('crash after readback before settlement leaves settle-only state', () => {
   const ctx = prepared(); claim(ctx); receipt(ctx);
   ctx.storage.crashAfterCommit = true;
   assert.throws(() => readback(ctx), /injected-crash-after-commit/);
+  ctx = reopen(ctx);
   assert.equal(ctx.protocol.get(identity.actionId).status, 'readback-saved');
   const settled = ctx.protocol.apply(identity.actionId, command('settle', 'settle-1'));
   assert.equal(settled.status, 'published');
@@ -180,13 +184,26 @@ test('command identity is append-only and duplicate command IDs cannot change me
   assert.throws(() => transitionSubmission(claimed, command('record-transport', 'claim-1', { transportOutcome: 'accepted' })), /command-id-conflict/);
 });
 
-test('crash before fixture transaction commit leaves the prior state intact', () => {
+test('crash before the protocol transaction commit rolls back the state transition', () => {
   const ctx = prepared();
-  assert.throws(() => ctx.storage.transactionSync(tx => {
-    tx.put(key, { corrupted: true });
-    throw new Error('injected-crash-before-commit');
-  }), /injected-crash-before-commit/);
+  ctx.storage.crashBeforeCommit = true;
+  assert.throws(() => claim(ctx), /injected-crash-before-commit/);
+  ctx.protocol = createSubmissionProtocolStore(ctx.storage);
   assert.equal(ctx.protocol.get(identity.actionId).status, 'prepared');
+  assert.equal(claim(ctx).postAllowed, true);
+});
+
+test('crash after settlement commit survives store restart and settlement replay is idempotent', () => {
+  const ctx = prepared(); claim(ctx); receipt(ctx); readback(ctx, true, false);
+  const settle = command('settle', 'settle-after-crash');
+  ctx.storage.crashAfterCommit = true;
+  assert.throws(() => ctx.protocol.apply(identity.actionId, settle), /injected-crash-after-commit/);
+  ctx.protocol = createSubmissionProtocolStore(ctx.storage);
+  assert.equal(ctx.protocol.get(identity.actionId).status, 'published');
+  const replay = ctx.protocol.apply(identity.actionId, settle);
+  assert.equal(replay.status, 'published');
+  assert.equal(replay.idempotent, true);
+  assert.equal(replay.postAllowed, false);
 });
 
 
