@@ -72,7 +72,9 @@ function hasExactPublicVisibilityProof(evidence, actionKind) {
     const validRemoteId = typeof evidence.remoteId === 'string' &&
       /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
     const exactRenderedCard = validRemoteId && badge.commentId === evidence.remoteId;
-    return exactRenderedCard;
+    const exactThreadRelation = evidence.threadListed === true ||
+      (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+    return exactRenderedCard && exactThreadRelation;
   }
   return false;
 }
