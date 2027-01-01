@@ -479,33 +479,100 @@ export async function buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seede
 }
 
 
+const RUSTY_PUBLIC_PROFILE_URL = 'https://www.moltbook.com/u/rustybollocks';
+const PUBLIC_PROFILE_READBACK_SOURCES = new Set([
+  'anonymous-rendered-public-profile-posts-tab-and-api',
+  'rendered-public-profile-posts-tab-and-api'
+]);
+
+function validatePublicPostCountReadback(readback, dayUtc, seededAt) {
+  if (readback == null) return null;
+  if (!readback || typeof readback !== 'object' || Array.isArray(readback) ||
+      readback.status !== 'verified' ||
+      readback.source !== 'moltbook-public-profile-feed' ||
+      readback.profileUrl !== RUSTY_PUBLIC_PROFILE_URL ||
+      readback.dayUtc !== dayUtc ||
+      readback.profileListed !== true ||
+      readback.renderedListed !== true ||
+      readback.complete !== true ||
+      readback.paginationComplete !== true ||
+      !PUBLIC_PROFILE_READBACK_SOURCES.has(readback.profileReadbackSource) ||
+      !Array.isArray(readback.posts)) {
+    fail('public-post-count-readback-incomplete');
+  }
+  const observedAtMs = Date.parse(readback.observedAt);
+  if (typeof readback.observedAt !== 'string' ||
+      !Number.isFinite(observedAtMs) ||
+      new Date(observedAtMs).toISOString() !== readback.observedAt ||
+      readback.observedAt.slice(0, 10) !== dayUtc ||
+      observedAtMs > Date.parse(seededAt)) {
+    fail('public-post-count-readback-time-invalid');
+  }
+
+  const seen = new Set();
+  let count = 0;
+  for (const post of readback.posts) {
+    if (!post || typeof post !== 'object' || Array.isArray(post) ||
+        typeof post.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/u.test(post.id) ||
+        seen.has(post.id) || typeof post.createdAt !== 'string' ||
+        !Number.isFinite(Date.parse(post.createdAt)) ||
+        new Date(Date.parse(post.createdAt)).toISOString() !== post.createdAt ||
+        Date.parse(post.createdAt) > observedAtMs) {
+      fail('public-post-count-readback-post-invalid');
+    }
+    seen.add(post.id);
+    if (post.createdAt.slice(0, 10) === dayUtc) count += 1;
+  }
+  if (count > 5 ||
+      (readback.count !== undefined && readback.count !== count)) {
+    fail('public-post-count-readback-count-mismatch');
+  }
+  return Object.freeze({
+    source: readback.source,
+    profileUrl: readback.profileUrl,
+    dayUtc,
+    observedAt: readback.observedAt,
+    count,
+    postIds: Object.freeze(readback.posts
+      .filter(post => post.createdAt.slice(0, 10) === dayUtc)
+      .map(post => post.id).sort())
+  });
+}
+
 /**
  * Compose the D1-owned portion of seedDay from exactly one verified snapshot.
  * The independent account-wide DO budget grant and verified action manifests
  * are intentionally not fabricated here.
  */
-export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seededAt } = {}) {
+export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seededAt, publicPostCountReadback = null } = {}) {
   const source = await buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt });
   const heartbeatStateRow = sectionRows(snapshot, 'runtimeRecords')
     .find(row => row.record_type === 'heartbeat_state' && row.record_id === 'singleton');
   const heartbeatState = heartbeatStateRow
     ? parsePayload(heartbeatStateRow, 'heartbeat-state-payload-invalid')
     : null;
-  const postCountStatus = heartbeatState?.postCountReadbackStatusByUtcDate?.[source.dayUtc] ?? null;
-  const rawPostCount = heartbeatState?.postCountByUtcDate?.[source.dayUtc];
-  const postCountReadbackVerified = postCountStatus === 'available' &&
-    Number.isSafeInteger(rawPostCount) && rawPostCount >= 0 && rawPostCount <= 5;
-  if (rawPostCount !== undefined &&
-      (!Number.isSafeInteger(rawPostCount) || rawPostCount < 0 || rawPostCount > 5)) {
-    fail('post-count-readback-out-of-range');
+  // D1's postCountByUtcDate is a count of started submission markers, not
+  // proof that posts are publicly visible. Keep it as a diagnostic lower-bound
+  // and require a separate complete public-profile feed readback for seedDay.
+  const postCountStatus = heartbeatState?.postCountReadbackStatusByUtcDate?.[source.dayUtc] ?? 'unavailable';
+  const rawSubmittedPostAttempts = heartbeatState?.postCountByUtcDate?.[source.dayUtc] ?? null;
+  if (rawSubmittedPostAttempts !== null &&
+      (!Number.isSafeInteger(rawSubmittedPostAttempts) || rawSubmittedPostAttempts < 0)) {
+    fail('d1-submitted-post-attempt-count-invalid');
   }
-
+  if (!['available', 'unavailable'].includes(postCountStatus)) {
+    fail('d1-submitted-post-attempt-status-invalid');
+  }
+  const publicPostEvidence = validatePublicPostCountReadback(
+    publicPostCountReadback, source.dayUtc, seededAt
+  );
+  const postCountReadbackVerified = publicPostEvidence !== null;
   const dailyCounts = Object.freeze({
     verified: true,
     postCountReadbackVerified,
     commentReplyCommitted: source.publicActionUsageCounts.sharedCommitted,
     joinedCommentCommitted: source.communitySeed.joinedCommentCommitted,
-    postsCommitted: postCountReadbackVerified ? rawPostCount : 0,
+    postsCommitted: postCountReadbackVerified ? publicPostEvidence.count : 0,
     followCommitted: source.communitySeed.followCommitted
   });
   const seedArguments = Object.freeze({
@@ -549,7 +616,16 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     dailyCounts,
     seedArguments,
     sourceReady,
+    d1SubmittedPostAttempts: Object.freeze({
+      status: postCountStatus,
+      count: rawSubmittedPostAttempts,
+      source: 'd1-started-public-submission-markers'
+    }),
+    publicPostCountReadback: publicPostEvidence,
     manifestImportStatus: 'withheld-until-d1-fence-and-runtime-parity',
-    requiredExternalInputs: Object.freeze(['independent-account-wide-durable-object-budget-grant'])
+    requiredExternalInputs: Object.freeze([
+      ...(!postCountReadbackVerified ? ['authoritative-moltbook-public-profile-post-count-readback'] : []),
+      'independent-account-wide-durable-object-budget-grant'
+    ])
   });
 }
