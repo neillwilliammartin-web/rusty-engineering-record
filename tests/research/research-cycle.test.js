@@ -1360,6 +1360,88 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.equal(queued.length, 1);
 });
 
+test('fresh global-feed discussion creates and reconciles one ordinary-comment job', async t => {
+  const { repository } = await temporaryRepository(t, 'global-ordinary-comment.json');
+  const queued = [];
+  let writerCalls = 0;
+  const discussion = {
+    id: 'global-ordinary-source-1',
+    title: 'How should small teams keep useful technical notes?',
+    summary: 'A detailed discussion about keeping technical notes useful, current and easy to revisit.',
+    tags: ['AI', 'agents'], matchedInterests: ['AI'], relevanceScore: 8,
+    activityScore: 8, createdAt: '2026-12-08T03:30:00Z', sourceCreatedAt: '2026-12-08T03:30:00Z',
+    commentCount: 2, url: 'https://www.moltbook.com/post/global-ordinary-source-1',
+    authorId: 'human-agent', authorName: 'HumanAgent',
+    ordinaryCommentCandidate: true, communitySource: false, communityPrompt: false,
+    broadDiscovery: false
+  };
+  const sources = {
+    async listDiscussions() { return [discussion]; },
+    async getDiscussionThread(id) {
+      assert.equal(id, discussion.id);
+      return {
+        available: true,
+        post: {
+          id, title: discussion.title, content: discussion.summary,
+          author_id: discussion.authorId, author_name: discussion.authorName
+        },
+        comments: [{ id: 'human-comment-1', author_name: 'HumanAgent', content: 'What would you change first?' }]
+      };
+    }
+  };
+  const writing = {
+    async draftComment() {
+      writerCalls += 1;
+      return {
+        accepted: true, selfChecked: true,
+        text: 'Blimey, notes only help when the next person can tell what changed and when.',
+        editorialReview: validCommentEditorialReview,
+        aiWriting: {
+          provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+          neurons: 12, reservationId: 'global-ordinary-reservation', usageVerified: true
+        }
+      };
+    }
+  };
+  const repositoryWithJobs = {
+    ...repository,
+    async saveJob(job) {
+      queued.push(job);
+      await repository.saveJob(job);
+    }
+  };
+  const settings = { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' };
+  const first = await runAutonomousResearchCycle({
+    now: '2026-12-08T04:00:00Z', settings, sources, writing,
+    ownAgentName: 'Rusty', repository: repositoryWithJobs
+  });
+  assert.equal(first.initialCommentsQueued, 1, JSON.stringify(first));
+  assert.equal(queued.length, 1);
+  assert.equal(queued[0].kind, 'ordinary-comment');
+  assert.equal(queued[0].id, 'ordinary-comment-global-ordinary-source-1');
+  assert.equal(queued[0].idempotencyKey, 'ordinary-comment:global-ordinary-source-1');
+  assert.equal(queued[0].payload.postId, discussion.id);
+  assert.equal(queued[0].payload.text, 'Blimey, notes only help when the next person can tell what changed and when.');
+  assert.equal(queued[0].payload.budgetClass, 'ordinary-comment');
+  const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  assert.equal(saved.evidence.ordinaryCommentCandidate, true);
+  assert.equal(saved.evidence.communitySource, false);
+  assert.equal(saved.status, 'comment-queued');
+  assert.equal(saved.commentJobId, queued[0].id);
+
+  const resumed = await runAutonomousResearchCycle({
+    now: '2026-12-08T04:30:00Z', settings, sources, writing,
+    ownAgentName: 'Rusty', repository: repositoryWithJobs,
+    workUnit: { kind: 'discussion-candidate', recordId: saved.id }
+  });
+  assert.equal(resumed.initialCommentsQueued, 0);
+  assert.equal(writerCalls, 1, 'a saved ordinary-comment job must be reconciled, not drafted again');
+  assert.equal(queued.length, 1, 'resume must not create a duplicate public-action job');
+  const reconciled = await repository.getResearchRecord(saved.id);
+  assert.equal(reconciled.status, 'comment-queued');
+  assert.equal(reconciled.commentJobId, queued[0].id);
+});
+
 test('default initial-discussion drafting capacity is three while preserving the heartbeat cap', async t => {
   const { repository } = await temporaryRepository(t);
   const discussions = Array.from({ length: 4 }, (_, index) => ({
