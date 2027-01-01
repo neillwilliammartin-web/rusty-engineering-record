@@ -3993,3 +3993,15 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 - Account-wide DO requests, GB-seconds and SQLite row usage remain unknown; preserve 25% provider reserve. D1 operational projection, production sender fence/drain and D1-free stale runtime proof remain open.
 - No production operation, deployment, live binding, migration, public Moltbook action, paid resource or Barry Onions resource was used or changed.
 - Evidence: `docs/evidence/2027-01-01-d1-ai-do-blocker-progress.md`.
+
+
+## 2027-01-01T19:44:11Z UTC — AI reservation attribution validated offline
+
+- Exact code head `64f79f9bd9621b6fc5fa8857c1756bbd8b20c5ca`: all five required PR workflows passed.
+- Full source CI and isolated Activity-Control DO host dry-run passed. Other passing workflows: fast PR feedback, offline verification regression, first-pass writing regression and offline CPU profile.
+- AI reservation ledger stores provider and exact model; production adapter requires both. First drafts, repairs, critic and verification paths pass the exact selected model. Existing ledger migration preserves old rows with null attribution and requires new production adapter reservations to include attribution.
+- The initial migration test's prototype mismatch was corrected by comparing a plain-object copy; full suite now passes.
+- Still open: complete measured provider request reconciliation and current-day usage export; D1 operational state projection/parity; production sender authority fence plus old Workflow drain; D1-free stale-D1 runtime proof; current account-wide DO request, GB-second, SQLite rows-read/written evidence.
+- Keep production AI seed and DO budget grant closed until evidence is complete. Preserve 25% provider reserve. Unknown account telemetry is not available headroom.
+- PR #1675 remains draft/open/unmerged/undeployed. No production resource, deployment, binding, migration, live heartbeat, public action, paid resource or Barry Onions resource was used or changed.
+- Evidence: `docs/evidence/2027-01-01-d1-ai-do-blocker-progress.md`.
