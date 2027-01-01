@@ -1,3 +1,14 @@
+## 2027-01-01T15:57:40.961Z UTC — live D1 migration and action_submission inventory
+
+- Live Rusty D1 identity: `rusty-balls-v1-live` (`7d3e71bd-77c5-4840-9e72-f38686a900b6`). Candidate-test DB was separately identified; no Barry Onions/AI commercial-factory database touched.
+- Read-only `d1_migrations` confirms migration 0012 applied 2026-12-31 02:58:44 and 0013 applied 2026-12-31 03:43:57; ledger IDs 1–13 present; required indexes exist. Migration-ledger verification 0% → 100%. No migration run.
+- Complete indexed all-state `action_submission` inventory: 81 rows; 70 receipt-saved, 10 prepared, 1 readback-saved. Every row has linked action_intent, job and action_outcome; no missing links. Inventory 0% → 100%.
+- 60 receipt-saved actions have positive public visibility (21 posts + 39 notification replies); green Verified badge remains separate and unconfirmed. Ten receipt-saved actions remain not-visible/uncertain; ten prepared replies have no receipt but uncertain outcome; one readback-saved reply was platform-rejected/not-visible. No retry.
+- Three legacy thread actions from errored Workflows have no submission marker but positive visible action_outcome and completed jobs; publication PASS. Across six errored Workflows, eight of ten unique actions are positively visible; two posts remain not-visible/uncertain/held.
+- Live D1 read-only query cost: 1,174 rows read / 0 written. No D1 mutation, migration, fence activation, Workflow/DO mutation, AI inference, Worker deploy or public write.
+- Evidence: `docs/evidence/2027-01-01-workflow-ai-do-dependency-reconciliation.md`; PR audit #8284899483.
+- Before → after: migration ledger 0% → 100%; all-state action_submission inventory 0% → 100%; linked evidence integrity 0% → 100%; six Workflow action reconciliation 70% → 85%; production release 39% → 39%.
+
 ## 2027-01-01T15:57:10.607Z UTC — public visibility and badge metadata separated
 
 - Exact rendered public readback without a green Verified badge is publication PASS: `visible` / `public-readback-confirmed`, not held, and counts against the daily public-action cap. Badge verification is separate metadata.
