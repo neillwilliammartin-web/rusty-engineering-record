@@ -3497,7 +3497,7 @@ test('stale recovery persists fresh rendered proof when a legacy visible comment
   assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
 });
 
-test('stale recovery accepts an exact rendered public comment card with its green badge', async () => {
+test('stale recovery keeps a page-only green-badge comment held without exact thread listing', async () => {
   const clock = createFakeClock('2026-12-07T22:00:00.000Z');
   let readbackCalls = 0;
   const communityActions = {
@@ -3563,12 +3563,12 @@ test('stale recovery accepts an exact rendered public comment card with its gree
 
   const recovered = await runtime.recoverStaleRun(clock.now());
   assert.equal(recovered.released, true, JSON.stringify(recovered));
-  assert.deepEqual(recovered.reconciledActions, [job.id]);
-  assert.deepEqual(recovered.heldActions, []);
-  assert.equal(readbackCalls, 0, 'the saved exact rendered card is sufficient; no further GET or POST is needed');
-  assert.equal((await runtime.repository.getCommunityActionReservation(key)).status, 'settled');
-  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
-  assert.equal((await runtime.repository.getPublicOutcome(job.id)).resolution.state, 'visible');
+  assert.deepEqual(recovered.reconciledActions, []);
+  assert.deepEqual(recovered.heldActions, [job.id]);
+  assert.equal(readbackCalls, 1, 'page-only badge evidence triggers GET-only recovery but cannot prove the thread relationship');
+  assert.equal((await runtime.repository.getCommunityActionReservation(key)).status, 'uncertain');
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
+  assert.equal((await runtime.repository.getPublicOutcome(job.id)).resolution.state, 'uncertain');
   assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
 });
 
