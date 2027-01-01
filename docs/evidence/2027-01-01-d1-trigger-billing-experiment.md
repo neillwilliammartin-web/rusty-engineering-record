@@ -239,3 +239,18 @@ No other query bound changed. These are candidate admission bounds; production s
 - Exact fixture blocked UPDATE: trigger rejection proven; no individual delayed fingerprint. Aggregate reconciliation supports no extra rows in the measured window, but individual fingerprint remains unavailable.
 - Candidate query-cost corrections and regression assertions: **100% implemented**; exact-head CI is still the acceptance gate.
 - Production release remains **39%**. All independent stale-D1 runtime, AI reservation, account-wide DO capacity, inventory/drain, migration and dependency blockers remain.
+
+
+## Delayed DELETE-trigger Insights — 2027-01-01T15:18:32Z
+
+D1 Insights now shows the exact DELETE SQL fingerprint:
+
+- Query: `DELETE FROM rusty_runtime_records WHERE record_type='action_submission' AND record_id='probe-authority-delete-20270101-1516'`
+- Reported executions: **5**
+- Aggregate `rows_read=1`, `rows_written=1`.
+
+The successful cleanup DELETE after dropping the fence returned immediate provider metadata of **1 read / 1 written**. The aggregate fingerprint's 1/1 total is therefore consistent with that successful cleanup accounting for all visible row usage, with no additional rows attributed to the blocked attempt. However, Insights combines executions and does not isolate the failed DELETE's individual counters; do not present this as direct per-attempt 0/0 proof.
+
+The same window reports the final cleanup SELECT at 4 executions / 104 reads / 0 writes and the candidate database aggregate at 86 reads / 9 writes. This sampled/aggregated view does not reconcile all visible query fingerprints. The blocked readback-saved→started UPDATE fingerprint remains absent.
+
+**Updated DELETE attribution:** execution, expected abort, row preservation and cleanup are proven. Provider attribution is consistent with zero additional rows for the blocked attempt, but is not individually isolated. Keep the exact blocked UPDATE attribution open and do not adjust any further cost bound from this aggregate.
