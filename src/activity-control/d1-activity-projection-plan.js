@@ -88,13 +88,12 @@ function identityFor(section, row) {
 
 function classify(section, row) {
   if (section === 'runtimeRecords') {
-    const supported = RUNTIME_RECORD_TYPES.includes(row.record_type);
     return {
       sourceSection: section,
       sourceIdentity: identityFor(section, row),
       classification: 'unsupported-conflicting',
       target: null,
-      reason: RUNTIME_MAPPING_GAPS[row.record_type] ?? 'unknown-runtime-record-type',
+      reason: getD1RuntimeProjectionGap(row.record_type),
       createsAuthority: false
     };
   }
@@ -173,4 +172,9 @@ export function assertD1ActivityProjectionPlanReady(plan) {
     fail('unsupported-source-mapping');
   }
   return true;
+}
+
+/** Return the fail-closed reason for a D1 runtime type without reading storage. */
+export function getD1RuntimeProjectionGap(recordType) {
+  return RUNTIME_MAPPING_GAPS[recordType] ?? 'unknown-runtime-record-type';
 }
