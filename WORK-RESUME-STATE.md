@@ -4077,3 +4077,12 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Five research ledgers now have separate storage primitives, but the eight-section D1 projection still requires one atomic import/manifest and cross-ledger verification. Reservation history remains historical-only; runtime rows remain blocked.
 - AI provider usage reconciliation, durable AI reservation authority, D1-independent stale activity runtime and account-wide DO request/GB-second/SQLite read/write headroom remain separate release blockers. Preserve the 25% reserve; missing telemetry is not spare capacity.
 - No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T20:33:36Z UTC — runtime mapping lookup hardening
+
+- Latest code/evidence head: `d84f16a84d5150bdc38377ef0e9dd9b93561ad3c`; PR #1675 remains draft/open/unmerged/undeployed.
+- Runtime gap lookup now uses own-property checks. Regression coverage includes `constructor`, `__proto__`, `toString` and a normal unknown future type; all must return `unknown-runtime-record-type`.
+- Previous exact-head Source CI / fast feedback were still running at head `2016d22dee094f535c9d0c5a156c44ce106e14fc`; those results do not validate this newer head. Wait for new exact-head workflows and inspect results before claiming validation.
+- Overall D1 projection remains blocked; runtime mappings remain unsupported, reservation history remains historical-only, and no production import/authority is enabled.
+- AI provider usage reconciliation, durable AI reservation authority, D1-independent stale activity runtime and five-dimensional account-wide DO headroom remain separate blockers. Preserve 25% provider reserve.
+- No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
