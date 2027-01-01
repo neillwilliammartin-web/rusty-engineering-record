@@ -546,7 +546,7 @@ test('public action result requires the correct rendered badge surface for each 
   }), { status: 'quarantined', actionId: comment.actionId, idempotent: false },
   'comments require the rendered public parent-post page, not the profile Posts tab');
 
-  const post = claim(control, 'source-post', 'a', 'heartbeat-source-post', '2026-12-31T14:30:21.000Z');
+  const post = claim(control, 'source-post', 'a', 'heartbeat-source-comment', '2026-12-31T14:30:21.000Z');
   assert.deepEqual(control.recordActionResult({
     actionId: post.actionId,
     claimToken: post.claimToken,
@@ -1856,13 +1856,13 @@ test('only complete rendered-profile proof with the green Verified badge marks a
     claimToken: claimResult.claimToken,
     proof: validProof(action)
   }), { status: 'verified', actionId: action.actionId, idempotent: false });
-  const uncertainClaim = claim(control, uncertain.actionId, 'a', 'hb-2', '2026-12-31T14:31:00.000Z');
+  const uncertainClaim = claim(control, uncertain.actionId, 'a', 'hb', '2026-12-31T14:31:00.000Z');
   assert.deepEqual(control.recordActionResult({
     actionId: uncertain.actionId,
     claimToken: uncertainClaim.claimToken,
     proof: validProof(uncertain, { verifiedBadge: false })
   }), { status: 'quarantined', actionId: uncertain.actionId, idempotent: false });
-  assert.throws(() => claim(control, uncertain.actionId, 'a', 'hb-3', '2026-12-31T14:32:00.000Z'), /action-not-prepared/u);
+  assert.throws(() => claim(control, uncertain.actionId, 'a', 'hb', '2026-12-31T14:32:00.000Z'), /action-not-prepared/u);
 });
 
 test('proof for the wrong profile, target, content hash or readback source is quarantined', () => {
