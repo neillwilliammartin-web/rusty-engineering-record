@@ -106,25 +106,32 @@ test('crash before claim commit rolls back; crash after commit recovers GET-only
   prepare(before.store);
   before.storage.injectCrash('before-commit');
   assert.throws(() => claim(before.store), /injected-crash-before-commit/);
-  assert.equal(before.store.get(identity.actionId).status, 'prepared');
-  assert.equal(getSubmissionRecoveryMode(before.store.get(identity.actionId)), 'claim-then-post');
+  const restartedBefore = createSubmissionProtocolStore(before.storage);
+  assert.equal(restartedBefore.get(identity.actionId).status, 'prepared');
+  assert.equal(getSubmissionRecoveryMode(restartedBefore.get(identity.actionId)), 'claim-then-post');
 
   const after = harness();
   prepare(after.store);
   after.storage.injectCrash('after-commit');
   assert.throws(() => claim(after.store), /injected-crash-after-commit/);
-  assert.equal(after.store.get(identity.actionId).status, 'started');
-  assert.equal(getSubmissionRecoveryMode(after.store.get(identity.actionId)), 'authoritative-get-only');
+  const restartedAfter = createSubmissionProtocolStore(after.storage);
+  assert.equal(restartedAfter.get(identity.actionId).status, 'started');
+  assert.equal(getSubmissionRecoveryMode(restartedAfter.get(identity.actionId)), 'authoritative-get-only');
 });
 
-test('crash after external POST before receipt cannot authorise another POST', () => {
-  const { store } = harness();
+test('crash after external POST before receipt restarts GET-only and cannot authorise another POST', () => {
+  const { store, storage } = harness();
   prepare(store);
   claim(store);
-  const externalPostCount = 1;
-  assert.equal(getSubmissionRecoveryMode(store.get(identity.actionId)), 'authoritative-get-only');
+  let externalPostCount = 0;
+  assert.throws(() => {
+    externalPostCount += 1; // Simulated external POST after the durable claim.
+    throw new Error('injected-crash-after-post-before-receipt');
+  }, /injected-crash-after-post-before-receipt/);
+  const restarted = createSubmissionProtocolStore(storage);
+  assert.equal(getSubmissionRecoveryMode(restarted.get(identity.actionId)), 'authoritative-get-only');
   assert.equal(externalPostCount, 1);
-  assert.throws(() => store.apply(identity.actionId, command('claim-send', 'claim-2', { sendPermit: 'permit-2' })),
+  assert.throws(() => restarted.apply(identity.actionId, command('claim-send', 'claim-2', { sendPermit: 'permit-2' })),
     /send-already-claimed/);
 });
 
@@ -134,10 +141,11 @@ test('transport receipt is allowlisted and crash-after-commit preserves it', () 
   claim(store);
   storage.injectCrash('after-commit');
   assert.throws(() => receipt(store), /injected-crash-after-commit/);
-  assert.equal(store.get(identity.actionId).status, 'receipt-saved');
-  assert.equal(store.get(identity.actionId).receipt.statusCode, 202);
-  assert.equal(getSubmissionRecoveryMode(store.get(identity.actionId)), 'authoritative-get-only');
-  const current = store.get(identity.actionId);
+  const restarted = createSubmissionProtocolStore(storage);
+  assert.equal(restarted.get(identity.actionId).status, 'receipt-saved');
+  assert.equal(restarted.get(identity.actionId).receipt.statusCode, 202);
+  assert.equal(getSubmissionRecoveryMode(restarted.get(identity.actionId)), 'authoritative-get-only');
+  const current = restarted.get(identity.actionId);
   assert.throws(() => transitionSubmission(current, command('record-transport', 'bad-receipt', {
     transportOutcome: 'accepted', receipt: { statusCode: 202, body: 'must-not-persist' }
   })), /invalid-transport-receipt/);
@@ -148,16 +156,17 @@ test('crash after readback commit resumes settlement only; visibility passes wit
   prepare(store); claim(store); receipt(store);
   storage.injectCrash('after-commit');
   assert.throws(() => readback(store, true, false), /injected-crash-after-commit/);
-  const saved = store.get(identity.actionId);
+  const restarted = createSubmissionProtocolStore(storage);
+  const saved = restarted.get(identity.actionId);
   assert.equal(saved.status, 'readback-saved');
   assert.equal(saved.readback.visible, true);
   assert.equal(saved.readback.verifiedBadge, false);
   assert.equal(getSubmissionRecoveryMode(saved), 'settle-only');
-  const settled = store.apply(identity.actionId, command('settle', 'settle-1'));
+  const settled = restarted.apply(identity.actionId, command('settle', 'settle-1'));
   assert.equal(settled.status, 'published');
   assert.equal(settled.publication, 'pass');
   assert.equal(settled.challengeVerified, false);
-  assert.equal(getSubmissionRecoveryMode(store.get(identity.actionId)), 'terminal');
+  assert.equal(getSubmissionRecoveryMode(restarted.get(identity.actionId)), 'terminal');
 });
 
 test('unknown transport plus not-visible readback stays quarantined and cannot release reservation', () => {
