@@ -1799,7 +1799,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       for (const candidate of candidates) {
         if (!['join-queued', 'comment-queued', 'ai-skipped', 'ai-deferred'].includes(candidate.status)) continue;
         addForumHistory(candidate.subjectId, candidate.submolt,
-          candidate.joinDraftedAt ?? candidate.lastDraftAttemptAt ?? candidate.createdAt);
+          candidate.commentDraftedAt ?? candidate.joinDraftedAt ?? candidate.lastDraftAttemptAt ?? candidate.createdAt);
       }
       const recentCommunityHistory = [...forumHistoryByThread.values()]
         .sort((a, b) => b.timestamp - a.timestamp)
@@ -2171,7 +2171,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               ? { commentJobId: job.id, commentDraftedAt: observedAt }
               : { joinJobId: job.id, joinDraftedAt: observedAt }),
             draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: false,
-            joinDraftText: commentText,
+            ...(ordinaryCommentJob ? { commentDraftText: commentText } : { joinDraftText: commentText }),
             lastDraftReason: draftDiagnostics.failure ?? null,
             ...(draftDiagnostics.rejectedText ? { lastDraftRejectedText: draftDiagnostics.rejectedText } : {}),
             ...(draftDiagnostics.firstAttemptRejectedText ? { firstDraftRejectedText: draftDiagnostics.firstAttemptRejectedText } : {}),
