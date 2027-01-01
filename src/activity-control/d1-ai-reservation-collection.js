@@ -19,15 +19,26 @@ export async function collectAndReconcileD1AiReservations(snapshot, listAiReserv
   }
 
   const verified = await verifyD1ActivitySnapshot(snapshot);
-  const days = new Set([verified.dayUtc]);
-  for (const row of sourceReservationRows(snapshot)) {
-    if (typeof row.day_utc !== 'string' || !row.day_utc) {
-      throw new Error('source AI reservation day is invalid');
-    }
-    days.add(row.day_utc);
+  const sourceDays = sourceReservationRows(snapshot).map(row => row.day_utc);
+  if (sourceDays.some(day => typeof day !== 'string' ||
+      !/^\\d{4}-\\d{2}-\\d{2}$/u.test(day) ||
+      !Number.isFinite(Date.parse(day + 'T00:00:00.000Z')) ||
+      new Date(Date.parse(day + 'T00:00:00.000Z')).toISOString().slice(0, 10) !== day)) {
+    throw new Error('source AI reservation day is invalid');
   }
 
-  const orderedDays = [...days].sort();
+  // Query every UTC day in the covered interval, not just days with D1 rows.
+  // This detects target-only DO reservations on a day where D1 has no row.
+  const startMs = Math.min(Date.parse(verified.dayUtc + 'T00:00:00.000Z'),
+    ...sourceDays.map(day => Date.parse(day + 'T00:00:00.000Z')));
+  const endMs = Math.max(Date.parse(verified.dayUtc + 'T00:00:00.000Z'),
+    ...sourceDays.map(day => Date.parse(day + 'T00:00:00.000Z')));
+  const dayCount = Math.floor((endMs - startMs) / 86_400_000) + 1;
+  if (dayCount > 3_660) {
+    throw new Error('AI reservation reconciliation day range exceeds the bounded collection window');
+  }
+  const orderedDays = Array.from({ length: dayCount }, (_, index) =>
+    new Date(startMs + index * 86_400_000).toISOString().slice(0, 10));
   const targetReservations = [];
   const targetIds = new Set();
 
