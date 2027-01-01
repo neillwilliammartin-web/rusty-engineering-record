@@ -3164,7 +3164,7 @@ test('runCloudflareFreeReserveCheck verifies every retained historical error and
 
   const lowerAggregateFetch = async (url, options) => {
     const response = await fetchImpl(url, options);
-    if (String(url).endsWith('/workflows')) {
+    if (new URL(String(url)).pathname.endsWith('/workflows')) {
       const body = await response.json();
       const workflow = body.result.find(item => item.name === 'rusty-research-workflow');
       workflow.instances.errored = 11;
