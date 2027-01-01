@@ -7176,3 +7176,11 @@ Extended the command-ID conflict tests beyond send permits. Exact receipt and re
 ## 2027-01-01T20:38:51Z UTC — pre-submit no-send replay regression
 
 Added regression coverage for the no-send transition: exact replay is idempotent, while changing the reason under the same command ID fails with `command-id-conflict`; the original persisted reason remains unchanged. Commit: `3befef53970075b393d7640e12afde0eecc6bccb`. Exact-head CI pending; no pass claimed.
+
+## 2027-01-01T20:41:25Z UTC — worker replay test aligned with conflict guard
+
+**Before:** The SQLite-backed worker fixture retained a legacy assertion that same-ID/different-send-permit replay was idempotent, contradicting the new protocol rule.
+
+**Change:** Replaced that assertion with two explicit cases: exact permit replay is idempotent and non-authorising; substituted permit replay fails with `command-id-conflict`. Cross-type reuse still fails.
+
+**After:** Unit and worker fixture expectations now agree on command identity semantics. Code/test commit: `226e3ebd82c98112780f7d4d975c10a6d3a2c822`. New exact-head CI required; no pass claimed. No production resources or live activity touched.
