@@ -3009,14 +3009,15 @@ test('shared 50-per-day exhaustion is identified as Rusty internal policy with i
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('legacy unattributed comments follow the shared pacing schedule, not a hard profile cap', async () => {
+test('legacy unattributed comments are not submitted until profile ownership is proven', async () => {
   const now='2026-12-19T12:00:00.000Z',h=createHarness({now});
   for(let i=0;i<30;i++){const r=reserveUsage(h.ledger,'ordinaryComments',1,'legacy-comment-'+i,now);assert.equal(r.ok,true);settleUsage(h.ledger,r.reservation.id,1);}
-  const waiting=job('legacy-unattributed-comment','ordinary-comment',2,now);
+  const waiting=job('legacy-unattributed-comment','ordinary-comment',2,now,null,null);
   const result=await runHeartbeat({runId:'legacy-unattributed-comment',logicalHeartbeatId:'legacy-unattributed-comment-hb',leaseMs:60000,jobs:[waiting],heartbeatState:h.heartbeatState},h.ports);
-  assert.equal(result.job.reason,'profile-comment-pacing');
-  assert.equal(result.job.nextAttemptAt,'2026-12-19T14:15:00.000Z');
+  assert.equal(result.publicWrites,0);
   assert.equal(h.platform.writes.length,0);
+  assert.equal(waiting.payload.ownerProfile, undefined,
+    'the fixture intentionally models an old queued job with no verified owner');
 });
 
 test('the shared 50-action pool is paced across both profiles without a hard 25-action cap', async () => {
@@ -4835,7 +4836,7 @@ test('fresh public comments run before a held notification-reply readback recove
     id: 'fresh-comment', idempotencyKey: 'fresh-comment-key', priority: 4,
     state: 'queued', reason: 'new-community-comment',
     kind: 'ordinary-comment', sourceId: 'fresh-thread',
-    payload: { text: 'A fresh, useful comment.' },
+    payload: { ownerProfile: 'a', sourceAuthorId: 'source-agent', text: 'A fresh, useful comment.' },
     scheduledAt: now, createdAt: now
   });
   const readbacks = [];
