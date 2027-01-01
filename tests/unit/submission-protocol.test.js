@@ -240,7 +240,7 @@ test('settlement is idempotent and transport outcome vocabulary remains explicit
     const started = transitionSubmission(current, command('claim-send','c-'+outcome,{sendPermit:'permit-'+outcome}));
     const received = transitionSubmission(started.state, command('record-transport','r-'+outcome,{
       transportOutcome: outcome,
-      receipt: outcome === 'accepted' ? {statusCode:202,remoteId:'remote-1'} : null
+      receipt: { transportOutcome: outcome, submissionResult: outcome === 'accepted' ? { accepted: true, status: 202, remoteId: 'remote-1' } : null }
     }));
     assert.equal(received.state.transportOutcome, outcome);
   }
