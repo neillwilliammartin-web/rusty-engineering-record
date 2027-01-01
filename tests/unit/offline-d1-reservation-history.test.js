@@ -219,3 +219,34 @@ test('rejects ambiguous owners even for released historical community rows', asy
     /offline-d1-reservation-history-community-owner-ambiguous/u
   );
 });
+
+test('rejects usage reservations with missing source job owners before creating history', async () => {
+  const snapshot = await snapshotFixture();
+  snapshot.usageReservations.pages[0].rows[0].job_id = 'missing-job';
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+  const storage = storageFixture();
+  await assert.rejects(
+    importD1ReservationHistoryFixture(storage, snapshot),
+    /usage-reservation-owner-orphan/u
+  );
+  assert.equal(storage.sql.exec(
+    "SELECT COUNT(*) AS count FROM sqlite_master WHERE type='table' AND name='rusty_activity_reservation_history'"
+  )[0].count, 0);
+});
+
+test('rejects community owner kind mismatches before importing history', async () => {
+  const snapshot = await snapshotFixture();
+  const job = snapshot.runtimeRecords.pages[0].rows[0];
+  job.payload_json = JSON.stringify({
+    id: 'research-job',
+    kind: 'follow-agent',
+    payload: { communityReservationKey: 'released-community-key' }
+  });
+  snapshot.communityActionReservations.pages[0].rows[0].status = 'settled';
+  snapshot.communityActionReservations.pages[0].rows[0].settled_at = at;
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+  await assert.rejects(
+    importD1ReservationHistoryFixture(storageFixture(), snapshot),
+    /community-reservation-owner-kind-mismatch/u
+  );
+});
