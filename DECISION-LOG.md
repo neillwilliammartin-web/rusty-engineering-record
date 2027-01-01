@@ -6950,3 +6950,16 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - No full-suite pass is claimed for this head yet.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:55:00Z UTC — research-ledger parity re-check
+
+**Before:** The four new research-ledger storage APIs could have been mistaken for closure of the D1 research projection gap. The existing research-record target still uses notification storage and a seeded-day guard; D1 generation counters are mutation-triggered.
+
+**Change:** Updated `docs/evidence/2027-01-01-d1-projection-contract-discovery.md` to distinguish the new standalone storage primitives from projection readiness. Recorded the exact D1 trigger behavior for insert, update (including kind changes) and delete, and the import-mode requirement: stage research rows without ordinary trigger increments, restore the exact source generation values atomically, and verify before commit. Normal post-import mutations must then preserve D1 generation semantics.
+
+**After:** Schedule, learning, cursor and generation storage primitives exist, but the research-record mapping and generation-trigger parity remain open. No projection or live authority is enabled.
+
+**Validation at audit time:** Targeted research-ledger regression step passed; offline verification regression, first-pass writing regression and offline CPU profile passed. Full Source CI and fast PR feedback remained in progress; no full-suite pass is claimed.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
