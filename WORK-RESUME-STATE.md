@@ -1,3 +1,17 @@
+## 2027-01-01T01:25:00Z — ordinary-comment producer and exact-head validation
+
+Resume from [CURRENT-HANDOVER-2027-01-01-0125.md](CURRENT-HANDOVER-2027-01-01-0125.md).
+
+- Sole open PR: #1675, draft/unmerged; branch `feat/d1-query-cost-observability-20261231`.
+- Exact PR head: `002a4038f0c58ed3c285d8bb8fb0ceb9ee3adfc8`; base release SHA `0321f9409484816a26a87e89d6c9eb95ece80007`.
+- Exact-head checks: 5/5 passed; Source CI 3,050/3,050.
+- Ordinary-comment producer: fresh global-feed/search candidates only; timestamp required within 72 hours. Community submolt candidates stay thread-participation. Deterministic job identity, AI proof, saved editorial review, candidate reconciliation and D1 terminal/history/cursor handling are tested.
+- Saved-report overwrite protection/full-instance late-failure regression passed; 48-slot actual entrypoint/PostHog workload and 2,208-step worst-case/mixed-path accounting passed; settlement catch path is same-identity replay, not a distinct retry.
+- User requires every work-list update to show before %, after %, and percentage-point change. Investigation alone does not increase completion.
+- Continue on PR #1675 only. Do not create a parallel runtime candidate. Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / all caps and safety gates.
+- Remaining work: complete stale-D1 public activity, production DO integration/capacity proof, stale-D1 AI reservation authority, full AI workload proof and rendered public acceptance of the ordinary-comment lane.
+
+---
 ## 2027-01-01T01:12:01Z — current candidate validation checkpoint
 
 Resume from [CURRENT-HANDOVER-2027-01-01-0112.md](CURRENT-HANDOVER-2027-01-01-0112.md).
