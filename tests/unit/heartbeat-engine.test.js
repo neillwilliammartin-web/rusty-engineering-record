@@ -3349,10 +3349,10 @@ test('a public post visible without a green badge is completed and never resubmi
   }, h.ports);
   assert.equal(result.job.state, 'completed');
   assert.equal(result.resolution.state, 'visible');
-  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(result.publicReadbackEvidence.visible, true);
   assert.equal(result.publicReadbackEvidence.verificationStatus, 'pending');
-  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible');
+  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
   assert.equal(h.heartbeatState.postCountByUtcDate?.['2026-12-09'] ?? 0, 1,
     'the daily safety cap still counts the public submission attempt');
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.visible, true);
@@ -4723,7 +4723,7 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
 
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(result.resolution.state, 'visible');
-  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(result.job.state, 'completed');
   assert.equal(result.publicWrites, 0);
   assert.equal(readbackCalls, 1);
