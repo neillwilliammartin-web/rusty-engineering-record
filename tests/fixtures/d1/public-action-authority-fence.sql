@@ -55,7 +55,7 @@ WHEN OLD.record_type = 'action_submission'
     NOT (
       (OLD.state = 'started' AND NEW.state IN ('receipt-saved', 'readback-saved'))
       OR (OLD.state = 'receipt-saved' AND NEW.state = 'readback-saved')
-      OR (OLD.state = 'prepared' AND NEW.state = 'readback-saved')
+      OR (OLD.state = 'prepared' AND NEW.state IN ('started', 'readback-saved'))
     )
     OR NEW.record_id IS NOT OLD.record_id
     OR NEW.idempotency_key IS NOT OLD.idempotency_key
