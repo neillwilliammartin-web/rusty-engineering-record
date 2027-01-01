@@ -3902,11 +3902,6 @@ test('verified reply examples require exact public thread readback and completed
       scheduledAt: now,
       createdAt: now
     });
-    const originalSubmit = h.ports.platform.submit.bind(h.ports.platform);
-    h.ports.platform.submit = async action => ({
-      ...await originalSubmit(action),
-      remoteId: 'public-comment-' + scenario.name
-    });
     h.ports.platform.readPublic = async () => ({
       available: true,
       visible: true,
