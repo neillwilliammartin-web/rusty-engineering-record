@@ -7184,3 +7184,13 @@ Added regression coverage for the no-send transition: exact replay is idempotent
 **Change:** Replaced that assertion with two explicit cases: exact permit replay is idempotent and non-authorising; substituted permit replay fails with `command-id-conflict`. Cross-type reuse still fails.
 
 **After:** Unit and worker fixture expectations now agree on command identity semantics. Code/test commit: `226e3ebd82c98112780f7d4d975c10a6d3a2c822`. New exact-head CI required; no pass claimed. No production resources or live activity touched.
+
+## 2027-01-01T20:49:00Z UTC — research projection store-level and restart proof
+
+**Before:** The offline research projection test checked direct SQL readback and same-adapter replay after an injected post-commit crash. It did not prove that the imported records remained readable through the actual research stores after a fresh storage-adapter/store reconstruction.
+
+**Change:** Added a fixture-only regression using `ResearchRecordStore` and `ResearchLedgerStore` to read the imported record, schedule, learning record, scan cursor and history generations. It checks generation increments for insert, same-kind update, kind change and delete. The post-commit crash test now creates a fresh adapter and store over the same SQLite database before exact replay and readback.
+
+**After:** The test now exercises the store-facing contract and object reconstruction path, rather than only SQL-level persistence. It is still fixture-only and does not prove production Durable Object binding, deployment or complete D1 projection. Commit: `11fe3ab21c253c5438a9c39922b413ce88458a9c`.
+
+Exact-head workflows have not yet appeared for this commit; no pass is claimed. No production resource, D1, KV, DO namespace, AI, Workflow, deployment or public action was touched.
