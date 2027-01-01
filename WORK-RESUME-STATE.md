@@ -3914,3 +3914,15 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 **Exact head at audit:** `dc52486f4b16571514446cb9e79c9fefb572d401`.
 
 **Release blockers unchanged:** complete production D1→DO import and D1-free stale-snapshot runtime path remain unproven; AI reservation authority remains closed pending a durable account-wide grant; account-wide DO usage/headroom evidence remains incomplete. No production calls, deployment, migration, heartbeat, public Moltbook write, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:02:31Z UTC — fixture-only D1 snapshot import staging
+
+- PR #1675 remains draft/open/unmerged/undeployed.
+- Added a fixture-only, resumable D1 snapshot staging store. It requires explicit `fixtureOnly: true`; persists an immutable snapshot manifest and page digests; supports idempotent page retry; rejects conflicting fingerprints/pages and incomplete page inventories; reconstructs and re-verifies the full fingerprint before exposing a completed snapshot.
+- Crash injection covers before/after begin, page and finalise commits. Tests cover non-empty runtime-record readback, tamper detection and snapshot byte ceiling. This is staging evidence only: no seed, claim, budget or public action is activated.
+- Exact code checkpoint: `671ae70ea72335fed04e0da5d4615aa54d5df12d`. Offline verification and first-pass writing regressions passed; source CI was queued and fast feedback/CPU profile were still running at the checkpoint. Recheck current PR head before reporting CI.
+- Still not complete: production D1-to-DO source/target integration, full active-state import parity, atomic shared lease/cap/pacing/reservation/submission authority, and natural D1-free stale-D1 runtime proof.
+- Production AI seed remains hard-closed pending provider attribution and account-wide Neuron/invocation authority. DO request, GB-second and SQLite read/write telemetry remains unknown; preserve the 25% provider reserve.
+- No production resource, deployment, binding, migration, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+- Evidence: `docs/evidence/2027-01-01-post-ci-d1-ai-do-blocker-checkpoint.md`.
