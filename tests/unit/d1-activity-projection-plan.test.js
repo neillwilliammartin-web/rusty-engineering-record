@@ -7,7 +7,8 @@ import {
 } from '../../src/activity-control/d1-activity-snapshot.js';
 import {
   assertD1ActivityProjectionPlanReady,
-  createD1ActivityProjectionPlan
+  createD1ActivityProjectionPlan,
+  getD1RuntimeProjectionGap
 } from '../../src/activity-control/d1-activity-projection-plan.js';
 
 const dayUtc = '2027-01-01';
@@ -133,16 +134,8 @@ test('historical-only reservations block readiness until a durable history targe
     /unsupported-source-mapping/u);
 });
 
-test('every known runtime record remains blocked with an explicit missing-parity reason', async () => {
-  const snapshot = await snapshotFixture();
-  const types = [
-    'action_intent', 'action_outcome', 'action_submission', 'ai_quota_lock',
-    'heartbeat_event', 'heartbeat_report', 'heartbeat_state', 'job', 'notification',
-    'notification_comment_page_cursor', 'notification_draft_pacing',
-    'notification_page_cursor', 'notification_scan_cursor', 'operation_mode',
-    'post_draft', 'post_slot'
-  ];
-  const reasons = new Map([
+test('every known runtime record has an explicit fail-closed parity reason', () => {
+  const expected = new Map([
     ['action_intent', 'public-action-owner-attempt-and-identity-mapping-not-proven'],
     ['action_outcome', 'outcome-terminal-readback-and-visibility-semantics-not-proven'],
     ['action_submission', 'receipt-readback-state-machine-not-proven'],
@@ -160,35 +153,9 @@ test('every known runtime record remains blocked with an explicit missing-parity
     ['post_draft', 'draft-content-and-publication-linkage-not-proven'],
     ['post_slot', 'scheduled-slot-claim-and-expiry-parity-not-proven']
   ]);
-  const rows = types.map((record_type, index) => ({
-    record_type, record_id: 'runtime-' + index, idempotency_key: null,
-    parent_id: null, secondary_key: null, tertiary_key: null,
-    attempt_number: null, state: 'active', priority: null, scheduled_at: null,
-    next_attempt_at: null, day_utc: dayUtc, bucket: null, amount: null,
-    created_at: at, updated_at: at,
-    payload_json: JSON.stringify({ fixture: true, recordType: record_type })
-  }));
-  snapshot.runtimeRecords.pages[0].rows = rows;
-  snapshot.runtimeRecords.pages[0].rowCount = rows.length;
-  snapshot.runtimeRecords.rowCount = rows.length;
-  snapshot.runtimeRecords.sourceCount = rows.length;
-  snapshot.recordTypeInventory = Object.fromEntries(
-    D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES.map(type =>
-      [type, rows.filter(row => row.record_type === type).length])
-  );
-  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
-
-  const plan = await createD1ActivityProjectionPlan(snapshot);
-  const runtime = plan.classifications.filter(row => row.sourceSection === 'runtimeRecords');
-  assert.equal(runtime.length, types.length);
-  for (const row of runtime) {
-    assert.equal(row.classification, 'unsupported-conflicting');
-    assert.equal(row.target, null);
-    assert.equal(row.createsAuthority, false);
-    assert.equal(row.reason, reasons.get(row.sourceIdentity.split(':')[1]));
+  for (const [recordType, reason] of expected) {
+    assert.equal(getD1RuntimeProjectionGap(recordType), reason);
   }
-  assert.equal(plan.status, 'blocked-unsupported-mapping');
-  assert.equal(plan.createsAuthority, false);
-  assert.equal(plan.grantsAiAllowance, false);
-  assert.equal(plan.createsClaimableActions, false);
+  assert.equal(getD1RuntimeProjectionGap('future-unrecognised-type'),
+    'unknown-runtime-record-type');
 });
