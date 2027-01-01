@@ -254,3 +254,23 @@ The successful cleanup DELETE after dropping the fence returned immediate provid
 The same window reports the final cleanup SELECT at 4 executions / 104 reads / 0 writes and the candidate database aggregate at 86 reads / 9 writes. This sampled/aggregated view does not reconcile all visible query fingerprints. The blocked readback-saved→started UPDATE fingerprint remains absent.
 
 **Updated DELETE attribution:** execution, expected abort, row preservation and cleanup are proven. Provider attribution is consistent with zero additional rows for the blocked attempt, but is not individually isolated. Keep the exact blocked UPDATE attribution open and do not adjust any further cost bound from this aggregate.
+
+
+## Superseding correction — DELETE fingerprint is aggregated, not isolated
+
+**Observed:** 2027-01-01T15:19:33.078Z UTC.
+
+A later D1 Insights query returned the exact DELETE fingerprint for the subsequent probe as **5 reported executions / 1 row read / 1 row written total**. The known successful cleanup DELETE for that probe returned direct provider metadata of **1 read / 1 written**. D1 Insights therefore groups the blocked DELETE attempt with successful cleanup execution(s); the aggregate is consistent with no additional rows from the blocked attempt, but it does **not** isolate the failed statement's counters.
+
+The earlier 15:16:11 sample showing 1 execution / 0 reads / 0 writes was an incomplete early sample and must not be used as standalone proof. The definitive evidence classification is:
+
+| Path | Current evidence |
+|---|---|
+| Exact fixture blocked BEFORE INSERT | Individual D1 Insights fingerprint: 1 execution, 0 reads / 0 writes |
+| Exact fixture permitted evidence UPDATEs | Direct metadata 2 reads / 2 writes per transition; Insights corroborates 4/4 across 2 estimated executions |
+| Exact fixture blocked readback-saved→started UPDATE | Trigger error confirmed; individual fingerprint absent. Aggregate window is consistent with no additional rows, but does not isolate the failed statement |
+| Exact fixture blocked BEFORE DELETE | Trigger error and preserved row confirmed; grouped Insights fingerprint is 5 executions / 1 read / 1 write total, with one known successful cleanup DELETE at 1/1. Failed DELETE counters are not individually isolated |
+
+**Correction to earlier sections:** do not describe the exact blocked DELETE as directly proven 0/0, and do not state that all blocked trigger writes have individually proven zero cost. The tested INSERT abort is individually 0/0; successful evidence updates incur the measured extra read; blocked UPDATE and DELETE attribution remain qualified.
+
+The candidate cost correction remains valid: `heartbeat-action-submission-state-update-write` is 2 reads / 3 writes; `heartbeat-runtime-record-replace` is 2 reads / 11 writes. No further D1 write experiment is planned. The production fence remains absent and inactive.
