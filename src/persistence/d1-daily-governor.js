@@ -534,7 +534,6 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
     checkedSnapshot.freshnessMode === 'fresh';
   const boundedEstimatedSnapshot = checkedSnapshot.status === 'estimated' &&
     checkedSnapshot.completenessStatus === 'estimated' &&
-    checkedSnapshot.completenessWatermark === null &&
     checkedSnapshot.estimate?.method === D1_DAILY_GOVERNOR_ESTIMATION.method &&
     (checkedSnapshot.freshnessMode === 'fresh' ||
       (allowStaleFallback && checkedSnapshot.freshnessMode === 'stale-fallback'));
