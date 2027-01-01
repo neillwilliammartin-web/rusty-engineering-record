@@ -1,3 +1,18 @@
+## 2027-01-01T22:32:00Z UTC — D1 repository authority-fence API regression exact-head CI green
+
+- PR #1675 exact code head `85ddfe53df5dd7b433b32cd1c0a7004d1bd22b84` passed all five required workflows:
+  - Rusty Source CI `53209496176` — full offline suite, AI workload replay, exact-SHA proof, reproducible builds and isolated D1/KV/Activity-Control host dry-runs all passed.
+  - Rusty fast PR feedback `53209496166` — passed.
+  - Offline verification `53209496199` — passed.
+  - First-pass writing regression `53209496232` — passed.
+  - Offline CPU profile `53209496192` — passed.
+- Added a repository-level offline regression in `tests/persistence/d1-heartbeat-repository.test.js`. It uses the real `savePublicActionPreparation()` and `beginPublicActionSubmission()` repository methods with the one-way authority-fence SQL fixture activated. The prepared→started call is rejected after fencing; new preparation is rejected; the pre-fence prepared marker remains unchanged.
+- Important boundary: `tests/fixtures/d1/public-action-authority-fence.sql` explicitly describes itself as local-only and outside top-level `migrations/`. This slice adds no production migration, binding, D1 fence, cutover, deployment or live operation. The API regression proves repository/trigger interaction only when that fixture is installed; it does not prove production D1 fencing or old-Workflow drain.
+- PR remains draft/open/unmerged/undeployed. No production D1/KV/DO/AI/Workflow, migration, binding, Worker, heartbeat or public Moltbook action changed. Barry Onions untouched.
+- Next: audit the full D1→DO handoff proof boundary. Keep the fence fixture separate from production until a separately reviewed production migration, atomic INSERT/UPDATE enforcement, started-send drain, immutable snapshot/import acknowledgement and old-Workflow bypass proof are all specified and tested offline. Continue runtime/action parity review; no production integration or deployment.
+
+---
+
 ## 2027-01-01T22:02:23Z UTC — provider usage completeness checkpoint
 
 - Multi-day AI reservation collector added at `src/activity-control/d1-ai-reservation-collection.js`. It verifies the D1 snapshot, enumerates every UTC day in the bounded source interval including gap days, calls the injected day-scoped reader, enforces <=189 records/day, validates day and identity, rejects missing/duplicate/overflow records, caps the union at 10,000 and invokes the pure historical mapper. No production binding or RPC is connected.
