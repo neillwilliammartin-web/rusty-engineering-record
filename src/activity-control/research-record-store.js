@@ -166,6 +166,8 @@ export class ResearchRecordStore {
       const existing=one(this.sql,'SELECT fingerprint,source_json FROM rusty_activity_research_imports WHERE fingerprint=?',fingerprint);
       if (existing) {
         if (existing.source_json!==sourceJson) throw new Error('research-record-import-fingerprint-conflict');
+        const actualRows=rows(this.sql,'SELECT id,kind,lane,subject_id,created_at,updated_at,payload_json FROM rusty_activity_research_records ORDER BY id');
+        if (actualRows.length!==normalized.length) throw new Error('research-record-import-replay-row-count-mismatch');
         for (const row of normalized) {
           const saved=one(this.sql,'SELECT id,kind,lane,subject_id,created_at,updated_at,payload_json FROM rusty_activity_research_records WHERE id=?',row.id);
           if (!saved || saved.id!==row.id || saved.kind!==row.kind || saved.lane!==row.lane || saved.subject_id!==row.subjectId || saved.created_at!==row.createdAt || saved.updated_at!==row.updatedAt || saved.payload_json!==row.payloadJson) throw new Error('research-record-import-replay-tamper');
@@ -174,9 +176,13 @@ export class ResearchRecordStore {
         for (const kind of HISTORY_KINDS) if (actual[kind]!==generations[kind]) throw new Error('research-record-import-replay-generation-tamper');
         return {status:'already-imported',fingerprint};
       }
+      const targetCount=Number(one(this.sql,'SELECT COUNT(*) AS count FROM rusty_activity_research_records')?.count ?? 0);
+      if (targetCount!==0) throw new Error('research-record-import-target-not-empty');
       this.sql.exec('INSERT INTO rusty_activity_research_imports(fingerprint,source_json,imported_at) VALUES(?,?,?)',fingerprint,sourceJson,new Date().toISOString());
       this.sql.exec('UPDATE rusty_activity_research_import_mode SET active=1 WHERE singleton=1');
       for (const row of normalized) this.sql.exec('INSERT OR IGNORE INTO rusty_activity_research_records(id,kind,lane,subject_id,created_at,updated_at,payload_json) VALUES(?,?,?,?,?,?,?)',row.id,row.kind,row.lane,row.subjectId,row.createdAt,row.updatedAt,row.payloadJson);
+      const importedRows=rows(this.sql,'SELECT id,kind,lane,subject_id,created_at,updated_at,payload_json FROM rusty_activity_research_records ORDER BY id');
+      if (importedRows.length!==normalized.length) throw new Error('research-record-import-row-count-mismatch');
       for (const row of normalized) {
         const saved=one(this.sql,'SELECT id,kind,lane,subject_id,created_at,updated_at,payload_json FROM rusty_activity_research_records WHERE id=?',row.id);
         if (!saved || saved.id!==row.id || saved.kind!==row.kind || saved.lane!==row.lane || saved.subject_id!==row.subjectId || saved.created_at!==row.createdAt || saved.updated_at!==row.updatedAt || saved.payload_json!==row.payloadJson) throw new Error('research-record-import-row-conflict');
