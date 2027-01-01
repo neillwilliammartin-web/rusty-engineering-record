@@ -36,7 +36,7 @@ The research Workflow resource is `rusty-research-workflow`, bound to `rusty-mol
 - The diagnostics Workflow `rusty-diagnostics-workflow-20261125` has zero instances.
 - The oldest currently retained instance is `rusty-online-20261229161500000`, created 2026-12-29 16:15:49Z.
 
-### Classification of the 28 retained errored instances
+### Classification of the 28 retained errored instances at 15:40Z (historical snapshot)
 
 | Root cause | Count | IDs |
 |---|---:|---|
@@ -50,11 +50,9 @@ All 28 exact instance details were read. The first 27 IDs were already in the na
 
 The 10:15 incident was caused by `research-record-upsert` reporting 2 reads / 4 writes against a 1 read / 7 write bound. Candidate policy is 2 reads / 7 writes and has a targeted regression assertion. This is a source correction only; it has not been live-proven.
 
-### Seven-count aggregate discrepancy — still open
+### Aggregate/detail discrepancy — historical 15:40Z snapshot
 
-The resource-level count says 35 errored, while the full retained instance list and errored-only list each return 28. The difference is seven.
-
-Cloudflare documents a three-day finished-instance retention default/limit on Workers Free. The oldest currently listed instance is almost exactly three days old. Expiry is a plausible explanation for the missing seven details, but the exact seven identities cannot be recovered from the current API list. The checker must not silently treat the difference as reconciled or widen the allowlist. This remains a release blocker until an exact evidence-based reconciliation is implemented.
+At 15:40Z, the resource-level count said 35 errored while the retained list returned 28, a difference of seven. The later 15:52Z observation below shows one retained instance expiring at the three-day Free retention boundary; it does not identify the remaining aggregate-only errors.
 
 Cloudflare documentation: https://developers.cloudflare.com/workflows/build/workers-api/ (default retention); https://developers.cloudflare.com/workflows/reference/limits/ (Free retention limit).
 
@@ -65,8 +63,9 @@ Cloudflare documentation: https://developers.cloudflare.com/workflows/build/work
 - The per-UTC-day AI invocation counter is monotonic and increments in the same D1 admission batch as the shared reservation counter, before provider invocation.
 - Settlement, zero-Neuron settlement, release, timeout and provider failure do not refund the invocation.
 - The broader shared usage-reservation attempt ceiling remains 1,000/day across all buckets; it is separate from the 189 AI-only cap.
-- AI provider calls route through the accounted writing service or accounted challenge runner; the AI-writing service owns the provider call. Exact-head Source CI must still pass the full workload/replay and all-callsite regressions.
-- No production AI invocation was made. Actual live Workers AI Neuron consumption remains unproven; source arithmetic is not provider usage evidence.
+- AI provider calls currently route through the accounted writing service or accounted challenge runner, backed by the live D1 repository. The 189-call source cap and workload arithmetic are static controls, not provider usage evidence.
+- The new Activity Control Durable Object AI adapter/state machine exists in the candidate but is not wired into the live Worker. The live Worker settings contain AI, DB and Workflow bindings, but no Activity Control DO binding. Its production seedAiAllowance RPC deliberately rejects with account-wide-durable-object-budget-unverified; no account-wide DO budget is being granted.
+- Exact-head Source CI must still pass the full workload/replay and all-callsite regressions. No production AI invocation was made; actual live Workers AI Neuron consumption remains unproven.
 
 ## Durable Objects — namespace inventory and headroom gap
 
@@ -74,7 +73,9 @@ Cloudflare documentation: https://developers.cloudflare.com/workflows/build/work
 - Class slots: 9 of 100 Free-plan classes, leaving 91 class slots.
 - Object counts in namespaces do not establish request, storage or row-usage headroom.
 - Current Cloudflare docs publish Free-plan limits of 100,000 DO requests/day, 5 million SQLite rows read/day, 100,000 rows written/day and 5 GB total SQLite storage.
-- The account Analytics GraphQL endpoint returned an authorization error for the account. Without the Durable Objects Analytics datasets, current request/storage totals cannot be established. No zero-use assumption is made.
+- Read-only Durable Objects Analytics GraphQL now succeeds. On 1 January, the nine Rusty namespaces total 47,702,016 bytes (45.49 MiB, about 0.89% of the documented 5 GiB Free SQLite storage ceiling).
+- Invocation and periodic datasets have historical records only from 2–8 December; there are no records from 9 December through 1 January. Missing records are not proof of zero use or a completeness watermark.
+- Current SQL storage is measured, but current request count, duration/GB-seconds, SQLite rows read and rows written remain unproven. Do not claim overall account-wide Durable Object headroom or enable the production binding. The 25% reserve remains mandatory.
 
 Cloudflare documentation: https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/ and https://developers.cloudflare.com/durable-objects/platform/pricing/.
 
@@ -103,10 +104,51 @@ The existing Rusty Source CI already runs `npm audit --audit-level=high` after `
 | 189-call AI source/workload alignment | 0% | 100% static source reconciliation |
 | Full AI workload/replay CI proof | 0% | Pending exact-head CI |
 | DO namespace/class inventory | 0% | 100% (9/100 classes) |
-| DO requests/storage headroom proof | 0% | 0% (Analytics authorization unavailable) |
+| DO SQL storage visibility | 0% | 100% (47,702,016 bytes measured) |
+| Full DO account-wide headroom | 0% | 0% (request/duration/row metrics missing) |
 | Locked package advisory triage | 0% | 80% (known versions compared; exact npm audit pending) |
 | Production release | 39% | 39% |
 
 ## Safety
 
 Only read-only Cloudflare resource/list/detail endpoints were used for the inventory. The separate Analytics query was rejected as unauthorized. No D1 query/write/migration, AI inference, Workflow mutation, Durable Object mutation, Worker deployment, public Moltbook action, billing change, paid upgrade or Barry Onions operation occurred.
+
+---
+
+## 2027-01-01T15:52:29Z UTC — current live read-only follow-up
+
+### Current Workflow inventory and retention
+
+- The latest instance-list endpoint returns **79 retained instances: 27 errored and 52 complete**. The errored-only endpoint independently returns 27.
+- Queued, running, paused and terminated queries each return zero. The diagnostics Workflow has zero instances.
+- The resource-level Workflow summary still reports 35 errored and 52 complete. The retained list fell from 80/28 at 15:40Z to 79/27 at 15:52Z; the aggregate/detail difference is now **eight**.
+- The rusty-online-20261229154500000 error disappeared between those snapshots as it crossed the three-day Free retention boundary. This directly accounts for one expired detail; the other seven aggregate-only error identities remain unavailable. Retention explains the count difference but does not complete identity-level reconciliation. Keep this gate open.
+- The 27 currently retained errored IDs match exact allowlist entries. No active Workflow backlog exists to drain. No Workflow was resumed, retried, terminated, deleted or otherwise changed.
+
+### Live D1 activity — read-only Insights
+
+The live Worker rusty-moltbook-live settings bind DB to rusty-balls-v1-live (database ID 7d3e71bd-77c5-4840-9e72-f38686a900b6). For 2027-01-01 00:00:00–15:52:29 UTC, D1 Insights reports **939 rows read, 16 rows written and 101 queries**. Other Rusty-named recovery/test databases also show activity and are not included in these live database totals. The per-statement Insights endpoint is sampled/estimated and must not be summed as a replacement for database totals. This is current usage evidence, not a complete stale-snapshot activity-lane proof or account-wide D1 completeness watermark.
+
+### Current Durable Objects Analytics
+
+The 1 January SQL-storage query returned one record for each of the nine inventoried Rusty namespaces. Summing their daily max.storedBytes gives **47,702,016 bytes (45.49 MiB)**, about **0.89%** of the documented 5 GiB Free-plan SQL storage ceiling. The same query returned no invocation or periodic usage records from 9 December through 1 January. This confirms stored-data headroom only; request, duration, CPU and SQLite row headroom remain unproven.
+
+### Current AI integration boundary
+
+The live Worker has AI, D1 and Workflow bindings but no Activity Control Durable Object binding. Production AI calls currently use the D1-backed accounted repository. The candidate DO adapter is present but not live-wired, and the DO host's seedAiAllowance deliberately rejects until account-wide resource headroom is verified. Therefore the 189-invocation source cap is not evidence of live provider consumption or an active DO-backed account-wide reservation ledger.
+
+### Updated before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Retained Workflow inventory | 80 instances | 79 instances; 27 errored / 52 complete |
+| Current retained error identity coverage | 28/28 at 15:40Z | 27/27 current retained IDs match exact allowlist |
+| Aggregate/detail discrepancy | 7 aggregate-only errors | 8 aggregate-only; one expiry observed, seven identities still unknown |
+| Live D1 usage visibility | Not freshly checked | 939 read / 16 written / 101 queries |
+| DO SQL storage visibility | Not measured | 47,702,016 bytes / 45.49 MiB / 0.89% of 5 GiB |
+| Full DO account-wide headroom | 0% | 0%; current request/duration/row metrics absent |
+| AI reservation integration | D1-backed source path | D1-backed source path confirmed; DO integration not live-wired |
+| Exact dependency audit | Pending | Pending exact-head Source CI |
+| Production release | 39% | 39% |
+
+Safety: this follow-up used read-only Cloudflare Worker settings, Workflow list and D1 Insights endpoints, plus read-only Analytics GraphQL. No D1 SQL/batch, AI inference, Workflow mutation, Durable Object mutation, Worker deploy, public Moltbook action, billing change, paid upgrade or Barry Onions operation occurred.
