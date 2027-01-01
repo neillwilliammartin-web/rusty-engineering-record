@@ -185,3 +185,14 @@ test('crash before fixture transaction commit leaves the prior state intact', ()
   }), /injected-crash-before-commit/);
   assert.equal(ctx.protocol.get(identity.actionId).status, 'prepared');
 });
+
+
+test('settlement replay is idempotent even with a new command ID and never duplicates accounting', () => {
+  const ctx = prepared(); claim(ctx); receipt(ctx); readback(ctx, true, false);
+  const first = ctx.protocol.apply(identity.actionId, command('settle', 'settle-first'));
+  const second = ctx.protocol.apply(identity.actionId, command('settle', 'settle-replay'));
+  assert.equal(first.status, 'published');
+  assert.equal(second.status, 'published');
+  assert.equal(second.idempotent, true);
+  assert.equal(ctx.protocol.get(identity.actionId).events.filter(event => event.type === 'settle').length, 1);
+});
