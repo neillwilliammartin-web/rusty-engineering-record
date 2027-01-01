@@ -3775,3 +3775,11 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 5. Exact-head CI completion.
 
 No live D1/DO/Workflow/AI/KV mutation, namespace deletion, Worker deploy, public POST, billing change or Barry Onions operation.
+
+
+
+## 2027-01-01T16:30:00Z UTC — account-level AI usage evidence addendum
+
+Read-only Cloudflare AI Analytics for 31 Dec returned **100 invocations**: 60 Gemma 4 26B and 40 GLM 4.7 Flash, **607.2004 Neurons**, 55,761 input tokens, 6,366 output tokens and 271,743 ms inference time. All groups report `requestSource=unknown` and empty `tag`; no 1 Jan group was returned. This confirms aggregate provider consumption on 31 Dec but does not map it to a Worker/heartbeat/reservation ID. No AI inference was issued.
+
+Account-level AI usage observation: 0% → 100%. Production AI reservation integration remains 0%: live calls remain D1-backed and the candidate DO adapter is not live-wired. The 189-call source workload cap is not proof of 189 provider calls or of reservation attribution. Do not close the AI release gate.
