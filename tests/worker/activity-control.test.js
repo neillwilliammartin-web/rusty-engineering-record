@@ -2192,7 +2192,10 @@ test('AI allowance rejects any working ceiling above the protected 6748-Neuron b
     workingNeuronLimit: 6_749, invocationLimit: 189,
     bucketLimits: { aiCommunityWriting: 6_749 }
   }), /ai-allowance-unverified-or-out-of-range/u);
-  assert.equal(control.getBudgetSnapshot('aiCommunityWriting', seededAt).status, 'unseeded');
+  assert.deepEqual(
+    control.reserveUsage('aiCommunityWriting', 1, 'ai-community-comment:unseeded-check', seededAt),
+    { ok: false, reason: 'ai-allowance-unseeded-or-stale' }
+  );
 });
 
 test('AI reservations are durable, idempotent and enforce bucket plus Neuron ceilings', () => {
