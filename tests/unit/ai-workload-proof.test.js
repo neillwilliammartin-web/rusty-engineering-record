@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  AI_WORKLOAD_PROOF_LIMITS,
+  evaluateAiWorkloadEvidence
+} from '../../src/activity-control/ai-workload-proof.js';
+
+const dayUtc = '2027-01-01';
+const now = '2027-01-01T19:20:00.000Z';
+const bucketLimits = { writing: 4000, verification: 1500, research: 1248 };
+
+function evidence(overrides = {}) {
+  const invocations = [{
+    invocationId: 'invoke-001',
+    reservationId: 'ai-writing:comment:001',
+    providerRequestId: 'provider-001',
+    bucket: 'writing',
+    reservedNeurons: 120,
+    actualNeurons: 96,
+    status: 'settled',
+    usageSource: 'measured',
+    startedAt: '2027-01-01T19:00:00.000Z',
+    settledAt: '2027-01-01T19:00:02.000Z'
+  }];
+  return {
+    dayUtc,
+    capturedAt: '2027-01-01T19:19:00.000Z',
+    allInferencePathsIncluded: true,
+    allProfilesAndWorkflowsIncluded: true,
+    providerUsageExportComplete: true,
+    durableReservationLedgerComplete: true,
+    source: 'fixture provider and reservation reconciliation',
+    sourceReference: 'fixture://ai-usage/2027-01-01',
+    invocations,
+    providerUsage: { complete: true, invocationCount: 1, measuredNeurons: 96 },
+    ...overrides
+  };
+}
+
+test('accepts complete measured provider-to-reservation reconciliation for independent review only', () => {
+  const result = evaluateAiWorkloadEvidence(evidence(), {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  });
+  assert.equal(result.status, 'eligible-for-independent-review');
+  assert.equal(result.invocationCount, 1);
+  assert.equal(result.measuredNeurons, 96);
+  assert.equal(result.productionGrantAllowed, false);
+  assert.equal(AI_WORKLOAD_PROOF_LIMITS.workingNeuronLimit, 6748);
+});
+
+test('rejects incomplete inference, profile, provider and reservation coverage', () => {
+  for (const field of [
+    'allInferencePathsIncluded',
+    'allProfilesAndWorkflowsIncluded',
+    'providerUsageExportComplete',
+    'durableReservationLedgerComplete'
+  ]) {
+    assert.throws(() => evaluateAiWorkloadEvidence(evidence({ [field]: false }), {
+      expectedDayUtc: dayUtc, now, bucketLimits
+    }), /workload-coverage-unproven/u);
+  }
+});
+
+test('rejects estimated, pending or malformed invocation usage', () => {
+  const input = evidence();
+  input.invocations[0].usageSource = 'estimated';
+  assert.throws(() => evaluateAiWorkloadEvidence(input, {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  }), /invocation-record-invalid/u);
+});
+
+test('requires exact provider count and measured neuron reconciliation', () => {
+  const input = evidence({ providerUsage: {
+    complete: true, invocationCount: 2, measuredNeurons: 96
+  } });
+  assert.throws(() => evaluateAiWorkloadEvidence(input, {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  }), /provider-ledger-reconciliation-failed/u);
+});
+
+test('rejects duplicate reservation identities and unaccounted provider requests', () => {
+  const input = evidence();
+  input.invocations.push({
+    ...input.invocations[0],
+    invocationId: 'invoke-002'
+  });
+  input.providerUsage.invocationCount = 2;
+  input.providerUsage.measuredNeurons = 192;
+  assert.throws(() => evaluateAiWorkloadEvidence(input, {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  }), /duplicate-invocation-identity/u);
+});
+
+test('enforces daily, invocation and per-bucket ceilings', () => {
+  const input = evidence();
+  input.invocations[0].actualNeurons = 1600;
+  input.providerUsage.measuredNeurons = 1600;
+  assert.throws(() => evaluateAiWorkloadEvidence(input, {
+    expectedDayUtc: dayUtc, now, bucketLimits: { writing: 1000 }
+  }), /bucket-neuron-limit-exceeded:writing/u);
+  const tooMany = evidence({
+    invocations: Array.from({ length: AI_WORKLOAD_PROOF_LIMITS.invocationLimit + 1 }, () => ({}))
+  });
+  assert.throws(() => evaluateAiWorkloadEvidence(tooMany, {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  }), /invocation-inventory-invalid/u);
+});
+
+test('rejects stale or future evidence and does not expose production grant authority', () => {
+  assert.throws(() => evaluateAiWorkloadEvidence(evidence({
+    capturedAt: '2027-01-01T19:00:00.000Z'
+  }), { expectedDayUtc: dayUtc, now, bucketLimits }), /evidence-stale-or-future/u);
+  const result = evaluateAiWorkloadEvidence(evidence(), {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  });
+  assert.equal(result.productionGrantAllowed, false);
+});
