@@ -7204,3 +7204,13 @@ Exact-head workflows have not yet appeared for this commit; no pass is claimed. 
 **After:** The post-commit exact-replay path now checks all five research-section families through the store APIs after adapter/object reconstruction. This is still an in-memory SQLite fixture using the same database handle; it does not prove process/disk restart durability or production Durable Object integration. Code commit: `768985a4f61377f29184eb01baee2bfbfe959fd7`.
 
 Exact-head workflows have not yet appeared; no pass is claimed. No production resource, D1, KV, DO namespace, AI, Workflow, deployment or public action was touched.
+
+## 2027-01-01T20:52:00Z UTC — preserve SQLite write metadata in projection fixture
+
+**Before:** Exact-head Source CI on `6993c296e6be51c64e97a9b61a5df4de7fd2f0c8` ran 3,206 tests: 3,205 passed and one failed. The failing delete assertion was not a store defect: the fixture adapter executed `DatabaseSync.run()` but discarded its result and returned `[]`, so the store's affected-row check observed zero.
+
+**Change:** The fixture adapter now returns the native SQLite write result, preserving the `changes` metadata consumed by `ResearchRecordStore.delete()`. The assertion remains strict; no production store behaviour was relaxed. Commit: `914966cce7c67871e6193622388247f48390f1da`.
+
+**After:** The fixture now models the SQLite write-result contract used by the store. New exact-head CI is required before calling the fix validated. Prior head's three successful workflows and single Source CI failure remain historical evidence only.
+
+No production resource, D1, KV, DO namespace, AI, Workflow, deployment or public action was touched.
