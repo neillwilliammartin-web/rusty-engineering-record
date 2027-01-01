@@ -150,6 +150,24 @@ test('history generations gate scan completion and advance with compare-and-swap
     generationKind: 'joined-conversation', expectedGeneration: 4
   }), null);
   assert.equal(store.getScanCursor('scan-1').status, 'scanning');
+
+  store.createScanCursor({
+    cursorId: 'scan-2', scanType: 'joined-conversation',
+    version: 0, status: 'scanning', stateJson: '{}',
+    createdAt: t0, updatedAt: t0
+  });
+  const current = store.claimScanCursor({
+    cursorId: 'scan-2', expectedVersion: 0, claimToken: 'claim-2',
+    claimExpiresAt: '2027-01-01T10:04:00.000Z', now: t1
+  });
+  const completed = store.completeScanCursor({
+    cursorId: 'scan-2', expectedVersion: current.version, claimToken: 'claim-2',
+    now: t2, stateJson: '{"generationSnapshot":5}',
+    generationKind: 'joined-conversation', expectedGeneration: 5
+  });
+  assert.equal(completed.status, 'complete');
+  assert.equal(completed.version, 2);
+  assert.equal(completed.claimToken, null);
 });
 
 test('invalid timestamps, malformed cursor state and invalid generations fail closed', () => {
