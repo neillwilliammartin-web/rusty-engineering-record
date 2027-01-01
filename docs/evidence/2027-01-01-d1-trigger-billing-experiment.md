@@ -274,3 +274,25 @@ The earlier 15:16:11 sample showing 1 execution / 0 reads / 0 writes was an inco
 **Correction to earlier sections:** do not describe the exact blocked DELETE as directly proven 0/0, and do not state that all blocked trigger writes have individually proven zero cost. The tested INSERT abort is individually 0/0; successful evidence updates incur the measured extra read; blocked UPDATE and DELETE attribution remain qualified.
 
 The candidate cost correction remains valid: `heartbeat-action-submission-state-update-write` is 2 reads / 3 writes; `heartbeat-runtime-record-replace` is 2 reads / 11 writes. No further D1 write experiment is planned. The production fence remains absent and inactive.
+
+
+## Direct blocked DELETE attribution from earlier exact fixture probe
+
+A separate earlier exact fixture-shaped BEFORE DELETE probe (record ID `probe-authority-delete-20270101-1514`) now appears in delayed D1 Insights:
+
+- Exact DELETE fingerprint: `DELETE FROM rusty_runtime_records WHERE record_type='action_submission' AND record_id='probe-authority-delete-20270101-1514'`
+- Reported executions: **1**
+- `rows_read=0`
+- `rows_written=0`
+
+This is direct delayed provider evidence for one blocked DELETE statement. Its pre/post experiment audit comments are #8284078941 and #8284084923. It supersedes the earlier claim that no blocked DELETE fingerprint had been observed.
+
+Keep it distinct from the later 15:16 duplicate probe, whose exact SQL fingerprint was aggregated at 5 executions / 1 read / 1 write, consistent with the successful cleanup DELETE but not isolating its blocked attempt.
+
+## Updated provider proof status
+
+- Exact fixture blocked INSERT: direct Insights 0/0 for one observed statement.
+- Exact fixture permitted evidence UPDATEs: direct provider metadata 2/2 each; Insights corroborates 2 executions / 4 reads / 4 writes.
+- Exact fixture blocked DELETE: direct Insights 0/0 for one observed statement.
+- Exact fixture blocked readback-saved→started UPDATE: expected trigger error, but its delayed fingerprint remains absent; cost attribution remains unknown.
+- No inference from absent Insights rows. The remaining blocked UPDATE path is not proven zero.
