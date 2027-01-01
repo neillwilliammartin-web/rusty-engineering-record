@@ -1,3 +1,10 @@
+
+
+## 2027-01-01T15:17:32.087Z UTC — superseding authority-fence trigger cost evidence
+
+The exact fixture-shaped blocked BEFORE INSERT and BEFORE DELETE statements each appear in delayed D1 Insights with 1 execution and 0 rows read / 0 rows written. The two permitted evidence UPDATE transitions each measured 2 reads / 2 writes. The blocked readback-saved→started UPDATE returned the expected trigger error; its individual fingerprint is absent, while the 201/17 aggregate across 19 successful statements matches successful statement metadata. Retain that limitation.
+
+Candidate query bounds now include `heartbeat-action-submission-state-update-write` **2/3** and `heartbeat-runtime-record-replace` **2/11**, both with regression coverage. These are candidate-only. The production fence remains uninstalled. No further D1 write experiment is planned. PR #1675 remains draft/unmerged; release 39%.
 # D1 per-query pre-execution cost contract
 
 **Reviewed:** 2026-12-31T02:24:58.030Z UTC  
