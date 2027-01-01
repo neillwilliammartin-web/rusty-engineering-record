@@ -47,6 +47,9 @@ test('research schedules persist independently of activity-day seeding', () => {
   assert.equal(first.setResearchSchedule('discussion', at), at);
   const restarted = new RustyActivityControl({ storage });
   assert.equal(restarted.getResearchSchedule('discussion'), at);
+  assert.equal(restarted.seedResearchSchedule('discussion', at), at);
+  assert.throws(() => restarted.seedResearchSchedule('discussion', '2027-01-01T10:01:00.000Z'),
+    /research-ledger-schedule-conflict/u);
   assert.throws(() => restarted.setResearchSchedule('discussion', 'not-a-time'),
     /invalid-research-ledger-schedule-next-at/u);
 });
