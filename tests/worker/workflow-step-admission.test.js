@@ -31,8 +31,8 @@ test('classifies exact special Workflow steps and normal envelope phases', () =>
   assert.equal(classifyHeartbeatWorkflowStepRole(prefix + '12:discussion-discovery:discussion-source'), 'work');
   assert.equal(classifyHeartbeatWorkflowStepRole(prefix + '13:public-write:public-action'), 'public-action-preparation');
   assert.equal(classifyHeartbeatWorkflowStepRole('public-action-minimum-gap:heartbeat-1:1'), 'pacing-sleep');
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 41, role: 'pacing-sleep' }), true);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 42, role: 'pacing-sleep' }), false);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 40, role: 'pacing-sleep' }), true);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 41, role: 'pacing-sleep' }), false);
   assert.equal(classifyHeartbeatWorkflowStepRole(prefix + '14:public-submit:public-action'), 'public-submit');
   assert.equal(classifyHeartbeatWorkflowStepRole(prefix + '15:public-readback:public-readback'), 'public-readback');
   assert.equal(classifyHeartbeatWorkflowStepRole(prefix + '16:report:no-unit', { reportPhaseCount: 0 }), 'report-or-completion');
@@ -43,25 +43,25 @@ test('classifies exact special Workflow steps and normal envelope phases', () =>
 });
 
 test('step admission reserves readback, report fallback and settlement before public submission', () => {
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 39, role: 'public-submit' }), true);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 40, role: 'public-submit' }), false);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 40, role: 'public-readback' }), true);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 41, role: 'public-readback' }), false);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 40, role: 'work' }), true);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 41, role: 'work' }), false);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 38, role: 'public-submit' }), true);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 39, role: 'public-submit' }), false);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 39, role: 'public-readback' }), true);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 40, role: 'public-readback' }), false);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 39, role: 'work' }), true);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 40, role: 'work' }), false);
 });
 
 test('step admission reserves report, failure-report and settlement capacity', () => {
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 41, role: 'report-or-completion' }), true);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 42, role: 'report-or-completion' }), false);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 42, role: 'final-report' }), true);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 43, role: 'final-report' }), false);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 42, role: 'budget-hold-report' }), true);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 43, role: 'budget-hold-report' }), false);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 40, role: 'report-or-completion' }), true);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 41, role: 'report-or-completion' }), false);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 41, role: 'final-report' }), true);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 42, role: 'final-report' }), false);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 43, role: 'budget-hold-report' }), true);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 44, role: 'budget-hold-report' }), false);
   assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 44, role: 'failure-report' }), true);
   assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 45, role: 'failure-report' }), false);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 43, role: 'settlement-first' }), true);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 44, role: 'settlement-first' }), false);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 42, role: 'settlement-first' }), true);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 43, role: 'settlement-first' }), false);
   assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 45, role: 'settlement-after-failure' }), true);
   assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 46, role: 'settlement-retry' }), false);
 });
