@@ -538,7 +538,8 @@ test('community work cannot consume the protected notification reserve and each 
       /"purpose"\s*:\s*"notification-reply"/iu.test(serializedInput) ||
       /^Notification \d+$/u.test(subject) || /direct notification/i.test(subject) ||
       /direct reply to the exact notification comment/i.test(systemText) ||
-      /Checker: first-person stance/i.test(systemText);
+      /Checker: first-person stance/i.test(systemText) ||
+      serializedInput.includes('OFFLINE_FIXTURE_NOTIFICATION_REPLY');
     // A deliberately high but bounded community-draft charge proves the
     // community lane stops before touching the separately protected inbox reserve.
     const neurons = isNotification ? 18.25 : 600;
@@ -639,7 +640,7 @@ test('community work cannot consume the protected notification reserve and each 
     purpose: 'notification-reply', reservationScopeId: 'offline-reserve-notification-day-one',
     subject: 'A direct notification reply',
     sourceText: 'A person replied to Rusty and deserves a proper answer.',
-    context: 'The parent comment asks how the next shift can tell whether the repair is finished.',
+    context: 'OFFLINE_FIXTURE_NOTIFICATION_REPLY. The parent comment asks how the next shift can tell whether the repair is finished.',
     compactPrompt: true, maxInputChars: 1_800
   });
   assert.equal(notification.accepted, true, 'notification reserve must remain available after community budget is used');
