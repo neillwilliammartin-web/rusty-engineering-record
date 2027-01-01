@@ -1,3 +1,13 @@
+## 2027-01-01T15:53:52.814Z UTC — blocked-start trigger billing remains unobservable in Insights
+
+A second exact fixture-shaped BEFORE UPDATE probe on the retired candidate-test D1 database returned `SQLITE_CONSTRAINT_TRIGGER`; the `readback-saved` row remained unchanged; trigger/fence and probe row were removed and final cleanup verified empty. The delayed Insights window currently contains no UPDATE fingerprint and is incomplete (cleanup DELETE not yet visible). The earlier 15:21 probe likewise had no UPDATE fingerprint.
+
+**Decision:** do not infer zero billing from absent metadata or Insights rows. Retain the conservative state-update query bound at 2 reads / 3 writes. Exact provider attribution for the blocked `readback-saved → started` transition remains unknown; this is a provider telemetry limitation. Evidence and cleanup are in `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md` (commit `9087b6ea2ca838c474a80b1b2e56c783e69829ce`), pre/post audit #8284850919.
+
+No production resource or public action changed.
+
+---
+
 ## 2027-01-01T15:30:21.590Z UTC — stale-D1 production history, AI ceiling and headroom checkpoint
 
 **Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`. Code-bearing head reviewed: `0a4ee0513302d9badd5227cf21d0efd3115c7448`; subsequent commits in this checkpoint are documentation-only.
