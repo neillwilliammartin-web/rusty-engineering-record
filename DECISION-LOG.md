@@ -6451,3 +6451,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Exact-head Source CI showed that conversation-return tests were unscoped and therefore did not exercise the Profile B conversation lane. Updated the affected tests to run explicitly as Profile B, including new-reply detection, direct return replies, skip/own-echo handling, pending-reply protection, follow-up caps, natural closure and retry behaviour. Discussion-only tests remain Profile A; the unscoped no-owner follow test remains `all`.
 - The branch had reintroduced an implicit Profile A fallback in the follow-planning caller. Removed it by passing `workProfile` unchanged as the helper's owner profile; its existing A/B guard now defers `all` before profile reads or job creation.
 - No production lane selection or public-action policy was relaxed. Exact-head CI must pass. No live Worker/Workflow, D1/KV, DO, AI inference, Moltbook request, public action, merge or deployment occurred.
+
+
+## 2027-01-01T02:52:00Z UTC — explicit one-read Profile B test scenario
+
+- The protected-thread budget test already sets `maxConversationChecksPerCycle: 1` and verifies one saved conversation is checked without spending optional research or the seven-request discovery reserve.
+- The companion test named “Profile B processes one protected conversation per cycle” relied on an unset setting while asserting one read. Production's hard cap is three; a one-read test must declare its own one-read setting. Added `maxConversationChecksPerCycle: 1` to that test invocation. The separate Profile B rotation test explicitly requests five but remains constrained by the production cap of three, preserving coverage of the maximum.
+- No production code changed. No live resources or public actions.
