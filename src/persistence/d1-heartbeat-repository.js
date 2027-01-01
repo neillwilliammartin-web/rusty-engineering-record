@@ -422,12 +422,21 @@ const HEARTBEAT_PUBLIC_ACTION_STATES_FOR_JOBS_READ_SQL = `WITH requested_jobs AS
           )
           SELECT latest_intents.job_id AS job_id,
             intent.payload_json AS intent_payload_json,
-            outcome.payload_json AS outcome_payload_json
+            outcome.payload_json AS outcome_payload_json,
+            submission.payload_json AS submission_payload_json,
+            submission.record_id AS submission_record_id,
+            submission.parent_id AS submission_parent_id,
+            submission.idempotency_key AS submission_idempotency_key,
+            submission.state AS submission_state,
+            submission.created_at AS submission_created_at,
+            submission.updated_at AS submission_updated_at
           FROM latest_intents
           JOIN rusty_runtime_records AS intent
             ON intent.record_type='action_intent' AND intent.record_id=latest_intents.intent_id
           LEFT JOIN rusty_runtime_records AS outcome
             ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+          LEFT JOIN rusty_runtime_records AS submission
+            ON submission.record_type='action_submission' AND submission.record_id=intent.record_id
           ORDER BY intent.created_at DESC,intent.record_id DESC`;
 const HEARTBEAT_JOB_CANDIDATE_WINDOW_SQL = `SELECT record_id FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_jobs_priority_due
@@ -2444,10 +2453,21 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           const outcomeRecord = row.outcome_payload_json
             ? parse({ payload_json: row.outcome_payload_json }) : null;
           const { _history, ...latestOutcome } = outcomeRecord ?? {};
+          const submissionRecord = row.submission_payload_json
+            ? parse({ payload_json: row.submission_payload_json }) : null;
           states.push({
             jobId: row.job_id,
             intent: clone(record.intent),
-            outcome: outcomeRecord ? clone(latestOutcome) : null
+            outcome: outcomeRecord ? clone(latestOutcome) : null,
+            submission: submissionRecord ? {
+              ...clone(submissionRecord),
+              recordId: row.submission_record_id,
+              parentId: row.submission_parent_id,
+              recordIdempotencyKey: row.submission_idempotency_key,
+              recordState: row.submission_state,
+              recordCreatedAt: row.submission_created_at,
+              recordUpdatedAt: row.submission_updated_at
+            } : null
           });
         }
       }
