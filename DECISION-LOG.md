@@ -1,3 +1,11 @@
+## 2027-01-01T00:03:31Z UTC — after-fix audit: outcome identity and midnight expiry fixtures
+
+- Confirmed the thread-release terminal-outcome assertion now uses the exact saved intent idempotency key and `thread-participation` kind, allowing the intended post-release terminal guard to be tested.
+- Updated the funded status-report pool fixture to use report day `2027-01-01`, its matching 12:15 heartbeat ID, and admission/pool expiry `2027-01-02T00:00:00Z`. The pool still expires at the next UTC midnight, while remaining valid for CI after the date rollover. Test commit `69262e9e9c3b3c76013fa74cbb0ca0f680f3e83d`; current test blob 94342d2b3a95895fbd2d9dd7f8a256c2fe14223f at head 69262e9e9c3b3c76013fa74cbb0ca0f680f3e83d contains the next-day admission expiry.
+- PR comment 8268591715 records the after-change audit. Exact-head full Source CI/fast feedback still needs a clean run. No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T01:03:00Z UTC — make status-report expiry test independent of wall clock
 
 - Re-read the Stage 16 UTC daily-reset rule, status-report pool admission validator, D1 governor expiry check, status-only report persistence path and failing test at exact PR head 7933f3a23d3d953f31a0f3903bf514a1ef8d62e5.
