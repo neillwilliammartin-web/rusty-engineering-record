@@ -73,6 +73,37 @@ function expectedRows(snapshot) {
       };
     })
     .sort((a, b) => a.sourceIdentity.localeCompare(b.sourceIdentity));
+
+  // Cross-ledger accounting: every verified source row must produce exactly
+  // one family-qualified history identity and every owner link must be valid.
+  for (const [family, items, section] of [
+    ['usage', usage, 'usageReservations'],
+    ['community', community, 'communityActionReservations']
+  ]) {
+    const identities = new Set();
+    for (const item of items) {
+      if (item.family !== family || identities.has(item.sourceIdentity)) {
+        fail('source-identity-duplicate:' + family);
+      }
+      identities.add(item.sourceIdentity);
+      let ownerRefs;
+      try { ownerRefs = JSON.parse(item.ownerRefsJson); } catch { fail('owner-reference-invalid:' + family); }
+      if (!Array.isArray(ownerRefs) ||
+          ownerRefs.some(ownerId => typeof ownerId !== 'string' || ownerId.length === 0) ||
+          new Set(ownerRefs).size !== ownerRefs.length) {
+        fail('owner-reference-invalid:' + family);
+      }
+      if (family === 'usage' && ownerRefs.length !== 1) {
+        fail('usage-owner-cardinality-invalid');
+      }
+      if (family === 'community' && ownerRefs.length > 1) {
+        fail('community-owner-cardinality-invalid');
+      }
+    }
+    if (items.length !== sectionRows(snapshot, section).length) {
+      fail('source-accounting-count-mismatch:' + family);
+    }
+  }
   return { usage, community };
 }
 
