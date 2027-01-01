@@ -270,6 +270,10 @@ async function planDiscoveredFollowJobs({
   now, settings, sources, repository, summary, ownerProfile,
   observedFollowingNames: suppliedFollowingNames = null
 }) {
+  if (!['a', 'b'].includes(ownerProfile)) {
+    summary.followPlanning = { status: 'deferred', reason: 'owner-profile-not-explicit' };
+    return;
+  }
   if (typeof sources.getAgentProfile !== 'function' ||
       typeof repository.getCommunityActionBudgetSnapshot !== 'function' ||
       typeof repository.saveJob !== 'function' ||
