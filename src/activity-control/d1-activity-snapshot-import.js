@@ -129,24 +129,43 @@ export function createD1ActivitySnapshotImportStore(storage) {
       dayUtc, fingerprint);
   }
 
+  async function readCompleteSnapshot(dayUtc) {
+    if (!validDay(dayUtc)) throw new TypeError('invalid-day-utc');
+    const record = one(sql,
+      'SELECT fingerprint,manifest_json,status FROM rusty_d1_snapshot_imports WHERE day_utc=?',
+      dayUtc);
+    if (!record || record.status !== 'complete') fail('snapshot-not-complete');
+    const manifest = parse(record.manifest_json, 'manifest-corrupt');
+    const storedPages = listPages(dayUtc, record.fingerprint);
+    const expectedPageCount = D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS.reduce(
+      (sum, name) => sum + manifest.sections[name].pages.length, 0);
+    if (storedPages.length !== expectedPageCount) fail('stored-page-inventory-incomplete');
+    const snapshot = reconstruct(manifest, storedPages);
+    const verification = await verifyD1ActivitySnapshot(snapshot);
+    if (verification.fingerprint !== record.fingerprint) fail('stored-fingerprint-mismatch');
+    return Object.freeze({ snapshot, verification });
+  }
+
   return Object.freeze({
     async begin(snapshot, { maxSnapshotBytes = 64 * 1024 * 1024 } = {}) {
       if (!Number.isSafeInteger(maxSnapshotBytes) || maxSnapshotBytes < 1 ||
           maxSnapshotBytes > 128 * 1024 * 1024) {
         throw new TypeError('snapshot import byte ceiling is invalid');
       }
-      const verification = await verifyD1ActivitySnapshot(snapshot);
+      const sourceSnapshot = parse(json(snapshot, 'snapshot-serialization-failed'),
+        'snapshot-serialization-failed');
+      const verification = await verifyD1ActivitySnapshot(sourceSnapshot);
       let encodedBytes = new TextEncoder().encode(json({
-        version: snapshot.version,
-        dayUtc: snapshot.dayUtc,
-        snapshotAt: snapshot.snapshotAt,
-        recordTypeInventory: snapshot.recordTypeInventory
+        version: sourceSnapshot.version,
+        dayUtc: sourceSnapshot.dayUtc,
+        snapshotAt: sourceSnapshot.snapshotAt,
+        recordTypeInventory: sourceSnapshot.recordTypeInventory
       }, 'snapshot-header-serialization-failed')).byteLength;
       if (encodedBytes > maxSnapshotBytes) fail('snapshot-byte-limit-exceeded');
       const pageDigests = {};
       for (const name of D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS) {
         pageDigests[name] = [];
-        for (const page of snapshot[name].pages) {
+        for (const page of sourceSnapshot[name].pages) {
           encodedBytes += new TextEncoder().encode(
             json(page, 'page-serialization-failed')
           ).byteLength;
@@ -154,11 +173,11 @@ export function createD1ActivitySnapshotImportStore(storage) {
           pageDigests[name].push(await digest(page));
         }
       }
-      const manifest = manifestFor(snapshot, verification, pageDigests);
+      const manifest = manifestFor(sourceSnapshot, verification, pageDigests);
       const manifestJson = json(manifest, 'manifest-serialization-failed');
       encodedBytes += new TextEncoder().encode(manifestJson).byteLength;
       if (encodedBytes > maxSnapshotBytes) fail('snapshot-byte-limit-exceeded');
-      const createdAt = snapshot.snapshotAt;
+      const createdAt = sourceSnapshot.snapshotAt;
       return storage.transactionSync(() => {
         const existing = one(sql,
           'SELECT fingerprint,manifest_json,status FROM rusty_d1_snapshot_imports WHERE day_utc=?',
@@ -219,7 +238,7 @@ export function createD1ActivitySnapshotImportStore(storage) {
           completedAt.slice(0, 10) !== dayUtc) throw new TypeError('invalid-snapshot-import-completion');
       const current = getManifest(dayUtc, fingerprint);
       if (current.status === 'complete') {
-        await this.readComplete(dayUtc);
+        await readCompleteSnapshot(dayUtc);
         return { status: 'complete', duplicate: true };
       }
       const pages = listPages(dayUtc, fingerprint);
@@ -233,7 +252,14 @@ export function createD1ActivitySnapshotImportStore(storage) {
         const latest = getManifest(dayUtc, fingerprint);
         if (latest.status === 'complete') return { status: 'complete', duplicate: true };
         const latestPages = listPages(dayUtc, fingerprint);
-        if (latestPages.length !== expectedPageCount) fail('page-inventory-changed');
+        if (latestPages.length !== expectedPageCount ||
+            latestPages.some((page, index) =>
+              page.section !== pages[index]?.section ||
+              page.page_index !== pages[index]?.page_index ||
+              page.page_digest !== pages[index]?.page_digest ||
+              page.page_json !== pages[index]?.page_json)) {
+          fail('page-inventory-changed');
+        }
         sql.exec(
           'UPDATE rusty_d1_snapshot_imports SET status=\'complete\',completed_at=? WHERE day_utc=? AND fingerprint=? AND status=\'staging\'',
           completedAt, dayUtc, fingerprint);
@@ -244,20 +270,7 @@ export function createD1ActivitySnapshotImportStore(storage) {
     },
 
     async readComplete(dayUtc) {
-      if (!validDay(dayUtc)) throw new TypeError('invalid-day-utc');
-      const record = one(sql,
-        'SELECT fingerprint,manifest_json,status FROM rusty_d1_snapshot_imports WHERE day_utc=?',
-        dayUtc);
-      if (!record || record.status !== 'complete') fail('snapshot-not-complete');
-      const manifest = parse(record.manifest_json, 'manifest-corrupt');
-      const storedPages = listPages(dayUtc, record.fingerprint);
-      const expectedPageCount = D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS.reduce(
-        (sum, name) => sum + manifest.sections[name].pages.length, 0);
-      if (storedPages.length !== expectedPageCount) fail('stored-page-inventory-incomplete');
-      const snapshot = reconstruct(manifest, storedPages);
-      const verification = await verifyD1ActivitySnapshot(snapshot);
-      if (verification.fingerprint !== record.fingerprint) fail('stored-fingerprint-mismatch');
-      return Object.freeze({ snapshot, verification });
+      return readCompleteSnapshot(dayUtc);
     },
 
     getStatus(dayUtc) {
