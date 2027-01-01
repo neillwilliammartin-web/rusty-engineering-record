@@ -122,21 +122,21 @@ test('projects all five research sections atomically and verifies every target f
     researchScanCursors: 1,
     researchHistoryGenerations: 4
   });
-  assert.deepEqual(storage.sql.exec(
+  assert.deepEqual({ ...storage.sql.exec(
     'SELECT id,kind,lane,subject_id,created_at,updated_at,payload_json FROM rusty_activity_research_records'
-  )[0], snapshot.researchRecords.pages[0].rows[0]);
-  assert.deepEqual(storage.sql.exec(
+  )[0] }, snapshot.researchRecords.pages[0].rows[0]);
+  assert.deepEqual({ ...storage.sql.exec(
     'SELECT name,next_at FROM rusty_activity_research_schedules'
-  )[0], snapshot.researchSchedules.pages[0].rows[0]);
-  assert.deepEqual(storage.sql.exec(
+  )[0] }, snapshot.researchSchedules.pages[0].rows[0]);
+  assert.deepEqual({ ...storage.sql.exec(
     'SELECT id,post_id,observed_at,score,payload_json FROM rusty_activity_learning_records'
-  )[0], snapshot.learningRecords.pages[0].rows[0]);
-  assert.deepEqual(storage.sql.exec(
+  )[0] }, snapshot.learningRecords.pages[0].rows[0]);
+  assert.deepEqual({ ...storage.sql.exec(
     'SELECT cursor_id,scan_type,version,status,claim_token,claim_expires_at,state_json,created_at,updated_at FROM rusty_activity_research_scan_cursors'
-  )[0], snapshot.researchScanCursors.pages[0].rows[0]);
+  )[0] }, snapshot.researchScanCursors.pages[0].rows[0]);
   assert.deepEqual(storage.sql.exec(
     'SELECT kind,generation FROM rusty_activity_research_history_generations ORDER BY kind'
-  ), snapshot.researchHistoryGenerations.pages[0].rows.slice().sort((a,b)=>a.kind.localeCompare(b.kind)));
+  ).map(row => ({ ...row })), snapshot.researchHistoryGenerations.pages[0].rows.slice().sort((a,b)=>a.kind.localeCompare(b.kind)));
   assert.equal(storage.sql.exec(
     'SELECT COUNT(*) AS count FROM rusty_activity_research_projection_imports'
   )[0].count, 1);
