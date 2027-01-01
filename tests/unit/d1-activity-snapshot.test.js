@@ -11,11 +11,13 @@ const at = '2027-01-01T12:00:00.000Z';
 const empty = () => ({
   complete: true,
   rowCount: 0,
+  sourceCount: 0,
   pages: [{ cursor: null, nextCursor: null, rowCount: 0, rows: [] }]
 });
 const page = rows => ({
   complete: true,
   rowCount: rows.length,
+  sourceCount: rows.length,
   pages: [{ cursor: null, nextCursor: null, rowCount: rows.length, rows }]
 });
 
@@ -86,7 +88,7 @@ test('rejects a missing source ledger section', async () => {
 test('rejects a pagination chain that stops before its final page', async () => {
   const snapshot = baseSnapshot();
   snapshot.runtimeRecords = {
-    complete: true, rowCount: 0,
+    complete: true, rowCount: 0, sourceCount: 0,
     pages: [
       { cursor: null, nextCursor: 'next-page', rowCount: 0, rows: [] },
       { cursor: 'next-page', nextCursor: 'unfetched-page', rowCount: 0, rows: [] }
@@ -100,7 +102,7 @@ test('rejects a pagination chain that stops before its final page', async () => 
 test('rejects a page row count that disagrees with its rows', async () => {
   const snapshot = baseSnapshot();
   snapshot.runtimeRecords = {
-    complete: true, rowCount: 1,
+    complete: true, rowCount: 1, sourceCount: 1,
     pages: [{ cursor: null, nextCursor: null, rowCount: 0, rows: [runtimeRecord('job', 'j1')] }]
   };
   await seal(snapshot);
@@ -192,7 +194,11 @@ test('accepts matching job, public-action and community-reservation ownership', 
     runtimeRecord('job', 'thread-job', {
       id: 'thread-job', kind: 'thread-participation',
       payload: { communityReservationKey: 'community-key' }
-    })
+    }),
+    runtimeRecord('action_intent', 'thread-job', {
+      intent: { id: 'thread-job', idempotencyKey: 'thread-key' }
+    }),
+    runtimeRecord('action_submission', 'thread-job', { state: 'prepared' })
   ];
   const snapshot = addRuntime(baseSnapshot(), rows);
   snapshot.usageReservations = page([{
