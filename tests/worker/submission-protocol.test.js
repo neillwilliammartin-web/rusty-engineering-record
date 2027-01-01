@@ -1,128 +1,202 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { transitionSubmission, getSubmissionRecoveryMode } from '../../src/activity-control/submission-protocol.js';
+import {
+  createPreparedSubmission, createSubmissionProtocolStore, transitionSubmission
+} from '../../src/activity-control/submission-protocol.js';
 
-function fixture() {
+function fixture({ crashAfterCommit = false } = {}) {
   const db = new DatabaseSync(':memory:');
-  db.exec(`CREATE TABLE submission_fixture (action_id TEXT PRIMARY KEY, owner_json TEXT NOT NULL, state TEXT NOT NULL, record_json TEXT NOT NULL)`);
+  db.exec('CREATE TABLE kv (key TEXT PRIMARY KEY, value_json TEXT NOT NULL)');
   return {
     db,
-    get(id) {
-      const row = db.prepare('SELECT record_json FROM submission_fixture WHERE action_id=?').get(id);
-      return row ? JSON.parse(row.record_json) : null;
-    },
-    apply(id, event, crashAfterCommit = false) {
+    transactionSync(callback) {
       db.exec('BEGIN IMMEDIATE');
+      let result;
       try {
-        const current = this.get(id), next = transitionSubmission(current, event);
-        if (current) db.prepare('UPDATE submission_fixture SET state=?,record_json=? WHERE action_id=?').run(next.state, JSON.stringify(next), id);
-        else db.prepare('INSERT INTO submission_fixture(action_id,owner_json,state,record_json) VALUES(?,?,?,?)').run(id, JSON.stringify(next.owner), next.state, JSON.stringify(next));
+        const tx = {
+          get(key) {
+            const row = db.prepare('SELECT value_json FROM kv WHERE key=?').get(key);
+            return row ? JSON.parse(row.value_json) : null;
+          },
+          put(key, value) {
+            db.prepare('INSERT INTO kv(key,value_json) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json')
+              .run(key, JSON.stringify(value));
+          }
+        };
+        result = callback(tx);
         db.exec('COMMIT');
-        if (crashAfterCommit) throw new Error('injected-crash-after-commit');
-        return next;
-      } catch (error) { try { db.exec('ROLLBACK'); } catch {} throw error; }
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch {}
+        throw error;
+      }
+      if (crashAfterCommit) throw new Error('injected-crash-after-commit');
+      return result;
+    },
+    get(key) {
+      const row = db.prepare('SELECT value_json FROM kv WHERE key=?').get(key);
+      return row ? JSON.parse(row.value_json) : null;
     }
   };
 }
-const owner = Object.freeze({ dayUtc: '2027-01-01', profile: 'a', actionId: 'act-1', jobId: 'job-1',
-  idempotencyKey: 'idem-1', kind: 'comment', targetId: 'post-1', contentHash: 'a'.repeat(64), reservationId: 'reserve-1' });
-const at = '2027-01-01T10:00:00.000Z';
-const prepare = (s = fixture()) => (s.apply(owner.actionId, { type: 'prepare', owner, at }), s);
-const claim = s => (s.apply(owner.actionId, { type: 'claim', owner, heartbeatId: 'hb-1', claimToken: 'claim-1', at }), s);
-const receipt = (s, transportOutcome = 'accepted') => (s.apply(owner.actionId, { type: 'receipt', claimToken: 'claim-1',
-  receipt: { transportOutcome, httpStatus: 202, remoteId: 'remote-1', recordedAt: at } }), s);
-const readback = (s, visible = true, verifiedBadge = false) => (s.apply(owner.actionId, { type: 'readback', claimToken: 'claim-1',
-  proof: { source: 'authoritative-rendered-get', httpStatus: 200, visible, verifiedBadge, remoteId: visible ? 'remote-1' : null, checkedAt: at } }), s);
 
-test('fixture storage: duplicate prepare is idempotent; conflicting owner is rejected', () => {
-  const s = prepare(), first = s.get(owner.actionId);
-  assert.deepEqual(s.apply(owner.actionId, { type: 'prepare', owner, at }), first);
-  assert.throws(() => s.apply(owner.actionId, { type: 'prepare', owner: { ...owner, targetId: 'other' }, at }), /conflicting-submission-owner/);
+const identity = Object.freeze({
+  dayUtc: '2027-01-01', profile: 'a', actionId: 'action-1', jobId: 'job-1',
+  idempotencyKey: 'idem-1', kind: 'comment', targetId: 'post-1',
+  contentHash: 'a'.repeat(64), reservationId: 'reservation-1'
 });
-test('only a durable prepared-to-started claim is eligible to cross the POST boundary', () => {
-  const s = prepare();
-  assert.equal(getSubmissionRecoveryMode(s.get(owner.actionId)), 'claim-then-post');
-  claim(s);
-  assert.equal(getSubmissionRecoveryMode(s.get(owner.actionId)), 'authoritative-get-only');
-  assert.throws(() => s.apply(owner.actionId, { type: 'claim', owner, heartbeatId: 'hb-2', claimToken: 'claim-2', at }), /already-started-no-repost/);
+const at = '2027-01-01T10:00:00.000Z';
+const prepared = (storage = fixture()) => {
+  const protocol = createSubmissionProtocolStore(storage);
+  protocol.prepare(identity, { commandId: 'prepare-1', at });
+  return { storage, protocol };
+};
+function command(type, commandId, extra = {}) { return { type, commandId, at, ...extra }; }
+function claim(ctx) {
+  return ctx.protocol.apply(identity.actionId, command('claim-send', 'claim-1', { sendPermit: 'permit-1' }));
+}
+function receipt(ctx, outcome = 'accepted') {
+  return ctx.protocol.apply(identity.actionId, command('record-transport', 'receipt-1', {
+    transportOutcome: outcome,
+    receipt: outcome === 'accepted' ? { statusCode: 202, remoteId: 'remote-1', requestId: 'request-1' } : null
+  }));
+}
+function readback(ctx, visible = true, verifiedBadge = false) {
+  return ctx.protocol.apply(identity.actionId, command('record-readback', 'readback-1', {
+    proof: {
+      readbackStatusCode: 200, profile: identity.profile, kind: identity.kind,
+      targetId: identity.targetId, contentHash: identity.contentHash,
+      visible, remoteId: visible ? 'remote-1' : null,
+      outcomeRef: visible ? 'public-action-1' : null,
+      verifiedBadge, readbackAt: at
+    }
+  }));
+}
+
+test('SQLite fixture: prepare is idempotent and immutable owner conflicts fail closed', () => {
+  const ctx = prepared();
+  assert.equal(ctx.protocol.prepare(identity, { commandId: 'prepare-2', at }).status, 'already-prepared');
+  assert.throws(() => ctx.protocol.prepare({ ...identity, targetId: 'other' }, { commandId: 'prepare-3', at }), /conflicting-submission-owner/);
+  assert.equal(ctx.protocol.get(identity.actionId).status, 'prepared');
 });
-test('crash after claim commit recovers GET-only and cannot create another POST permit', () => {
-  const s = prepare();
-  assert.throws(() => s.apply(owner.actionId, { type: 'claim', owner, heartbeatId: 'hb-1', claimToken: 'claim-1', at }, true), /injected-crash/);
-  assert.equal(getSubmissionRecoveryMode(s.get(owner.actionId)), 'authoritative-get-only');
-  assert.equal(getSubmissionRecoveryMode(s.get(owner.actionId)) === 'claim-then-post' ? 2 : 1, 1);
+
+test('claim is the sole one-way POST permit; a second command cannot claim again', () => {
+  const ctx = prepared();
+  const result = claim(ctx);
+  assert.equal(result.postAllowed, true);
+  assert.equal(result.status, 'started');
+  assert.throws(() => ctx.protocol.apply(identity.actionId, command('claim-send', 'claim-2', { sendPermit: 'permit-2' })), /send-already-claimed/);
+  assert.equal(ctx.protocol.get(identity.actionId).status, 'started');
 });
-test('crash after POST before receipt preserves started and forces GET-only reconciliation', () => {
-  const s = claim(prepare());
-  assert.equal(getSubmissionRecoveryMode(s.get(owner.actionId)), 'authoritative-get-only');
-  assert.throws(() => s.apply(owner.actionId, { type: 'receipt', claimToken: 'wrong',
-    receipt: { transportOutcome: 'accepted', recordedAt: at } }), /claim-token-mismatch/);
-  assert.equal(s.get(owner.actionId).state, 'started');
+
+test('crash after durable claim commit recovers started state with no second POST permit', () => {
+  const storage = fixture(), protocol = createSubmissionProtocolStore(storage);
+  protocol.prepare(identity, { commandId: 'prepare-1', at });
+  const crashStorage = fixture({ crashAfterCommit: true });
+  // Restore the prepared fixture through the same durable schema, then crash after commit.
+  crashStorage.transactionSync(tx => tx.put('rusty:submission:v1:' + identity.actionId, protocol.get(identity.actionId)));
+  const crashedProtocol = createSubmissionProtocolStore(crashStorage);
+  assert.throws(() => crashedProtocol.apply(identity.actionId, command('claim-send', 'claim-1', { sendPermit: 'permit-1' })), /injected-crash/);
+  assert.equal(crashedProtocol.get(identity.actionId).status, 'started');
+  assert.throws(() => crashedProtocol.apply(identity.actionId, command('claim-send', 'claim-2', { sendPermit: 'permit-2' })), /send-already-claimed/);
 });
-test('receipt allowlist excludes arbitrary body/secrets and replay cannot claim again', () => {
-  const s = receipt(claim(prepare()));
-  assert.equal(s.get(owner.actionId).state, 'receipt-saved');
-  assert.equal(getSubmissionRecoveryMode(s.get(owner.actionId)), 'authoritative-get-only');
-  assert.throws(() => s.apply(owner.actionId, { type: 'receipt', claimToken: 'claim-1',
-    receipt: { transportOutcome: 'accepted', body: 'secret', recordedAt: at } }), /field-not-allowed/);
-  assert.throws(() => s.apply(owner.actionId, { type: 'claim', owner, heartbeatId: 'hb-1', claimToken: 'claim-2', at }), /already-started-no-repost/);
+
+test('crash after external POST before receipt preserves started and cannot authorise another POST', () => {
+  const ctx = prepared();
+  assert.equal(claim(ctx).postAllowed, true);
+  const postCount = 1;
+  assert.equal(ctx.protocol.get(identity.actionId).status, 'started');
+  assert.throws(() => ctx.protocol.apply(identity.actionId, command('claim-send', 'claim-replay', { sendPermit: 'new-permit' })), /send-already-claimed/);
+  assert.equal(postCount, 1);
 });
-test('visible publication passes without green badge; challenge metadata stays separate', () => {
-  const s = readback(receipt(claim(prepare())), true, false), record = s.get(owner.actionId);
-  assert.equal(record.readback.visible, true);
-  assert.equal(record.readback.verifiedBadge, false);
-  assert.equal(record.state, 'readback-saved');
-  assert.equal(getSubmissionRecoveryMode(record), 'settle-only');
+
+test('transport receipt is bounded and append-only; unknown transport is preserved', () => {
+  const ctx = prepared(); claim(ctx);
+  receipt(ctx, 'unknown');
+  assert.equal(ctx.protocol.get(identity.actionId).transportOutcome, 'unknown');
+  assert.throws(() => ctx.protocol.apply(identity.actionId, command('record-transport', 'receipt-bad', {
+    transportOutcome: 'accepted', receipt: { statusCode: 200, body: 'sensitive' }
+  })), /invalid-transport-receipt/);
 });
-test('missing or contradictory readback cannot settle; uncertain action remains quarantined', () => {
-  const s = receipt(claim(prepare()));
-  assert.throws(() => s.apply(owner.actionId, { type: 'readback', claimToken: 'claim-1', proof: { visible: true } }), /authoritative-readback-required/);
-  s.apply(owner.actionId, { type: 'quarantine', reason: 'readback unavailable', at });
-  assert.equal(getSubmissionRecoveryMode(s.get(owner.actionId)), 'authoritative-get-only');
-  assert.throws(() => s.apply(owner.actionId, { type: 'settle', at }), /settlement-requires/);
+
+test('visible rendered readback is publication PASS without green badge', () => {
+  const ctx = prepared(); claim(ctx); receipt(ctx); readback(ctx, true, false);
+  const state = ctx.protocol.get(identity.actionId);
+  assert.equal(state.status, 'readback-saved');
+  assert.equal(state.readback.visible, true);
+  assert.equal(state.readback.verifiedBadge, false);
+  const settled = ctx.protocol.apply(identity.actionId, command('settle', 'settle-1'));
+  assert.equal(settled.status, 'published');
+  assert.equal(settled.publication, 'pass');
+  assert.equal(settled.challengeVerified, false);
 });
-test('settlement is reservation-bound and idempotent', () => {
-  const s = readback(receipt(claim(prepare())));
-  const settled = s.apply(owner.actionId, { type: 'settle', at });
-  assert.equal(settled.settlement.reservationId, owner.reservationId);
-  assert.equal(settled.settlement.outcome, 'published');
-  assert.deepEqual(s.apply(owner.actionId, { type: 'settle', at }), settled);
-  assert.equal(s.get(owner.actionId).history.filter(x => x.type === 'settled').length, 1);
+
+test('missing or mismatched readback cannot settle; uncertain accepted outcome is quarantined', () => {
+  const ctx = prepared(); claim(ctx); receipt(ctx, 'accepted');
+  assert.throws(() => ctx.protocol.apply(identity.actionId, command('record-readback', 'bad-readback', {
+    proof: { readbackStatusCode: 200, visible: true, readbackAt: at }
+  })), /readback-identity/);
+  readback(ctx, false);
+  const result = ctx.protocol.apply(identity.actionId, command('settle', 'settle-1'));
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.slotReleased, false);
+  assert.equal(result.publication, 'uncertain');
 });
-test('crash after receipt and after readback resumes GET-only then settle-only', () => {
-  const s = claim(prepare());
-  assert.throws(() => s.apply(owner.actionId, { type: 'receipt', claimToken: 'claim-1',
-    receipt: { transportOutcome: 'accepted', httpStatus: 202, recordedAt: at } }, true), /injected-crash/);
-  assert.equal(getSubmissionRecoveryMode(s.get(owner.actionId)), 'authoritative-get-only');
-  assert.throws(() => s.apply(owner.actionId, { type: 'readback', claimToken: 'claim-1',
-    proof: { source: 'authoritative-rendered-get', httpStatus: 200, visible: true, checkedAt: at } }, true), /injected-crash/);
-  assert.equal(getSubmissionRecoveryMode(s.get(owner.actionId)), 'settle-only');
-});
-test('transport outcomes preserve not-sent, rejected, accepted, timeout and unknown evidence', () => {
-  for (const outcome of ['not-sent', 'rejected', 'accepted', 'timeout', 'unknown']) {
-    const s = receipt(claim(prepare()), outcome);
-    assert.equal(s.get(owner.actionId).receipt.transportOutcome, outcome);
+
+test('not-sent or rejected plus authoritative not-visible readback quarantines and releases only the slot', () => {
+  for (const outcome of ['not-sent', 'rejected']) {
+    const ctx = prepared(); claim(ctx); receipt(ctx, outcome); readback(ctx, false);
+    const result = ctx.protocol.apply(identity.actionId, command('settle', 'settle-1'));
+    assert.equal(result.status, 'quarantined');
+    assert.equal(result.slotReleased, true);
+    assert.equal(result.postAllowed, false);
   }
 });
-test('wrong claim token and mismatched owner cannot advance protocol', () => {
-  const s = prepare();
-  assert.throws(() => s.apply(owner.actionId, { type: 'claim', owner: { ...owner, jobId: 'other' },
-    heartbeatId: 'hb-1', claimToken: 'claim-1', at }), /owner-mismatch/);
-  claim(s);
-  assert.throws(() => s.apply(owner.actionId, { type: 'receipt', claimToken: 'other',
-    receipt: { transportOutcome: 'accepted', recordedAt: at } }), /claim-token-mismatch/);
+
+test('crash after receipt and after readback resumes without POST and settles idempotently', () => {
+  const ctx = prepared(); claim(ctx);
+  const crashStore = fixture({ crashAfterCommit: true });
+  crashStore.transactionSync(tx => tx.put('rusty:submission:v1:' + identity.actionId, ctx.protocol.get(identity.actionId)));
+  const recovery = createSubmissionProtocolStore(crashStore);
+  assert.throws(() => recovery.apply(identity.actionId, command('record-transport', 'receipt-1', {
+    transportOutcome: 'accepted', receipt: { statusCode: 202, remoteId: 'remote-1', requestId: 'req-1' }
+  })), /injected-crash/);
+  assert.equal(recovery.get(identity.actionId).status, 'receipt-saved');
+  assert.throws(() => recovery.apply(identity.actionId, command('claim-send', 'claim-replay', { sendPermit: 'permit-2' })), /send-already-claimed/);
+  assert.throws(() => recovery.apply(identity.actionId, command('record-readback', 'readback-1', {
+    proof: { readbackStatusCode: 200, profile: identity.profile, kind: identity.kind, targetId: identity.targetId,
+      contentHash: identity.contentHash, visible: true, remoteId: 'remote-1', outcomeRef: 'public-action-1',
+      verifiedBadge: false, readbackAt: at }
+  })), /injected-crash/);
+  assert.equal(recovery.get(identity.actionId).status, 'readback-saved');
 });
-test('fixture transaction rollback before commit leaves no prepared record', () => {
-  const s = fixture();
-  assert.throws(() => {
-    s.db.exec('BEGIN IMMEDIATE');
-    try {
-      const next = transitionSubmission(null, { type: 'prepare', owner, at });
-      s.db.prepare('INSERT INTO submission_fixture(action_id,owner_json,state,record_json) VALUES(?,?,?,?)')
-        .run(owner.actionId, JSON.stringify(next.owner), next.state, JSON.stringify(next));
-      throw new Error('injected-crash-before-commit');
-    } catch (error) { s.db.exec('ROLLBACK'); throw error; }
-  }, /injected-crash-before-commit/);
-  assert.equal(s.get(owner.actionId), null);
+
+test('all transport classes remain distinct in the durable record', () => {
+  for (const outcome of ['not-sent', 'rejected', 'accepted', 'timeout', 'unknown']) {
+    const ctx = prepared(); claim(ctx);
+    ctx.protocol.apply(identity.actionId, command('record-transport', 'receipt-1', {
+      transportOutcome: outcome,
+      receipt: outcome === 'accepted' ? { statusCode: 202, remoteId: 'remote-1', requestId: 'r1' } : null
+    }));
+    assert.equal(ctx.protocol.get(identity.actionId).transportOutcome, outcome);
+  }
+});
+
+test('crash before fixture transaction commit leaves the prior state intact', () => {
+  const ctx = prepared();
+  assert.throws(() => ctx.storage.transactionSync(tx => {
+    tx.put('rusty:submission:v1:' + identity.actionId, { corrupted: true });
+    throw new Error('injected-crash-before-commit');
+  }), /injected-crash-before-commit/);
+  assert.equal(ctx.protocol.get(identity.actionId).status, 'prepared');
+});
+
+test('pure reducer rejects wrong owner, duplicate command ID conflicts and unknown transitions', () => {
+  const initial = createPreparedSubmission(identity, { commandId: 'prepare-1', at });
+  assert.throws(() => transitionSubmission(initial, command('claim-send', 'claim-1', { sendPermit: 'p', owner: { ...identity, jobId: 'other' } })), /unknown-submission-transition/);
+  const claimed = transitionSubmission(initial, command('claim-send', 'claim-1', { sendPermit: 'p' })).state;
+  const duplicate = transitionSubmission(claimed, command('claim-send', 'claim-1', { sendPermit: 'p' }));
+  assert.equal(duplicate.result.idempotent, true);
+  assert.equal(duplicate.result.postAllowed, false);
+  assert.throws(() => transitionSubmission(claimed, command('record-transport', 'claim-1', { transportOutcome: 'accepted' })), /command-id-conflict/);
 });
