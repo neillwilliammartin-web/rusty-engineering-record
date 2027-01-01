@@ -1470,7 +1470,8 @@ test('fresh global-feed discussion creates and reconciles one ordinary-comment j
   assert.equal(queued[0].payload.sourceAuthorId, 'human-agent');
   assert.equal(draftInputs[0].purpose, 'community-comment');
   assert.equal(draftInputs[0].reservationBucketOverride, undefined);
-  const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
+    .find(record => record.subjectId === discussion.id);
   assert.equal(saved.evidence.ordinaryCommentCandidate, true);
   assert.equal(saved.evidence.communitySource, false);
   assert.equal(saved.status, 'comment-queued');
