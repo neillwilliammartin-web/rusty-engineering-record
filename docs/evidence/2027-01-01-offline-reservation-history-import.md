@@ -1,3 +1,17 @@
+
+## Exact-head CI result — 2027-01-01T21:16:00Z
+
+All five GitHub Actions workflows passed on exact PR #1675 head `8715997c18237fc53c4f5eda92e54c58b2b301a4`:
+
+- `test-and-dry-run`: passed, including full offline suite, complete one-day AI Neuron workload replay, exact-commit offline acceptance proof, reproducible production build, deployable asset archive hashing, exact-SHA proof attachment, candidate artifact upload and isolated D1/KV/DO dry-runs.
+- `offline-cases`: passed.
+- `first-pass-writing`: passed.
+- `profile-isolated-components`: passed.
+- `fast-feedback`: passed.
+
+Full Source CI run: `53200261677`, job `164746053930`, completed successfully. The exact-head check-runs endpoint reported all five conclusions as success.
+
+This validates the offline candidate and isolated dry-runs only. It does not establish production D1 completeness, AI reservation authority, account-wide DO headroom or live activity. PR #1675 remains draft, unmerged and undeployed. No live production resource or public action was used.
 # Offline reservation-history fixture importer — 2027-01-01
 
 ## Purpose
