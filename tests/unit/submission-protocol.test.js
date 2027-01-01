@@ -11,7 +11,7 @@ import {
 const at = '2027-01-01T10:00:00.000Z';
 const identity = Object.freeze({
   dayUtc: '2027-01-01', profile: 'a', actionId: 'offline-action-1',
-  jobId: 'offline-job-1', idempotencyKey: 'offline-idem-1', kind: 'comment',
+  jobId: 'offline-job-1', idempotencyKey: 'offline-idem-1', kind: 'ordinary-comment',
   targetId: 'post-1', contentHash: 'a'.repeat(64), reservationId: 'reserve-1'
 });
 const command = (type, commandId, extra = {}) => ({ type, commandId, at, ...extra });
@@ -70,7 +70,7 @@ function claim(store) {
 function receipt(store, outcome = 'accepted') {
   return store.apply(identity.actionId, command('record-transport', 'receipt-1', {
     transportOutcome: outcome,
-    receipt: outcome === 'accepted' ? { statusCode: 202, remoteId: 'remote-1', requestId: 'request-1' } : null
+    receipt: { transportOutcome: outcome, submissionResult: outcome === 'accepted' ? { accepted: true, status: 202, remoteId: 'remote-1' } : null }
   }));
 }
 function readback(store, visible = true, verifiedBadge = false) {
@@ -186,7 +186,7 @@ test('crash after readback commit resumes settlement only; visibility passes wit
 
 test('unknown transport plus not-visible readback stays quarantined and cannot release reservation', () => {
   const { store } = harness();
-  prepare(store); claim(store); receipt(store, 'unknown'); readback(store, false);
+  prepare(store); claim(store); receipt(store, 'unknown-before-recovery'); readback(store, false);
   const settled = store.apply(identity.actionId, command('settle', 'settle-1'));
   assert.equal(settled.status, 'quarantined');
   assert.equal(settled.slotReleased, false);
@@ -196,7 +196,7 @@ test('unknown transport plus not-visible readback stays quarantined and cannot r
 test('quarantine is recoverable by a later exact rendered GET, not a second POST', () => {
   const { store } = harness();
   prepare(store); claim(store);
-  store.apply(identity.actionId, command('record-transport', 'receipt-1', { transportOutcome: 'unknown', receipt: null }));
+  store.apply(identity.actionId, command('record-transport', 'receipt-1', { transportOutcome: 'unknown-before-recovery', receipt: null }));
   store.apply(identity.actionId, command('record-readback', 'readback-1', { proof: {
     source: 'authoritative-rendered-get', readbackStatusCode: 200, profile: identity.profile,
     kind: identity.kind, targetId: identity.targetId, contentHash: identity.contentHash,
@@ -234,7 +234,7 @@ test('settlement is idempotent and transport outcome vocabulary remains explicit
   assert.equal(first.status, 'published');
   assert.equal(replay.status, 'published');
   assert.equal(replay.idempotent, true);
-  for (const outcome of ['not-sent','rejected','accepted','timeout','unknown']) {
+  for (const outcome of ['not-sent','rejected','accepted','timeout','disabled','unknown-before-recovery']) {
     const current = createPreparedSubmission(identity, { commandId: 'p-'+outcome, at });
     const started = transitionSubmission(current, command('claim-send','c-'+outcome,{sendPermit:'permit-'+outcome}));
     const received = transitionSubmission(started.state, command('record-transport','r-'+outcome,{
