@@ -650,13 +650,6 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
       uncertain: source.publicActionUsageCounts.sharedUncertain
     })] : [])
   ]);
-  const snapshotImport = postCountReadbackVerified ? Object.freeze({
-    snapshotAt: source.snapshotAt,
-    fingerprint: source.fingerprint,
-    sectionCounts: source.snapshotCounts,
-    sourceRowCount: Object.values(source.snapshotCounts).reduce((sum, count) => sum + count, 0),
-    publicPostCountReadback: publicPostEvidence
-  }) : null;
   const snapshotImport = publicPostEvidence === null ? null : Object.freeze({
     snapshotAt: source.snapshotAt,
     fingerprint: source.fingerprint,
