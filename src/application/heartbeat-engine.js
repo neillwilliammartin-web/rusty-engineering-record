@@ -3713,6 +3713,38 @@ export async function runHeartbeat(input, ports) {
   }
 
   if (!savedIntent && !previousOutcome && job.kind === 'ordinary-comment') {
+    if (typeof ports.storage.getNotificationCommentPageState !== 'function') {
+      const held = transitionJob(job, 'held', { reason: 'notification-post-history-unavailable' });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, 'held', {
+        job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsAttempted: 0
+      });
+    }
+    let notificationPageState;
+    try {
+      notificationPageState = await ports.storage.getNotificationCommentPageState(
+        job.payload?.postId ?? job.sourceId
+      );
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      const held = transitionJob(job, 'held', { reason: 'notification-post-history-unavailable' });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, 'held', {
+        job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsAttempted: 0
+      });
+    }
+    if (notificationPageState) {
+      const cancelled = transitionJob(job, 'cancelled', {
+        reason: 'source-handled-by-notification-lane'
+      });
+      await replaceAndSave(input, ports, job, cancelled);
+      return finish(input, ports, now, 'processed', {
+        job: cancelled,
+        reason: 'ordinary-comment-superseded-by-notification-lane',
+        publicWrites: 0,
+        ordinaryCommentsAttempted: 0
+      });
+    }
     const sourceRead = await readOrdinaryCommentSourcePost(ports, job, now);
     if (sourceRead.status !== 'available') {
       const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
