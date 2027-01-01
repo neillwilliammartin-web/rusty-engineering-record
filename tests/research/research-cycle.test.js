@@ -759,7 +759,7 @@ test('candidate work units persist a retry checkpoint when a fresh read succeeds
     deferredReason: 'draft-capacity-unavailable'
   });
   const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
-    .find(record => record.subjectId === discussion.id);
+    .find(record => record.subjectId === 'waiting-for-writer');
   assert.equal(saved.status, 'read-deferred');
   assert.equal(saved.lastReadFailureCategory, 'draft-capacity-unavailable');
   assert.equal(Date.parse(saved.nextAttemptAt), Date.parse('2026-12-21T20:45:00.000Z'),
@@ -1468,8 +1468,8 @@ test('fresh global-feed discussion creates and reconciles one ordinary-comment j
   assert.equal(queued[0].payload.budgetClass, 'ordinary-comment');
   assert.equal(queued[0].payload.ownerProfile, 'a');
   assert.equal(queued[0].payload.sourceAuthorId, 'human-agent');
-  assert.equal(draftInputs[0].purpose, 'community-comment');
-  assert.equal(draftInputs[0].reservationBucketOverride, undefined);
+  assert.equal(draftInputs[0].purpose, 'initial-discussion-comment');
+  assert.equal(draftInputs[0].reservationBucketOverride, 'aiCommunityComments');
   const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
     .find(record => record.subjectId === discussion.id);
   assert.equal(saved.evidence.ordinaryCommentCandidate, true);
