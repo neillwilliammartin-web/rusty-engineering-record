@@ -129,7 +129,8 @@ export function createThreadParticipationJob({ discussion, ownAgentId, commentDr
 }
 
 export function createOrdinaryCommentJob({
-  discussion, ownAgentId, commentDraft, commentDraftEditorialReview, draftSelfChecked, aiWriting, now, jobId
+  discussion, ownAgentId, ownAgentName, ownerProfile, commentDraft, commentDraftEditorialReview,
+  draftSelfChecked, aiWriting, now, jobId
 }) {
   const observedAt = nowIso(now);
   const postId = cleanText(discussion?.id, 'discussion.id', 128);
@@ -140,11 +141,20 @@ export function createOrdinaryCommentJob({
       discussion?.communitySource === true || discussion?.communityPrompt === true) {
     throw new Error('ordinary comment requires an explicitly selected global-feed candidate');
   }
-  if (discussion.authorId && ownAgentId && discussion.authorId === ownAgentId) {
+  if (!['a', 'b'].includes(ownerProfile)) {
+    throw new Error('ordinary comment requires an explicit owning profile');
+  }
+  const sourceAuthorId = cleanText(discussion?.authorId, 'discussion.authorId', 128);
+  const exactOwnAgentId = cleanText(ownAgentId, 'ownAgentId', 128);
+  if (sourceAuthorId === exactOwnAgentId) {
     throw new Error('Rusty cannot comment on his own post');
   }
-  if (discussion.alreadyJoined === true || discussion.muted === true) {
-    throw new Error('ordinary comment source is already joined or muted');
+  if (typeof ownAgentName === 'string' && typeof discussion.authorName === 'string' &&
+      ownAgentName.trim().toLowerCase() === discussion.authorName.trim().toLowerCase()) {
+    throw new Error('Rusty cannot comment on his own post');
+  }
+  if (discussion.alreadyJoined !== false || discussion.muted !== false) {
+    throw new Error('ordinary comment source requires complete joined and muted history');
   }
   if (!Number.isFinite(discussion.relevanceScore) || discussion.relevanceScore < THREAD_MIN_SCORE) {
     throw new Error('ordinary comment source does not meet the relevance threshold');
@@ -173,6 +183,7 @@ export function createOrdinaryCommentJob({
     scheduledAt: observedAt,
     payload: {
       postId,
+      ownerProfile,
       text: content,
       commentDraftEditorialReview: editorialReview,
       aiWriting,
@@ -181,7 +192,7 @@ export function createOrdinaryCommentJob({
       postTitle: typeof discussion.title === 'string' ? discussion.title.slice(0, 300) : '',
       sourceUrl: discussion.url ?? null,
       sourceCreatedAt: new Date(sourceCreatedAtMs).toISOString(),
-      sourceAuthorId: discussion.authorId ?? null,
+      sourceAuthorId,
       sourceAuthorName: discussion.authorName ?? null,
       submolt: typeof discussion.submolt === 'string' ? discussion.submolt.slice(0, 100) : null
     }
