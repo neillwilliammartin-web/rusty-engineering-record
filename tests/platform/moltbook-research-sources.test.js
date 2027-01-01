@@ -394,7 +394,7 @@ test('Profile B durable discovery uses one single-attempt request for each of it
   const results = [];
   for (const source of plan) {
     results.push(await sources.readDiscussionDiscoverySourceWorkUnit({
-      source, limit: 50, workProfile: 'b', allowSearches: true
+      source, limit: 50, workProfile: 'b', allowSearches: true, now: '2026-12-21T00:45:00.000Z'
     }));
   }
   assert.equal(feedCalls.length, 5, 'three global feeds and two community feeds each use one GET');
@@ -935,7 +935,7 @@ test('Profile B submolt discovery borrows one unused optional request only after
   });
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
     source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
-    workProfile: 'b', limit: 12, allowBudgetFallback: true
+    workProfile: 'b', limit: 12, allowBudgetFallback: true, now: '2026-12-21T20:45:00.000Z'
   });
 
   assert.equal(primaryCalls, 1, 'the primary lane guard is consulted, but no HTTP request is sent');
@@ -972,7 +972,7 @@ test('Profile B submolt discovery stays held when its optional reserve is alread
   });
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
     source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
-    workProfile: 'b', allowBudgetFallback: true
+    workProfile: 'b', allowBudgetFallback: true, now: '2026-12-21T20:45:00.000Z'
   });
 
   assert.equal(optionalCalls, 0, 'an exhausted optional lane must never be bypassed');
@@ -1004,7 +1004,7 @@ test('Profile B submolt fallback requires proof that all seven discovery request
   });
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
     source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
-    workProfile: 'b', allowBudgetFallback: true
+    workProfile: 'b', allowBudgetFallback: true, now: '2026-12-21T20:45:00.000Z'
   });
 
   assert.equal(optionalCalls, 0, 'a not-sent marker without an exhausted-lane count is insufficient');
@@ -1024,14 +1024,14 @@ test('optional budget fallback cannot be enabled for Profile A or non-submolt so
   await assert.rejects(
     sources.readDiscussionDiscoverySourceWorkUnit({
       source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
-      workProfile: 'a', allowBudgetFallback: true
+      workProfile: 'a', allowBudgetFallback: true, now: '2026-12-21T20:45:00.000Z'
     }),
     /restricted to Profile B submolt reads/u
   );
   await assert.rejects(
     sources.readDiscussionDiscoverySourceWorkUnit({
       source: { sourceId: 'posts:new', type: 'posts', sort: 'new' },
-      workProfile: 'b', allowBudgetFallback: true
+      workProfile: 'b', allowBudgetFallback: true, now: '2026-12-21T20:45:00.000Z'
     }),
     /restricted to Profile B submolt reads/u
   );
@@ -1060,7 +1060,7 @@ test('Profile B submolt discovery never borrows optional capacity after a real W
   });
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
     source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
-    workProfile: 'b', allowBudgetFallback: true
+    workProfile: 'b', allowBudgetFallback: true, now: '2026-12-21T20:45:00.000Z'
   });
 
   assert.equal(optionalCalls, 0, 'the optional lane cannot route around Cloudflare invocation limits');
@@ -1314,7 +1314,7 @@ test('discussion search work unit can be held before transport when the protecte
     now: '2026-12-21T20:45:00.000Z', workProfile: 'b'
   })[5];
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
-    source, workProfile: 'b', allowSearches: false
+    source, workProfile: 'b', allowSearches: false, now: '2026-12-21T20:45:00.000Z'
   });
   assert.equal(result.status, 'deferred');
   assert.equal(result.diagnostic.reason, 'supplementary-search-budget-reserved');
@@ -1331,7 +1331,7 @@ test('discussion source work unit rejects a mismatched source identity before ma
   };
   const sources = createMoltbookResearchSources({ client });
   await assert.rejects(sources.readDiscussionDiscoverySourceWorkUnit({
-    source: { sourceId: 'posts:hot', type: 'posts', sort: 'new' }
+    source: { sourceId: 'posts:hot', type: 'posts', sort: 'new' }, now: '2026-12-21T20:45:00.000Z'
   }), /identity is invalid/u);
   assert.equal(calls, 0);
 });
