@@ -2152,6 +2152,7 @@ test('agent discovery keeps more candidates than the daily follow limit and skip
     }
   };
   const result = await runAutonomousResearchCycle({
+    workProfile: 'a',
     now,
     settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3, agentCandidateDiscoveryLimit: 30, followProfileChecksPerCycle: 4 },
     sources, repository, ownAgentName: 'Rusty'
@@ -2250,6 +2251,7 @@ test('research queues a selective follow from repeated evidence without requirin
   // Fresh agent evidence must trigger follow planning even while the periodic timer is future-dated.
   await repository.setSchedule('follow-planning', '2026-12-08T13:00:00.000Z');
   const first = await runAutonomousResearchCycle({
+    workProfile: 'a',
     now: '2026-12-08T12:00:00.000Z',
     settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
     sources, repository, ownAgentName: 'Rusty'
@@ -2264,6 +2266,7 @@ test('research queues a selective follow from repeated evidence without requirin
     'a transient read-only D1 failure must be retried once before abandoning follow planning');
 
   const second = await runAutonomousResearchCycle({
+    workProfile: 'a',
     now: '2026-12-08T18:01:00.000Z',
     settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
     sources, repository, ownAgentName: 'Rusty'
@@ -2273,6 +2276,7 @@ test('research queues a selective follow from repeated evidence without requirin
   assert.equal(profileReads, 1);
 
   const third = await runAutonomousResearchCycle({
+    workProfile: 'a',
     now: '2026-12-09T00:02:00.000Z',
     settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
     sources, repository, ownAgentName: 'Rusty'
@@ -2621,6 +2625,7 @@ test('follow planning queues eligible candidates when the following feed is unav
     async getFollowingOverview() { throw new Error('read unavailable'); }
   };
   const result = await runAutonomousResearchCycle({
+    workProfile: 'a',
     now: '2026-12-14T12:00:00.000Z',
     settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
     sources, repository, ownAgentName: 'Rusty'
