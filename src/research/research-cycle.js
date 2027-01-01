@@ -456,6 +456,7 @@ async function planDiscoveredFollowJobs({
     followCandidates,
     profilesByAgentId,
     ownAgentId: settings.ownAgentId ?? null,
+    ownerProfile: workProfile,
     followedAgentIds: [...followedIds],
     blockedAgentIds: [...blockedIds],
     existingIdempotencyKeys: outstandingJobs.map(job => job.idempotencyKey).filter(Boolean),
