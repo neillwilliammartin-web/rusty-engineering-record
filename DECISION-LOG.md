@@ -1,3 +1,13 @@
+## 2027-01-01T20:19:38.364Z UTC — historical reservation rows cannot be silently omitted
+
+**Decision:** A D1 projection plan is not ready while any reservation row is classified `historical-only` and has no durable target. Historical classification is not equivalent to preservation. The planner now returns `blocked-unpreserved-historical-records` when there are no unsupported runtime mappings but historical-only rows remain, and the readiness assertion rejects non-zero historical-only counts.
+
+**Reason:** The D1 usage and community reservation schemas do not have proven lifecycle parity with Activity-Control's AI/community reservation tables. Importing them there would risk changing authority; omitting them would lose history. Keep the release gate closed until a separate durable, non-claimable history representation and replay/readback proof exist.
+
+**Regression:** A valid released community reservation remains historical-only; the plan is blocked and creates no authority, AI allowance or claimable action.
+
+**Scope:** Offline source and fixture tests only. No production integration or deployment.
+
 ## 2027-01-01T16:00:29.932Z UTC — retention-aware Workflow accounting and publication visibility semantics
 
 **Decision:** the release checker must compare the Workflow resource aggregate with the complete retained status=errored list without assuming their counts are identical. The three-day Free retention boundary was observed directly: one retained error disappeared between snapshots while the aggregate count remained 35. Verify every retained ID and detail exactly; record the aggregate-only historical difference; fail closed if the aggregate is below the retained list, the list is incomplete, or any retained error is unknown. Do not invent identities for expired instances.
