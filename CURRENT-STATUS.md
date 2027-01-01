@@ -1,3 +1,15 @@
+## 2027-01-01T01:32:00Z — DO notification storage/cursor proof; release still held
+
+- Sole open PR: #1675, draft/unmerged, exact head `dbcfb72c435988d2067659f695aed40aa45645fd`.
+- Exact-head checks: 5/5 passed; Source CI 3,054 passed, 0 failed.
+- Ordinary-comment producer now creates deterministic jobs from fresh global-feed/search posts; community submolt posts remain thread-participation. Global posts without fresh timestamps are dropped. AI proof, editorial review, source identity, candidate recovery and D1 history/cursor lifecycle are covered by offline tests.
+- DO state-machine notification repository integration now proves inbox event persistence, idempotent replay and atomic page-cursor/scan-cursor commit. Full D1-independent notification sync, AI drafting/reservation, reply submission and acknowledgement remain incomplete.
+- Report overwrite/full-instance regression, 48-slot actual entrypoint/PostHog accounting, 2,208-step worst-case/mixed-path accounting and settlement same-identity replay proof passed.
+- Still blocked: complete stale-D1 public activity, live DO reservation/control-plane integration and measured account-wide capacity, stale-D1 AI reservation authority, full AI workload proof, rendered public acceptance of ordinary-comment posts.
+- No merge, deployment, production D1/KV write/migration, synthetic heartbeat or public Moltbook action.
+- Work list and department scorecard: see [current handover](CURRENT-HANDOVER-2027-01-01-0132.md).
+
+---
 ## 2027-01-01T01:25:00Z — ordinary-comment producer implemented; release still held
 
 - Sole open PR: #1675, draft/unmerged, exact head `002a4038f0c58ed3c285d8bb8fb0ceb9ee3adfc8`.
