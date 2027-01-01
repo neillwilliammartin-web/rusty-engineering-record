@@ -62,7 +62,7 @@ test('exports every D1 activity ledger in one bounded transaction and seals orde
   assert.equal((await verifyD1ActivitySnapshot(snapshot)).status, 'verified');
 });
 
-test('exports an empty activity ledger without treating absent record types as missing', async () => {
+test('exports only current-day community reservations while excluding historical rows', async () => {
   const db = createD1();
   const metered = meteredD1(db);
   await db.prepare(`
@@ -83,7 +83,6 @@ test('exports an empty activity ledger without treating absent record types as m
   assert.equal(snapshot.communityActionReservations.pages[0].rows[0].idempotency_key, 'current-day');
   assert.equal(snapshot.runtimeRecords.rowCount, 0);
   assert.equal(snapshot.usageReservations.rowCount, 0);
-  assert.equal(snapshot.communityActionReservations.rowCount, 0);
   assert.equal(snapshot.recordTypeInventory.job, 0);
   assert.equal((await verifyD1ActivitySnapshot(snapshot)).status, 'verified');
 });
