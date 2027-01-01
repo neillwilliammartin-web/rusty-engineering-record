@@ -1,3 +1,15 @@
+## 2027-01-01T21:09:12.000Z UTC — reservation owner regressions added; exact-head CI pending
+
+- PR #1675 exact head before this slice: a136c42a0a52f120938ccfdc7611237c8e10f8e6. All five workflows passed on that head, including full offline suite, offline CPU profile, fast feedback, writing regression and offline verification.
+- Added importer-level regression for usage reservation missing D1 job owner. It expects usage-reservation-owner-orphan and asserts no history table is created before validation failure.
+- Added importer-level regression for community reservation unique owner kind conflicting with action_type. It expects community-reservation-owner-kind-mismatch.
+- Code commit: 9ebfa741e08a9c1cdb5f6657f53c2c6cb4391d8b. Evidence commit: cd037fd1efe05ac4237e0587f623ba6d4374eb0b. Decision log commit: 2841d87d225a566cfa2351afc71ce22fe61bfb9a.
+- Important remaining boundary: snapshot verifier checks every usage reservation's job owner exists and validates bounded chain JSON structure; public-action buckets additionally require exact chain membership and matching intent/submission/usage reservation. Generic non-public usage bucket chain semantics are not yet mapped to job payload/target AI purpose. History importer preserves them without claiming semantic parity.
+- Next: verify latest PR head and all five exact-head workflows. If green, continue per-bucket chain/purpose mapping investigation and test missing/ambiguous/duplicate links; keep operational AI/community stores untouched and planner blocked.
+- PR remains draft/open/unmerged/undeployed. No production D1/DO/KV/AI/Workflow/Worker, migration, deployment, heartbeat or public Moltbook action. No Barry Onions resources touched.
+
+---
+
 ## 2027-01-01T21:06:23.607Z UTC — reservation history importer hardened; exact-head CI pending
 
 - PR #1675 current branch received a fixture-only reservation history importer for D1 usage and community reservations. It preserves source rows, source states, fractional estimates, owner references and extension fields in a dedicated non-claimable history table with one manifest and one SQLite transaction.
