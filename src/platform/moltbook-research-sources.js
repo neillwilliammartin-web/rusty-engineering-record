@@ -542,6 +542,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
 
     combineDiscussionDiscoverySourceResults({ sourceResults = [], limit = 50, now = Date.now() } = {}) {
       if (!Array.isArray(sourceResults)) throw new TypeError('discussion source results must be an array');
+      const observedAtMs = typeof now === 'number' ? now : Date.parse(now);
       const diagnostics = sourceResults.map(result => result?.diagnostic ?? {
         source: result?.sourceId ?? 'unknown',
         status: result?.status ?? 'unavailable',
@@ -597,8 +598,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           communitySource,
           ordinaryCommentCandidate: !communitySource &&
             Number.isFinite(Date.parse(post.created_at ?? post.createdAt ?? '')) &&
-            Date.parse(now) - Date.parse(post.created_at ?? post.createdAt ?? '') >= -5 * 60_000 &&
-            Date.parse(now) - Date.parse(post.created_at ?? post.createdAt ?? '') <= DISCUSSION_MAX_AGE_HOURS * 60 * 60_000,
+            Number.isFinite(observedAtMs) &&
+            observedAtMs - Date.parse(post.created_at ?? post.createdAt ?? '') >= -5 * 60_000 &&
+            observedAtMs - Date.parse(post.created_at ?? post.createdAt ?? '') <= DISCUSSION_MAX_AGE_HOURS * 60 * 60_000,
           broadDiscovery,
           submolt: submoltNameFrom(post),
           authorId: author?.id ?? null,
