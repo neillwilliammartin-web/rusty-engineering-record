@@ -3935,8 +3935,8 @@ test('D1 community reservation seed adapter imports only settled rows and expose
     kind: 'notification-reply',
     sourceId: 'post-notification-usage-owner',
     state: 'running',
-    createdAt: '2026-12-31T14:20:00.000Z',
-    updatedAt: '2026-12-31T14:21:00.000Z',
+    createdAt: '2026-12-31T14:10:00.000Z',
+    updatedAt: '2026-12-31T14:11:00.000Z',
     payload: { ownerProfile: 'b', notificationId: 'notification-usage-owner' }
   };
   const usageReservation = {
