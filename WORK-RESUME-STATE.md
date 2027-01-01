@@ -1,3 +1,13 @@
+## 2027-01-01T21:18:00Z UTC — exact public usage chain parity fix; CI pending
+
+- Prior exact head `8715997c18237fc53c4f5eda92e54c58b2b301a4` passed all five workflows.
+- Review found a verifier/seed-adapter parity gap: public usage chains were only checked for containing the bucket, whereas seed admission requires exactly `[bucket, "commentReplyAttempts"]`.
+- Verifier now requires exact ordered chain equality for ordinaryComments and notificationReplies; regression rejects an inserted extra element.
+- Code commits: `3d2a1cfb50cb4132de65a3d29380e20fe6ceac43`, `5461cbf949029c6e55f76c4ff58c95d210f9ab99`.
+- New exact-head CI pending. Next: verify all workflows on the new head, then continue parity checks around public action intent/submission/outcome/readback and owner identity. PR remains draft, unmerged and undeployed; no live resource changes.
+ 
+---
+
 ## 2027-01-01T21:16:00Z UTC — exact-head CI green; continue cross-ledger parity
 
 - PR #1675 exact head: `8715997c18237fc53c4f5eda92e54c58b2b301a4`.
