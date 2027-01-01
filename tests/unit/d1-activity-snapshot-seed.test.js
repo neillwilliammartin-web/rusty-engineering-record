@@ -470,6 +470,19 @@ test('rejects incomplete or inconsistent public-profile post readback', async ()
     }),
     /public-post-count-readback-count-mismatch/u
   );
+
+  const stale = verifiedPublicPostCountReadback(2);
+  stale.observedAt = '2027-01-01T10:00:00.000Z';
+  stale.posts = stale.posts.map((post, index) => ({
+    ...post,
+    createdAt: '2027-01-01T09:' + String(index).padStart(2, '0') + ':00.000Z'
+  }));
+  await assert.rejects(
+    buildD1ActivitySeedFromVerifiedSnapshot({
+      snapshot, seededAt, publicPostCountReadback: stale
+    }),
+    /public-post-count-readback-stale/u
+  );
 });
 
 test('legacy completed thread with positive public readback is resolved without a submission row', async () => {
@@ -568,5 +581,78 @@ test('marks the D1 source ready only when every D1-owned counter and action is r
   assert.equal(result.dailyCounts.postsCommitted, 2);
   assert.equal(result.seedArguments.pendingPublicActions, 0);
   assert.equal(result.seedArguments.unknownPublicActions, 0);
+});
+
+test('counts a durable started post marker as a lower bound when the public readback is not visible', async () => {
+  const snapshot = await snapshotFixture();
+  const postId = 'post-attempt-1';
+  const postKey = 'post:slot-1';
+  const postSourceId = 'slot-1';
+  const rows = [
+    runtimeRecord('job', postId, {
+      id: postId, idempotencyKey: postKey, kind: 'post', sourceId: postSourceId,
+      state: 'completed', createdAt: preparedAt, updatedAt: completedAt,
+      payload: { ownerProfile: 'a' }
+    }, { state: 'completed', updated_at: completedAt }),
+    runtimeRecord('action_intent', postId, {
+      intent: {
+        id: postId, idempotencyKey: postKey, kind: 'post', sourceId: postSourceId,
+        workProfile: 'a', title: 'A proper title.', text: 'A proper public post.',
+        postId: 'unused-before-post', state: 'intent-saved', createdAt: preparedAt
+      },
+      jobId: postId, attemptNumber: 1
+    }, { idempotency_key: postKey, parent_id: postId, attempt_number: 1 }),
+    runtimeRecord('action_submission', postId, {
+      actionId: postId, jobId: postId, idempotencyKey: postKey,
+      state: 'readback-saved', preparedAt, startedAt,
+      receipt: { transportOutcome: 'accepted' }, receiptSavedAt,
+      resolutionState: 'not-visible', completedAt
+    }, {
+      idempotency_key: postKey, parent_id: postId,
+      state: 'readback-saved', updated_at: completedAt
+    }),
+    runtimeRecord('action_outcome', postId, {
+      actionId: postId, idempotencyKey: postKey,
+      transportOutcome: 'accepted', publicReadback: 'not-visible',
+      publicReadbackEvidence: { available: true, visible: false },
+      resolution: { state: 'not-visible', retryable: false },
+      recordedAt: completedAt
+    }, { idempotency_key: postKey, parent_id: postId, updated_at: completedAt })
+  ];
+  const runtimeRows = snapshot.runtimeRecords.pages[0].rows;
+  runtimeRows.push(...rows, runtimeRecord('heartbeat_state', 'singleton', {
+    postCountReadbackStatusByUtcDate: { [dayUtc]: 'available' },
+    postCountByUtcDate: { [dayUtc]: 0 }
+  }));
+  refreshSnapshot(snapshot);
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+
+  const result = await buildD1ActivitySeedFromVerifiedSnapshot({
+    snapshot, seededAt, publicPostCountReadback: verifiedPublicPostCountReadback(0)
+  });
+
+  assert.equal(result.dailyCounts.postsCommitted, 1);
+  assert.deepEqual(result.d1SubmittedPostAttempts, {
+    status: 'available',
+    count: 1,
+    persistedCount: 0,
+    submissionMarkerCount: 1,
+    source: 'd1-started-public-submission-markers'
+  });
+  assert.equal(result.lastPostAttemptAt, startedAt);
+  assert.equal(result.sourceReady, true);
+});
+
+test('blocks an old D1 snapshot even when its fingerprint and rows are internally consistent', async () => {
+  const snapshot = await snapshotFixture();
+  snapshot.snapshotAt = '2027-01-01T10:00:00.000Z';
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+
+  await assert.rejects(
+    buildD1ActivitySeedFromVerifiedSnapshot({
+      snapshot, seededAt, publicPostCountReadback: verifiedPublicPostCountReadback(2)
+    }),
+    /d1-activity-snapshot-stale/u
+  );
 });
 
