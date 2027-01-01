@@ -546,7 +546,6 @@ function validatePublicPostCountReadback(readback, dayUtc, snapshotAt, seededAt)
       !Number.isFinite(observedAtMs) ||
       new Date(observedAtMs).toISOString() !== readback.observedAt ||
       readback.observedAt.slice(0, 10) !== dayUtc ||
-      observedAtMs < Date.parse(snapshotAt) ||
       observedAtMs < Date.parse(snapshotAt) || observedAtMs > Date.parse(seededAt)) {
     fail('public-post-count-readback-time-invalid');
   }
@@ -575,7 +574,6 @@ function validatePublicPostCountReadback(readback, dayUtc, snapshotAt, seededAt)
   return Object.freeze({
     source: readback.source,
     profileUrl: readback.profileUrl,
-    profileReadbackSource: readback.profileReadbackSource,
     profileReadbackSource: readback.profileReadbackSource,
     dayUtc,
     observedAt: readback.observedAt,
@@ -677,8 +675,7 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     publicActionUsageReservationOwnerInventoryIssues,
     communityReservations: source.communitySeed.communityReservations,
     lastPublicActionAt: source.lastPublicActionAt,
-    lastPostAttemptAt: source.lastPostAttemptAt,
-    ...(snapshotImport ? { snapshotImport } : {})
+    lastPostAttemptAt: source.lastPostAttemptAt
   });
   const sourceReady = postCountReadbackVerified &&
     source.publicActionUsageCounts.sharedPending === 0 &&
