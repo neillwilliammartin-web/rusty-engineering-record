@@ -373,11 +373,14 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
 });
 
 
-test('local Wrangler D1 enforces the one-way public-action authority fence', { timeout: 90_000 }, async () => {
+test('local Wrangler D1 enforces both serialized orders of the one-way public-action authority fence', { timeout: 150_000 }, async () => {
   const temp = await mkdtemp(resolve(tmpdir(), 'rusty-local-d1-authority-fence-'));
-  const persistDir = resolve(temp, 'wrangler-state');
+  const persistDir = resolve(temp, 'write-first-state');
+  const fenceFirstPersistDir = resolve(temp, 'fence-first-state');
   const port = await unusedPort();
+  const fenceFirstPort = await unusedPort();
   let worker;
+  let fenceFirstWorker;
   try {
     applyLocalMigrations(persistDir);
     worker = startWorker(phaseOneConfig, persistDir, port);
@@ -414,8 +417,33 @@ test('local Wrangler D1 enforces the one-way public-action authority fence', { t
       assert.ok(item.rowsRead === null || Number.isFinite(item.rowsRead), JSON.stringify(item));
       assert.ok(item.rowsWritten === null || Number.isFinite(item.rowsWritten), JSON.stringify(item));
     }
+
+    // A second clean local D1 proves the opposite serialization: fence first,
+    // then all later submission inserts are rejected by the database trigger.
+    applyLocalMigrations(fenceFirstPersistDir);
+    fenceFirstWorker = startWorker(phaseOneConfig, fenceFirstPersistDir, fenceFirstPort);
+    await waitForHealth(fenceFirstPort, fenceFirstWorker);
+    const fenceFirstResponse = await fetch('http://127.0.0.1:' + fenceFirstPort + '/authority-fence-check?order=fence-first', {
+      method: 'POST',
+      headers: { 'x-rusty-isolated-test-token': token },
+      signal: AbortSignal.timeout(30_000)
+    });
+    const fenceFirstProof = await fenceFirstResponse.json();
+    assert.equal(fenceFirstResponse.status, 200, JSON.stringify(fenceFirstProof));
+    assert.equal(fenceFirstProof.ok, true, JSON.stringify(fenceFirstProof));
+    assert.equal(fenceFirstProof.localOnly, true);
+    assert.equal(fenceFirstProof.publicWritesEnabled, false);
+    assert.deepEqual(fenceFirstProof.checks, {
+      fenceActivatedFirst: true,
+      preparedInsertBlocked: true,
+      startedInsertBlocked: true,
+      receiptSavedInsertBlocked: true,
+      noSubmissionRowsCreated: true
+    });
+    assert.ok(fenceFirstProof.d1Metadata.some(item => item.label === 'activate-fence-first'));
   } finally {
     await stopWorker(worker);
+    await stopWorker(fenceFirstWorker);
     await rm(temp, { recursive: true, force: true });
   }
 });
