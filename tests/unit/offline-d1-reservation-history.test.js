@@ -190,8 +190,7 @@ test('rejects ambiguous owners even for released historical community rows', asy
   first.payload_json = JSON.stringify({
     id: 'research-job',
     kind: 'thread-participation',
-    communityReservationKey: 'released-community-key',
-    payload: {}
+    payload: { communityReservationKey: 'released-community-key' }
   });
   jobs.push({
     ...first,
@@ -199,8 +198,7 @@ test('rejects ambiguous owners even for released historical community rows', asy
     payload_json: JSON.stringify({
       id: 'second-owner',
       kind: 'thread-participation',
-      communityReservationKey: 'released-community-key',
-      payload: {}
+      payload: { communityReservationKey: 'released-community-key' }
     })
   });
   snapshot.runtimeRecords.pages[0].rowCount = jobs.length;
