@@ -857,7 +857,7 @@ export function buildHeartbeatReport({
         : event.type === 'public-action-held' || visible ? 'public-action-held' : 'public-action-attempted',
       description: visible
         ? 'Public ' + event.details.actionKind + ' action ' + event.details.actionId +
-          ' is publicly visible but not verified; it remains held.'
+          ' is publicly visible; its green Verified badge status is separate challenge metadata.'
         : 'Public ' + event.details.actionKind + ' action ' + event.details.actionId +
           ' has no exact public listing; publication is not confirmed.',
       details: {
@@ -1301,7 +1301,7 @@ export function buildHeartbeatReport({
   const descriptions = actionEvents
     .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed', 'public-action-confirmed', 'public-action-held', 'public-action-readback-updated', 'error-detected', 'notification-inbox-unavailable', 'profile-check-unavailable', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'].includes(event.type))
     .map((event) => event.type === 'public-action-held' && publicVisible(event) && !verificationConfirmed(event)
-      ? 'A public action is visible but lacks its rendered green Verified badge; it remains held.'
+      ? 'A public action is visible; its green Verified badge status is separate challenge metadata.'
       : event.description);
   const scheduledWakes = buildScheduledWakeSummaries(normalizedEvents);
   const latestWorkflowSummary = normalizedEvents.slice().reverse()
