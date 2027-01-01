@@ -42,3 +42,34 @@ The Workflow summary currently reports 35 errored / 52 complete and zero queued/
 At 2027-01-01T15:26:57Z, account-wide D1 Insights reports 123 reads / 15 writes for `rusty-balls-v1-live`, 712 / 52 for `rustybollocks-live-candidate-test`, 5,255 / 0 for `rusty-release-restore-scratch`, and 577 / 0 for `rusty-isolated-clean-test-20261210`. These are current reported usage totals, not a balance or completeness watermark.
 
 **Decision:** retain the 35-minute normal freshness and 90-minute explicitly opted-in fallback limits. The stale fallback remains a candidate-only design until natural production heartbeats prove the correct path. No live D1 SQL, Worker/Workflow mutation, migration, deployment, AI invocation or public Moltbook action occurred.
+
+
+## Fresh read-only Workflow and Durable Object inventory — 2027-01-01T15:44:14.846Z
+
+Candidate source head at review: `3f3fe891a240a837c9285558abcf2d5f181c457e`. Cloudflare reads were control-plane/Workflow API GETs only. No D1 SQL, Workflow mutation, Durable Object mutation, Worker update, AI invocation, KV operation or public Moltbook write was performed.
+
+### Current Workflow inventory
+
+- Workflow summary for `rusty-research-workflow`: **35 errored / 52 complete / 0 queued / 0 running**.
+- Detailed instance list: **80 retained** records — 28 errored, 52 complete, zero queued/running/paused. Oldest retained instance: 2026-12-29T15:45:48.555Z; newest: 2026-12-31T10:15:48.725Z.
+- Account Workflow retention settings: success retention 259,200,000 ms and error retention 259,200,000 ms (three days). The seven-record difference between aggregate error count and retained detail is consistent with retention expiry; individual expired instances were not inspectable and are not claimed reviewed.
+- The 28 retained errored instances classify as: **17 D1 daily row-read-limit failures; 4 D1 governor admission holds; 5 readback-recovery request-budget exhaustion; 1 legacy Durable Object RPC interface mismatch (`bind` missing); 1 D1 `research-record-upsert` query-cost-bound violation**.
+- Six of those retained errors have public-write/readback steps. Full step-output GETs show accepted submissions that remain unverified or unavailable for rendered green-badge confirmation, plus thread actions with not-visible readbacks and notification-reply recovery unavailable. They remain held/quarantined; no POST retry is authorised. In the 10:15 instance, the 28-step Workflow's `everyday-verdict` post is visible in public API readback, but the exact rendered green Verified badge was not found. Visibility is not a Verified PASS.
+- No Workflow instance was restarted, resumed, terminated or deleted. Errored instances are terminal; safe resolution is durable evidence reconciliation, not replaying them.
+
+### Durable Object inventory and limits
+
+- Account inventory returned **9 Durable Object namespaces/classes**, all named for Rusty coordination, recovery, audit, cursor/readback, notification-lab or staging/test resources. No non-Rusty namespace was identified. No namespace or object was deleted.
+- Complete cursor pagination of the nine namespace object lists returned **129 stored objects** in total (per namespace: 12, 1, 1, 81, 2, 2, 1, 1, 28).
+- Object counts are not request counts, SQLite row usage, stored bytes or GB-seconds. The inventory does not expose account-wide DO consumption or remaining daily capacity. The 25% provider reserve therefore remains unproven; no zero-use inference is permitted.
+
+### Candidate stale-fallback admission correction
+
+At the reviewed source head, stale fallback admission is restricted to a snapshot whose original source was provider-verified. A fresh or stale estimate-only/unverified snapshot remains diagnostic and cannot authorize a D1 reservation. The regression now expects `account-snapshot-not-provider-verified` from reservation admission for an unverified stale fixture; direct snapshot validation still reports stale as before. This is a safety correction, not proof of live stale-D1 activity.
+
+### Current disposition
+
+- Historical Workflow count discrepancy: explained as consistent with the configured three-day retention window, while the seven expired error records remain individually unavailable.
+- Old Workflow drain: no active queued/running instances remain; unresolved public actions still require D1 `action_submission` inventory and exact public readback/quarantine reconciliation.
+- DO namespace/object inventory: complete; account-wide resource headroom: not proven.
+- Stale-D1 status-only natural-heartbeat evidence: still outstanding; no Workflow instances were found for 1 January in the earlier query, and the exact status-only observability event remains to be evidenced.
