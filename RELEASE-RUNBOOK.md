@@ -1,5 +1,10 @@
 ## 2027-01-01T01:25:00Z — current candidate release hold
 
+PR #1675 is the sole open candidate, draft/unmerged at exact head `002a4038f0c58ed3c285d8bb8fb0ceb9ee3adfc8`; exact-head checks are 5/5 passed. Normal-D1 global-feed ordinary-comment production and D1 candidate lifecycle are implemented and offline-tested; community-feed discussions remain in thread participation. Full-instance report-overwrite protection, 48-slot actual entrypoint/PostHog workload, 2,208-step worst-case accounting and settlement same-identity replay regressions pass. This does **not** make the candidate release-ready: complete stale-D1 public activity, live DO reservation/control-plane integration, account-wide DO capacity evidence, stale-D1 AI reservation authority and full AI workload proof remain blockers. Do not merge or deploy while these gates remain unresolved. Preserve all Free-plan/resource/public-action safeguards. No manual/synthetic heartbeat, direct upload, production D1/KV write or migration.
+
+---
+## 2027-01-01T01:25:00Z — current candidate release hold
+
 PR #1675 is the sole open candidate, draft/unmerged at exact head `002a4038f0c58ed3c285d8bb8fb0ceb9ee3adfc8`; exact-head checks are 5/5 passed, including 3,050/3,050 Source CI. The ordinary-comment producer for fresh global-feed posts is implemented and offline-tested; community posts remain thread-participation. The full-instance report-preservation regression, 48-slot actual entrypoint/PostHog workload, 2,208-step worst-case/mixed-path accounting and settlement same-identity replay regressions pass. This does **not** make the candidate release-ready: complete stale-D1 public activity, live DO reservation/control-plane integration, account-wide DO capacity evidence, stale-D1 AI reservation authority, full AI workload proof and rendered public acceptance of ordinary-comment posts remain blockers. Do not merge or deploy while these gates remain unresolved. Preserve normal controlled release workflow and all Free-plan/resource/public-action safeguards. No manual/synthetic heartbeat, direct upload, production D1/KV write or migration.
 
 ---
