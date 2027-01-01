@@ -1,3 +1,15 @@
+## 2027-01-01T21:30:01Z UTC — read-only AI reservation parity evaluator passes exact-head CI
+
+Added src/activity-control/d1-ai-reservation-mapping.js and tests/unit/d1-ai-reservation-mapping.test.js. This pure function verifies the D1 snapshot and compares settled D1 AI rows to existing Activity-Control AI ledger records; it performs no writes and has no storage/RPC dependency.
+
+It requires exact purpose-to-bucket and chain mapping, D1 stable ID hash/job identity, integer Neuron estimate/actual, supported settled lifecycle, usage source, exact target reservation/day/bucket/purpose/timestamps and provider/model attribution. Pending, unknown, released, fractional, missing/mismatched provider evidence, unknown buckets, duplicates and unmatched rows are blocked. Public action usage remains separate.
+
+Exact code head dbd6dc8cfb86090c5fa7a592fcabe44661b991e2 passed all five workflows: fast feedback 3,228/3,228; Full Source CI 3,228/3,228; offline verification, first-pass writing and offline CPU profile passed. Full Source CI also passed offline AI workload replay, exact-SHA proof, reproducible build/archive and isolated D1/KV/DO dry-runs.
+
+Decision: accept the evaluator as an offline reconciliation proof only. It does not create target reservations, seed allowance or grant authority. Production D1 activity completeness, independently durable AI reservation authority and account-wide DO headroom remain blockers. Keep planner blocked and PR draft.
+ 
+---
+
 ## 2027-01-01T21:21:59Z UTC — exact public-action usage chain validation passed
 
 The D1 snapshot verifier previously required a public usage chain to contain the leaf bucket, but did not reject additional or reordered parent entries. Seed admission expects the exact two-element ordered chain.
