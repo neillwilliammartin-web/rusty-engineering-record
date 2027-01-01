@@ -1,3 +1,47 @@
+## 2027-01-01T15:47:39.040Z UTC — current completion and release-gate status
+
+**Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; observed source head before this documentation commit `f52fdebe55783db05285b743af41c15860cfd9ba`. Draft, unmerged, undeployed. **Production release: 39%.**
+
+### Completed or materially advanced
+
+- D1 query-cost evidence: blocked fixture INSERT and DELETE each directly observed at 0 reads / 0 writes; permitted receipt/readback evidence UPDATEs at 2 reads / 2 writes each. Candidate state-update reservation is 2 reads / 3 writes. Blocked readback-saved→started UPDATE attribution remains unknown.
+- D1 stale-estimate admission: explicit natural-slot opt-in, full-gap x2 estimator, 90-minute/95-minute boundary and complete heartbeat-envelope checks. Integration regression covers natural reservation and subsequent Workflow refresh; exact-head CI pending.
+- AI reservation ceiling: 189 calls/day, matching `AI_DAILY_WORKLOAD`; monotonic counter is atomically consumed before provider invocation. Gemma 4 26B remains live writing brain; GLM handles independent checks; GPT-OSS is not selected for live writing/challenge work.
+- Dependency advisory triage: patched toolchain overrides `undici@7.30.5` and `ws@8.23.4`; blocking `npm audit --audit-level=high` reported zero vulnerabilities on the same lockfile.
+- Workflow drain: no active queued/running instances. Retained inventory is 52 complete / 28 errored; seven older terminal errors are absent from the detail list due the three-day retention window. Six retained errored Workflows contain public-write/readback cases that remain held/quarantined; no POST replay.
+- Durable Object inventory: nine Rusty-related namespaces, 129 objects. No unrelated namespace found; no namespace/object deleted.
+
+### Still incomplete
+
+1. Full D1-independent public activity runtime: the DO prototype is offline-only and still lacks a drop-in action_submission receipt/readback lifecycle, full notification/discovery seed and synchronizer, and separate D1-free runtime/Workflow path.
+2. Natural production stale/status-only proof: Cron invocations show one subrequest and no corresponding Workflow; 62 Worker log rows contain no explicit status-only/D1/stale/error marker. Generic D1 upserts do not identify record types.
+3. Complete durable `action_submission` inventory and GET-only reconciliation of the six retained public-action cases.
+4. Current account-wide Durable Object Free usage/headroom for requests, GB-seconds, SQLite rows read/written and storage. Historical GraphQL metrics and object counts are not a live usage watermark.
+5. Rusty-only AI provider workload/Neuron evidence; account Analytics does not identify the Worker/script for inference records.
+6. Direct billing attribution for blocked readback-saved→started trigger UPDATE.
+7. Exact-head CI after the latest stale-estimate changes and fresh live migration-ledger verification for 0012/0013.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| D1 stale-estimate admission code/test path | 20% | 85% |
+| D1-independent activity runtime | 20% | 20% |
+| Natural status-only production proof | 0% | 0% |
+| D1 trigger billing evidence | 50% | 85% |
+| AI hard ceiling/source alignment | 0% | 100% |
+| AI full workload/provider proof | 0% | 70% |
+| DO namespace/object inventory | 0% | 100% |
+| DO account-wide quota headroom | 0% | 25% |
+| Active Workflow drain | 0% | 100% |
+| Terminal public-action reconciliation | 0% | 70% |
+| Dependency advisory triage | 0% | 100% |
+| Production release | 39% | 39% |
+
+No production Worker, D1, KV, AI, Workflow or Durable Object mutation, migration, fence activation, seed, deployment, public Moltbook write or Barry Onions operation occurred. No automatic rollback is enabled; manual emergency rollback only.
+
+---
+
 ## 2027-01-01T15:30:21.590Z UTC — stale-D1 production history, AI ceiling and headroom checkpoint
 
 **Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`. Code-bearing head reviewed: `0a4ee0513302d9badd5227cf21d0efd3115c7448`; subsequent commits in this checkpoint are documentation-only.
