@@ -203,3 +203,106 @@ test('learning record insert rolls back after injected storage failure and repla
   assert.deepEqual(restarted.saveLearningRecord(record), record);
   assert.equal(restarted.listLearningRecords(10).length, 1);
 });
+
+
+test('independent research records preserve D1 fields and generation triggers', () => {
+  const storage = createStorage();
+  const control = new RustyActivityControl({ storage });
+  const record = {
+    id: 'research-1', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'post-1', createdAt: at, updatedAt: at,
+    payload: { visible: true }
+  };
+  assert.deepEqual(control.saveIndependentResearchRecord(record), record);
+  assert.equal(control.getIndependentResearchHistoryGeneration('joined-conversation'), 1);
+  assert.deepEqual(control.getIndependentResearchRecord('research-1'), record);
+  assert.deepEqual(control.listIndependentResearchRecords({ kind: 'joined-conversation' }), [record]);
+
+  const updated = control.saveIndependentResearchRecord({
+    ...record, payload: { visible: true, title: 'updated' }
+  }, { updatedAt: '2027-01-01T10:01:00.000Z' });
+  assert.equal(updated.updatedAt, '2027-01-01T10:01:00.000Z');
+  assert.equal(control.getIndependentResearchHistoryGeneration('joined-conversation'), 2);
+
+  control.saveIndependentResearchRecord({
+    ...updated, kind: 'discussion-candidate', updatedAt: '2027-01-01T10:02:00.000Z'
+  }, { updatedAt: '2027-01-01T10:02:00.000Z' });
+  assert.equal(control.getIndependentResearchHistoryGeneration('joined-conversation'), 3);
+  assert.equal(control.getIndependentResearchHistoryGeneration('discussion-candidate'), 1);
+  assert.equal(control.deleteIndependentResearchRecord('research-1'), true);
+  assert.equal(control.getIndependentResearchHistoryGeneration('discussion-candidate'), 2);
+  assert.equal(control.deleteIndependentResearchRecord('research-1'), false);
+});
+
+test('research snapshot import suppresses triggers, restores exact generations and verifies replay', () => {
+  const storage = createStorage();
+  const control = new RustyActivityControl({ storage });
+  const fingerprint = 'a'.repeat(64);
+  const records = [
+    {
+      id: 'import-joined', kind: 'joined-conversation', lane: 'moltbook',
+      subjectId: 'post-joined', createdAt: at, updatedAt: at,
+      payload: { source: 'snapshot' }
+    },
+    {
+      id: 'import-candidate', kind: 'discussion-candidate', lane: 'moltbook',
+      subjectId: 'post-candidate', createdAt: at, updatedAt: at,
+      payload: { source: 'snapshot' }
+    }
+  ];
+  const generations = {
+    'joined-discussion': 0,
+    'joined-conversation': 12,
+    'muted-discussion': 0,
+    'discussion-candidate': 7
+  };
+  assert.deepEqual(control.importIndependentResearchSnapshot({ records, generations, fingerprint }), {
+    status: 'imported', fingerprint, recordCount: 2, generations
+  });
+  assert.deepEqual(control.snapshotIndependentResearchGenerations(), generations);
+  assert.equal(control.importIndependentResearchSnapshot({ records, generations, fingerprint }).status, 'already-imported');
+
+  control.researchRecords.sql.exec(
+    'UPDATE rusty_activity_research_records SET payload_json=? WHERE id=?',
+    JSON.stringify({ ...records[0], payload: { tampered: true } }), 'import-joined'
+  );
+  assert.throws(
+    () => control.importIndependentResearchSnapshot({ records, generations, fingerprint }),
+    /research-record-import-replay-tamper/u
+  );
+});
+
+test('research snapshot import rolls back all records and generations after an injected crash', () => {
+  const storage = createStorage();
+  const control = new RustyActivityControl({ storage });
+  const fingerprint = 'b'.repeat(64);
+  const records = [{
+    id: 'import-crash', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'post-crash', createdAt: at, updatedAt: at, payload: { source: 'fixture' }
+  }];
+  const generations = {
+    'joined-discussion': 0, 'joined-conversation': 9,
+    'muted-discussion': 0, 'discussion-candidate': 0
+  };
+  const originalExec = storage.sql.exec;
+  let injected = false;
+  storage.sql.exec = (statement, ...bindings) => {
+    if (!injected && /^INSERT OR IGNORE INTO rusty_activity_research_records/u.test(statement.trim())) {
+      injected = true;
+      throw new Error('injected-research-import-crash');
+    }
+    return originalExec(statement, ...bindings);
+  };
+  assert.throws(
+    () => control.importIndependentResearchSnapshot({ records, generations, fingerprint }),
+    /injected-research-import-crash/u
+  );
+  storage.sql.exec = originalExec;
+
+  const restarted = new RustyActivityControl({ storage });
+  assert.equal(restarted.getIndependentResearchRecord('import-crash'), null);
+  assert.equal(restarted.getIndependentResearchHistoryGeneration('joined-conversation'), 0);
+  assert.deepEqual(restarted.importIndependentResearchSnapshot({ records, generations, fingerprint }), {
+    status: 'imported', fingerprint, recordCount: 1, generations
+  });
+});
