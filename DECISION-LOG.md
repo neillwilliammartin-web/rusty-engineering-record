@@ -6437,3 +6437,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Updated the eight affected tests to use Profile A for discussion-only paths and Profile B for the combined return-visit/discussion path. Removed duplicate object properties introduced while concurrent branch edits were being reconciled. Replaced GPT-OSS test proof labels in this suite with the configured Gemma 4 26B model label.
 - Production behaviour is unchanged: default `all` remains profile-neutral; Profile A and B remain explicit. Follow-planning helper now receives its explicit owner profile, and local Workflow test adapter passes the scheduled timestamp to its discovery source read. Exact-head CI is required for acceptance.
 - No live Worker/Workflow, D1/KV, DO, AI inference, Moltbook request, public action, merge or deployment occurred.
+
+
+## 2027-01-01T02:46:30Z UTC — unscoped follow planning remains deferred
+
+- Exact-head Source CI exposed that the call into `planDiscoveredFollowJobs()` mapped `workProfile: 'all'` to Profile A, bypassing the helper's explicit owner-profile guard. The no-owner-profile regression requires zero profile reads and zero queued follow jobs when no exact profile is assigned.
+- Changed the call to pass `null` for `all` and the exact `a` or `b` value for profile-scoped runs. The helper continues to defer before profile reads unless the owner is explicitly A or B.
+- Follow evidence, optional-read budgets, durable job idempotency and public-action safeguards are unchanged. No live Worker/Workflow, D1/KV, DO, AI, Moltbook request, public action, merge or deployment occurred.
