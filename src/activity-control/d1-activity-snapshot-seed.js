@@ -160,6 +160,23 @@ function deriveHeartbeatSeedState(snapshot, seededAt) {
   });
 }
 
+function derivePublicActionUsageCounts(snapshot, dayUtc) {
+  const rows = sectionRows(snapshot, 'usageReservations');
+  const settled = rows.filter(row =>
+    row.day_utc === dayUtc &&
+    ['ordinaryComments', 'notificationReplies'].includes(row.bucket) &&
+    row.status === 'settled'
+  );
+  if (settled.some(row => row.actual === null)) {
+    fail('public-usage-settlement-actual-missing');
+  }
+  return Object.freeze({
+    ordinaryComments: settled.filter(row => row.bucket === 'ordinaryComments').length,
+    notificationReplies: settled.filter(row => row.bucket === 'notificationReplies').length,
+    commentReplyCommitted: settled.length
+  });
+}
+
 function makeSnapshotRepository(snapshot) {
   const runtimeRows = sectionRows(snapshot, 'runtimeRecords');
   const jobs = new Map();
@@ -310,6 +327,7 @@ export async function buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seede
     seededAt
   });
   const heartbeatSeed = deriveHeartbeatSeedState(snapshot, seededAt);
+  const publicActionUsageCounts = derivePublicActionUsageCounts(snapshot, verification.dayUtc);
 
   return Object.freeze({
     status: 'verified',
@@ -318,6 +336,7 @@ export async function buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seede
     fingerprint: verification.fingerprint,
     snapshotCounts: verification.counts,
     communitySeed,
+    publicActionUsageCounts,
     ...heartbeatSeed
   });
 }
