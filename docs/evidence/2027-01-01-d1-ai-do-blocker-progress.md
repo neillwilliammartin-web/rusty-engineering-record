@@ -55,3 +55,13 @@ Recheck the latest PR head before treating these results as final. The source CI
 ## Safety
 
 No production D1/KV/DO/AI/Workflow operation, migration, binding, deployment, heartbeat, public Moltbook write, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:23:33Z UTC — exact-head offline CI confirmation
+
+- Candidate code head checked: `167ebc3e22c6ed08a25253344b51c4721557393e`.
+- All five required PR workflows completed successfully on this exact head: Rusty source CI, fast PR feedback, offline verification regression, first-pass writing regression and offline CPU profile.
+- The preceding source-CI failure was isolated to a fixture test that did not actually exceed its configured byte ceiling. The fixture was corrected to include a 2,048-byte payload under a 1,024-byte limit; the subsequent exact-head source CI passed.
+- The pass confirms offline test/build checks only. It does not establish production D1 snapshot completeness, activate the fixture importer, prove account-wide AI reservation authority or establish current Durable Object account headroom.
+- PR #1675 remains draft/open/unmerged/undeployed. Production AI seed remains closed. Account-wide DO telemetry remains unknown and the 25% provider reserve remains protected.
+- No production resource, binding, migration, deployment, live heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
