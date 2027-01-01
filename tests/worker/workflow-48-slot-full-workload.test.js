@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRustyWorkerRuntime } from '../../src/worker/runtime-factory.js';
 import { runResearchWorkflowInstance } from '../../src/worker/research-workflow-instance.js';
+import { createRustyResearchWorkflowClass } from '../../src/worker/research-workflow-entrypoint.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { selectRunnablePublicActionJob } from '../../src/application/heartbeat-engine.js';
@@ -405,6 +406,20 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     const minute = halfHourIndex % 2 === 0 ? '15' : '45';
     return `${DAY}T${String(hour).padStart(2, '0')}:${minute}:00.000Z`;
   });
+  class WorkflowEntrypointStub {
+    constructor(_ctx, env) { this.env = env; }
+  }
+  let posthogReports = 0;
+  const WorkflowClass = createRustyResearchWorkflowClass(
+    WorkflowEntrypointStub,
+    input => runResearchWorkflowInstance({
+      ...input,
+      runtimeFactory,
+      nowProvider: () => Date.parse(clock.now()),
+      includeContinuationDiagnostics: true
+    }),
+    async () => { posthogReports += 1; return true; }
+  );
   const seedRuntime = runtimeFactory({}, {});
   const outcomes = [];
   const perSlotSteps = [];
@@ -434,29 +449,23 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     const step = durableStepStore(clock);
     const writesBeforeSlot = writeEvents.length;
     const profileChecksBeforeSlot = platform.profileChecks.length;
-    const outcome = await runResearchWorkflowInstance({
-      event: {
-        payload: {
-          heartbeatId,
-          scopeId: heartbeatId,
-          scheduledAt,
-          workProfile,
-          preflightD1Usage: {
-            version: 1,
-            rowsRead: 0,
-            rowsWritten: 0,
-            queryCount: 0,
-            unknownMetadataCount: 0,
-            status: 'complete'
-          }
+    const workflow = new WorkflowClass({}, {});
+    const outcome = await workflow.run({
+      payload: {
+        heartbeatId,
+        scopeId: heartbeatId,
+        scheduledAt,
+        workProfile,
+        preflightD1Usage: {
+          version: 1,
+          rowsRead: 0,
+          rowsWritten: 0,
+          queryCount: 0,
+          unknownMetadataCount: 0,
+          status: 'complete'
         }
-      },
-      step,
-      env: {},
-      runtimeFactory,
-      nowProvider: () => Date.parse(clock.now()),
-      includeContinuationDiagnostics: true
-    });
+      }
+    }, step);
     outcomes.push(outcome);
     perSlotSteps.push({
       heartbeatId,
@@ -464,6 +473,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       profileChecks: platform.profileChecks.length - profileChecksBeforeSlot,
       envelopeSteps: outcome.envelope.stepCount,
       durableCalls: step.calls.length,
+      posthogSteps: step.calls.filter(call => call.kind === 'do' && call.name.endsWith(':posthog-summary')).length,
       status: outcome.heartbeatReportStatus ?? outcome.status,
       clockAfterSlot: clock.now(),
       writes: writeEvents.slice(writesBeforeSlot),
@@ -490,8 +500,10 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     });
     assert.equal(outcome.heartbeatId, heartbeatId);
     assert.equal(outcome.workProfile, workProfile);
-    assert.equal(step.calls.length, outcome.envelope.stepCount,
-      'the per-heartbeat envelope must count every durable step, including sleep');
+    assert.equal(step.calls.length, outcome.envelope.stepCount + 1,
+      'the recorded durable calls must include every instance step, sleep, and the separate PostHog summary');
+    assert.equal(step.calls.filter(call => call.kind === 'do' && call.name.endsWith(':posthog-summary')).length, 1,
+      'the real Workflow entrypoint must execute exactly one durable PostHog summary step per natural slot');
   }
 
   const finalRuntime = runtimeFactory({}, {});
@@ -512,10 +524,10 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     notificationJobs.filter(Boolean).map(job => job.id)
   );
 
-  const dailyWorkflowSteps = perSlotSteps.reduce((total, slot) => total + slot.envelopeSteps + 1, 0);
+  const dailyWorkflowSteps = perSlotSteps.reduce((total, slot) => total + slot.durableCalls, 0);
   const maximumHeartbeatSteps = Math.max(...perSlotSteps.map(slot => slot.envelopeSteps));
-  t.diagnostic('Full 48-slot workload durable-step measurement: maximum heartbeat=' + maximumHeartbeatSteps +
-    ', daily including shard-independent overhead=' + dailyWorkflowSteps +
+  t.diagnostic('Full 48-slot workload through the real entrypoint: maximum instance envelope=' + maximumHeartbeatSteps +
+    ', actual durable calls including PostHog=' + dailyWorkflowSteps +
     ', per-slot=' + JSON.stringify(perSlotSteps.map(slot => ({ id: slot.heartbeatId, steps: slot.envelopeSteps }))));
   const inboxReadsByWake = new Map();
   for (const read of notificationPageTrace) {
@@ -525,6 +537,8 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   assert.ok([...inboxReadsByWake.values()].every(count => count <= 1),
     'each natural heartbeat must perform at most one inbox GET: ' +
     JSON.stringify(notificationPageTrace.filter(read => (inboxReadsByWake.get(read.at) ?? 0) > 1)));
+  assert.equal(posthogReports, 48,
+    'the real entrypoint must invoke its offline PostHog reporter once per natural slot');
   assert.equal(outcomes.length, 48);
   assert.equal(new Set(outcomes.map(item => item.heartbeatId)).size, 48);
   assert.ok(ordinaryJobs.every(job => job?.state === 'completed'),
@@ -742,7 +756,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     'the full workload must stay within the enforced 42-step heartbeat envelope: ' +
       JSON.stringify({ maximumHeartbeatSteps, perSlotSteps }));
   assert.ok(dailyWorkflowSteps <= 2_064,
-    '48 heartbeat envelopes capped at 42 steps plus one PostHog summary each must stay within the successful-path daily bound: ' +
+    'the actual 48-slot successful workload, including 48 executed entrypoint PostHog steps, must stay within the successful-path daily bound: ' +
       JSON.stringify({ dailyWorkflowSteps, maximumHeartbeatSteps, perSlotSteps }));
   assert.ok(writeTimes.every((time, index) =>
     index === 0 || Date.parse(time) - Date.parse(writeTimes[index - 1]) >= 21_000),
