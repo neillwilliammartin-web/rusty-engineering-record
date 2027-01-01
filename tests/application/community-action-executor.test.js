@@ -746,7 +746,7 @@ test('an exact rendered public comment card counts as published without thread o
     'a badge-bearing page card without thread or confirmed parent relation is not a verified reply');
   assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.resolution.reason, 'public-readback-visible-without-green-badge');
-  assert.equal(result.ordinaryCommentsSent, 0);
+  assert.equal(result.ordinaryCommentsSent, 1, 'the public write occurred even though it remains unverified');
   assert.equal(result.job.state, 'held');
   assert.equal(updatedJobs.at(-1).state, 'held');
 });
@@ -796,7 +796,7 @@ test('a publicly listed thread comment counts as published without a green badge
   assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.resolution.reason, 'public-readback-visible-without-green-badge');
   assert.equal(result.ordinaryCommentsAttempted, 1);
-  assert.equal(result.ordinaryCommentsSent, 0);
+  assert.equal(result.ordinaryCommentsSent, 1, 'the public write occurred even though it remains unverified');
   assert.equal(result.job.state, 'held');
   assert.equal(updatedJobs.at(-1).state, 'held');
 });
