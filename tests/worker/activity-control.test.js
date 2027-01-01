@@ -3674,3 +3674,68 @@ test('SQLite notification state preserves bounded comment-page retries and pendi
   assert.equal(control.setNotificationCommentPageState('post-retry', null), true);
   assert.equal(control.getNotificationCommentPageState('post-retry'), null);
 });
+
+test('D1 community reservation seed adapter imports only settled rows and exposes unresolved holds', async () => {
+  const { readD1CommunityReservationSeed } = await import('../../src/activity-control/d1-community-seed-adapter.js');
+  const settled = {
+    idempotencyKey: 'thread-settled-1', dayUtc,
+    bucket: 'ordinary_comment', actionType: 'thread-participation', amount: 1,
+    status: 'settled', createdAt: '2026-12-31T14:10:00.000Z',
+    updatedAt: '2026-12-31T14:15:00.000Z', settledAt: '2026-12-31T14:15:00.000Z'
+  };
+  const pending = {
+    ...settled, idempotencyKey: 'thread-pending-1', status: 'pending',
+    updatedAt: '2026-12-31T14:16:00.000Z', settledAt: null
+  };
+  const uncertain = {
+    ...settled, idempotencyKey: 'thread-uncertain-1', status: 'uncertain',
+    updatedAt: '2026-12-31T14:17:00.000Z', settledAt: null
+  };
+  const result = await readD1CommunityReservationSeed({
+    repository: { async listCommunityActionReservations(requestedDay) {
+      assert.equal(requestedDay, dayUtc);
+      return [settled, pending, uncertain];
+    } },
+    dayUtc, seededAt
+  });
+  assert.deepEqual(result.communityReservations, [settled]);
+  assert.equal(result.joinedCommentCommitted, 1);
+  assert.equal(result.followCommitted, 0);
+  assert.equal(result.pendingCommunityReservations, 1);
+  assert.equal(result.uncertainCommunityReservations, 1);
+  assert.equal(result.totalReservations, 3);
+
+  const { control } = machine();
+  assert.throws(() => seed(control, [], {
+    dailyCounts: { joinedCommentCommitted: result.joinedCommentCommitted },
+    communityReservations: result.communityReservations,
+    pendingCommunityReservations: result.pendingCommunityReservations,
+    uncertainCommunityReservations: result.uncertainCommunityReservations
+  }), /unresolved-public-actions-at-seed/u,
+  'the existing seed gate must reject an open or uncertain D1 community reservation');
+});
+
+test('D1 community reservation seed adapter rejects incomplete, mismatched and over-bound evidence', async () => {
+  const { readD1CommunityReservationSeed } = await import('../../src/activity-control/d1-community-seed-adapter.js');
+  const valid = {
+    idempotencyKey: 'thread-seed-valid', dayUtc,
+    bucket: 'ordinary_comment', actionType: 'thread-participation', amount: 1,
+    status: 'settled', createdAt: '2026-12-31T14:10:00.000Z',
+    updatedAt: '2026-12-31T14:15:00.000Z', settledAt: '2026-12-31T14:15:00.000Z'
+  };
+  const repository = records => ({ async listCommunityActionReservations() { return records; } });
+  await assert.rejects(readD1CommunityReservationSeed({
+    repository: repository([valid, { ...valid }]), dayUtc, seededAt
+  }), /duplicate-community-seed-idempotency-key/u);
+  await assert.rejects(readD1CommunityReservationSeed({
+    repository: repository([{ ...valid, dayUtc: '2026-12-30' }]), dayUtc, seededAt
+  }), /invalid-community-seed-record/u);
+  await assert.rejects(readD1CommunityReservationSeed({
+    repository: repository([{ ...valid, settledAt: null }]), dayUtc, seededAt
+  }), /invalid-community-seed-settled-at/u);
+  await assert.rejects(readD1CommunityReservationSeed({
+    repository: repository(Array.from({ length: 55 }, (_, index) => ({
+      ...valid, idempotencyKey: 'thread-overflow-' + index
+    }))), dayUtc, seededAt
+  }), /community-seed-window-invalid-or-overflowed/u);
+});
