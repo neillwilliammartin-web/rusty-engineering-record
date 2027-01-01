@@ -61,6 +61,145 @@ function validateReservation(record, dayUtc, seededAtMs) {
   });
 }
 
+function validatePublicActionLifecycle(actionState, job, ownerProfile, expectedUsageReservationId = null) {
+  if (!actionState) return { reason: 'reservation-public-action-state-not-found' };
+  const intent = actionState.intent;
+  const submission = actionState.submission;
+  const outcome = actionState.outcome;
+  const intentMatches = intent && intent.id === job.id &&
+    intent.idempotencyKey === job.idempotencyKey &&
+    intent.kind === job.kind && intent.sourceId === job.sourceId &&
+    intent.workProfile === ownerProfile &&
+    intent.state === 'intent-saved' &&
+    typeof intent.createdAt === 'string' &&
+    Number.isFinite(Date.parse(intent.createdAt)) &&
+    new Date(Date.parse(intent.createdAt)).toISOString() === intent.createdAt;
+  if (!intentMatches) return { reason: 'reservation-public-action-intent-mismatch' };
+  const submissionStates = new Set(['prepared', 'started', 'receipt-saved', 'readback-saved']);
+  const submissionCreatedAt = submission?.preparedAt ?? submission?.startedAt;
+  const submissionRecordMatches = submission &&
+    submission.actionId === intent.id && submission.jobId === job.id &&
+    submission.idempotencyKey === intent.idempotencyKey &&
+    submission.recordId === intent.id && submission.parentId === job.id &&
+    submission.recordIdempotencyKey === intent.idempotencyKey &&
+    (submission.usageReservationId ?? null) === expectedUsageReservationId &&
+    submission.recordState === submission.state &&
+    submissionStates.has(submission.state) &&
+    typeof submissionCreatedAt === 'string' &&
+    Number.isFinite(Date.parse(submissionCreatedAt)) &&
+    new Date(Date.parse(submissionCreatedAt)).toISOString() === submissionCreatedAt &&
+    submission.recordCreatedAt === submissionCreatedAt &&
+    typeof submission.recordUpdatedAt === 'string' &&
+    Number.isFinite(Date.parse(submission.recordUpdatedAt)) &&
+    Date.parse(submission.recordUpdatedAt) >= Date.parse(submission.recordCreatedAt) &&
+    (submission.state === 'prepared'
+      ? submission.startedAt === null && submission.receipt === null
+      : typeof submission.startedAt === 'string' &&
+        Number.isFinite(Date.parse(submission.startedAt)) &&
+        Date.parse(submission.startedAt) >= Date.parse(submission.recordCreatedAt)) &&
+    (['receipt-saved', 'readback-saved'].includes(submission.state)
+      ? submission.receipt && typeof submission.receipt === 'object' &&
+        ['accepted', 'not-sent', 'rejected', 'timeout', 'disabled', 'unknown-before-recovery']
+          .includes(submission.receipt.transportOutcome) &&
+        typeof submission.receiptSavedAt === 'string' &&
+        Number.isFinite(Date.parse(submission.receiptSavedAt))
+      : submission.receipt === null) &&
+    (submission.state === 'readback-saved'
+      ? ['visible', 'not-visible'].includes(submission.resolutionState) &&
+        typeof submission.completedAt === 'string' &&
+        Number.isFinite(Date.parse(submission.completedAt))
+      : submission.resolutionState === null && submission.completedAt === null);
+  if (!submissionRecordMatches) {
+    return { reason: 'reservation-public-action-submission-missing-or-invalid' };
+  }
+  const outcomeHistory = actionState.outcomeHistory;
+  const allowedTransports = new Set([
+    'accepted', 'not-sent', 'rejected', 'timeout', 'disabled', 'unknown-before-recovery'
+  ]);
+  const historyValid = Array.isArray(outcomeHistory) && outcomeHistory.length <= 20 &&
+    (outcome === null
+      ? outcomeHistory.length === 0
+      : outcomeHistory.length > 0 && outcomeHistory.every((entry, index) =>
+        entry && entry.actionId === intent.id &&
+        entry.idempotencyKey === intent.idempotencyKey &&
+        (entry.kind === null || entry.kind === intent.kind) &&
+        allowedTransports.has(entry.transportOutcome) &&
+        entry.resolution && ['visible', 'not-visible', 'uncertain'].includes(entry.resolution.state) &&
+        typeof entry.recordedAt === 'string' &&
+        Number.isFinite(Date.parse(entry.recordedAt)) &&
+        new Date(Date.parse(entry.recordedAt)).toISOString() === entry.recordedAt &&
+        entry.sequence === index + 1 &&
+        (entry.communityReservationReleased !== true ||
+          (entry.resolution.state === 'not-visible' &&
+            entry.resolution.retryable === false &&
+            ['not-sent', 'rejected'].includes(entry.transportOutcome))
+        )
+      ) &&
+      outcome.actionId === intent.id &&
+      outcome.idempotencyKey === intent.idempotencyKey &&
+      allowedTransports.has(outcome.transportOutcome) &&
+      outcome.transportOutcome === outcomeHistory[outcomeHistory.length - 1].transportOutcome &&
+      outcome.resolution?.state === outcomeHistory[outcomeHistory.length - 1].resolution.state &&
+      outcome.recordedAt === outcomeHistory[outcomeHistory.length - 1].recordedAt
+    );
+  const outcomeValid = historyValid &&
+    (submission.state !== 'readback-saved' || outcome !== null) &&
+    (outcome === null || (
+      outcome && typeof outcome === 'object' &&
+      outcome.resolution && ['visible', 'not-visible', 'uncertain'].includes(outcome.resolution.state) &&
+      typeof outcome.recordedAt === 'string' &&
+      Number.isFinite(Date.parse(outcome.recordedAt)) &&
+      (!submission.receipt || submission.receipt.transportOutcome === outcome.transportOutcome) &&
+      (submission.state !== 'readback-saved' ||
+        submission.resolutionState === outcome.resolution.state)
+    ));
+  if (!outcomeValid) return { reason: 'reservation-public-action-outcome-mismatch' };
+  return {
+    publicAction: Object.freeze({
+      intent: Object.freeze({
+        id: intent.id,
+        idempotencyKey: intent.idempotencyKey,
+        kind: intent.kind,
+        sourceId: intent.sourceId,
+        workProfile: intent.workProfile,
+        createdAt: intent.createdAt
+      }),
+      submission: Object.freeze({
+        state: submission.state,
+        usageReservationId: submission.usageReservationId ?? null,
+        preparedAt: submission.preparedAt ?? null,
+        startedAt: submission.startedAt ?? null,
+        receipt: submission.receipt ?? null,
+        receiptSavedAt: submission.receiptSavedAt ?? null,
+        transportOutcome: submission.receipt?.transportOutcome ?? outcome?.transportOutcome ?? null,
+        resolutionState: submission.resolutionState ?? outcome?.resolution?.state ?? null,
+        completedAt: submission.completedAt ?? null
+      }),
+      outcome: outcome ? Object.freeze({
+        transportOutcome: outcome.transportOutcome ?? null,
+        resolutionState: outcome.resolution.state,
+        recordedAt: outcome.recordedAt,
+        publicReadback: outcome.publicReadback ?? null,
+        publicReadbackEvidence: outcome.publicReadbackEvidence ?? null
+      }) : null,
+      outcomeHistory: Object.freeze(outcomeHistory.map(entry => Object.freeze({
+        actionId: entry.actionId,
+        idempotencyKey: entry.idempotencyKey,
+        ...(entry.kind === null ? {} : { kind: entry.kind }),
+        transportOutcome: entry.transportOutcome,
+        resolution: Object.freeze({
+          state: entry.resolution.state,
+          retryable: entry.resolution.retryable === true,
+          reason: typeof entry.resolution.reason === 'string' ? entry.resolution.reason : null
+        }),
+        communityReservationReleased: entry.communityReservationReleased,
+        recordedAt: entry.recordedAt,
+        sequence: entry.sequence
+      })))
+    })
+  };
+}
+
 async function readOwnerInventory(repository, unresolved, dayUtc) {
   const empty = {
     status: 'complete',
@@ -191,101 +330,9 @@ async function readOwnerInventory(repository, unresolved, dayUtc) {
       issues.push({ idempotencyKey: reservation.idempotencyKey, reason: 'reservation-public-action-state-not-found' });
       continue;
     }
-    const intent = actionState.intent;
-    const submission = actionState.submission;
-    const outcome = actionState.outcome;
-    const intentMatches = intent && intent.id === job.id &&
-      intent.idempotencyKey === job.idempotencyKey &&
-      intent.kind === job.kind && intent.sourceId === job.sourceId &&
-      intent.workProfile === ownerProfile &&
-      intent.state === 'intent-saved' &&
-      typeof intent.createdAt === 'string' &&
-      Number.isFinite(Date.parse(intent.createdAt)) &&
-      new Date(Date.parse(intent.createdAt)).toISOString() === intent.createdAt;
-    if (!intentMatches) {
-      issues.push({ idempotencyKey: reservation.idempotencyKey, reason: 'reservation-public-action-intent-mismatch' });
-      continue;
-    }
-    const submissionStates = new Set(['prepared', 'started', 'receipt-saved', 'readback-saved']);
-    const submissionCreatedAt = submission?.preparedAt ?? submission?.startedAt;
-    const submissionRecordMatches = submission &&
-      submission.actionId === intent.id && submission.jobId === job.id &&
-      submission.idempotencyKey === intent.idempotencyKey &&
-      submission.recordId === intent.id && submission.parentId === job.id &&
-      submission.recordIdempotencyKey === intent.idempotencyKey &&
-      submission.recordState === submission.state &&
-      submissionStates.has(submission.state) &&
-      typeof submissionCreatedAt === 'string' &&
-      Number.isFinite(Date.parse(submissionCreatedAt)) &&
-      new Date(Date.parse(submissionCreatedAt)).toISOString() === submissionCreatedAt &&
-      submission.recordCreatedAt === submissionCreatedAt &&
-      typeof submission.recordUpdatedAt === 'string' &&
-      Number.isFinite(Date.parse(submission.recordUpdatedAt)) &&
-      Date.parse(submission.recordUpdatedAt) >= Date.parse(submission.recordCreatedAt) &&
-      (submission.state === 'prepared'
-        ? submission.startedAt === null && submission.receipt === null
-        : typeof submission.startedAt === 'string' &&
-          Number.isFinite(Date.parse(submission.startedAt)) &&
-          Date.parse(submission.startedAt) >= Date.parse(submission.recordCreatedAt)) &&
-      (['receipt-saved', 'readback-saved'].includes(submission.state)
-        ? submission.receipt && typeof submission.receipt === 'object' &&
-          ['accepted', 'not-sent', 'rejected', 'timeout', 'disabled', 'unknown-before-recovery']
-            .includes(submission.receipt.transportOutcome) &&
-          typeof submission.receiptSavedAt === 'string' &&
-          Number.isFinite(Date.parse(submission.receiptSavedAt))
-        : submission.receipt === null) &&
-      (submission.state === 'readback-saved'
-        ? ['visible', 'not-visible'].includes(submission.resolutionState) &&
-          typeof submission.completedAt === 'string' &&
-          Number.isFinite(Date.parse(submission.completedAt))
-        : submission.resolutionState === null && submission.completedAt === null);
-    if (!submissionRecordMatches) {
-      issues.push({ idempotencyKey: reservation.idempotencyKey, reason: 'reservation-public-action-submission-missing-or-invalid' });
-      continue;
-    }
-    const outcomeHistory = actionState.outcomeHistory;
-    const allowedTransports = new Set([
-      'accepted', 'not-sent', 'rejected', 'timeout', 'disabled', 'unknown-before-recovery'
-    ]);
-    const historyValid = Array.isArray(outcomeHistory) && outcomeHistory.length <= 20 &&
-      (outcome === null
-        ? outcomeHistory.length === 0
-        : outcomeHistory.length > 0 && outcomeHistory.every((entry, index) =>
-          entry && entry.actionId === intent.id &&
-          entry.idempotencyKey === intent.idempotencyKey &&
-          (entry.kind === null || entry.kind === intent.kind) &&
-          allowedTransports.has(entry.transportOutcome) &&
-          entry.resolution && ['visible', 'not-visible', 'uncertain'].includes(entry.resolution.state) &&
-          typeof entry.recordedAt === 'string' &&
-          Number.isFinite(Date.parse(entry.recordedAt)) &&
-          new Date(Date.parse(entry.recordedAt)).toISOString() === entry.recordedAt &&
-          entry.sequence === index + 1 &&
-          (entry.communityReservationReleased !== true ||
-            (entry.resolution.state === 'not-visible' &&
-              entry.resolution.retryable === false &&
-              ['not-sent', 'rejected'].includes(entry.transportOutcome))
-          )
-        ) &&
-        outcome.actionId === intent.id &&
-        outcome.idempotencyKey === intent.idempotencyKey &&
-        allowedTransports.has(outcome.transportOutcome) &&
-        outcome.transportOutcome === outcomeHistory[outcomeHistory.length - 1].transportOutcome &&
-        outcome.resolution?.state === outcomeHistory[outcomeHistory.length - 1].resolution.state &&
-        outcome.recordedAt === outcomeHistory[outcomeHistory.length - 1].recordedAt
-      );
-    const outcomeValid = historyValid &&
-      (submission.state !== 'readback-saved' || outcome !== null) &&
-      (outcome === null || (
-        outcome && typeof outcome === 'object' &&
-        outcome.resolution && ['visible', 'not-visible', 'uncertain'].includes(outcome.resolution.state) &&
-        typeof outcome.recordedAt === 'string' &&
-        Number.isFinite(Date.parse(outcome.recordedAt)) &&
-        (!submission.receipt || submission.receipt.transportOutcome === outcome.transportOutcome) &&
-        (submission.state !== 'readback-saved' ||
-          submission.resolutionState === outcome.resolution.state)
-      ));
-    if (!outcomeValid) {
-      issues.push({ idempotencyKey: reservation.idempotencyKey, reason: 'reservation-public-action-outcome-mismatch' });
+    const lifecycle = validatePublicActionLifecycle(actionState, job, ownerProfile, null);
+    if (!lifecycle.publicAction) {
+      issues.push({ idempotencyKey: reservation.idempotencyKey, reason: lifecycle.reason });
       continue;
     }
     const owner = Object.freeze({
@@ -302,44 +349,7 @@ async function readOwnerInventory(repository, unresolved, dayUtc) {
         ownerProfile,
         budgetClass: job.payload.budgetClass
       }),
-      publicAction: Object.freeze({
-        intent: Object.freeze({
-          id: intent.id,
-          idempotencyKey: intent.idempotencyKey,
-          kind: intent.kind,
-          sourceId: intent.sourceId,
-          workProfile: intent.workProfile,
-          createdAt: intent.createdAt
-        }),
-        submission: Object.freeze({
-          state: submission.state,
-          preparedAt: submission.preparedAt ?? null,
-          startedAt: submission.startedAt ?? null,
-          receiptSavedAt: submission.receiptSavedAt ?? null,
-          transportOutcome: submission.receipt?.transportOutcome ?? outcome?.transportOutcome ?? null,
-          resolutionState: submission.resolutionState ?? outcome?.resolution?.state ?? null,
-          completedAt: submission.completedAt ?? null
-        }),
-        outcome: outcome ? Object.freeze({
-          transportOutcome: outcome.transportOutcome ?? null,
-          resolutionState: outcome.resolution.state,
-          recordedAt: outcome.recordedAt
-        }) : null,
-        outcomeHistory: Object.freeze(outcomeHistory.map(entry => Object.freeze({
-          actionId: entry.actionId,
-          idempotencyKey: entry.idempotencyKey,
-          ...(entry.kind === null ? {} : { kind: entry.kind }),
-          transportOutcome: entry.transportOutcome,
-          resolution: Object.freeze({
-            state: entry.resolution.state,
-            retryable: entry.resolution.retryable === true,
-            reason: typeof entry.resolution.reason === 'string' ? entry.resolution.reason : null
-          }),
-          communityReservationReleased: entry.communityReservationReleased,
-          recordedAt: entry.recordedAt,
-          sequence: entry.sequence
-        })))
-      })
+      publicAction: lifecycle.publicAction
     });
     (reservation.status === 'pending' ? pending : uncertain).push(owner);
   }
