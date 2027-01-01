@@ -78,6 +78,7 @@ function reservationOwnerRows({ pending = false } = {}) {
     rows.push(runtimeRecord('action_outcome', jobId, {
       actionId: jobId, idempotencyKey: jobKey,
       transportOutcome: 'accepted', resolution: { state: 'visible' },
+      publicReadbackEvidence: { available: true, visible: true },
       recordedAt: completedAt, _history: history
     }, { idempotency_key: jobKey, parent_id: jobId }));
   }
@@ -111,6 +112,7 @@ function settledUsageOwnerRows({ jobId, kind, reservationId, sourceId }) {
     runtimeRecord('action_outcome', jobId, {
       actionId: jobId, idempotencyKey,
       transportOutcome: 'accepted', resolution: { state: 'visible' },
+      publicReadbackEvidence: { available: true, visible: true },
       recordedAt: completedAt
     }, { idempotency_key: idempotencyKey, parent_id: jobId, updated_at: completedAt })
   ];
@@ -487,7 +489,7 @@ test('legacy completed thread with positive public readback is resolved without 
     runtimeRecord('action_outcome', legacyId, {
       actionId: legacyId, idempotencyKey: legacyKey,
       resolution: { state: 'visible' },
-      publicReadbackEvidence: { visible: true },
+      publicReadbackEvidence: { available: true, visible: true },
       recordedAt: completedAt
     }, { idempotency_key: legacyKey, parent_id: legacyId })
   ];
