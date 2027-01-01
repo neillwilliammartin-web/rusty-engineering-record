@@ -81,7 +81,7 @@ test('submission identity requires an exact reservation ID', () => {\n  assert.t
 });
 
 test('crash after claim commit but before POST leaves started and prevents replay', () => {
-  const ctx = prepared();
+  let ctx = prepared();
   ctx.storage.crashAfterCommit = true;
   assert.throws(() => claim(ctx), /injected-crash-after-commit/);
   const restarted = reopen(ctx);
