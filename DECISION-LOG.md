@@ -7026,3 +7026,16 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 **Evidence commit:** `a1390982bb940452e1b12112000aa9e01f7e585c`. Current exact-head Source CI is running; no full-suite pass is claimed yet.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T20:07:39Z UTC — research snapshot import hardened for exact source rows
+
+**Before:** The first research-record import API accepted camelCase record objects and reconstructed `payload_json` from object properties. The D1 activity snapshot actually contains raw snake_case rows with `payload_json` already serialized. Reconstructing the JSON object could add default fields or change its exact representation, and the importer did not yet reject a pre-populated target record table or extra rows on replay.
+
+**Change:** Changed research snapshot import to accept the exact D1 row shape (`id`, `kind`, `lane`, `subject_id`, `created_at`, `updated_at`, `payload_json`) and preserve the serialized payload verbatim. The ordinary save API now mirrors D1's behavior: default lane/subject values are stored in their columns without being injected into the JSON payload. Import now requires an empty target record table for a first import, verifies the complete row count and every row, and rechecks the complete row set plus generation counters on exact replay. Added regression cases for legacy payload shape, raw JSON preservation, non-empty targets and extra-row replay tampering.
+
+**After:** The storage API is now aligned to the actual snapshot row format and fails closed rather than merging into an unknown target state. This remains a research-record sub-ledger primitive, not the full eight-section projection. Cross-ledger source validation and atomic commit of all eight sections are still required.
+
+**Code commits:** `25286f37f557124ea1c712a546218683efdc3c27`, `e256069d3bb99b8169c62490d029f3bfa8973b77`, `d1f0a8da6904ea0f0fc359587be1e2a009b79295`. Exact-head full Source CI must pass before this revision is considered validated.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
