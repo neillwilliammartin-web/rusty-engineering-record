@@ -3845,3 +3845,16 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 - **Remaining blockers:** shared atomic claim combining lease/caps/pacing/reservation with submission; D1-independent stale-D1 discovery/notification/public-action runtime and natural status-only proof; production AI reservation authority/provider attribution; account-wide DO request/duration/SQLite row headroom and protected 25% reserve. Current DO storage 47,702,016 bytes (~0.95% of 5 GB); other usage dimensions lack current records after 8 Dec, not zero.
 - Release remains 39% and blocked. No production binding, D1/KV/AI/Workflow mutation, namespace operation, public action, deployment, paid resource or Barry Onions operation occurred.
 - Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
+
+
+## 2027-01-01T18:34:29Z UTC — D1 snapshot ownership checks hardened
+
+- Candidate: PR #1675, draft/unmerged/undeployed. Exact tested source head before evidence-only updates: 55c46c876ec18bfdfe324341b1a986bc6395e2d5.
+- Implemented offline: D1 snapshot verifier now reconciles exact job → intent → submission → outcome identity; verifies public usage reservation ID, bucket chain and action kind; verifies notification reply job kind; verifies community reservation owner kind and saved action lifecycle.
+- New fixture coverage: exact public usage reservation mismatch, wrong notification job kind, wrong community owner kind, and valid linked lifecycle.
+- CI at checkpoint: offline verification regression PASS; first-pass writing regression PASS; offline CPU profile PASS; source CI and fast PR feedback still running. Do not report the exact head fully green until both finish.
+- Still missing: source-backed bounded D1 snapshot export and full source completeness/read-consistency proof. The verifier alone does not prove D1 inventory completeness or import parity.
+- AI: offline reservation primitives only; production AI allowance seed remains hard-closed pending account-wide authority and provider attribution proof.
+- DO: current storage evidence only; requests, GB-seconds, rows-read and rows-written remain unknown. Preserve 25% account-wide reserve; unknown is not zero.
+- No production operation: no live D1/KV/AI/DO/Workflow operation, public Moltbook write, deployment, paid resource or Barry Onions resource was touched.
+- Evidence: docs/evidence/2027-01-01-post-ci-d1-ai-do-blocker-checkpoint.md.
