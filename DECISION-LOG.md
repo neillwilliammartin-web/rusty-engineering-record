@@ -2591,3 +2591,12 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - The test already records `postQueueStatus`, `postQueuePostsProcessed`, `notificationLaneDeferredReason` and `notificationDeferredWorkUnits` in each `perSlotSteps` item. However, the failing notification assertion's diagnostic JSON omits those fields, so the CI failure cannot identify the first slot where page processing stopped.
 - Planned change: include those already-captured, non-sensitive per-slot fields in the existing failure diagnostic only. Do not change production source, page sizes, queue selection, workload, caps, AI reservations, retries, verification, or pass conditions. Re-run the exact full replay to obtain the missing evidence before any runtime fix.
 - No production Worker/Workflow/D1/KV state, live public activity, secret, model, budget or resource setting is changed.
+
+
+## 2027-01-01T01:25:00Z — ordinary-comment source-lane decision
+
+- Global-feed/search posts are eligible for the ordinary-comment producer only when the source adapter has a valid source timestamp inside the existing 72-hour discovery window (five-minute future tolerance). A global post without a fresh timestamp is dropped; it must not fall back into thread participation.
+- Posts sourced from explicitly selected submolt/community feeds remain `thread-participation` jobs. Joined conversations and notification replies remain separate.
+- Ordinary jobs use deterministic ID `ordinary-comment-<postId>`, idempotency key `ordinary-comment:<postId>`, exact source `postId` and draft `text`, verified AI-writing proof, saved editorial review, and the existing shared public-action budget/authority. The existing consumer's exact source-post GET, shared daily cap, per-heartbeat limit, 21-second write gap, no-blind-retry and rendered green Verified requirement remain mandatory.
+- Candidate/job recovery checks the ordinary-comment identity and the legacy thread-participation identity before drafting again. `comment-queued` is terminal for candidate selection, included in D1 discovery history with `commentDraftedAt`, and excluded from D1 due-candidate cursors.
+- This is an offline-tested source implementation only. Do not deploy or claim public acceptance until stale-D1, DO/AI reservation and account-wide resource gates pass; after deployment, require rendered public green Verified evidence.
