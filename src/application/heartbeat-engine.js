@@ -1709,7 +1709,7 @@ export async function readPublicActionWorkUnit({
     const verifiedPublicResult = result?.visible === true &&
       result?.verified === true && verificationConfirmed &&
       renderedBadgeConfirmed && commentBadgeMatches &&
-      commentVerificationSourceConfirmed && postListingConfirmed && commentListingConfirmed;
+      commentVerificationSourceConfirmed && postListingConfirmed && commentPublicVisibilityConfirmed;
     const publicVisibilityConfirmed = intent.kind === 'post'
       ? postPublicVisibilityConfirmed
       : commentAction ? commentPublicVisibilityConfirmed : result?.visible === true;
