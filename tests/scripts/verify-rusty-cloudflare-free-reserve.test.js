@@ -3045,7 +3045,7 @@ test('runCloudflareFreeReserveCheck verifies every retained historical error and
   const workflowCpuStart = '2026-12-25T01:43:00.000Z';
   const workflowWithTwelveErrors = activeRustyWorkflow({
     instances: {
-      queued: 0, running: 0, paused: 0, waiting: 0, errored: 12,
+      queued: 0, running: 0, paused: 0, waiting: 0, errored: 14,
       complete: 78, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
     }
   });
@@ -3065,7 +3065,9 @@ test('runCloudflareFreeReserveCheck verifies every retained historical error and
     ...currentDayCompletedInstances,
     ...publicActionContinuationErroredFixtures.map(publicActionContinuationErroredInstance)
   ];
-  // This 12-item set matches Cloudflare's current status=errored inventory.
+  // This 12-item set matches Cloudflare's complete retained status=errored inventory.
+  // The resource-level aggregate includes two additional historical errors
+  // whose instance details have expired under the Free-plan retention window.
   // knownHistoricalErroredInstanceId remains in the immutable allowlist but
   // Cloudflare now returns instance_not_found for it, so it is intentionally
   // absent from the current list.
@@ -3155,9 +3157,30 @@ test('runCloudflareFreeReserveCheck verifies every retained historical error and
     call.method === 'GET' && call.url.endsWith('/instances/' + knownHistoricalErroredInstanceId)
   ), false, 'an expired allowlist entry must not be fetched as a current error');
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, expectedIds);
+  assert.equal(result.expiredHistoricalErroredWorkflowInstanceCount, 2);
   assert.equal(result.accountWideWorkflowInstancesToday, 16);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 784);
   assert.equal(result.projectedWorkflowStepsToday, 2_352);
+
+  const lowerAggregateFetch = async (url, options) => {
+    const response = await fetchImpl(url, options);
+    if (String(url).endsWith('/workflows')) {
+      const body = await response.json();
+      const workflow = body.result.find(item => item.name === 'rusty-research-workflow');
+      workflow.instances.errored = 11;
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
+    return response;
+  };
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: lowerAggregateFetch,
+    now
+  }), /aggregate errored count is lower than its complete retained errored list/u);
 
   let incompleteListCalls = 0;
   const retryDelays = [];
