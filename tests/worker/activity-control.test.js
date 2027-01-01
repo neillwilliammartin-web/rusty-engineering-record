@@ -2181,7 +2181,18 @@ test('offline AI allowance requires a verified bounded seed and is idempotent', 
   assert.throws(() => control.seedAiAllowance({ ...allowance, verified: false }), /ai-allowance-unverified-or-out-of-range/u);
   assert.deepEqual(control.seedAiAllowance(allowance), { status: 'seeded', dayUtc });
   assert.deepEqual(control.seedAiAllowance(allowance), { status: 'already-seeded', dayUtc });
-  assert.throws(() => control.seedAiAllowance({ ...allowance, workingNeuronLimit: 7_000 }), /conflicting-ai-allowance-seed/u);
+  assert.throws(() => control.seedAiAllowance({ ...allowance, workingNeuronLimit: 6_749 }), /ai-allowance-unverified-or-out-of-range/u);
+});
+
+test('AI allowance rejects any working ceiling above the protected 6748-Neuron budget', () => {
+  const { control } = machine();
+  seed(control, []);
+  assert.throws(() => control.seedAiAllowance({
+    dayUtc, verified: true, dailyNeuronLimit: 10_000,
+    workingNeuronLimit: 6_749, invocationLimit: 189,
+    bucketLimits: { aiCommunityWriting: 6_749 }
+  }), /ai-allowance-unverified-or-out-of-range/u);
+  assert.equal(control.getBudgetSnapshot('aiCommunityWriting', seededAt).status, 'unseeded');
 });
 
 test('AI reservations are durable, idempotent and enforce bucket plus Neuron ceilings', () => {
