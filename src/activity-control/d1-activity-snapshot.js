@@ -347,7 +347,16 @@ function reconcileRuntimeRecords(rows, dayUtc) {
   for (const [id, outcomeRecord] of outcomes) {
     const intentRecord = intents.get(id);
     if (!intentRecord) fail('action-outcome-intent-orphan');
-    if (!submissions.has(id)) fail('action-outcome-submission-orphan');
+    if (!submissions.has(id)) {
+      const owner = jobs.get(intentRecord.record.jobId);
+      const outcome = outcomeRecord.record;
+      const legacyVisibleThread = owner?.record?.kind === 'thread-participation' &&
+        owner.row.state === 'completed' &&
+        outcome.resolution?.state === 'visible' &&
+        (outcome.publicReadbackEvidence?.visible === true ||
+          outcome.publicReadback?.visible === true);
+      if (!legacyVisibleThread) fail('action-outcome-submission-orphan');
+    }
     if (outcomeRecord.record.actionId !== id ||
         outcomeRecord.record.idempotencyKey !== intentRecord.intent.idempotencyKey) {
       fail('action-outcome-owner-mismatch');
