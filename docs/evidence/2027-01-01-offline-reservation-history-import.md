@@ -69,3 +69,20 @@ Hardening commits:
 The exact latest PR head is aacb33df326ffbe17c9bd46aab3cdc3d10e9d732. GitHub had not returned workflows for this head when this checkpoint was recorded. Do not claim the new regression or full candidate passes until exact-head checks finish.
 
 No production resources, live D1 reads/writes, Durable Objects, Workers, AI, KV, Workflows, migrations, deployments or public Moltbook actions were used.
+
+
+## Exact-head validation closure — 2027-01-01T21:09Z UTC
+
+The latest exact candidate head is a136c42a0a52f120938ccfdc7611237c8e10f8e6. All five required PR workflows completed successfully on this exact head:
+
+- Fast PR feedback: 3,213 tests passed, zero failed.
+- Full Source CI: 3,213 tests passed, zero failed; the one-day AI Neuron replay passed; exact-commit offline acceptance proof generation passed; reproducible production build/archive checks passed; isolated runtime and Activity-Control Durable Object host dry-runs passed. These were dry-runs only, not deployments.
+- Offline verification regression: passed.
+- First-pass writing regression: passed.
+- Candidate offline CPU profile: passed.
+
+The earlier fast-feedback run on f4236dec20ff11fa04644f73619f42def52f01eb found one invalid second-day fixture: the snapshot day had changed but source reservation row day_utc fields had not. The fixture was corrected, and the final exact-head suite above passed. The snapshot date validator was not weakened.
+
+The ambiguous-owner guard and envelope-kind alignment are included in the validated exact head. The importer remains fixture-only and does not establish production reservation authority, provider usage attribution, account-wide DO headroom or live D1-independent runtime readiness.
+
+PR #1675 remains open, draft, unmerged and undeployed. No production resources or public Moltbook actions were used or changed.
