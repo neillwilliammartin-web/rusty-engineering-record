@@ -1,0 +1,87 @@
+# Read-only D1 AI reservation mapping evaluator — 2027-01-01
+
+Timestamp: 2027-01-01T21:30:01.578Z UTC  
+PR: #1675, open/draft/unmerged/undeployed  
+Exact code head: dbd6dc8cfb86090c5fa7a592fcabe44661b991e2
+
+## Purpose and safety boundary
+
+The D1 usage reservation rows do not directly match the Activity-Control AI ledger. This evaluator tests whether a settled D1 AI reservation has an exact matching Activity-Control AI ledger record. It is a pure read-only reconciliation function, not a migration or authority adapter.
+
+Module: src/activity-control/d1-ai-reservation-mapping.js  
+Tests: tests/unit/d1-ai-reservation-mapping.test.js
+
+It verifies the complete D1 activity snapshot before inspecting reservations. It never receives a storage binding and performs no SQL, RPC, D1, DO, KV, AI, Workflow or public action.
+
+All returned results explicitly state:
+- createsAuthority: false
+- grantsAiAllowance: false
+- createsClaimableActions: false
+
+## Reconciliation contract
+
+For a D1 AI source row to be reported as reconciled, the evaluator requires all of the following:
+
+1. The source bucket is a supported AI leaf bucket, not a public-action bucket, aggregate bucket or unknown bucket.
+2. The source job_id prefix derives a known target purpose and that purpose maps to the same source bucket.
+3. chain_json exactly matches the inspected D1 leaf-first hierarchy for that bucket.
+4. The D1 source row id equals usage-ai- plus SHA-256(job_id); the original job_id remains the candidate target reservationId.
+5. The source state is settled. Pending, unknown and released are blocked.
+6. estimate and actual are safe integers in Neurons. Fractional values are blocked; no rounding or coercion.
+7. usage_source is measured or estimated.
+8. Exactly one target AI ledger record matches reservationId, source UTC day, bucket, estimated/actual Neurons, purpose, reservedAt, settledAt and usageSource.
+9. The target record carries provider cloudflare-workers-ai and a syntactically valid providerModel. Missing/legacy-null provider attribution is blocked.
+10. Target-only, duplicate or missing reservation records are reported as blockers.
+
+D1 created_at is compared to target reservedAt. For settled D1 rows, updated_at is the D1 settlement timestamp: the D1 settleUsage path writes it at settlement and terminal settled rows are not later downgraded or mutated. The target's explicit settledAt must match it exactly.
+
+The evaluator accepts target records spanning multiple UTC days because a complete D1 snapshot may contain older pending/uncertain reservations. Each target row must match the source row's own day, not merely the snapshot's current day.
+
+## Purpose and chain map
+
+The evaluator includes explicit purpose-to-bucket mapping for:
+- scheduled posts and repairs;
+- community comments and repairs;
+- conversation follow-ups and repairs;
+- initial discussion comments and repairs;
+- notification replies and repairs;
+- research recommendation, scout, skeptic and synthesizer;
+- writing critic;
+- verification runner.
+
+It includes exact AI leaf chains for scheduled posts, writing critiques, community child lanes and their shared aiCommunityWriting parent, notification lanes, verification and research recommendations. Public ordinaryComments and notificationReplies remain outside the AI mapper; they use their separate exact public-action chain and lifecycle verifier.
+
+aiCalls, aggregate-only buckets and unknown buckets are not mapped merely because they appear in the resource limits table.
+
+## Regression coverage
+
+The focused suite covers:
+- exact settled D1/target ledger parity;
+- missing target record and absent provider attribution;
+- invalid provider/model and purpose mismatch;
+- fractional estimates/actuals without rounding;
+- pending, unknown and released source states;
+- purpose-to-bucket mismatch;
+- exact chain mismatch;
+- D1 row ID versus original job identity;
+- exact reserved/settled timestamps and usage source;
+- prior-day source reservations inside a current-day snapshot;
+- duplicate and unmatched target reservations.
+
+## Exact-head CI
+
+All five required workflows passed on exact head dbd6dc8cfb86090c5fa7a592fcabe44661b991e2:
+
+- Fast PR feedback: 3,228 tests passed, zero failed.
+- Full Source CI: 3,228 tests passed, zero failed.
+- Offline verification regression: passed.
+- First-pass writing regression: passed.
+- Candidate offline CPU profile: passed.
+
+Full Source CI also passed the one-day AI Neuron replay, exact-SHA offline acceptance proof, reproducible candidate build/archive and isolated D1/KV/Activity-Control DO dry-runs. Those were offline or isolated dry-runs only, not production deployment.
+
+## Remaining production blockers
+
+This evaluator only reports historical parity if a matching target AI ledger record already exists. It does not create one. The D1 activity lane remains incomplete for runtime/action types outside this source contract; the production AI reservation authority still needs durable independent ownership and complete provider attribution; account-wide DO headroom still needs complete current-UTC-day evidence across requests, GB-seconds, storage and SQLite read/write dimensions.
+
+Keep the projection planner blocked and PR #1675 draft. No production resources, migrations, bindings, deployments, heartbeats or public Moltbook actions were used or changed.
