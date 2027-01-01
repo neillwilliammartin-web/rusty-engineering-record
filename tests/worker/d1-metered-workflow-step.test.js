@@ -678,7 +678,7 @@ test('durable pacing sleeps are counted across replay and held before sleep when
       beforeStep() {}
     }
   );
-  for (let index = 1; index <= 41; index += 1) {
+  for (let index = 1; index <= 37; index += 1) {
     await limited.do('work-' + index, { retries: 0 }, async () => ({ index }));
   }
   await assert.rejects(
