@@ -751,6 +751,7 @@ test('verified D1 seed arguments atomically acknowledge the same snapshot finger
     sectionCounts: built.snapshotCounts,
     sourceRowCount: Object.values(built.snapshotCounts).reduce((sum, count) => sum + count, 0),
     publicPostCountReadback: built.publicPostCountReadback,
+    d1SubmittedPostAttempts: built.d1SubmittedPostAttempts,
     acknowledgedAt: seededAt
   };
   assert.deepEqual(control.getSnapshotImportAcknowledgement(), expectedAck);
