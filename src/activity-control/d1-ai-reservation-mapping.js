@@ -93,7 +93,7 @@ function targetRecordIsValid(record) {
  */
 export async function reconcileD1AiReservationLedger(snapshot, targetReservations = []) {
   const verified = await verifyD1ActivitySnapshot(snapshot);
-  if (!Array.isArray(targetReservations) || targetReservations.length > 189) {
+  if (!Array.isArray(targetReservations) || targetReservations.length > 10_000) {
     throw new TypeError('target AI reservation list is invalid');
   }
 
