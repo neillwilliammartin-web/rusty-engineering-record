@@ -63,12 +63,18 @@ test('rejects stale, future-dated and wrong-day evidence', () => {
   ), /utc-window-mismatch/u);
 });
 
-test('requires all four account-wide usage dimensions and valid numeric bounds', () => {
+test('requires all five account-wide usage dimensions and valid numeric bounds', () => {
   const missing = evidence();
   delete missing.metrics.sqliteRowsWritten;
   assert.throws(() => evaluateDurableObjectBudgetEvidence(
     missing, { expectedDayUtc: dayUtc, now }
   ), /metric-invalid:sqliteRowsWritten/u);
+
+  const missingStorage = evidence();
+  delete missingStorage.metrics.storageBytes;
+  assert.throws(() => evaluateDurableObjectBudgetEvidence(
+    missingStorage, { expectedDayUtc: dayUtc, now }
+  ), /metric-invalid:storageBytes/u);
 
   const invalid = evidence();
   invalid.metrics.durationGbSeconds.planLimit = -1;
