@@ -142,9 +142,15 @@ test('post-commit crash is recovered by exact replay', async () => {
   const snapshot = await snapshotFixture();
   await assert.rejects(importD1ReservationHistoryFixture(storage, snapshot, { crashAt: 'after-commit' }),
     /fixture-crash:after-commit/u);
-  const replay = await importD1ReservationHistoryFixture(storage, snapshot);
+  // Rebuild the adapter/storage wrapper around the same committed SQLite
+  // database to model a process restart rather than an in-instance retry.
+  const restartedStorage = storageFixture(storage.db);
+  const replay = await importD1ReservationHistoryFixture(restartedStorage, snapshot);
   assert.equal(replay.status, 'already-imported');
   assert.equal(replay.recordCount, 5);
+  assert.equal(restartedStorage.sql.exec(
+    'SELECT COUNT(*) AS count FROM rusty_activity_reservation_history'
+  )[0].count, 5);
 });
 
 test('rejects changed source fingerprint and tampered target readback', async () => {
