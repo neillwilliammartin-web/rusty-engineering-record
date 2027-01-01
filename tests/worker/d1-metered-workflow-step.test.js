@@ -625,10 +625,14 @@ test('generic Workflow step admission holds use the shared durable hold path', a
 test('durable pacing sleeps are counted across replay and held before sleep when no slot remains', async () => {
   const first = multiStepStore();
   const guarded = [];
+  const observed = [];
   const wrapped = createD1MeteredWorkflowStep(
     first, createD1UsageMeter(), createD1UsageMeter(), {
       beforeStep({ stepName, stepOrdinal }) {
         guarded.push({ stepName, stepOrdinal });
+      },
+      onStepResult(value, context) {
+        observed.push({ value, ...context });
       }
     }
   );
@@ -638,6 +642,15 @@ test('durable pacing sleeps are counted across replay and held before sleep when
   assert.deepEqual(guarded, [
     { stepName: 'before-sleep', stepOrdinal: 1 },
     { stepName: 'after-sleep', stepOrdinal: 3 }
+  ]);
+  assert.deepEqual(observed.map(item => ({
+    kind: item.value.kind ?? null,
+    stepName: item.stepName,
+    stepOrdinal: item.stepOrdinal
+  })), [
+    { kind: null, stepName: 'before-sleep', stepOrdinal: 1 },
+    { kind: 'rusty-workflow-sleep-checkpoint', stepName: 'public-action-minimum-gap:heartbeat-1:1', stepOrdinal: 2 },
+    { kind: null, stepName: 'after-sleep', stepOrdinal: 3 }
   ]);
 
   const replay = multiStepStore(new Map([
