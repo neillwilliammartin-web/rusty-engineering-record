@@ -215,6 +215,9 @@ test('rejects a second-day projection into the single-snapshot target', async ()
   const nextDay = await snapshotFixture();
   nextDay.dayUtc = '2027-01-02';
   nextDay.snapshotAt = '2027-01-02T00:00:00.000Z';
+  for (const row of nextDay.runtimeRecords.pages.flatMap(page => page.rows)) {
+    row.day_utc = '2027-01-02';
+  }
   nextDay.fingerprint = await fingerprintD1ActivitySnapshot(nextDay);
   await assert.rejects(projectD1ResearchSectionsFixture(storage, nextDay),
     /different-day-import-already-present/u);
