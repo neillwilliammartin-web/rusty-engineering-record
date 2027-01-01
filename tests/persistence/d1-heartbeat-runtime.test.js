@@ -1310,7 +1310,7 @@ test('persistent thread replies use the shared ordinary-comment budget', async (
     async submit(intent) { calls.push(intent.kind); return { accepted: true }; },
     async readback(intent) { return {
       available: true, authoritative: true, visible: true, verified: true, remoteId: intent.id,
-      threadListed: true, readbackSource: 'anonymous-anonymous-public-thread-comments+rendered-public-post-page',
+      threadListed: true, readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       verificationStatus: 'verified', renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: { source: 'test-rendered-public-post-page', commentId: intent.id, found: true, verified: true }
     }; }
@@ -2378,7 +2378,7 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
       profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api'
     } : {
       threadListed: true,
-      readbackSource: 'anonymous-anonymous-public-thread-comments+rendered-public-post-page'
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page'
     }),
     renderedVerificationStatus: 'verified',
     renderedBadgeEvidence: {
@@ -2405,7 +2405,7 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
   const confirmedEvent = report.events.find((event) => event.type === 'public-action-confirmed');
   assert.ok(confirmedEvent);
   assert.equal(confirmedEvent.details.threadListed, true);
-  assert.equal(confirmedEvent.details.readbackSource, 'anonymous-anonymous-public-thread-comments+rendered-public-post-page');
+  assert.equal(confirmedEvent.details.readbackSource, 'anonymous-public-thread-comments+rendered-public-post-page');
 });
 
 
@@ -2510,7 +2510,7 @@ test('runtime automatically records each step in one logical heartbeat report ac
       profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api'
     } : {
       threadListed: true,
-      readbackSource: 'anonymous-anonymous-public-thread-comments+rendered-public-post-page'
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page'
     }),
     renderedVerificationStatus: 'verified',
     renderedBadgeEvidence: {
@@ -2576,7 +2576,7 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
     available: true, authoritative: true, visible: true, verified: true,
     remoteId: 'comment-99', verificationStatus: 'verified',
     threadListed: true,
-    readbackSource: 'anonymous-anonymous-public-thread-comments+rendered-public-post-page',
+    readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
     renderedVerificationStatus: 'verified',
     renderedBadgeEvidence: {
       source: 'public-post-page-html', commentId: 'comment-99',
@@ -2771,7 +2771,7 @@ test('uncertain community reply is rechecked after restart without a second publ
         ? {
             available: true, authoritative: true, visible: true, verified: true, remoteId: 'confirmed-comment-1',
             threadListed: true,
-            readbackSource: 'anonymous-anonymous-public-thread-comments+rendered-public-post-page',
+            readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
             verificationStatus: 'verified', renderedVerificationStatus: 'verified',
             renderedBadgeEvidence: { source: 'test-rendered-public-post-page', commentId: 'confirmed-comment-1', found: true, verified: true }
           }
@@ -3103,7 +3103,7 @@ test('stale notification reply is acknowledged after GET-only recovery without a
       verificationStatus: 'verified',
       renderedVerificationStatus: 'verified',
       threadListed: true,
-      readbackSource: 'anonymous-anonymous-public-thread-comments+rendered-public-post-page',
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       renderedBadgeEvidence: {
         source: 'public-post-page-html',
         found: true,
@@ -3460,7 +3460,7 @@ test('stale recovery persists fresh rendered proof when a legacy visible comment
           commentId: 'fresh-verified-comment-123'
         },
         threadListed: true,
-        readbackSource: 'anonymous-anonymous-public-thread-comments+rendered-public-post-page',
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
         evidence: 'fresh anonymous thread listing and rendered green badge confirmed'
       };
     },
