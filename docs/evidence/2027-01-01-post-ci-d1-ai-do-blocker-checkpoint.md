@@ -160,3 +160,29 @@ No live Cloudflare/D1/KV/AI/DO/Workflow operation, public Moltbook action, deplo
 **Exact PR head checked:** `7e58b0aef8d3dcec49332728027532a3f32145fb`.
 
 **Release blockers unchanged:** production D1 activity import and stale-D1 D1-free runtime proof remain open; AI reservation authority remains hard-closed; account-wide Durable Object headroom and provider reserve evidence remain unverified. No production resource, deployment, migration, heartbeat, public Moltbook write, paid resource, or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:02:31Z UTC — fixture-only resumable D1 snapshot import staging
+
+### Before
+- The bounded D1 reader produced a fingerprinted, verifier-approved eight-section snapshot, but there was no fixture-tested way to stage its pages durably and resume safely after a partial import.
+- Direct activation into the Activity-Control claim/budget authority remains prohibited until source completeness, row parity and the D1-free runtime cutover are proven.
+
+### Change
+- Added `src/activity-control/d1-activity-snapshot-import.js`, explicitly restricted to storage marked `fixtureOnly: true`. It stores a per-day immutable manifest and page digests, writes pages in separate transactions, verifies the complete reconstructed snapshot before finalisation, and only exposes a snapshot after complete readback verification.
+- Added fixture coverage for every required section, non-empty runtime record preservation, idempotent page replay, conflicting content/fingerprint rejection, missing-page rejection, byte-ceiling rejection, and crashes before/after begin, page and finalise commits.
+- Added full stored-row readback checks and tamper detection. The import staging store does not seed budgets, create claims, alter live submission state or make public actions executable.
+
+### Exact-head validation
+- Candidate PR #1675 remains open/draft/unmerged/undeployed. Code head recorded: `671ae70ea72335fed04e0da5d4615aa54d5df12d`.
+- Offline verification regression: PASS.
+- First-pass writing regression: PASS.
+- Offline CPU profile and fast PR feedback: running.
+- Full source CI: queued at the last status check. No complete green claim is made until it finishes on the exact current head.
+
+### After / remaining blockers
+- Fixture-only import staging now has crash-safe page persistence and end-to-end fingerprint/readback verification. It is not a production D1 source adapter or an active DO state import.
+- Still required: map and atomically reconcile the verified inventory into the real Activity-Control state tables, prove one atomic authority for lease/caps/pacing/reservations/submission start, and prove stale-D1 discovery/notification/public-action runtime is D1-free.
+- Production AI reservation authority remains hard-closed pending complete provider usage attribution and account-wide invocation/Neuron proof.
+- Account-wide DO requests, duration/GB-seconds, SQLite rows-read/written remain unverified. Preserve the protected 25% provider reserve; unknown telemetry is not available headroom.
+- No production D1/KV/DO/AI/Workflow operation, live binding, migration, deployment, synthetic heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
