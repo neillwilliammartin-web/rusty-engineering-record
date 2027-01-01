@@ -7461,3 +7461,16 @@ PR #1675 remains draft/open/unmerged/undeployed. No production resource, D1, KV,
 **Files:** `src/activity-control/offline-d1-reservation-history-projection.js`; `tests/unit/offline-d1-reservation-history-projection.test.js`.
 
 PR #1675 remains open/draft/unmerged/undeployed. No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T22:22:00Z UTC — correct offline fixture failures without relaxing verification
+
+**Before:** Exact head `5635eb8140dc3ca6875ccceac0daec6e226cd812` had three green workflows and two active workflows. Rusty Source CI then failed in the full offline test suite.
+
+**Evidence:** The heartbeat report store's control-character validation regex contained doubled escapes, causing valid heartbeat IDs to be rejected. Its test adapter's SELECT discriminator also contained a doubled word-boundary escape, routing reads to the SQLite write path. The reservation fixture linked a `research` job to a `thread-participation` reservation; the snapshot verifier correctly rejected the mismatched owner kind. That fixture also needed to avoid asserting an active reservation without the required action intent/submission lifecycle.
+
+**Change:** Corrected the heartbeat report validation regex and test adapter discriminator. Made the reservation test helper accept an explicit job kind, assigned `thread-participation` to the matching owner, and used released state for the owner-linked historical row. The separate ownerless released-row case remains. No production verifier, lifecycle requirement, or release gate was weakened.
+
+**After:** Sequential commits: `9f1706f4af7a917ff55cd302881a741d76628bd9`, `03add70a25504ef38fc9a67ffd5d3aa1a1c6a2d7`, `e59027a3b355f4e4a825e51d2c4031e0cc5b3530`. Exact-head CI for `e59027a3b355f4e4a825e51d2c4031e0cc5b3530` was not yet available at the checkpoint. Prior-head failures and passes remain attributed only to that prior head.
+
+PR #1675 remains draft/open/unmerged/undeployed. No production resources, deployment, heartbeat, public action, paid resource or Barry Onions resource was touched.
