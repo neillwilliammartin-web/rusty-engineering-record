@@ -212,8 +212,8 @@ export class RustyActivityControl {
     throw new Error('account-wide-durable-object-budget-unverified');
   }
 
-  reserveUsage(bucket, estimatedNeurons, reservationId, at) {
-    return this.machine.reserveUsage(bucket, estimatedNeurons, reservationId, at);
+  reserveUsage(bucket, estimatedNeurons, reservationId, at, attribution = {}) {
+    return this.machine.reserveUsage(bucket, estimatedNeurons, reservationId, at, attribution);
   }
 
   settleUsage(reservationId, actualNeurons, options) {
