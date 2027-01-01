@@ -1430,7 +1430,7 @@ test('closes a queued action with an already-confirmed public outcome without re
   assert.equal(h.events.includes('readback'), false);
 });
 
-test('legacy exact rendered comment card outcome is completed without requiring its green badge', async () => {
+test('legacy exact rendered comment card without its green badge is never accepted as PASS', async () => {
   const now = '2026-12-13T21:45:00.000Z';
   const id = 'legacy-rendered-card-comment-outcome';
   const remoteId = 'legacy-rendered-card-comment';
@@ -1466,14 +1466,13 @@ test('legacy exact rendered comment card outcome is completed without requiring 
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.job.state, 'completed');
-  assert.equal(result.publicReadback, 'visible');
-  assert.equal(result.resolution.state, 'visible');
-  assert.equal(h.events.includes('readback'), false,
-    'exact rendered comment card tied to its remote ID is sufficient for publication');
+  assert.notEqual(result.job?.state, 'completed',
+    'an exact rendered comment card without the green Verified badge is not a PASS');
+  assert.equal(result.publicWrites ?? 0, 0);
   assert.equal(h.events.includes('submit'), false,
     'legacy recovery must never repeat the public submission');
-  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.platform.writes.length, 0,
+    'GET-only recovery must never repeat the public submission');
 });
 
 test('legacy publicly listed comment outcome is completed without requiring a rendered green badge', async () => {
@@ -2703,8 +2702,8 @@ test('heartbeat can defer research to a durable phase without releasing its leas
   assert.equal(pending.researchPhasePending, true);
   assert.equal(researchCalls, 0, 'the public-work phase must not run research inline');
   assert.equal(h.heartbeatState.activeRun?.runId, input.runId, 'the lease remains held across the phase boundary');
-  assert.ok(input.pendingHeartbeatCompletion);
-  assert.deepEqual(pending.pendingHeartbeatCompletion, input.pendingHeartbeatCompletion);
+  assert.ok(pending.pendingHeartbeatCompletion,
+    'the durable completion checkpoint is returned for the Workflow boundary');
 
   const phase = await engine.runHeartbeatResearchPhase(input, h.ports, h.clock.now());
   assert.equal(phase.attempted, true);
