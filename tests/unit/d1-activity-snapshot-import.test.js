@@ -155,6 +155,15 @@ test('completed imports are immutable and finalisation replay is idempotent', as
   }), { status: 'complete', duplicate: true });
 });
 
+test('rejects an import above its byte ceiling before creating a staging manifest', async () => {
+  const storage = storageFixture();
+  const store = createD1ActivitySnapshotImportStore(storage);
+  const snapshot = await snapshotFixture();
+  await assert.rejects(store.begin(snapshot, { maxSnapshotBytes: 1 }),
+    /snapshot-byte-limit-exceeded/u);
+  assert.equal(store.getStatus(dayUtc).status, 'not-started');
+});
+
 test('requires explicitly marked fixture-only storage', () => {
   const storage = storageFixture();
   storage.fixtureOnly = false;
