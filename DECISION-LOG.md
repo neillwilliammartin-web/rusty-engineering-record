@@ -7436,3 +7436,16 @@ PR #1675 remains draft/open/unmerged/undeployed. No production resource, D1, KV,
 **Decision:** Keep `heartbeat_report` unsupported-conflicting, target null, and non-authorising. Do not import through notification APIs or raw generic record insertion. Require a dedicated report store/API and fixture-only crash/restart parity proof before reconsidering the mapping.
 
 **After:** Added `docs/evidence/2027-01-01-heartbeat-report-projection-parity-review.md`. All five workflows were green on the exact reviewed code head `1c7a192086ff24d81b8cca40b02a60d013160ece`; the evidence/resume/decision documentation commits are docs-only and need separate exact-head CI verification. PR #1675 remains draft/open/unmerged/undeployed. No production resources or public actions were touched.
+
+
+## 2027-01-01T22:15:00Z UTC — isolate heartbeat report persistence prototype
+
+**Before:** `heartbeat_report` remained unsupported-conflicting because Activity-Control had no dedicated report persistence/read API. Mapping it through notification or generic state-machine records would not preserve its lifecycle.
+
+**Change:** Added an isolated `HeartbeatReportStore` with a dedicated SQLite table and only save/get/list methods. It stores complete report JSON, confirms writes by readback, validates row/payload identity and timestamps, preserves original creation ordering on same-ID upsert, and bounds list reads. Added fixture tests for round-trip, replay/update, validation, pre-commit rollback, post-commit recovery and corruption detection.
+
+**Limits:** This is not integrated into the DO, Worker or reporting application; it does not combine independently stored heartbeat events, implement status-only report semantics, prove process/disk durability, import D1 rows or establish production migration parity. Same in-memory SQLite handle reconstruction is only fixture evidence.
+
+**Decision:** Keep `heartbeat_report` unsupported-conflicting and target null in the D1 projection planner. Continue offline parity testing only. Do not open production authority or deployment.
+
+**After:** Evidence in `docs/evidence/2027-01-01-offline-heartbeat-report-store-prototype.md`. Code head `dc6ddb3bc98d11fa518727775016c1cf20249415`; five CI workflows triggered and exact-head outcomes pending at checkpoint. Evidence/resume commits follow as docs-only changes; verify latest head independently. PR #1675 stays draft/open/unmerged/undeployed. No production resources or public actions touched.
