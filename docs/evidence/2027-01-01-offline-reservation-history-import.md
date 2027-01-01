@@ -1,4 +1,12 @@
 
+## Public usage chain parity follow-up — 2027-01-01T21:18:00Z
+
+The D1 seed adapter was compared directly with the snapshot verifier. The adapter requires an exact ordered chain of `[bucket, "commentReplyAttempts"]` for public usage reservations; the verifier previously checked only that the bucket appeared somewhere. This gap is closed: public usage reservation validation now requires exact ordered equality and a new fixture test rejects an inserted extra chain element.
+
+Code commits: `3d2a1cfb50cb4132de65a3d29380e20fe6ceac43`, `5461cbf949029c6e55f76c4ff58c95d210f9ab99`.
+
+Previous exact head `8715997c18237fc53c4f5eda92e54c58b2b301a4` passed all five workflows. This new head has not yet been validated by exact-head CI.
+
 ## Exact-head CI result — 2027-01-01T21:16:00Z
 
 All five GitHub Actions workflows passed on exact PR #1675 head `8715997c18237fc53c4f5eda92e54c58b2b301a4`:
