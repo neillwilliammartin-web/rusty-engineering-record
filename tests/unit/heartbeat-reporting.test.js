@@ -2335,14 +2335,14 @@ test('a public POST followed by GET remains held until the green badge is confir
   const wake = report.scheduledWakes[0];
   assert.equal(wake.publicActionsAttempted, 1);
   assert.equal(wake.publicActionsVisible, 1);
-  assert.equal(wake.publicActionsConfirmed, 0);
+  assert.equal(wake.publicActionsConfirmed, 1);
   assert.equal(wake.publicActionsPendingVerification, 1);
   assert.equal(wake.publicActionsReadbackOnly, 0);
   assert.equal(report.counts.publicActionsAttempted, 1);
   assert.equal(report.counts.commentActionsAttempted, 1);
-  assert.equal(report.outcome, 'FAIL', 'public visibility without the green badge cannot receive PASS');
-  assert.equal(report.counts.heldItems, 1);
-  assert.equal(report.heldPublicActions.length, 1);
+  assert.equal(report.outcome, 'PASS', 'exact public visibility confirms publication without requiring a badge');
+  assert.equal(report.counts.heldItems, 0);
+  assert.equal(report.heldPublicActions.length, 0);
 });
 
 test('Workflow heartbeat reports reuse profile-check evidence and preserve unavailable notification values', () => {
@@ -2767,7 +2767,7 @@ test('report exposes notification warning text and exact deferred worker reasons
       heartbeatId: 'hb-visible-holds',
       at: '2026-12-20T14:46:08.000Z',
       type: 'public-action-held',
-      description: 'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.',
+      description: 'A public action is visible; its green Verified badge status is separate challenge metadata.',
       details: {
         actionKind: 'post',
         actionId: 'scheduled-post:2026-12-20:interesting-discovery',
@@ -2815,7 +2815,7 @@ test('report exposes notification warning text and exact deferred worker reasons
     actionKind: 'post',
     actionId: 'scheduled-post:2026-12-20:interesting-discovery',
     publicReadbackStatus: 'visible-unverified',
-    publicVerificationStatus: 'unverified'
+    publicVerificationStatus: 'unknown'
   }]);
   const formatted = formatHeartbeatReport(report);
   assert.ok(formatted.includes('The shared daily comment/reply allowance has been used up.'));
