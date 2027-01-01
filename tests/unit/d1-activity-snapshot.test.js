@@ -207,7 +207,23 @@ test('accepts matching job, public-action and community-reservation ownership', 
     }),
     runtimeRecord('job', 'thread-job', {
       id: 'thread-job', kind: 'thread-participation', idempotencyKey: 'thread-key',
-      payload: { communityReservationKey: 'community-key' }
+      sourceId: 'thread-source', payload: { communityReservationKey: 'community-key' }
+    }),
+    runtimeRecord('action_intent', 'thread-job', {
+      intent: {
+        id: 'thread-job', idempotencyKey: 'thread-key',
+        kind: 'thread-participation', sourceId: 'thread-source', workProfile: 'a'
+      },
+      jobId: 'thread-job', attemptNumber: 1
+    }, {
+      idempotency_key: 'thread-key', parent_id: 'thread-job', attempt_number: 1
+    }),
+    runtimeRecord('action_submission', 'thread-job', {
+      actionId: 'thread-job', jobId: 'thread-job', idempotencyKey: 'thread-key',
+      state: 'prepared', preparedAt: at, startedAt: null, receipt: null,
+      usageReservationId: null, resolutionState: null, completedAt: null
+    }, {
+      idempotency_key: 'thread-key', parent_id: 'thread-job', state: 'prepared'
     })
   ];
   const snapshot = addRuntime(baseSnapshot(), rows);
