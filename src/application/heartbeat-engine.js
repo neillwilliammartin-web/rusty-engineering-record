@@ -1442,6 +1442,9 @@ export async function submitPublicActionWorkUnit({
   if (supportsPreparation !== supportsSubmissionMarker) {
     throw new Error('public action preparation and submission markers must be available together');
   }
+  if (!supportsSubmissionMarker) {
+    throw new Error('public action submission requires durable preparation and start markers');
+  }
   if (supportsSubmissionMarker) {
     // The legacy Cron path does not have a separate Workflow preparation
     // step. Create the same durable prepared marker here before the atomic
