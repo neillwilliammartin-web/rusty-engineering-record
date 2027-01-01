@@ -354,6 +354,14 @@ test('DO day seed rejects missing, blocked, pending and unknown public usage res
     unknownPublicActionUsageReservationOwners: [],
     publicActionUsageReservationOwnerInventoryIssues: []
   }), { status: 'seeded', dayUtc, actionCount: 0 });
+  assert.throws(() => control.seedDay({
+    ...base,
+    publicActionUsageReservationOwnerInventoryStatus: 'complete',
+    pendingPublicActionUsageReservationOwners: [],
+    unknownPublicActionUsageReservationOwners: [],
+    publicActionUsageReservationOwnerInventoryIssues: [{ reason: 'contradictory-inventory' }]
+  }), /unresolved-public-action-usage-reservations-at-seed/u,
+  'a nominally complete inventory with recorded issues must not seed');
 });
 
 test('Durable Object exposes the AI writer ledger RPCs without opening the production budget gate', () => {
