@@ -220,7 +220,7 @@ test('D1 governor estimates a fresh unverified snapshot without inventing a prov
   assert.doesNotThrow(() => validateD1AccountUsageSnapshot(snapshot(), options));
 });
 
-test('D1 governor refuses estimate-only snapshots for heartbeat and report-pool admission', async () => {
+test('D1 governor admits validated fresh estimates and funds the report pool when headroom remains', async () => {
   const dayUtc = '2026-12-30';
   const now = '2026-12-30T01:00:00.000Z';
   const legacy = snapshot({
@@ -233,28 +233,30 @@ test('D1 governor refuses estimate-only snapshots for heartbeat and report-pool 
     ...legacy,
     status: 'estimated',
     completenessStatus: 'estimated',
-    ...estimateD1AccountUsageUpperBound(legacy)
+    ...estimateD1AccountUsageUpperBound(legacy, { now })
   };
 
   for (const candidate of [legacy, persistedEstimate]) {
     const state = createInitialD1DailyGovernorState(dayUtc, now);
     const decision = calculateD1DailyReservation(state, candidate, { slotIndex: 2, now });
-    assert.equal(decision.allowed, false);
-    assert.equal(decision.reason, 'account-snapshot-not-provider-verified');
+    assert.equal(decision.allowed, true, JSON.stringify(decision));
+    assert.equal(decision.reservation.snapshotFreshness, 'fresh');
+    assert.ok(decision.reservation.estimatedRowsRead > candidate.accountWideRowsRead);
+    assert.ok(decision.reservation.estimatedRowsWritten > candidate.accountWideRowsWritten);
 
     const db = createMockD1();
     db.seed('d1_account_usage_snapshot', 'latest', candidate);
     const governor = createD1DailyGovernor(db);
-    await assert.rejects(
-      () => governor.reserveHeartbeat({
-        heartbeatId: 'rusty-online-20261230011500000',
-        scheduledAt: '2026-12-30T01:15:00.000Z',
-        now
-      }),
-      error => error.code === 'account-snapshot-not-provider-verified'
-    );
-    assert.equal(db.get('d1_daily_governor', dayUtc), null,
-      'an estimate-only snapshot must not create or fund the protected report pool');
+    const reserved = await governor.reserveHeartbeat({
+      heartbeatId: 'rusty-online-20261230011500000',
+      scheduledAt: '2026-12-30T01:15:00.000Z',
+      now
+    });
+    assert.equal(reserved.status, 'reserved');
+    const saved = db.get('d1_daily_governor', dayUtc);
+    assert.equal(saved.statusReportPool.status, 'active');
+    assert.equal(saved.statusReportPool.reservedRowsRead, 10_800);
+    assert.equal(saved.statusReportPool.reservedRowsWritten, 1_104);
   }
 });
 
@@ -374,7 +376,7 @@ test('D1 governor admits the complete worst-case initialization, work, finalizat
   }
 });
 
-test('D1 governor keeps estimate projections diagnostic and refuses them for admission', () => {
+test('D1 governor uses estimated account-wide totals in reservation arithmetic', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
   const legacy = snapshot({
     status: 'unverified',
@@ -391,11 +393,12 @@ test('D1 governor keeps estimate projections diagnostic and refuses them for adm
   assert.equal(validated.status, 'estimated');
   assert.equal(validated.completenessStatus, 'estimated');
   assert.ok(validated.estimatedAccountWideRowsRead > legacy.accountWideRowsRead);
-  assert.equal(decision.allowed, false);
-  assert.equal(decision.reason, 'account-snapshot-not-provider-verified');
+  assert.equal(decision.allowed, true);
+  assert.ok(decision.reservation.estimatedRowsRead >= validated.estimatedAccountWideRowsRead);
+  assert.ok(decision.reservation.estimatedRowsWritten >= validated.estimatedAccountWideRowsWritten);
 });
 
-test('D1 stale account-wide snapshot cannot authorize a reservation, even with historical estimates', () => {
+test('D1 stale estimated snapshot is denied when its extended reporting tail crosses the working ceiling', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
   const stale = snapshot({
     status: 'unverified',
@@ -408,13 +411,17 @@ test('D1 stale account-wide snapshot cannot authorize a reservation, even with h
     primaryRowsRead: 100_000,
     otherDbRowsRead: 2_800_000
   });
-  assert.throws(() => calculateD1DailyReservation(state, stale, {
+  const decision = calculateD1DailyReservation(state, stale, {
     slotIndex: 3,
-    now: '2026-12-30T01:51:00.000Z'
-  }), error => error.code === 'd1-account-usage-snapshot-stale');
+    now: '2026-12-30T01:51:00.000Z',
+    allowStaleFallback: true
+  });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'daily-working-budget-exhausted');
+  assert.ok(decision.estimatedRowsRead > D1_DAILY_GOVERNOR_LIMITS.workingRowsRead);
 });
 
-test('D1 governor rejects estimate-only snapshots before working-ceiling arithmetic', () => {
+test('D1 governor denies a fresh estimate when its projected total crosses the working ceiling', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
   const legacy = snapshot({
     status: 'unverified',
@@ -432,7 +439,7 @@ test('D1 governor rejects estimate-only snapshots before working-ceiling arithme
     slotIndex: 2, now: '2026-12-30T01:00:00.000Z'
   });
   assert.equal(decision.allowed, false);
-  assert.equal(decision.reason, 'account-snapshot-not-provider-verified');
+  assert.equal(decision.reason, 'daily-working-budget-exhausted');
   assert.ok(validated.estimatedAccountWideRowsRead > D1_DAILY_GOVERNOR_LIMITS.workingRowsRead);
 });
 
@@ -544,7 +551,7 @@ test('D1 reservation rejects a stale snapshot before creating any reservation', 
   await assert.rejects(governor.reserveHeartbeat({
     heartbeatId: 'rusty-online-20261230011500000',
     scheduledAt: '2026-12-30T01:15:00.000Z',
-    now: '2026-12-30T01:51:00.000Z'
+    now: '2026-12-30T02:31:00.000Z'
   }), error => error.code === 'd1-account-usage-snapshot-stale');
   assert.equal(db.get('d1_daily_governor', '2026-12-30'), null,
     'a stale snapshot must not create or fund a D1 reservation');
@@ -555,7 +562,7 @@ test('D1 reservation rejects a stale snapshot before creating any reservation', 
       snapshotAccountWideRowsWritten: stale.accountWideRowsWritten,
       snapshotWindowTo: stale.queryWindow.to
     },
-    now: '2026-12-30T01:52:00.000Z'
+    now: '2026-12-30T02:32:00.000Z'
   }), error => error.code === 'd1-account-usage-snapshot-stale',
   'a stale snapshot must not authorize another metered Workflow step either');
 });
