@@ -399,6 +399,8 @@ test('local Wrangler D1 enforces the one-way public-action authority fence', { t
       newStartedBlocked: true,
       newReceiptSavedBlocked: true,
       oldPreparedCannotStart: true,
+      repositoryGenericInsertBlocked: true,
+      preFenceEvidenceCannotBeDeleted: true,
       fenceGenerationImmutable: true,
       fenceCannotBeDeleted: true,
       fenceReplayBlocked: true,
