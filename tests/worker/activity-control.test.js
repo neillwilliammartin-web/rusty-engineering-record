@@ -132,6 +132,12 @@ function seed(control, manifests, options = {}) {
     unknownPublicActions: options.unknownPublicActions ?? 0,
     pendingCommunityReservations: options.pendingCommunityReservations ?? 0,
     uncertainCommunityReservations: options.uncertainCommunityReservations ?? 0,
+    publicActionUsageReservationOwnerInventoryStatus:
+      options.publicActionUsageReservationOwnerInventoryStatus ?? 'complete',
+    pendingPublicActionUsageReservationOwners:
+      options.pendingPublicActionUsageReservationOwners ?? [],
+    unknownPublicActionUsageReservationOwners:
+      options.unknownPublicActionUsageReservationOwners ?? [],
     communityReservations: options.communityReservations ?? [],
     lastPublicActionAt: options.lastPublicActionAt ?? null,
     lastPostAttemptAt: options.lastPostAttemptAt ?? null,
@@ -292,6 +298,9 @@ test('production Durable Object budget gate rejects all grants', () => {
     dayUtc, fingerprint, seededAt, manifests: [manifest('blocked')],
     dailyCounts: dailyCounts(), heartbeatCounts: [], pendingPublicActions: 0,
     unknownPublicActions: 0, pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
+    publicActionUsageReservationOwnerInventoryStatus: 'complete',
+    pendingPublicActionUsageReservationOwners: [],
+    unknownPublicActionUsageReservationOwners: [],
     lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
   }), /account-wide-durable-object-budget-unverified/u);
   assert.deepEqual(control.getDayStatus(), { seeded: false });
@@ -310,6 +319,9 @@ test('Durable Object exposes the AI writer ledger RPCs without opening the produ
     dayUtc, fingerprint, seededAt, manifests: [],
     dailyCounts: dailyCounts(), heartbeatCounts: [], pendingPublicActions: 0,
     unknownPublicActions: 0, pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
+    publicActionUsageReservationOwnerInventoryStatus: 'complete',
+    pendingPublicActionUsageReservationOwners: [],
+    unknownPublicActionUsageReservationOwners: [],
     lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
   }), { status: 'seeded', dayUtc, actionCount: 0 });
   const allowance = {
@@ -342,6 +354,9 @@ test('SQLite intent and outcome repository aliases match the D1 contract', () =>
     dayUtc, fingerprint, seededAt, manifests: [],
     dailyCounts: dailyCounts(), heartbeatCounts: [], pendingPublicActions: 0,
     unknownPublicActions: 0, pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
+    publicActionUsageReservationOwnerInventoryStatus: 'complete',
+    pendingPublicActionUsageReservationOwners: [],
+    unknownPublicActionUsageReservationOwners: [],
     lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
   });
 
@@ -2022,6 +2037,9 @@ test('accounted writer runs through the Durable Object AI adapter with no D1 rep
     dayUtc, fingerprint, seededAt, manifests: [],
     dailyCounts: dailyCounts(), heartbeatCounts: [], pendingPublicActions: 0,
     unknownPublicActions: 0, pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
+    publicActionUsageReservationOwnerInventoryStatus: 'complete',
+    pendingPublicActionUsageReservationOwners: [],
+    unknownPublicActionUsageReservationOwners: [],
     lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
   });
   const rpc = {
