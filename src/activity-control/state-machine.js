@@ -905,7 +905,7 @@ export class RustyActivityControlStateMachine {
     const day = one(this.sql, 'SELECT day_utc FROM rusty_activity_day WHERE singleton=1');
     if (!day || day.day_utc !== dayUtc) throw new Error('ai-allowance-day-not-seeded');
     if (verified !== true || dailyNeuronLimit !== 10_000 ||
-        !Number.isSafeInteger(workingNeuronLimit) || workingNeuronLimit < 1 || workingNeuronLimit > 7_500 ||
+        !Number.isSafeInteger(workingNeuronLimit) || workingNeuronLimit < 1 || workingNeuronLimit > 6_748 ||
         invocationLimit !== 189 || !bucketLimits || typeof bucketLimits !== 'object' || Array.isArray(bucketLimits)) {
       throw new Error('ai-allowance-unverified-or-out-of-range');
     }
