@@ -241,13 +241,13 @@ test('research snapshot import suppresses triggers, restores exact generations a
   const records = [
     {
       id: 'import-joined', kind: 'joined-conversation', lane: 'moltbook',
-      subjectId: 'post-joined', createdAt: at, updatedAt: at,
-      payload: { source: 'snapshot' }
+      subject_id: 'post-joined', created_at: at, updated_at: at,
+      payload_json: JSON.stringify({ id: 'import-joined', kind: 'joined-conversation', createdAt: at, updatedAt: at, source: 'snapshot' })
     },
     {
       id: 'import-candidate', kind: 'discussion-candidate', lane: 'moltbook',
-      subjectId: 'post-candidate', createdAt: at, updatedAt: at,
-      payload: { source: 'snapshot' }
+      subject_id: 'post-candidate', created_at: at, updated_at: at,
+      payload_json: JSON.stringify({ id: 'import-candidate', kind: 'discussion-candidate', createdAt: at, updatedAt: at, source: 'snapshot' })
     }
   ];
   const generations = {
@@ -299,7 +299,8 @@ test('research snapshot import rolls back all records and generations after an i
   const fingerprint = 'b'.repeat(64);
   const records = [{
     id: 'import-crash', kind: 'joined-conversation', lane: 'moltbook',
-    subjectId: 'post-crash', createdAt: at, updatedAt: at, payload: { source: 'fixture' }
+    subject_id: 'post-crash', created_at: at, updated_at: at,
+    payload_json: JSON.stringify({ id: 'import-crash', kind: 'joined-conversation', createdAt: at, updatedAt: at, source: 'fixture' })
   }];
   const generations = {
     'joined-discussion': 0, 'joined-conversation': 9,
@@ -336,7 +337,8 @@ test('research snapshot import refuses pre-existing target rows and detects repl
   const fingerprint = 'c'.repeat(64);
   const records = [{
     id: 'exact-import', kind: 'joined-discussion', lane: 'moltbook',
-    subjectId: 'thread-1', createdAt: at, updatedAt: at, payload: { source: true }
+    subject_id: 'thread-1', created_at: at, updated_at: at,
+    payload_json: JSON.stringify({ id: 'exact-import', kind: 'joined-discussion', createdAt: at, updatedAt: at, source: true })
   }];
   const generations = {
     'joined-discussion': 3, 'joined-conversation': 0,
