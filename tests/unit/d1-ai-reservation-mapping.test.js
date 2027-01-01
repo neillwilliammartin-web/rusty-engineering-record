@@ -221,29 +221,31 @@ test('rejects duplicate and unmatched target reservations', async () => {
 
 
 test('covers every supported AI purpose prefix and exact bucket chain', async () => {
-  for (const [purpose, bucket] of Object.entries(D1_AI_RESERVATION_PURPOSE_BUCKETS)) {
-    const snapshot = await snapshotFixture();
-    const mappedJobId = purpose === 'verification'
-      ? 'ai-verification:scope-1'
-      : purpose === 'writing-critic'
-        ? 'ai-writing-critic:scope-1:attempt-0'
-        : 'ai-writing:' + purpose + ':scope-1:attempt-0';
-    const job = snapshot.runtimeRecords.pages[0].rows[0];
-    job.record_id = mappedJobId;
-    job.payload_json = JSON.stringify({ id: mappedJobId, kind: 'ai-writing', payload: {} });
-    const row = snapshot.usageReservations.pages[0].rows[0];
-    row.job_id = mappedJobId;
-    row.bucket = bucket;
-    row.chain_json = JSON.stringify(D1_AI_RESERVATION_BUCKET_CHAINS[bucket]);
-    row.id = await d1Id(mappedJobId);
-    await reseal(snapshot);
+  for (const [purpose, buckets] of Object.entries(D1_AI_RESERVATION_PURPOSE_BUCKETS)) {
+    for (const bucket of buckets) {
+      const snapshot = await snapshotFixture();
+      const mappedJobId = purpose === 'verification'
+        ? 'ai-verification:scope-1'
+        : purpose === 'writing-critic'
+          ? 'ai-writing-critic:scheduled-post:scope-1:attempt-0'
+          : 'ai-writing:' + purpose + ':scope-1:attempt-0';
+      const job = snapshot.runtimeRecords.pages[0].rows[0];
+      job.record_id = mappedJobId;
+      job.payload_json = JSON.stringify({ id: mappedJobId, kind: 'ai-writing', payload: {} });
+      const row = snapshot.usageReservations.pages[0].rows[0];
+      row.job_id = mappedJobId;
+      row.bucket = bucket;
+      row.chain_json = JSON.stringify(D1_AI_RESERVATION_BUCKET_CHAINS[bucket]);
+      row.id = await d1Id(mappedJobId);
+      await reseal(snapshot);
 
-    const result = await reconcileD1AiReservationLedger(snapshot, [
-      targetRecord(snapshot, { purpose })
-    ]);
-    assert.equal(result.status, 'reconciled-historical-only', purpose);
-    assert.equal(result.records[0].purpose, purpose);
-    assert.equal(result.records[0].bucket, bucket);
+      const result = await reconcileD1AiReservationLedger(snapshot, [
+        targetRecord(snapshot, { purpose })
+      ]);
+      assert.equal(result.status, 'reconciled-historical-only', purpose + ':' + bucket);
+      assert.equal(result.records[0].purpose, purpose);
+      assert.equal(result.records[0].bucket, bucket);
+    }
   }
 });
 
