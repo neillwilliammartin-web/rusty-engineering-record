@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES,
+  D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS,
+  fingerprintD1ActivitySnapshot
+} from '../../src/activity-control/d1-activity-snapshot.js';
+import {
+  buildD1CommunitySeedFromVerifiedSnapshot
+} from '../../src/activity-control/d1-activity-snapshot-seed.js';
+
+const dayUtc = '2027-01-01';
+const snapshotAt = '2027-01-01T12:00:00.000Z';
+const seededAt = '2027-01-01T12:03:00.000Z';
+
+async function snapshotFixture() {
+  const snapshot = {
+    version: 1,
+    dayUtc,
+    snapshotAt,
+    recordTypeInventory: Object.fromEntries(
+      D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES.map(type => [type, 0])
+    )
+  };
+  for (const name of D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS) {
+    let rows = [];
+    if (name === 'researchHistoryGenerations') {
+      rows = [
+        { kind: 'joined-discussion', generation: 0 },
+        { kind: 'joined-conversation', generation: 0 },
+        { kind: 'muted-discussion', generation: 0 },
+        { kind: 'discussion-candidate', generation: 0 }
+      ];
+    }
+    if (name === 'communityActionReservations') {
+      rows = [{
+        idempotency_key: 'follow-agent:agent-1:community:2027-01-01:first-attempt',
+        day_utc: dayUtc,
+        bucket: 'follow',
+        action_type: 'follow-agent',
+        amount: 1,
+        status: 'settled',
+        created_at: '2027-01-01T11:55:00.000Z',
+        updated_at: '2027-01-01T11:56:00.000Z',
+        settled_at: '2027-01-01T11:57:00.000Z'
+      }];
+    }
+    snapshot[name] = {
+      complete: true,
+      rowCount: rows.length,
+      sourceCount: rows.length,
+      pages: [{ cursor: null, nextCursor: null, rowCount: rows.length, rows }]
+    };
+  }
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+  return snapshot;
+}
+
+test('reservation seed is derived from the exact verified snapshot generation', async () => {
+  const snapshot = await snapshotFixture();
+  const result = await buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt });
+
+  assert.equal(result.status, 'verified');
+  assert.equal(result.dayUtc, dayUtc);
+  assert.equal(result.snapshotAt, snapshotAt);
+  assert.equal(result.fingerprint, snapshot.fingerprint);
+  assert.equal(result.communitySeed.followCommitted, 1);
+  assert.equal(result.communitySeed.joinedCommentCommitted, 0);
+  assert.equal(result.communitySeed.pendingCommunityReservations, 0);
+  assert.equal(result.communitySeed.uncertainCommunityReservations, 0);
+  assert.equal(result.communitySeed.communityReservations.length, 1);
+  assert.equal(result.communitySeed.communityReservations[0].idempotencyKey,
+    'follow-agent:agent-1:community:2027-01-01:first-attempt');
+  assert.equal(result.communitySeed.publicActionUsageReservationOwnerInventoryStatus, 'complete');
+});
+
+test('tampered snapshot content cannot be paired with its old fingerprint', async () => {
+  const snapshot = await snapshotFixture();
+  snapshot.communityActionReservations.pages[0].rows[0].amount = 2;
+
+  await assert.rejects(
+    buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt }),
+    /fingerprint-mismatch/u
+  );
+});
+
+test('seed time must belong to the verified snapshot UTC day', async () => {
+  const snapshot = await snapshotFixture();
+  await assert.rejects(
+    buildD1CommunitySeedFromVerifiedSnapshot({
+      snapshot,
+      seededAt: '2027-01-02T00:00:00.000Z'
+    }),
+    /seed-time-invalid/u
+  );
+});
