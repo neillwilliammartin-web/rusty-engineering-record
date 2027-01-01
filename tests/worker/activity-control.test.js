@@ -2045,7 +2045,7 @@ test('AI reservation schema upgrade adds attribution columns without rebuilding 
     'SELECT reservation_id,provider,provider_model FROM rusty_activity_ai_reservations WHERE reservation_id=?',
     'legacy-ai'
   )[0];
-  assert.deepEqual(legacy, {
+  assert.deepEqual({ ...legacy }, {
     reservation_id: 'legacy-ai', provider: null, provider_model: null
   });
 });
