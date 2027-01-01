@@ -3709,7 +3709,6 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
-  let sourcePostReadback = null;
   if (!savedIntent && !previousOutcome && job.kind === 'ordinary-comment') {
     const sourceRead = await readOrdinaryCommentSourcePost(ports, job, now);
     if (sourceRead.status !== 'available') {
