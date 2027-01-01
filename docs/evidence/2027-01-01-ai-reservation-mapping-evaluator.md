@@ -150,7 +150,7 @@ The target AI ledger read returns provider and providerModel, but legacy rows ma
 This audit confirms the source field and per-day API contracts. It does not prove the supplied multi-day union is complete, that provider-side usage exports reconcile to it, or that every D1 source AI row has a target record. Those remain explicit blockers.
 
 
-## 2027-01-01T22:00Z UTC — independent clock correction and complete per-day collection
+## 2027-01-01T21:58Z UTC — independent clock correction and complete per-day collection
 
 The mapper no longer compares D1 created_at/updated_at with Activity-Control reservedAt/settledAt for exact equality. Both stores stamp their own reservation and settlement operations. It validates each store's internal timestamp order and retains both timestamp pairs in the reconciliation evidence.
 
