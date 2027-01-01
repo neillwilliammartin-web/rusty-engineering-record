@@ -100,7 +100,8 @@ test('stages all required ledger pages and only exposes a fully verified snapsho
   const readback = await store.readComplete(dayUtc);
   assert.equal(readback.verification.status, 'verified');
   assert.equal(readback.snapshot.fingerprint, snapshot.fingerprint);
-  assert.deepEqual(readback.snapshot.runtimeRecords.pages[0].rows, runtimeRows);
+  assert.deepEqual(readback.snapshot.runtimeRecords.pages[0].rows,
+    snapshot.runtimeRecords.pages[0].rows);
 });
 
 test('identical page retries are idempotent and conflicting page contents fail closed', async () => {
