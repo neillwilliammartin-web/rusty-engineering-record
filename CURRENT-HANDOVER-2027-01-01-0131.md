@@ -6,7 +6,7 @@
 - Base: `rusty-production-release-20261211`, exact SHA `0321f9409484816a26a87e89d6c9eb95ece80007`.
 - Exact current PR head: `dbcfb72c435988d2067659f695aed40aa45645fd`.
 - All five exact-head workflows passed:
-  - Source CI `53069376297`: **3,050 passed, 0 failed**; reproducible production build, deployable-asset archive hash, exact-prebuilt upload dry-run, isolated Worker/D1/KV and Activity-Control host dry-runs.
+  - Source CI `53069376297`: **3,054 passed, 0 failed**; reproducible production build, deployable-asset archive hash, exact-prebuilt upload dry-run, isolated Worker/D1/KV and Activity-Control host dry-runs.
   - Fast PR feedback `53069376293`: passed.
   - Offline verification `53069376265`: passed.
   - First-pass writing `53069376359`: passed.
