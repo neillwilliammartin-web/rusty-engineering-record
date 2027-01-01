@@ -2178,6 +2178,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const id = text(actionId, 'actionId');
       const at = iso(preparedAt, 'preparedAt');
       const reservationId = usageReservationId === null ? null : text(usageReservationId, 'usageReservationId');
+      const attemptHeartbeatId = heartbeatId === null ? null : text(heartbeatId, 'heartbeatId');
+      if (attemptHeartbeatId !== null && !/^rusty-online-\\d{17}$/u.test(attemptHeartbeatId)) {
+        return { status: 'invalid-heartbeat-id', submission: null };
+      }
       const intentRecord = await get('action_intent', id);
       if (!intentRecord?.intent || intentRecord.intent.id !== id) return { status: 'not-found', submission: null };
       const job = await get('job', intentRecord.jobId);
@@ -2238,7 +2242,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       }
       return { status: winner.state === 'prepared' ? 'already-prepared' : 'already-started', submission: clone(winner) };
     },
-    async beginPublicActionSubmission(actionId, startedAt, usageReservationId = null) {
+    async beginPublicActionSubmission(actionId, startedAt, usageReservationId = null, heartbeatId = null) {
       const id = text(actionId, 'actionId');
       const at = iso(startedAt, 'startedAt');
       const reservationId = usageReservationId === null ? null : text(usageReservationId, 'usageReservationId');
@@ -2273,7 +2277,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           }
           if (await get('action_outcome', id)) return { status: 'outcome-exists', submission: clone(existing) };
           if (job.state !== 'running') return { status: 'job-not-running', submission: clone(existing) };
-          const started = { ...existing, state: 'started', startedAt: at };
+          const started = { ...existing, state: 'started', startedAt: at, ...(attemptHeartbeatId ? { heartbeatId: attemptHeartbeatId } : {}) };
           // The state transition itself is the single-writer claim. Recheck the
           // owning job, terminal outcome and reservation in the same SQL UPDATE
           // so a concurrent recovery/settlement cannot slip between preflight
@@ -2336,6 +2340,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         receipt,
         receiptSavedAt: previousOutcome?.recordedAt ?? null,
         usageReservationId: previousOutcome?.submissionEvidence?.usageReservationId ?? reservationId,
+        ...(previousOutcome
+          ? (previousOutcome.submissionEvidence?.heartbeatId
+            ? { heartbeatId: previousOutcome.submissionEvidence.heartbeatId } : {})
+          : (attemptHeartbeatId ? { heartbeatId: attemptHeartbeatId } : {})),
         resolutionState: null,
         completedAt: null
       };
