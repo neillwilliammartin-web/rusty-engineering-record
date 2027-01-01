@@ -2005,7 +2005,11 @@ test('Durable Object AI adapter exposes the writer contract without a D1 fallbac
   );
   assert.deepEqual(reservation, {
     ok: true,
-    reservation: { id: 'ai-community-comment:adapter', status: 'pending' }
+    reservation: {
+      id: 'ai-community-comment:adapter', status: 'pending',
+      provider: 'cloudflare-workers-ai',
+      providerModel: '@cf/google/gemma-4-26b-a4b-it'
+    }
   });
   await assert.rejects(() => adapter.reserveUsage(
     'aiCommunityWriting', 151, 'ai-community-comment:missing-attribution', seededAt
@@ -2085,6 +2089,26 @@ test('Durable Object AI adapter rejects incomplete RPC stubs instead of falling 
   assert.throws(() => createActivityControlAiRepository({
     reserveUsage() {}, settleUsage() {}
   }), /activity-control AI RPC method is missing/u);
+});
+
+test('Durable Object AI adapter verifies exact provider/model attribution', async () => {
+  const stub = {
+    seedAiAllowance: async input => ({ status: 'seeded', dayUtc: input.dayUtc }),
+    reserveUsage: async (bucket, estimatedNeurons, reservationId, at, attribution) => ({
+      ok: true, reservation: { id: reservationId, status: 'pending', ...attribution }
+    }),
+    settleUsage: async () => true,
+    getAiQuotaLock: async () => null,
+    saveAiQuotaLock: async () => ({ saved: true }),
+    listRecentPublicComments: async () => []
+  };
+  const adapter = createActivityControlAiRepository(stub);
+  await assert.rejects(() => adapter.reserveUsage('writing', 10, 'reservation-1', seededAt),
+    /provider attribution is required/u);
+  const valid = await adapter.reserveUsage('writing', 10, 'reservation-1', seededAt, {
+    provider: 'cloudflare-workers-ai', providerModel: '@cf/google/gemma-4-26b-a4b-it'
+  });
+  assert.equal(valid.reservation.providerModel, '@cf/google/gemma-4-26b-a4b-it');
 });
 
 test('Durable Object AI adapter rejects malformed successful reservation receipts', async () => {
