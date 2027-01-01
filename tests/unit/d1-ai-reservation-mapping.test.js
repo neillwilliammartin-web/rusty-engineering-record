@@ -186,13 +186,18 @@ test('rejects source reservation IDs that do not hash the exact D1 job owner', a
   assert.ok(result.blockers.some(item => item.code === 'source-ai-reservation-id-mismatch'));
 });
 
-test('requires exact reservation time and usage-source parity', async () => {
+test('accepts independently stamped reservation times and requires usage-source parity', async () => {
   const snapshot = await snapshotFixture();
   const result = await reconcileD1AiReservationLedger(snapshot, [
-    targetRecord(snapshot, { reservedAt: settledAt, settledAt: '2027-01-01T10:00:04.000Z', usageSource: 'estimated' })
+    targetRecord(snapshot, {
+      reservedAt: '2027-01-01T10:00:00.250Z',
+      settledAt: '2027-01-01T10:00:04.000Z',
+      usageSource: 'estimated'
+    })
   ]);
-  assert.ok(result.blockers.some(item => item.code === 'target-ai-reserved-at-mismatch'));
+  assert.equal(result.status, 'blocked');
   assert.ok(result.blockers.some(item => item.code === 'target-ai-usage-source-mismatch'));
+  assert.ok(!result.blockers.some(item => item.code.includes('reserved-at')));
 });
 
 test('accepts independent settlement timestamps when both follow reservation time', async () => {
