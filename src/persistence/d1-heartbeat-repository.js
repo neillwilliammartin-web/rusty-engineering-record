@@ -136,7 +136,7 @@ const HEARTBEAT_OPEN_JOBS_READ_SQL = `WITH candidate_jobs AS MATERIALIZED (
     END ASC,
     COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`;
 const HEARTBEAT_PENDING_USAGE_RESERVATION_FOR_JOB_READ_SQL = `WITH open_candidates AS (
-           SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
+           SELECT id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at
            FROM rusty_usage_reservations
            WHERE status IN ('pending','unknown')
            ORDER BY created_at DESC,id DESC
@@ -3570,6 +3570,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // Reuse the existing bounded, indexed owner-join query. It returns a
       // 2001-row sentinel so callers can fail closed on overflow.
       return allAdmitted('heartbeat-stale-community-reservation-candidates-read');
+    },
+    async listUnresolvedPublicActionUsageReservationOwnerCandidates() {
+      // Reuse the bounded stale-usage owner join. It covers pending/unknown
+      // reservations across UTC days and returns a 2001-row overflow sentinel.
+      return allAdmitted('heartbeat-stale-usage-reservation-candidates-read');
     },
     getCommunityActionReservation: community.getCommunityActionReservation,
     reserveCommunityAction: community.reserveCommunityAction,
