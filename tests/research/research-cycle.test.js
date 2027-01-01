@@ -1959,7 +1959,7 @@ test('Profile B processes one protected conversation per cycle and preserves lat
   const queued = [];
   let calls = 0;
   const result = await runAutonomousResearchCycle({
-    workProfile: 'b', now: '2026-12-08T04:00:00Z', settings: {},
+    workProfile: 'b', now: '2026-12-08T04:00:00Z', settings: { maxConversationChecksPerCycle: 1 },
     sources: { async getDiscussionThread(id) { const index = Number(id.split('-')[1]); return { available: true, post: { title: `Thread ${index}`, content: 'The original discussion.' }, comments: [
       { id: `old-${index}`, author_name: 'Human', content: 'Earlier contribution.' },
       { id: `new-${index}`, author_name: 'Human', content: `A new and worthwhile point for discussion number ${index}.` }
