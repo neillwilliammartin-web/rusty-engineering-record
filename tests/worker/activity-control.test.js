@@ -161,6 +161,8 @@ function machine(storage = createStorage(), options = {}) {
 function seed(control, manifests, options = {}) {
   const at = options.seededAt ?? seededAt;
   return control.seedDay({
+    heartbeatCountInventoryStatus: 'complete',
+    heartbeatCountInventoryIssues: [],
     dayUtc: options.dayUtc ?? at.slice(0, 10),
     fingerprint: options.fingerprint ?? fingerprint,
     seededAt: at,
@@ -337,6 +339,8 @@ test('production Durable Object budget gate rejects all grants', () => {
   const storage = createStorage();
   const control = new RustyActivityControl({ storage }, { RUSTY_ACTIVITY_CONTROL_OFFLINE_ONLY: 'false' });
   assert.throws(() => control.seedDay({
+    heartbeatCountInventoryStatus: 'complete',
+    heartbeatCountInventoryIssues: [],
     dayUtc, fingerprint, seededAt, manifests: [manifest('blocked')],
     dailyCounts: dailyCounts(), heartbeatCounts: [], pendingPublicActions: 0,
     unknownPublicActions: 0, pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
@@ -367,6 +371,8 @@ test('DO day seed rejects missing, blocked, pending and unknown public usage res
     /unresolved-public-action-usage-reservations-at-seed/u,
     'omitting the usage inventory must not silently seed an empty day');
   assert.throws(() => control.seedDay({
+    heartbeatCountInventoryStatus: 'complete',
+    heartbeatCountInventoryIssues: [],
     ...base,
     publicActionUsageReservationOwnerInventoryStatus: 'blocked',
     pendingPublicActionUsageReservationOwners: [],
@@ -374,6 +380,8 @@ test('DO day seed rejects missing, blocked, pending and unknown public usage res
     publicActionUsageReservationOwnerInventoryIssues: []
   }), /unresolved-public-action-usage-reservations-at-seed/u);
   assert.throws(() => control.seedDay({
+    heartbeatCountInventoryStatus: 'complete',
+    heartbeatCountInventoryIssues: [],
     ...base,
     publicActionUsageReservationOwnerInventoryStatus: 'complete',
     pendingPublicActionUsageReservationOwners: [{ reservationId: 'pending-usage' }],
@@ -381,6 +389,8 @@ test('DO day seed rejects missing, blocked, pending and unknown public usage res
     publicActionUsageReservationOwnerInventoryIssues: []
   }), /unresolved-public-action-usage-reservations-at-seed/u);
   assert.throws(() => control.seedDay({
+    heartbeatCountInventoryStatus: 'complete',
+    heartbeatCountInventoryIssues: [],
     ...base,
     publicActionUsageReservationOwnerInventoryStatus: 'complete',
     pendingPublicActionUsageReservationOwners: [],
@@ -388,6 +398,8 @@ test('DO day seed rejects missing, blocked, pending and unknown public usage res
     publicActionUsageReservationOwnerInventoryIssues: []
   }), /unresolved-public-action-usage-reservations-at-seed/u);
   assert.deepEqual(control.seedDay({
+    heartbeatCountInventoryStatus: 'complete',
+    heartbeatCountInventoryIssues: [],
     ...base,
     publicActionUsageReservationOwnerInventoryStatus: 'complete',
     pendingPublicActionUsageReservationOwners: [],
@@ -395,6 +407,8 @@ test('DO day seed rejects missing, blocked, pending and unknown public usage res
     publicActionUsageReservationOwnerInventoryIssues: []
   }), { status: 'seeded', dayUtc, actionCount: 0 });
   assert.throws(() => control.seedDay({
+    heartbeatCountInventoryStatus: 'complete',
+    heartbeatCountInventoryIssues: [],
     ...base,
     publicActionUsageReservationOwnerInventoryStatus: 'complete',
     pendingPublicActionUsageReservationOwners: [],
@@ -411,6 +425,8 @@ test('Durable Object exposes the AI writer ledger RPCs without opening the produ
   // separate production-gate test above proves the shipped constructor rejects grants.
   control.machine.verifyBudgetGrant = () => true;
   assert.deepEqual(control.seedDay({
+    heartbeatCountInventoryStatus: 'complete',
+    heartbeatCountInventoryIssues: [],
     dayUtc, fingerprint, seededAt, manifests: [],
     dailyCounts: dailyCounts(), heartbeatCounts: [], pendingPublicActions: 0,
     unknownPublicActions: 0, pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
@@ -447,6 +463,8 @@ test('SQLite intent and outcome repository aliases match the D1 contract', () =>
   const control = new RustyActivityControl({ storage: createStorage() });
   control.machine.verifyBudgetGrant = () => true;
   control.seedDay({
+    heartbeatCountInventoryStatus: 'complete',
+    heartbeatCountInventoryIssues: [],
     dayUtc, fingerprint, seededAt, manifests: [],
     dailyCounts: dailyCounts(), heartbeatCounts: [], pendingPublicActions: 0,
     unknownPublicActions: 0, pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
@@ -2423,6 +2441,8 @@ test('accounted writer runs through the Durable Object AI adapter with no D1 rep
   // permanently rejects grants until account-wide resource headroom is proven.
   control.machine.verifyBudgetGrant = () => true;
   control.seedDay({
+    heartbeatCountInventoryStatus: 'complete',
+    heartbeatCountInventoryIssues: [],
     dayUtc, fingerprint, seededAt, manifests: [],
     dailyCounts: dailyCounts(), heartbeatCounts: [], pendingPublicActions: 0,
     unknownPublicActions: 0, pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
