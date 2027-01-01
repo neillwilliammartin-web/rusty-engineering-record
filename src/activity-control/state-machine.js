@@ -409,6 +409,8 @@ export class RustyActivityControlStateMachine {
     manifests,
     dailyCounts,
     heartbeatCounts = [],
+    heartbeatCountInventoryStatus,
+    heartbeatCountInventoryIssues,
     pendingPublicActions,
     unknownPublicActions,
     pendingCommunityReservations,
@@ -468,6 +470,11 @@ export class RustyActivityControlStateMachine {
     if (communityReservationSeed.joined !== joinedCommentSeeded ||
         communityReservationSeed.follows !== followSeeded) {
       throw new Error('community-reservation-seed-count-mismatch');
+    }
+    if (heartbeatCountInventoryStatus !== 'complete' ||
+        !Array.isArray(heartbeatCountInventoryIssues) ||
+        heartbeatCountInventoryIssues.length !== 0) {
+      throw new Error('heartbeat-count-inventory-incomplete-at-seed');
     }
     const seededHeartbeatCounts = validateHeartbeatCounts(heartbeatCounts);
     if (lastPublicActionAt !== null) {
@@ -543,6 +550,7 @@ export class RustyActivityControlStateMachine {
           actionCount: existingActions.length,
           budgetGrantRefreshed: grantExpiresAtMs > Date.parse(current.budget_grant_expires_at)
         };
+        replayResult.heartbeatCountInventoryStatus = 'complete';
         if (validatedSnapshotImport) replayResult.snapshotImportAcknowledged = true;
         return replayResult;
       }
