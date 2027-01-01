@@ -211,6 +211,7 @@ export function planCommunityActionJobs({
   commentDraftEditorialReviewsByThreadId = {},
   aiWritingByThreadId = {},
   ownAgentId = null,
+  ownerProfile = null,
   followedAgentIds = [],
   blockedAgentIds = [],
   joinedThreadIds = [],
@@ -267,6 +268,7 @@ export function planCommunityActionJobs({
       const job = createThreadParticipationJob({
         discussion,
         ownAgentId,
+        ownerProfile,
         commentDraft: commentDraftsByThreadId[threadId],
         commentDraftEditorialReview: commentDraftEditorialReviewsByThreadId[threadId],
         draftSelfChecked: discussion.draftSelfChecked === true,
