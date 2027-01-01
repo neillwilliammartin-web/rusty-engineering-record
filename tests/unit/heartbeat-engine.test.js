@@ -19,7 +19,9 @@ function job(id, kind, priority, now, scheduledAt = null) {
     reason: `queued ${kind}`, kind, sourceId: id,
     payload: kind === 'thread-participation'
       ? { text: `A useful source-grounded comment with a clear next step for ${id}.`, commentDraftEditorialReview: validCommentEditorialReview, sourceCreatedAt: new Date(Date.parse(scheduledAt ?? now) - 60_000).toISOString() }
-      : { text: `A useful source-grounded comment with a clear next step for ${id}.` }, scheduledAt, createdAt: now
+      : kind === 'ordinary-comment'
+        ? { ownerProfile: 'a', text: `A useful source-grounded comment with a clear next step for ${id}.` }
+        : { text: `A useful source-grounded comment with a clear next step for ${id}.` }, scheduledAt, createdAt: now
   });
 }
 
@@ -57,6 +59,45 @@ test('ordinary comments and notification replies cannot bypass the crypto paymen
     assert.equal(result.publicWrites, 0, kind);
     assert.equal(h.platform.writes.length, 0, kind + ' must never reach the public submit adapter');
     assert.equal(h.events.includes('save-intent'), false, kind + ' must be held before intent persistence');
+  }
+});
+
+test('fresh ordinary-comment jobs without the exact owning profile never read or submit', async () => {
+  const now = '2026-12-22T00:45:00.000Z';
+  for (const [label, ownerProfile] of [['missing', undefined], ['mismatch', 'b']]) {
+    const h = createHarness({ now });
+    let sourceReads = 0;
+    h.platform.readSourcePost = async postId => {
+      sourceReads += 1;
+      return { available: true, postId, contentLength: 80 };
+    };
+    const payload = {
+      postId: 'owner-proof-post-' + label,
+      text: 'A source-grounded public comment.'
+    };
+    if (ownerProfile !== undefined) payload.ownerProfile = ownerProfile;
+    const candidate = createJob({
+      id: 'owner-proof-' + label,
+      idempotencyKey: 'moltbook:owner-proof-' + label,
+      priority: 2, reason: 'ordinary comment ownership gate',
+      kind: 'ordinary-comment', sourceId: payload.postId,
+      payload, scheduledAt: now, createdAt: now
+    });
+    const result = await engine.runHeartbeat({
+      runId: 'owner-proof-' + label,
+      logicalHeartbeatId: 'owner-proof-' + label,
+      workProfile: 'a',
+      isContinuation: true,
+      profileCheckSummary: { available: true },
+      leaseMs: 60_000,
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState
+    }, h.ports);
+
+    assert.equal(sourceReads, 0, label + ' owner must be rejected before a source-post GET');
+    assert.equal(h.platform.writes.length, 0, label + ' owner must never reach public transport');
+    assert.equal(h.events.includes('save-intent'), false, label + ' owner must not persist a public intent');
+    assert.notEqual(result.status, 'processed', label);
   }
 });
 
@@ -2813,7 +2854,7 @@ test('ordinary-comment daily-cap hold happens before the source-post GET', async
     reason: 'ordinary comment at shared daily cap',
     kind: 'ordinary-comment',
     sourceId: 'source-post-at-cap',
-    payload: { postId: 'source-post-at-cap', text: 'A useful source-grounded comment.' },
+    payload: { ownerProfile: 'a', postId: 'source-post-at-cap', text: 'A useful source-grounded comment.' },
     scheduledAt: now,
     createdAt: now
   });
