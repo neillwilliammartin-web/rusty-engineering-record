@@ -1,3 +1,10 @@
+# Current handover pointer — 2027-01-01T01:05:27Z
+
+Latest operational checkpoint: [CURRENT-HANDOVER-2027-01-01-0105.md](CURRENT-HANDOVER-2027-01-01-0105.md). The sole open candidate is PR #1675, draft/unmerged, exact head `786fc07ebc9c221760aee174c8f568378184301a`. Exact-head CI is 5/5 passed; this does not prove live Moltbook acceptance or production readiness. Full-instance late-failure regression and the stale-D1/DO/AI/resource gates remain open.
+
+The prior 2026-12-31 09:36Z zero-open-PR checkpoint is historical and superseded for current candidate status.
+
+---
 # Current handover pointer — 2026-12-31T09:36:00Z UTC
 
 Latest operational checkpoint: [CURRENT-HANDOVER-2026-12-31-0936.md](CURRENT-HANDOVER-2026-12-31-0936.md). PRs #1668, #1670 and #1672 are merged; the production release branch is at `84e9c9de8041a45dc81d41e65ebcdeef0fb1793f`. Production Worker version `ed286880-b8d2-4d7a-8f2b-93a936b0f16a` is deployed at 100% traffic from 09:31:05.784909Z; natural heartbeat acceptance remains a separate check.
