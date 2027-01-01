@@ -156,3 +156,13 @@ No paid upgrade. No synthetic heartbeat, fake public activity, challenge replay,
 | Production release | 39% | 39% | Blocked |
 
 No migration, live database mutation, DO/Workflow mutation, Worker deployment, public action, billing change or unrelated project operation.
+
+
+
+## 2027-01-01T16:30:00Z UTC — AI provider usage observation
+
+Cloudflare account Analytics reports 100 Workers AI invocations on 31 Dec: 60 Gemma 4 26B + 40 GLM 4.7 Flash; 607.2004 Neurons; 55,761 input tokens; 6,366 output tokens; 271,743 ms inference time. `requestSource` is unknown and `tag` empty for all groups; no 1 Jan group was returned. This is aggregate provider usage only, not per-heartbeat or per-reservation proof. No AI inference was issued.
+
+- Account-level provider usage observation: **0% → 100%**.
+- Production AI reservation integration / callsite attribution: **0% → 0%**; live runtime remains D1-backed and DO adapter offline-only.
+- Full AI workload proof remains blocked; do not equate the 189-call source cap with actual provider consumption.
