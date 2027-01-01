@@ -1,3 +1,14 @@
+## 2027-01-01T01:12:01Z — sole consolidated candidate validated
+
+- Exactly one open PR: **#1675**, draft/open/unmerged.
+- Branch: `feat/d1-query-cost-observability-20261231`.
+- Exact head: `cdeae3a1454f1e8977044695873165c4fbc9ecc4`.
+- Base: `rusty-production-release-20261211`, exact SHA `0321f9409484816a26a87e89d6c9eb95ece80007`.
+- Exact-head checks: 5/5 passed; Source CI 3,046/3,046.
+- Keep follow-up work consolidated in #1675; do not create parallel runtime candidates.
+- Full stale-D1 activity, live DO/AI integration and account-wide resource evidence remain release blockers.
+
+---
 ## 2027-01-01T01:05:27Z — sole consolidated candidate
 
 - Exactly one open PR was read back: **#1675**, draft/open/unmerged.
