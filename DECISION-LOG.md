@@ -7449,3 +7449,15 @@ PR #1675 remains draft/open/unmerged/undeployed. No production resource, D1, KV,
 **Decision:** Keep `heartbeat_report` unsupported-conflicting and target null in the D1 projection planner. Continue offline parity testing only. Do not open production authority or deployment.
 
 **After:** Evidence in `docs/evidence/2027-01-01-offline-heartbeat-report-store-prototype.md`. Code head `dc6ddb3bc98d11fa518727775016c1cf20249415`; five CI workflows triggered and exact-head outcomes pending at checkpoint. Evidence/resume commits follow as docs-only changes; verify latest head independently. PR #1675 stays draft/open/unmerged/undeployed. No production resources or public actions touched.
+
+## 2027-01-01T22:17:00Z UTC — add inert reservation-history fixture projection
+
+**Before:** D1 usage and community reservation rows could be reconciled read-only, but there was no fixture target proving durable preservation of both complete source families in one transaction. The operational stores have different lifecycle and identity semantics; copying these rows into active AI/community ledgers would lose or invent authority.
+
+**Change:** Added a fixture-only importer that calls the fingerprint-verifying read-only reconciler, then atomically stores a manifest and separate usage/community history tables. Each record retains its type-qualified identity, source owner reference, exact lifecycle state, bucket, UTC day and complete canonical source-row JSON. The importer validates exact readback and exact replay; same raw ID across families remains distinct because the families have separate tables. Added crash-injection and reconstruction tests.
+
+**After:** Offline fixture path can preserve both reservation families as inert history without exposing claim, settlement, release, AI allowance or public-action authority. This does not implement operational lifecycle parity, live D1-to-DO import, or production integration. Keep both reservation sections classified historical-only in the projection planner. Exact-head CI is pending; no validation pass is claimed.
+
+**Files:** `src/activity-control/offline-d1-reservation-history-projection.js`; `tests/unit/offline-d1-reservation-history-projection.test.js`.
+
+PR #1675 remains open/draft/unmerged/undeployed. No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
