@@ -1,3 +1,17 @@
+## 2027-01-01T15:13:24.784Z UTC — exact authority-fence Insights reconciled; state-update cost bound corrected in candidate
+
+- Delayed D1 Insights now includes the exact fixture-shape blocked `action_submission` INSERT: 1 execution, 0 rows read, 0 rows written.
+- The exact fixture's permitted evidence UPDATE SQL ran twice under the active singleton fence and reported 4 reads / 4 writes total: 2/2 per execution. This covers prepared→receipt-saved and receipt-saved→readback-saved.
+- Wider candidate DB aggregate was 200 reads / 16 writes. The visible top-query Insights fingerprints do not account for every aggregate row, so do not claim complete reconciliation.
+- Candidate source now changes only `heartbeat-action-submission-state-update-write` from 1 read / 3 writes to 2 reads / 3 writes; basis includes the authority-fence trigger lookup. Exact assertion added in `tests/persistence/d1-usage-meter.test.js`. Compare from code head `2acd55f83da92d0bc993509eef87c9cdbe6dec90` to `d877469f5eecb2d9bea8ed4a74af7d7e67d47451` confirms these are the only source/test edits in the range; other changes are documentation.
+- Production migrations still do not install the authority fence. This is a candidate-only cost-bound correction; no live Rusty database, Worker, public action, AI, Workflow, KV, Durable Object, migration or deployment was touched.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; pre-change audit #8284056228.
+- Before → after: exact fixture blocked-INSERT attribution 0% → 100% for observed statement; allowed evidence-transition measurement 0% → 100% for observed paths; candidate bound correction/test 0% → 100% (CI pending); production release 39% → 39%.
+- Current PR head is advancing with documentation-only evidence updates; exact-head checks for the new cost-bound code are running on the code-bearing head. Do not rely on earlier checks from `2acd55f` for the new bound.
+- Next: poll all five checks for the cost-bound code head; retain draft/unmerged state until every release blocker is closed.
+
+---
+
 ## 2027-01-01T15:10:43.109Z UTC — delayed D1 Insights: generic probe reconciled; exact fixture probe pending
 
 - The generic trigger-aborted INSERT now appears in candidate-test D1 Insights with 2 executions, `rows_read=0`, `rows_written=0`. Database aggregate for the window is 200 reads / 8 writes and reconciles to successful statement metadata. This proves zero rows read/written in Insights for the observed generic probe shape only.
