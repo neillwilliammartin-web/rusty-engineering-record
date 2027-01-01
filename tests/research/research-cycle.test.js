@@ -1317,7 +1317,8 @@ test('newly discovered discussion is read in full, AI-written and queued once as
     createdAt: new Date(Date.parse('2026-12-08T03:40:00Z') + index * 60_000).toISOString(),
     publicText
   }));
-  const result = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z',
+  const result = await runAutonomousResearchCycle({
+    workProfile: 'a', now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' }, sources, writing,
     ownAgentName: 'Rusty', repository: { ...repository,
       async listResearchRecords(options) { return repository.listResearchRecords(options); },
@@ -1579,6 +1580,7 @@ test('default initial-discussion drafting capacity is three while preserving the
     };
   } };
   const result = await runAutonomousResearchCycle({
+    workProfile: 'a',
     now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
     sources, writing, ownAgentName: 'Rusty',
@@ -1625,6 +1627,7 @@ test('legacy open comment jobs do not consume current-day authoritative shared p
     }
   };
   const result = await runAutonomousResearchCycle({
+    workProfile: 'a',
     now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 , firstPassOnly: true, maxCommentActionSlotsPerHeartbeat: 3, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     sources,
@@ -1634,7 +1637,7 @@ test('legacy open comment jobs do not consume current-day authoritative shared p
         accepted: true,
         text: 'A useful, specific contribution that advances this discussion.',
         editorialReview: validCommentEditorialReview,
-        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 12, reservationId: 'backlog-capacity-reservation', usageVerified: true }
       };
     } },
@@ -1704,11 +1707,12 @@ test('explicit initial-discussion drafting capacity overrides the default of thr
       accepted: true,
       text: `A useful, specific contribution number ${writerCalls} that advances this discussion.`,
       editorialReview: validCommentEditorialReview,
-      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 12, reservationId: `override-cap-reservation-${writerCalls}`, usageVerified: true }
     };
   } };
   const result = await runAutonomousResearchCycle({
+    workProfile: 'a',
     now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 2 },
     sources, writing, ownAgentName: 'Rusty',
@@ -1780,6 +1784,7 @@ test('successful first-pass repair retains the original discussion failure diagn
     };
   } };
   const result = await runAutonomousResearchCycle({
+    workProfile: 'a',
     now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 1 },
     sources, writing, ownAgentName: 'Rusty',
@@ -1853,7 +1858,8 @@ test('return visits get first call on the shared AI budget before new discussion
       editorialReview: validCommentEditorialReview,
       aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
-  const result = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z', settings: { interests: ['AI'] }, sources, writing,
+  const result = await runAutonomousResearchCycle({
+    workProfile: 'a', now: '2026-12-08T04:00:00Z', settings: { interests: ['AI'] }, sources, writing,
     repository: { ...repository, async saveJob(job) { queued.push(job); } } });
   assert.deepEqual(purposes, ['conversation-follow-up', 'initial-discussion-comment']);
   assert.deepEqual(researchUsed, [['A new agent memory technique'], ['A separate discussion about AI agents', 'A new agent memory technique']]);
@@ -1988,7 +1994,7 @@ test('joined conversation checks rotate by overdue visit rather than repository 
       async draftComment() {
         return {
           accepted: true, text: 'A distinct follow-up point that moves this discussion forward.',
-          aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fairness-test', usageVerified: true }
+          aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'fairness-test', usageVerified: true }
         };
       }
     },
@@ -2576,7 +2582,7 @@ test('a conversation is closed naturally when the AI judges the exchange finishe
       writerCalls += 1;
       return {
         accepted: true, text: '[END]',
-        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'end-test', usageVerified: true }
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'end-test', usageVerified: true }
       };
     } },
     repository: { ...repository, async saveJob(job) { queued.push(job); return job; } },
@@ -3105,10 +3111,11 @@ test('a rejected discussion draft does not end the heartbeat while relevant alte
     async draftComment() {
       draftCalls += 1;
       if (draftCalls === 1) return { accepted: false, reason: 'writing-quality-rejected', draftDiagnostics: { reasons: ['editorial-score-below-threshold'] } };
-      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', editorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-draft', usageVerified: true } };
+      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', editorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'fallback-draft', usageVerified: true } };
     }
   };
   const result = await runAutonomousResearchCycle({
+    workProfile: 'a',
     now: '2026-12-11T10:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 },
     sources, writing,
@@ -3196,10 +3203,11 @@ test('a failed first-pass candidate is skipped while the next relevant discussio
     async draftComment() {
       draftCalls += 1;
       if (draftCalls === 1) throw new Error('temporary provider timeout');
-      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', editorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-provider-draft', usageVerified: true } };
+      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', editorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'fallback-provider-draft', usageVerified: true } };
     }
   };
   const result = await runAutonomousResearchCycle({
+    workProfile: 'a',
     now: '2026-12-11T10:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 , firstPassOnly: true, maxCommentActionSlotsPerHeartbeat: 3, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     sources, writing,
