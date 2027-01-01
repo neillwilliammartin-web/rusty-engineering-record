@@ -433,6 +433,9 @@ test('composes the full D1-owned seed counts from one snapshot generation', asyn
   assert.equal(result.sourceReady, false);
   assert.equal(result.publicActionUsageCounts.sharedPending, 3);
   assert.equal(result.publicActionUsageCounts.sharedUncertain, 4);
+  assert.equal(result.seedArguments.publicActionUsageReservationOwnerInventoryStatus, 'blocked');
+  assert.equal(result.seedArguments.publicActionUsageReservationOwnerInventoryIssues[0].reason,
+    'shared-comment-reply-reservation-unresolved');
   assert.deepEqual(result.requiredExternalInputs, [
     'reviewed-activity-manifest-batch-or-explicit-empty-inventory',
     'independent-account-wide-durable-object-budget-grant'
