@@ -2221,6 +2221,7 @@ test('accounted writer runs through the Durable Object AI adapter with no D1 rep
     settleUsage: (...args) => control.settleUsage(...args),
     getAiQuotaLock: (...args) => control.getAiQuotaLock(...args),
     saveAiQuotaLock: (...args) => control.saveAiQuotaLock(...args),
+    listAiReservations: (...args) => control.listAiReservations(...args),
     listRecentPublicComments: (...args) => control.listRecentPublicComments(...args)
   };
   const adapter = createActivityControlAiRepository(rpc);
