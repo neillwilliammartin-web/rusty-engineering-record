@@ -3750,3 +3750,28 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - Latest head at this checkpoint: `4a982ae6fe15162835e62202271833521d66bce3`. Rusty Source CI run `53153816283` is pending; exact-head fast feedback, offline CPU profile, offline verification and first-pass writing runs are not yet confirmed.
 - This is local serial-order coverage only, not a simultaneous race proof or production D1 billing/capacity evidence. Do not mark the concurrency gate complete.
 - Next: inspect exact-head CI, fix only evidence-backed failures with pre/post UTC audit, then add the remaining independent concurrency and trigger-cost proof. No production resources, deployment, live heartbeat or public action.
+
+
+
+## 2027-01-01T16:18:55.469Z UTC — current continuation checkpoint
+
+**Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`, code head `02abffea62fe7518602ad749631824ca51b98dea`. Draft, unmerged, undeployed. **Production release remains 39%.**
+
+### Fresh read-only production evidence
+
+- **Workflow drain:** resource aggregate 35 errored / 52 complete, with zero active, queued, paused, waiting, terminated or rolling-back instances. Complete cursor-paginated retained list is 78 (52 complete / 26 errored). The errored-only endpoint independently returns 26 IDs. All 26 are from the previously verified exact allowlist. Two old details have crossed the three-day Free retention boundary: `rusty-online-20261229154500000` and `rusty-online-20261229161500000`. Aggregate-only historical count is now 9; seven identities remain unavailable. No Workflow was mutated. Retained Workflow inventory/drain: **0% → 100%**.
+- Current 26-error classification: 15 D1 row-read-limit-before-governor, 1 old RPC receiver bind mismatch, 5 readback-recovery budget failures, 4 governor initialization deferrals, 1 research-record-upsert cost-bound incident.
+- The 13 public-write Workflow step attempts represent 10 unique action IDs; eight are positively visible, two scheduled posts remain not-visible/uncertain. Three legacy thread actions have positive visible action_outcome + completed job but no action_submission marker; they are not orphans. Public-action reconciliation remains **85%**, not closed.
+- **Live Rusty D1:** database `rusty-balls-v1-live`, UUID `7d3e71bd-77c5-4840-9e72-f38686a900b6`. Migrations 0012/0013 are applied and verified. Full all-state `action_submission` inventory is 81 rows, all linked to intent/job/outcome; 1,174 rows read / 0 written. No migration or write was run.
+- **Durable Objects:** nine SQLite namespaces, all Rusty-related. Current storage 47,702,016 bytes = 0.95% of the 5 GB Free allowance using Cloudflare's decimal-GB definition. Request, duration/GB-seconds and SQLite row analytics remain unavailable for 9 Dec–1 Jan; DO headroom remains 35%, not a pass.
+- **Dependencies:** current lockfile blob `d748133cd59b5cb31c1965927ab66930b7e46c19` locks undici 7.30.5 and ws 8.23.4; Wrangler 4.172.1. Prior exact-lockfile npm audit high returned zero. Exact-head Source CI is running.
+
+### Remaining release blockers
+
+1. Natural stale-D1 status-only admission proof.
+2. D1-independent public activity runtime and production AI reservation integration/provider proof.
+3. Account-wide DO request, duration and SQLite row headroom.
+4. Two uncertain scheduled posts / legacy action reconciliation and trigger billing attribution.
+5. Exact-head CI completion.
+
+No live D1/DO/Workflow/AI/KV mutation, namespace deletion, Worker deploy, public POST, billing change or Barry Onions operation.
