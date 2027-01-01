@@ -121,9 +121,10 @@ function summarizeDailyCommentCapacity(activity) {
   const unverified = verificationBuckets.reduce((total, key) => total + (activity[key]?.unverified ?? 0), 0);
   const heldOrInvisible = verificationBuckets.reduce((total, key) => total + (activity[key]?.heldOrInvisible ?? 0), 0);
   return {
-    status: hasHeldOrInvisible ? 'FAIL' : allPubliclyVisible ? 'PASS' : 'NOT VERIFIED',
+    status: hasHeldOrInvisible ? 'FAIL' : unverified > 0 ? 'NOT VERIFIED'
+      : allPubliclyVisible ? 'PASS' : 'NOT VERIFIED',
     exhaustedBuckets, verificationBuckets, publiclyVisibleCount, unverified, heldOrInvisible,
-    note: 'A full daily allowance is normal capacity use, not a failure by itself. It is safe to PASS when every counted action is publicly visible and no actions remain held or uncertain; a missing green badge alone does not change publication success.'
+    note: 'A full daily allowance is normal capacity use, not a failure by itself. It is safe to PASS only when every counted action is publicly visible, has the rendered green Verified badge, and no actions remain held or uncertain. Visible-but-unverified actions keep their slots and block PASS.'
   };
 }
 
