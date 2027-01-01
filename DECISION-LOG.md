@@ -6503,3 +6503,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The DO seed gate remains closed for every pending/uncertain reservation. Action-intent/submission-state import and safe DO claim/reconciliation are still not implemented; no seed or action is performed.
 - Corrected the no-badge uncertain-action test to preserve its single uncertain reservation assertion. GET-only recovery fixtures now supply the exact comment-thread or profile-Posts identity and rendered badge evidence required by the DO verifier. No POST/retry path was added.
 - The latest code candidate `89e186328b2e68ff8101ce5af6e77a3aed7c3fba` passed all five PR workflows, including full offline tests, CPU profile, fast PR feedback, offline verification and first-pass writing. No live Worker, D1/KV, DO, AI or Moltbook activity; no merge or deployment.
+
+
+## 2027-01-01T04:29:00Z UTC — D1 community reservation inventory extended through action lifecycle (CI pending)
+
+- Extended the existing bounded `heartbeat-public-action-states-for-jobs-read` query to left-join the exact `action_submission` row for each job's latest action intent. The existing bulk query now returns submission payload plus its D1 record identity, parent, idempotency key, state and timestamps; no per-action D1 query, schema migration or new query-catalogue entry was introduced.
+- The read-only seed adapter now requires and validates the linked intent, submission and optional outcome for every pending/uncertain community reservation. It checks job/intent/submission identity, owner profile, action/source, idempotency key, D1 parent and record metadata, allowed submission states, receipt/transport consistency and outcome/readback consistency. A `readback-saved` marker must have its matching durable outcome.
+- Missing, duplicate, malformed, mismatched or contradictory lifecycle evidence blocks the inventory. Prepared, started, receipt-saved and readback-saved remain explicitly distinguished; the adapter does not import or claim any action.
+- Added offline fixtures for prepared and receipt-saved/uncertain actions, missing lifecycle evidence, and a terminal submission without its outcome. Updated the D1 repository test to assert the bounded SQL join.
+- Exact head `af3f0ea6b8da89aa696339aad4514655239c9cae`: offline verification and first-pass writing passed; full Source CI, fast feedback and CPU profile are running. Acceptance is pending. No live D1, KV, DO, Worker, AI or Moltbook activity; no public action, merge or deployment.
