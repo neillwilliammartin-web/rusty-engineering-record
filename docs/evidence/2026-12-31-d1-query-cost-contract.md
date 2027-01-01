@@ -152,7 +152,7 @@ The table lists all 128 fixed query IDs and the single generated-family pattern 
 | `research-next-joined-conversation-work-unit-read` | 2,000 | 0 | indexed-2000-recent-joined-conversation-window |
 | `research-record-by-id-read` | 1 | 0 | primary-research-record-key |
 | `research-record-create-if-absent` | 1 | 7 | research-row-primary-three-secondary-and-generation-trigger-writes |
-| `research-record-upsert` | 1 | 7 | research-row-index-updates-and-old-new-generation-trigger-writes |
+| `research-record-upsert` | 2 | 7 | primary-key-conflict-lookup-plus-update-row-and-index-trigger-writes |
 | `research-records-by-kind-lane-read` | 4,001 | 0 | bounded-2001-candidate-window-and-result-window |
 | `research-records-by-kind-read` | 2,000 | 0 | indexed-kind-history-window |
 | `research-records-by-lane-read` | 2,000 | 0 | composite-lane-created-id-index |
@@ -295,3 +295,11 @@ A controlled provider experiment on Rusty's retired candidate-test D1 database u
 The exact fixture BEFORE INSERT trigger's blocked action_submission INSERT appeared in delayed D1 Insights with 0 rows read / 0 rows written. The blocked readback-saved→started update returned `SQLITE_CONSTRAINT_TRIGGER`, but its delayed query fingerprint was not yet present. The BEFORE DELETE abort path was not measured. No conclusion is claimed for those unobserved failed-query fingerprints.
 
 The probe used only the retired Rusty candidate-test database; the production fence fixture remains test-only, and no production migration or activation occurred. The new bound has a regression assertion in `tests/persistence/d1-usage-meter.test.js`. Exact-head CI remains the acceptance gate for the source/test correction.
+
+
+## 2027-01-01T15:50:00Z UTC — live query-cost incident reconciliation
+
+- Natural Workflow `rusty-online-20261231101500000` reported `research-record-upsert` at 2 rows read / 4 rows written. At that point the deployed candidate's bound was 1 / 7, so admission correctly failed closed before accepting the over-bound result.
+- The current consolidated source already has the corrected bound 2 / 7. Its offline meter regression accepts measured 2 / 4 and rejects 3 / 4; the source bound is not widened beyond the observed read maximum and existing write ceiling.
+- This table is now aligned with `src/persistence/d1-query-cost-policy.js` and `tests/persistence/d1-usage-meter.test.js`. This resolves the source/documentation mismatch; it does not prove every production query has current provider metadata or close the separate trigger-abort billing question.
+- No production D1 query, write, migration or Worker operation was performed for this reconciliation.
