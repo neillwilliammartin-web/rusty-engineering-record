@@ -333,6 +333,72 @@ test('derives heartbeat counts and pacing timestamps from the same verified snap
   assert.equal(result.lastPostAttemptAt, '2027-01-01T10:30:00.000Z');
 });
 
+test('reconstructs all 48 daily heartbeat slots and rejects a 49th distinct slot', async () => {
+  const makeSnapshot = async slotCount => {
+    const snapshot = await snapshotFixture();
+    const runtimeRows = snapshot.runtimeRecords.pages[0].rows;
+    for (let index = 0; index < slotCount; index += 1) {
+      const hour = String(Math.floor(index / 2)).padStart(2, '0');
+      const minute = index % 2 === 0 ? '00' : '30';
+      const heartbeatId = 'rusty-online-20270101' + hour + minute + '00000';
+      const actionId = 'heartbeat-slot-action-' + String(index + 1).padStart(2, '0');
+      const idempotencyKey = actionId + '-key';
+      runtimeRows.push(runtimeRecord('job', actionId, {
+        id: actionId,
+        idempotencyKey,
+        kind: 'ordinary-comment',
+        sourceId: 'heartbeat-slot-' + index,
+        state: 'running',
+        payload: {}
+      }, { state: 'running' }));
+      runtimeRows.push(runtimeRecord('action_intent', actionId, {
+        intent: {
+          id: actionId,
+          idempotencyKey,
+          kind: 'ordinary-comment',
+          sourceId: 'heartbeat-slot-' + index,
+          workProfile: 'a',
+          createdAt: startedAt
+        },
+        jobId: actionId,
+        attemptNumber: 1
+      }, { idempotency_key: idempotencyKey, parent_id: actionId, attempt_number: 1 }));
+      runtimeRows.push(runtimeRecord('action_submission', actionId, {
+        actionId,
+        jobId: actionId,
+        idempotencyKey,
+        state: 'started',
+        preparedAt,
+        startedAt,
+        heartbeatId
+      }, {
+        idempotency_key: idempotencyKey,
+        parent_id: actionId,
+        state: 'started'
+      }));
+    }
+    refreshSnapshot(snapshot);
+    snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+    return snapshot;
+  };
+
+  const completeWindow = await makeSnapshot(48);
+  const result = await buildD1CommunitySeedFromVerifiedSnapshot({
+    snapshot: completeWindow,
+    seededAt
+  });
+  assert.equal(result.heartbeatCountInventoryStatus, 'complete');
+  assert.equal(result.heartbeatCounts.length, 48);
+  assert.deepEqual(result.heartbeatCounts.map(entry => entry.commentReplyCount),
+    Array(48).fill(1));
+
+  const overflowWindow = await makeSnapshot(49);
+  await assert.rejects(
+    buildD1CommunitySeedFromVerifiedSnapshot({ snapshot: overflowWindow, seededAt }),
+    /heartbeat-comment-count-window-overflow/u
+  );
+});
+
 test('uses durable started submission markers when heartbeat summary is absent', async () => {
   const snapshot = await snapshotFixture();
   const result = await buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt });
