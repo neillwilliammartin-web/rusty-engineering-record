@@ -1433,6 +1433,8 @@ export async function submitPublicActionWorkUnit({
     throw new TypeError('public action submission requires a platform, saved intent and clock');
   }
   let markerStatus = 'not-supported';
+  const durableHeartbeatId = typeof heartbeatId === 'string' &&
+    /^rusty-online-\\d{17}$/u.test(heartbeatId) ? heartbeatId : null;
   const startedAt = timestamp(nowProvider());
   let submissionStartedAt = startedAt;
   const supportsPreparation = typeof storage?.savePublicActionPreparation === 'function';
@@ -1448,7 +1450,8 @@ export async function submitPublicActionWorkUnit({
     const preparation = await storage.savePublicActionPreparation(
       intent.id,
       startedAt,
-      reservation?.id ?? null
+      reservation?.id ?? null,
+      durableHeartbeatId
     );
     if (!preparation || ![
       'prepared', 'already-prepared', 'receipt-saved', 'readback-saved', 'already-started'
@@ -1460,7 +1463,7 @@ export async function submitPublicActionWorkUnit({
       intent.id,
       startedAt,
       reservation?.id ?? null,
-      heartbeatId
+      durableHeartbeatId
     );
     if (!begun || typeof begun.status !== 'string') {
       throw new TypeError('public action submission marker returned an invalid result');
