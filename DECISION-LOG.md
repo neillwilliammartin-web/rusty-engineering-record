@@ -7013,3 +7013,16 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 **Commits:** `0e9d2f51681658480fb64efaa8146574d3f3319f`, `b7ffa44fa9b9e13e1a25c9f57faa7102a7ba3885`, evidence update `1b72da72abcb8ac81188922c2aa141408b36d0fb`.
 
 **Boundary:** Offline repository changes only. This does not implement or activate the full D1 projection, shared AI/public-action authority, stale-D1 lane or account-wide DO budget. No production D1/KV/DO/AI/Workflow operation, deployment, heartbeat or public Moltbook action was performed.
+
+
+## 2027-01-01T20:03:00Z UTC — exact D1 AI reservation mismatch documented
+
+**Before:** The D1 `rusty_usage_reservations` source rows and Activity-Control `rusty_activity_ai_reservations` target rows were known to differ, but the evidence record did not yet list every field and state transition needed for a lossless mapping.
+
+**Change:** Expanded `docs/evidence/2027-01-01-d1-projection-contract-discovery.md` with the exact source schema: job owner, workflow chain, fractional estimate/actual, day, timestamps, usage source and four-state lifecycle. Recorded the target AI table's missing owner/chain fields, integer Neuron model and two-state lifecycle. Explicitly rejected a lossy direct copy or two parallel active reservation authorities.
+
+**After:** The next AI-reservation task is a cross-ledger reconciliation contract that accounts for each source row once and preserves unknown/pending/released evidence. The provider/model receipt checks remain necessary but do not prove complete historical usage reconciliation or account-wide headroom. AI allowance remains closed.
+
+**Evidence commit:** `a1390982bb940452e1b12112000aa9e01f7e585c`. Current exact-head Source CI is running; no full-suite pass is claimed yet.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
