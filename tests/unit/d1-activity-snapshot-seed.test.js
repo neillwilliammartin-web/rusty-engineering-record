@@ -243,9 +243,15 @@ test('derives daily public comment and reply counts from settled snapshot reserv
   const result = await buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt });
 
   assert.deepEqual(result.publicActionUsageCounts, {
-    ordinaryComments: 1,
-    notificationReplies: 1,
-    commentReplyCommitted: 2
+    sharedCommitted: 2,
+    sharedUsed: 2,
+    sharedPending: 0,
+    sharedUncertain: 0,
+    joinedCommitted: 0,
+    joinedUsed: 0,
+    joinedPending: 0,
+    joinedUncertain: 0,
+    committed: 2
   });
 });
 
