@@ -3858,3 +3858,13 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 - DO: current storage evidence only; requests, GB-seconds, rows-read and rows-written remain unknown. Preserve 25% account-wide reserve; unknown is not zero.
 - No production operation: no live D1/KV/AI/DO/Workflow operation, public Moltbook write, deployment, paid resource or Barry Onions resource was touched.
 - Evidence: docs/evidence/2027-01-01-post-ci-d1-ai-do-blocker-checkpoint.md.
+
+
+## 2027-01-01T18:40:47Z UTC — bounded D1 snapshot export protocol
+
+- PR #1675 remains open/draft/unmerged/undeployed. Candidate code head at checkpoint: 58039efda68bd46eb085a129245a307fc66c98f5.
+- Added a bounded exporter protocol for all eight D1 activity sections. It requires a revision-pinned source, exact counts, keyset pages, stable revision/count re-checks, section/page limits, cursor-cycle protection, cleanup and full fingerprint/verifier pass.
+- Fixture tests cover multi-page export, count drift, cursor loops, overflow, source contract validation and cleanup. Offline verification regression and writing regression passed; source CI, fast PR feedback and offline CPU profile were still running at checkpoint.
+- **Not complete:** no real D1-backed source adapter exists yet. Do not call the D1 activity lane complete until the source lease/read design is implemented with admitted/cost-bounded reads and stable snapshot semantics proven against fixture-backed table parity.
+- AI production reservation authority remains hard-closed. Account-wide DO request/duration/SQLite read-write headroom remains unknown; preserve 25% reserve. No live resource or production operation used.
+- Evidence: docs/evidence/2027-01-01-post-ci-d1-ai-do-blocker-checkpoint.md.
