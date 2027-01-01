@@ -9,7 +9,7 @@ async function insertSubmission(db, id, state) {
   return db.prepare(
     'INSERT INTO rusty_runtime_records ' +
     '(record_type,record_id,idempotency_key,parent_id,state,created_at,updated_at,payload_json) ' +
-    'VALUES (\\'action_submission\\',?,?,?,?,?,?,?)'
+    "VALUES ('action_submission',?,?,?,?,?,?,?)"
   ).bind(
     id, 'idem-' + id, 'job-' + id, state, at, at,
     JSON.stringify({ actionId: id, idempotencyKey: 'idem-' + id, state })
