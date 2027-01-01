@@ -4146,3 +4146,13 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - At failing head, full Source CI ran 3,206 tests: 3,205 passed, one failed at the delete-result assertion. CPU profile, first-pass writing and offline verification workflows passed. Fast feedback was still running. Do not transfer those outcomes to the new head.
 - The all-store post-reconstruction assertions from `768985a4f61377f29184eb01baee2bfbfe959fd7` remain in the current branch.
 - No production resources, live D1/KV/DO/AI/Workflow operations, deployment or public Moltbook activity were used or changed.
+
+## 2027-01-01T20:55:00Z UTC — reservation-owner indexing and ambiguity regression
+
+- Confirmed all five workflows passed on exact PR head `20e9d96299db533e9d25ac0ae12a6a3f05f4f1a4`: full Rusty Source CI, fast PR feedback, offline verification, first-pass writing regression and offline CPU profile.
+- Follow-on change now on PR #1675 head `89b235e83ef1be60f1b65318c16cd20efabfbef3`: indexed community reservation owners by reservation key once in both the snapshot verifier and read-only reservation-history reconciler, removing repeated full-job scans while preserving orphan/ambiguous-owner fail-closed checks.
+- Added an offline regression proving duplicate community reservation ownership is rejected as ambiguous before a reconciliation view is returned.
+- Current PR remains open/draft/unmerged/undeployed. No workflows have yet appeared for the new exact head; the prior five green results do not validate these follow-on changes.
+- Next: wait for exact-head workflows; if they pass, inspect remaining reservation reconciliation and projection proof gaps. Keep reservation sections historical-only until durable target lifecycle parity and transaction proof exist.
+- Production blockers unchanged: incomplete D1 runtime projection/activity lane, D1-independent stale runtime, durable AI reservation authority and complete provider usage reconciliation, and account-wide five-dimensional DO headroom.
+- No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
