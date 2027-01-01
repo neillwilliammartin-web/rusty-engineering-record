@@ -617,3 +617,6 @@ Missing, unavailable, blocked or overflowed inventory, or either non-empty owner
 The offline regression covers omitted, blocked, pending, unknown and complete-empty inventory. Exact code head `fc69e7012f6233dcfd4bc9fca27b0907b440b815` passed all five PR workflows, including 3,070/3,070 Source CI tests and all isolated build/runtime checks.
 
 This gate does not itself import any D1 record or make an action claimable. Production budget-grant verification remains closed; no live D1/DO binding or cutover is enabled.
+
+
+The seed contract also requires `publicActionUsageReservationOwnerInventoryIssues: []`. A caller cannot label an inventory `complete` while omitting or retaining contradictory issues. The status, pending list, unknown list and issue list must all be present, and all three lists must be empty. This is checked before budget-grant verification and before the seed transaction. Exact head `5020f7e69e9fe1e7c64e350f6ff60e640e9c9ad1` passed all five workflows, including 3,071/3,071 Source CI tests.
