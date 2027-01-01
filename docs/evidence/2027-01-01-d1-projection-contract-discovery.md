@@ -58,3 +58,27 @@ The four standalone ledger primitives have since been added in `src/activity-con
 A naive trigger on the target would also be insufficient for import: importing the current rows cannot reconstruct historical mutation counts, and trigger increments during bulk import could make the target generation differ from the source snapshot. The projection transaction therefore needs an explicit, atomic import mode that stages records without ordinary mutation increments, then restores and verifies the exact source generation values before commit. Normal post-import record mutations must increment old/new kinds exactly like D1.
 
 Until that research-record store and import-mode contract exist, the four new ledger APIs are **storage groundwork only**. Do not mark the research section projection-complete or activate it.
+
+
+## AI usage-reservation mapping — exact source/target mismatch
+
+The source D1 table `rusty_usage_reservations` (migration `0003_persistent_heartbeat_runtime.sql`) stores:
+
+- `id` (primary key)
+- `bucket`
+- `chain_json`
+- `estimate` (positive REAL)
+- `actual` (nullable REAL)
+- `job_id` (required owner)
+- `day_utc`
+- `status` (`pending`, `unknown`, `settled`, `released`)
+- `created_at`, `updated_at`
+- `usage_source` (nullable `measured` or `estimated`)
+
+The target `rusty_activity_ai_reservations` is a different ledger. It stores an integer Neuron estimate, AI purpose, reservation timestamp, settlement timestamp, status limited to `pending` / `settled`, and provider/model attribution. It has no source `job_id`, `chain_json`, or `unknown` / `released` lifecycle. A simple copy would either discard ownership and chain lineage or collapse unresolved/released states into a misleading AI state.
+
+**Decision:** Do not map `rusty_usage_reservations` into `rusty_activity_ai_reservations` yet. Preserve the source rows as a distinct historical reservation ledger until a single shared reservation authority can atomically reconcile job ownership, workflow chain, Neuron estimate/actual, provider/model, unknown outcomes, release semantics and the daily invocation/Neuron caps. Do not create two independent active reservation authorities.
+
+The target AI reservation adapter already requires exact provider `cloudflare-workers-ai` and a model ID, and verifies the durable receipt. That proves attribution shape for a new AI reservation; it does not prove that all existing source reservations have been reconciled or that provider usage is complete.
+
+The safe next step is a deterministic cross-ledger mapping contract plus fixture reconciliation tests. It must account for every source row exactly once, keep unknown/pending reservations non-claimable, preserve released rows as historical evidence, and reject any record whose job owner or workflow chain is absent. No AI allowance grant follows from this work.
