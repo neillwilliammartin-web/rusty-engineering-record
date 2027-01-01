@@ -60,6 +60,9 @@ export class ResearchLedgerStore {
     this.sql.exec('CREATE TABLE IF NOT EXISTS rusty_activity_learning_records (id TEXT PRIMARY KEY, post_id TEXT NOT NULL UNIQUE, observed_at TEXT NOT NULL, score REAL NOT NULL, payload_json TEXT NOT NULL)');
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_research_scan_cursors (cursor_id TEXT PRIMARY KEY, scan_type TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 0 CHECK(version >= 0), status TEXT NOT NULL CHECK(status IN ('scanning','complete','deferred')), claim_token TEXT, claim_expires_at TEXT, state_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
     this.sql.exec('CREATE TABLE IF NOT EXISTS rusty_activity_research_history_generations (kind TEXT PRIMARY KEY, generation INTEGER NOT NULL CHECK(generation >= 0))');
+    for (const kind of ['joined-discussion','joined-conversation','muted-discussion','discussion-candidate']) {
+      this.sql.exec('INSERT OR IGNORE INTO rusty_activity_research_history_generations(kind,generation) VALUES(?,0)', kind);
+    }
   }
 
   getSchedule(name) {
