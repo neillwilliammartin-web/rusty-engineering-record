@@ -6750,3 +6750,43 @@ test('readback-deferred heartbeat completion finalises as partial and releases o
   assert.equal(h.heartbeatState.lastRun?.reason,
     'public-submit-deferred-for-immediate-readback-reserve');
 });
+test('legacy public submission cannot reach transport when the D1 handoff fence rejects preparation', async () => {
+  const events = [];
+  const result = await assert.rejects(() => engine.submitPublicActionWorkUnit({
+    platform: {
+      async submit() {
+        events.push('transport');
+        return { accepted: true, status: 201 };
+      }
+    },
+    intent: {
+      id: 'fenced-legacy-public-action',
+      idempotencyKey: 'moltbook:fenced-legacy-public-action',
+      kind: 'post',
+      sourceId: 'slot-fenced',
+      payload: { text: 'This must remain unsent after the handoff fence.' }
+    },
+    storage: {
+      async savePublicActionPreparation() {
+        events.push('prepare');
+        throw new Error('rusty-public-action-authority-fenced');
+      },
+      async beginPublicActionSubmission() {
+        events.push('begin');
+        return { status: 'started' };
+      },
+      async savePublicActionSubmissionReceipt() {
+        events.push('receipt');
+        return true;
+      }
+    },
+    nowProvider: () => '2027-01-01T23:00:00.000Z'
+  }), /rusty-public-action-authority-fenced/u);
+
+  assert.equal(result, undefined);
+  assert.deepEqual(events, ['prepare']);
+  assert.equal(events.includes('begin'), false);
+  assert.equal(events.includes('transport'), false);
+  assert.equal(events.includes('receipt'), false);
+});
+
