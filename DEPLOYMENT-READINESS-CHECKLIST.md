@@ -1,3 +1,43 @@
+## Current gate reconciliation — 2027-01-01T15:47:13.444Z UTC
+
+**Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`, observed head `f52fdebe55783db05285b743af41c15860cfd9ba`. **Release remains 39%, blocked, unmerged and undeployed.**
+
+| Gate | Before | After | Current evidence / remaining proof |
+|---|---:|---:|---|
+| D1 stale-estimate admission | 20% | 85% | Natural-slot reservation now admits only a validated estimate with the exact reviewed estimator; stale use is explicit opt-in, bounded to 90 minutes, and reserves the full reporting gap at x2 of the larger historical/current rate. Existing 75% working ceilings retain the 25% provider reserve. Integration test covers reservation and step refresh; exact-head Source CI pending. |
+| D1-independent stale public-activity runtime | 20% | 20% | DO prototype remains offline-only. It lacks a full D1-free runtime, notification/discovery seed, public-action submission lifecycle and shared live AI authority. |
+| Natural status-only proof | 0% | 0% | 1 Jan natural Cron activity has no Workflow instances; Worker Logs show no explicit status-only/D1 event. Generic D1 upserts cannot identify their record type. |
+| D1 trigger cost evidence | 50% | 85% | Blocked fixture INSERT and DELETE each have direct 0/0 evidence; permitted evidence updates measured at 2 reads / 2 writes each. Blocked readback-saved→started UPDATE attribution remains unknown. |
+| AI invocation hard ceiling | 0% | 100% source | Current workload sum and monotonic atomic invocation counter are both 189/day; shared reservation attempt ceiling remains 1,000/day. |
+| Full AI workload / provider proof | 0% | 70% | Full 189-call workload and replay regressions exist; exact-head Source CI is pending. Account analytics lacks Worker attribution, so historical model totals are not Rusty-only proof. |
+| DO namespace/object inventory | 0% | 100% | Nine Rusty-related namespaces and 129 objects enumerated. No namespace is demonstrably unrelated; none deleted. |
+| Account-wide DO headroom | 0% | 25% | Historical GraphQL activity/storage is known, but not a current complete usage watermark for requests, GB-seconds, SQLite rows or storage. 129 objects are not a headroom metric. |
+| Active Workflow drain | 0% | 100% | Zero queued/running instances. Retained list: 52 complete / 28 errored. Summary includes seven additional expired terminal errors outside the three-day detail retention. |
+| Terminal public-action reconciliation | 0% | 70% | Six retained errored Workflows contain public write/readback cases; accepted-but-unverified posts, not-visible thread actions and unavailable reply recovery remain held/quarantined. Durable D1 action_submission inventory is still required. |
+| Dependency advisory triage | 0% | 100% triage | Locked Wrangler toolchain uses patched `undici@7.30.5` and `ws@8.23.4`; blocking `npm audit --audit-level=high` returned zero vulnerabilities on the same lockfile. Repeat on final head. |
+| Production migration ledger | 0% | 0% | Live 0012/0013 ledger readback remains outstanding. No migration run. |
+| Exact-head CI | 0% | 60% | Fast feedback passed 3,072/3,072 on an earlier source head; later stale-estimate changes are running through fresh checks. Source CI on the final head is pending. |
+| Production release | 39% | 39% | Still blocked by the evidence gates above. |
+
+### Correct stale-D1 admission rule
+
+The persisted Cloudflare D1 Insights snapshot has no completeness watermark. The candidate therefore keeps estimates explicitly estimated rather than calling them provider-verified. Fresh estimates can pass only when their persisted calculation validates; stale estimates additionally require the natural-slot opt-in and the 90-minute/95-minute window bound. The full reporting gap is estimated using the larger of the fixed post-release baseline and current-day average, multiplied by two. The reservation must still fit the complete account-wide estimate, pending reservations and full heartbeat envelope under the existing working ceilings. If it does not fit, work remains held and the funded status-only path is used.
+
+### Remaining release blockers
+
+1. Exact-head Source CI and fast-feedback completion after the latest source/test changes.
+2. Natural production proof of the stale-estimate and status-only paths; no synthetic heartbeat or public action.
+3. Complete durable D1 action_submission inventory and GET-only reconciliation of the six retained public-action cases.
+4. D1-independent public-activity runtime, including notification/discovery state, submission receipts/readback and shared AI authority.
+5. Current account-wide Durable Object request, GB-second, SQLite row and storage headroom evidence with the 25% reserve.
+6. Rusty-only AI workload/provider usage proof; account-level analytics currently lacks Worker identity.
+7. Direct provider attribution for the blocked readback-saved→started trigger UPDATE.
+8. Live migration-ledger verification for 0012/0013.
+
+No live production D1 SQL, Worker/Workflow mutation, AI inference, public Moltbook write, migration, fence activation, Durable Object seed, deployment or Barry Onions operation was performed. No automatic rollback is enabled; manual emergency rollback only.
+
+---
+
 # Rusty production deployment readiness checklist
 
 **Recorded:** 2027-01-01T15:42:25Z UTC  
