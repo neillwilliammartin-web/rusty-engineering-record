@@ -1,3 +1,12 @@
+## 2027-01-01T20:24:13.660Z UTC — exact target readback and generation guard hardened
+
+- Hardened the fixture-only research projection readback to compare rows by stable identity rather than relying on SQL ordering matching JavaScript locale ordering.
+- Hardened the empty-target guard to reject non-zero pre-existing history generations as well as unknown/missing generation kinds. This prevents a fixture import from overwriting existing generation state.
+- Exact head: 421fbd85db42200539f8b060482ef5376b217b0f. At checkpoint, offline verification and first-pass writing checks passed; full Source CI, fast PR feedback and offline CPU profile were still running. The new exact-head suite is not yet fully green.
+- No production bindings, runtime wiring, live Cloudflare operations, or deployment. Reservation history and D1 runtime/action projection remain blocked.
+
+---
+
 ## 2027-01-01T20:22:31.618Z UTC — five-section research projection fixture added
 
 - All five required PR workflows passed on prior exact head b1900452d1c36085d464c51390a785a3ea94cfa8: offline verification, writing regression, offline CPU profile, fast PR feedback and full Source CI. Source CI included full offline tests, one-day AI Neuron replay, reproducible production build/archive and isolated build checks; no deployment.
