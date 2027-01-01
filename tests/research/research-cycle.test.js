@@ -1981,7 +1981,7 @@ test('Profile B processes at most three protected conversations per cycle and pr
     'the two conversations beyond the three-read Profile B cap remain due with their original comment baseline');
 });
 
-test('Profile B selects the three most overdue joined conversations within its per-cycle read cap', async t => {
+test('Profile B rotates one joined-conversation read per cycle by overdue visit rather than repository creation order', async t => {
   const { repository } = await temporaryRepository(t);
   for (let index = 1; index <= 5; index += 1) {
     await repository.saveResearchRecord({
@@ -2023,9 +2023,11 @@ test('Profile B selects the three most overdue joined conversations within its p
     },
     repository: { ...repository, async saveJob(job) { queued.push(job); } }
   });
-  const result = await runCycle();
-  assert.equal(result.conversationRepliesAttempted, 3);
-  assert.equal(result.conversationRepliesQueued, 3);
+  for (let cycle = 0; cycle < 3; cycle += 1) {
+    const result = await runCycle();
+    assert.equal(result.conversationRepliesAttempted, 1);
+    assert.equal(result.conversationRepliesQueued, 1);
+  }
   assert.deepEqual(queued.map(job => job.sourceId), ['fair-1', 'fair-2', 'fair-3']);
 });
 
