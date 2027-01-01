@@ -1220,6 +1220,35 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     failedStepErrorName: 'D1DailyGovernorError',
     failedStepErrorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
     resolution: 'Exact Cloudflare-read-back Workflow admission failure on Worker version d9035d8e-8cb4-4d2d-844d-a649979ecad5, deployed at 05:02:45Z before PR #1668 merged its exact three-part unsuffixed initialization classifier repair at 08:58:08Z. The application supplies the unsuffixed :initialize name; The Cloudflare persisted -1 suffix is a display/attempt suffix, not the classifier input. PR #1668 contains the runtime repair. This historical instance remains errored and conservatively charged at the 49-step reserve.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231101500000',
+    versionId: '83c16c75-d919-4dc9-861a-8c44584d97cc',
+    scheduledAt: '2026-12-31T10:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-31T10:15:50.727Z',
+    endedAt: '2026-12-31T10:16:09.797Z',
+    errorName: 'Error',
+    errorMessage: 'd1-query-cost-bound-violated:query=research-record-upsert,read=2/1,written=4/7',
+    stepCount: 28,
+    failedSteps: [
+      {
+        name: 'rusty-online-20261231101500000:24:notification-page:no-unit-1',
+        errorName: 'Error',
+        errorMessage: 'd1-query-cost-bound-violated:query=research-record-upsert,read=2/1,written=4/7'
+      },
+      {
+        name: 'rusty-research:rusty-online-20261231101500000:failure-report-1',
+        errorName: 'D1DailyGovernorError',
+        errorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.'
+      },
+      {
+        name: 'rusty-d1-governor-settle-v1-1',
+        errorName: 'D1DailyGovernorError',
+        errorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.'
+      }
+    ],
+    resolution: 'Exact Cloudflare readback identifies the under-reserved research-record-upsert query (2 reads / 7 writes observed against 1 / 7). Candidate head 3f3fe891a240a837c9285558abcf2d5f181c457e corrects the bound to 2 / 7 and has a regression assertion. This source correction is candidate-only and not live-proven. The historical instance remains errored and fully charged at the 49-step conservative reserve.'
   })
 ]);
 
@@ -1267,24 +1296,42 @@ export function summarizeErroredWorkflowInstance(instance, listEntry = null) {
 export function verifyHistoricalWorkflowInstance(instance, expected, until) {
   const endedAt = Date.parse(instance?.end ?? '');
   const untilAt = Date.parse(until ?? '');
+  const expectedFailedSteps = Array.isArray(expected.failedSteps) ? expected.failedSteps : null;
   const expectedFailedStepNames = Array.isArray(expected.failedStepNames)
     ? expected.failedStepNames
     : expected.failedStepName ? [expected.failedStepName] : [];
-  const hasFailedStepConstraint = Array.isArray(expected.failedStepNames) || Boolean(expected.failedStepName);
-  const failedStepsMatch = !hasFailedStepConstraint || (
-    Array.isArray(instance?.steps) &&
-    instance.steps.filter(step => step?.success === false).length === expectedFailedStepNames.length &&
-    expectedFailedStepNames.every(expectedStepName => instance.steps.some(step =>
-      step?.name === expectedStepName &&
-      step?.success === false &&
-      Array.isArray(step?.attempts) &&
-      step.attempts.some(attempt =>
-        attempt?.success === false &&
-        attempt?.error?.name === (expected.failedStepErrorName ?? expected.errorName) &&
-        attempt?.error?.message === (expected.failedStepErrorMessage ?? expected.errorMessage)
-      )
-    ))
-  );
+  const hasFailedStepConstraint = expectedFailedSteps !== null ||
+    Array.isArray(expected.failedStepNames) || Boolean(expected.failedStepName);
+  const failedStepsMatch = expectedFailedSteps !== null
+    ? (
+      Array.isArray(instance?.steps) &&
+      instance.steps.filter(step => step?.success === false).length === expectedFailedSteps.length &&
+      new Set(expectedFailedSteps.map(step => step.name)).size === expectedFailedSteps.length &&
+      expectedFailedSteps.every(expectedStep => instance.steps.some(step =>
+        step?.name === expectedStep.name &&
+        step?.success === false &&
+        Array.isArray(step?.attempts) &&
+        step.attempts.some(attempt =>
+          attempt?.success === false &&
+          attempt?.error?.name === expectedStep.errorName &&
+          attempt?.error?.message === expectedStep.errorMessage
+        )
+      ))
+    )
+    : !hasFailedStepConstraint || (
+      Array.isArray(instance?.steps) &&
+      instance.steps.filter(step => step?.success === false).length === expectedFailedStepNames.length &&
+      expectedFailedStepNames.every(expectedStepName => instance.steps.some(step =>
+        step?.name === expectedStepName &&
+        step?.success === false &&
+        Array.isArray(step?.attempts) &&
+        step.attempts.some(attempt =>
+          attempt?.success === false &&
+          attempt?.error?.name === (expected.failedStepErrorName ?? expected.errorName) &&
+          attempt?.error?.message === (expected.failedStepErrorMessage ?? expected.errorMessage)
+        )
+      ))
+    );
   requireCondition(
     instance?.params?.heartbeatId === expected.id &&
     instance?.params?.scheduledAt === expected.scheduledAt &&
