@@ -25,6 +25,11 @@ test('D1 query cost policy explicitly covers all reservation insert variants and
     rowsWritten: 0,
     basis: 'validated-2000-id-array'
   });
+  assert.deepEqual(getD1QueryCostBound('heartbeat-action-submission-state-update-write'), {
+    rowsRead: 2,
+    rowsWritten: 3,
+    basis: 'submission-row-state-index-pending-index-and-authority-fence-trigger-lookup'
+  });
   assert.equal(getD1QueryCostBound('unclassified-read'), null,
     'unknown query IDs must not inherit a generic fallback budget');
 });
