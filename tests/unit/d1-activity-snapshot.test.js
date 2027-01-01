@@ -152,7 +152,7 @@ test('rejects a community reservation without exactly one owner job', async () =
   const snapshot = addRuntime(baseSnapshot(), [
     runtimeRecord('job', 'job-1', {
       id: 'job-1', kind: 'thread-participation',
-      payload: { communityReservationKey: 'community-key-1' }
+      payload: { unrelatedField: true }
     })
   ]);
   snapshot.communityActionReservations = page([{
