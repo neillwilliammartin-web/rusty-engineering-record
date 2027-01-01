@@ -2131,12 +2131,18 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             summary.initialCommentsSkipped += 1;
             continue;
           }
+          const hasThreadId = (ids, threadId) => ids instanceof Set
+            ? ids.has(threadId) : Array.isArray(ids) && ids.includes(threadId);
           const discussion = {
             ...item, id: item.id, title: postTitle, url: item.url ?? null,
             authorId, authorName, relevanceScore: item.relevanceScore,
             ordinaryCommentCandidate: item.ordinaryCommentCandidate === true,
             communitySource: item.communitySource === true,
             communityPrompt: item.communityPrompt === true,
+            alreadyJoined: discussionHistoryComplete
+              ? hasThreadId(joinedThreadIds, item.id) : null,
+            muted: discussionHistoryComplete
+              ? hasThreadId(mutedThreadIds, item.id) : null,
             sourceCreatedAt: item.createdAt ?? null
           };
           const draftDiagnostics = captureDiscussionDraftDiagnostics(drafted);
@@ -2144,7 +2150,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           const ordinaryCommentJob = discussion.ordinaryCommentCandidate === true;
           const baseJob = ordinaryCommentJob
             ? createOrdinaryCommentJob({
-                discussion, ownAgentId: settings.ownAgentId ?? null,
+                discussion, ownAgentId: settings.ownAgentId ?? null, ownAgentName,
+                ownerProfile: ['a', 'b'].includes(sourceWorkProfile) ? sourceWorkProfile : null,
                 commentDraft: commentText, commentDraftEditorialReview: drafted,
                 draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
               })
