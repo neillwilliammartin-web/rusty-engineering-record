@@ -7194,3 +7194,13 @@ Added regression coverage for the no-send transition: exact replay is idempotent
 **After:** The test now exercises the store-facing contract and object reconstruction path, rather than only SQL-level persistence. It is still fixture-only and does not prove production Durable Object binding, deployment or complete D1 projection. Commit: `11fe3ab21c253c5438a9c39922b413ce88458a9c`.
 
 Exact-head workflows have not yet appeared for this commit; no pass is claimed. No production resource, D1, KV, DO namespace, AI, Workflow, deployment or public action was touched.
+
+## 2027-01-01T20:51:00Z UTC — reconstruct both research stores after committed fixture import
+
+**Before:** The post-commit crash recovery test rebuilt the storage adapter and `ResearchRecordStore`, but did not re-open the ledger-facing APIs after reconstruction. The initial pre-crash test covered those APIs, but the recovery assertion was narrower.
+
+**Change:** Reconstructed both `ResearchRecordStore` and `ResearchLedgerStore` over the fixture database after the injected post-commit failure. Added recovery assertions for schedule, learning record, scan cursor and history generation as well as the research record.
+
+**After:** The post-commit exact-replay path now checks all five research-section families through the store APIs after adapter/object reconstruction. This is still an in-memory SQLite fixture using the same database handle; it does not prove process/disk restart durability or production Durable Object integration. Code commit: `768985a4f61377f29184eb01baee2bfbfe959fd7`.
+
+Exact-head workflows have not yet appeared; no pass is claimed. No production resource, D1, KV, DO namespace, AI, Workflow, deployment or public action was touched.
