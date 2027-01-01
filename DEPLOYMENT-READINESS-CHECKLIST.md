@@ -1,9 +1,9 @@
 # MASTER DEPLOYMENT READINESS — live progress dashboard
 
-**Last reconciled:** 2027-01-01 22:34 UTC  
+**Last reconciled:** 2027-01-01 22:55 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Exact head checked:** `a67867c692671a582e94d945f1f72fe4a0ec62c7`  
+**Exact head checked:** `15dbe668f43dd52adde9f66b49c3e0c4c4595186`  
 **Candidate state:** open, draft, unmerged, undeployed.  
 **Overall production-release progress:** **39% — BLOCKED** (existing tracked baseline; not increased by offline-only tests).
 
@@ -30,13 +30,13 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 | 13 | Provider request-level AI attribution and account-wide resource/billing proof | **20%** | Obtain independently verifiable provider request IDs and exact reservation joins; prove current D1, AI and all five DO dimensions within 75% ceilings; close remaining D1 trigger-cost attribution. |
 | 14 | Final release governance and separately approved cutover | **20%** | Recheck Workflow drain, migration ledger, dependency policy and final exact-head CI; align audit docs; obtain separate explicit approval for merge, migration/fence, DO binding/seed, deployment and live validation. |
 
-**Current focus:** Job 7 — the verified snapshot and fixture importer exist, but the seed still accepts independently supplied values. The next change must bind seed derivation and acknowledgement to one verified snapshot fingerprint. Job 1 exact-head CI is also being rerun after the latest offline fence/cost-test corrections.
+**Current focus:** Job 7 — the reservation seed and its community/public-usage owner checks now derive from one complete, fingerprint-verified snapshot, with no second D1 read. Next derive every remaining D1-sourced `seedDay` field from that same generation, then implement atomic DO import acknowledgement, exact readback and crash/restart proof. Job 1 is complete on exact head `15dbe668...`.
 
 ## All remaining work before deployment
 
 | Workstream / acceptance requirement | Complete | Remaining / exit condition |
 |---|---:|---|
-| Exact-head CI and candidate build proof | **100%** | All five required workflows passed on exact head `a67867c...`: Source CI, fast PR feedback, offline verification, first-pass writing, offline CPU profile. Repeat on any later candidate head. |
+| Exact-head CI and candidate build proof | **100%** | All five required workflows passed on exact head `15dbe668f43dd52adde9f66b49c3e0c4c4595186`: Source CI `53212337546`, fast PR feedback `53212337664`, offline verification `53212337558`, first-pass writing `53212337591`, offline CPU profile `53212337583`. Source CI also passed full offline tests, one-day AI replay, repeatable production build, deployable-asset hashing/archive, exact prebuilt upload dry-run, proof attachment, manifest upload, and isolated D1/KV/DO-host dry-runs. Repeat on any later candidate code head. |
 | D1 stale-estimate admission logic | **85%** | Candidate validates persisted estimator, 90-minute retrieval age / 95-minute reporting-window bound, full-gap x2 estimate and 75% working ceiling. Finish remaining edge-case/source audit; fail closed. Estimate-only data must never be called provider-verified. |
 | Natural stale-D1 / status-only proof | **0%** | No synthetic heartbeat. Observe a naturally scheduled production heartbeat proving D1-denied/stale path persists and reports status-only correctly, with attributable Worker/Workflow evidence. |
 | Full D1-independent public-activity runtime | **20%** | Implement and prove D1-free discovery, notification state, thread reads, drafting, comments/replies, thread participation and original posts. Normal and stale paths must share authority, caps, pacing and submission lifecycle. |
