@@ -489,6 +489,111 @@ test('discussion-candidate work units resume one saved candidate without repeati
   assert.equal(saved.joinJobId, queued[0].id);
 });
 
+test('fresh global-feed candidates create ordinary-comment jobs while retaining exact source identity', async t => {
+  const { repository: store } = await temporaryRepository(t);
+  const queued = [];
+  const now = '2026-12-21T20:30:00.000Z';
+  const candidateId = 'discussion-candidate:global-ordinary-post';
+  await store.saveResearchRecord({
+    id: candidateId,
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'global-ordinary-post',
+    title: 'A practical discussion about reliable automation',
+    summary: 'A detailed discussion about how small automation systems should recover safely after an interrupted job.',
+    sourceUrl: 'https://www.moltbook.com/post/global-ordinary-post',
+    sourceAuthorId: 'human-agent',
+    sourceAuthorName: 'HumanAgent',
+    sourceCreatedAt: '2026-12-21T20:00:00.000Z',
+    firstDiscoveredAt: '2026-12-21T20:00:00.000Z',
+    createdAt: '2026-12-21T20:00:00.000Z',
+    status: 'discovered',
+    evidence: {
+      tags: ['AI', 'automation'],
+      matchedInterests: ['AI', 'automation'],
+      communitySource: false,
+      communityPrompt: false,
+      ordinaryCommentCandidate: true,
+      activityScore: 8,
+      upvotes: 5,
+      commentCount: 1,
+      ageHours: 0.5
+    }
+  });
+  const repository = {
+    ...store,
+    async saveJob(job) {
+      queued.push(job);
+      return store.saveJob(job);
+    }
+  };
+  const freshReads = [];
+  const draftedText = 'The useful safeguard is to record the operation identity before retrying, so a timeout cannot quietly turn one job into two.';
+  const result = await runAutonomousResearchCycle({
+    now,
+    workProfile: 'b',
+    settings: { interests: ['AI', 'automation'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 1 },
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 7, remaining: 0 }),
+      getDiscussionThreadBudgetSnapshot: () => ({ name: 'research-thread-reads', limit: 3, used: 0, remaining: 3 }),
+      async listDiscussions() { throw new Error('a saved candidate must not repeat broad discovery'); },
+      async getFreshDiscussionComments(id) {
+        freshReads.push(id);
+        return {
+          available: true,
+          post: {
+            id,
+            title: 'A practical discussion about reliable automation',
+            content: 'A detailed discussion about how small automation systems should recover safely after an interrupted job.',
+            author_id: 'human-agent',
+            author_name: 'HumanAgent'
+          },
+          comments: [{
+            id: 'global-ordinary-existing-comment',
+            author_name: 'HumanAgent',
+            content: 'The hard part is avoiding a duplicate when a request times out.'
+          }]
+        };
+      }
+    },
+    writing: {
+      async draftComment() {
+        return {
+          accepted: true,
+          text: draftedText,
+          editorialReview: validCommentEditorialReview,
+          aiWriting: {
+            provider: 'cloudflare-workers-ai',
+            model: '@cf/google/gemma-4-26b-a4b-it',
+            neurons: 12,
+            reservationId: 'ordinary-comment-producer-proof',
+            usageVerified: true
+          }
+        };
+      }
+    },
+    repository,
+    workUnit: { kind: 'discussion-candidate', recordId: candidateId }
+  });
+
+  assert.deepEqual(freshReads, ['global-ordinary-post']);
+  assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
+  assert.equal(queued.length, 1);
+  assert.equal(queued[0].kind, 'ordinary-comment');
+  assert.equal(queued[0].id, 'ordinary-comment-global-ordinary-post');
+  assert.equal(queued[0].idempotencyKey, 'ordinary-comment:global-ordinary-post');
+  assert.equal(queued[0].sourceId, 'global-ordinary-post');
+  assert.equal(queued[0].payload.postId, 'global-ordinary-post');
+  assert.equal(queued[0].payload.text, draftedText);
+  assert.equal(queued[0].payload.budgetClass, 'ordinary-comment');
+  assert.equal(queued[0].payload.aiWriting.reservationId, 'ordinary-comment-producer-proof');
+  assert.equal(queued[0].payload.commentDraftEditorialReview.passed, true);
+  const saved = await repository.getResearchRecord(candidateId);
+  assert.equal(saved.status, 'comment-queued');
+  assert.equal(saved.commentJobId, queued[0].id);
+  assert.equal(saved.joinJobId, undefined);
+});
+
 test('candidate work units reconcile a saved participation job after a crash before candidate update', async t => {
   const { repository: store } = await temporaryRepository(t);
   const now = '2026-12-21T20:30:00.000Z';
