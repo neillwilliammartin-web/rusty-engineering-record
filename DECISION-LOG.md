@@ -6987,3 +6987,16 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 **Test commit:** `88cbb7deadd29b1009616df019e02ed8ccd07fd9`.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T20:01:32Z UTC — independent research-record store and atomic import mode
+
+**Before:** The four standalone research-ledger primitives existed, but research records still lacked an independent Activity-Control store. The existing research-record path remained tied to notification state/day semantics. D1's four history generations are mutation-triggered, so simply importing rows through ordinary save APIs would change the source generation values and break cursor validity.
+
+**Change:** Added `src/activity-control/research-record-store.js` and exposed separate offline facade methods in `src/activity-control/index.js`. The new store preserves D1 research-record columns and payloads, provides bounded reads, conflict-safe seed, save and delete, and reproduces generation increments on insert, same-kind update, kind change and delete. Snapshot import runs in one SQLite transaction, enables a private import-mode flag to suppress mutation triggers, verifies each imported row, restores the exact four source generation counters, and clears import mode before commit. Exact fingerprint replay rechecks row contents and generation counters, so later tampering is detected.
+
+Added fixture tests for mutation-generation parity, import suppression and restoration, exact replay, tampering, and crash rollback/restart. Targeted research/editorial regressions passed on candidate head `2433906dd4dfd0ada4f270d8a6c885816f389a9a`; the full offline suite and remaining workflows were still running at audit time.
+
+**Boundary:** This is a separate storage primitive and test fixture only. It does not perform the eight-section D1 projection, does not wire the live Worker to this store, and does not grant public-action or AI authority. Import fingerprint verification still requires the future projection planner to prove a complete source manifest and cross-ledger ownership consistency before calling this API.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
