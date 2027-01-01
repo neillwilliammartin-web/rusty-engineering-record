@@ -1376,6 +1376,7 @@ test('combines durable per-source results with community priority, deduplication
         posts: [
           { id: 'duplicate', title: 'AI memory', content: 'A global version of the same AI discussion.' },
           { id: 'global-only', title: 'AI reliability', content: 'A useful AI reliability discussion.', created_at: '2026-12-21T20:40:00.000Z' },
+          { id: 'global-no-date', title: 'AI memory', content: 'A global AI discussion without a trustworthy source timestamp.' },
           {
             id: 'global-open-question',
             title: 'A generic global-feed question',
@@ -1422,11 +1423,13 @@ test('combines durable per-source results with community priority, deduplication
   assert.equal(results[3].ordinaryCommentCandidate, true,
     'fresh broad-search posts use the ordinary-comment lane');
   assert.equal(results.some(item => item.id === 'global-open-question'), false);
+  assert.equal(results.some(item => item.id === 'global-no-date'), false,
+    'global posts without a fresh source timestamp must not fall back into thread-participation');
   assert.equal(results[3].broadDiscovery, true);
   assert.deepEqual(results.diagnostics.sources.map(item => item.source), [
     'posts:new', 'submolt:technology', 'search:broad'
   ]);
-  assert.equal(results.diagnostics.sourcePostCount, 5);
+  assert.equal(results.diagnostics.sourcePostCount, 6);
 });
 
 
