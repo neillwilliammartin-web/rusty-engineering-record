@@ -242,6 +242,7 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
       });
       if (!canAdmitHeartbeatWorkflowStep({ stepOrdinal: candidateOrdinal, role: stepRole })) {
         throw createPreExecutionHoldSignal({
+          version: 1,
           reason: 'workflow-step-budget-exhausted',
           stepName: typeof stepName === 'string' ? stepName : 'unknown',
           stepClass: stepRole
