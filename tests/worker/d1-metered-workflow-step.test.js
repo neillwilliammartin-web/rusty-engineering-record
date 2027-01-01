@@ -402,3 +402,80 @@ test('durable D1 step preserves query-cost details and work-unit labels across r
   assert.equal(replaySummary.queryCosts[0].actualRowsRead, 7);
   assert.equal(replaySummary.queryCostSummaryIncomplete, false);
 });
+
+
+test('durable Workflow step ordinal counts new, replayed and pre-execution-held calls in invocation order', async () => {
+  const firstMeter = createD1UsageMeter();
+  const firstAggregate = createD1UsageMeter();
+  const first = storedStep();
+  const observed = [];
+  const guarded = [];
+  const wrapped = createD1MeteredWorkflowStep(first, firstMeter, firstAggregate, {
+    beforeStep({ stepName, stepOrdinal }) {
+      guarded.push({ stepName, stepOrdinal });
+    },
+    onStepResult(value, context) {
+      observed.push({ value, ...context });
+    }
+  });
+
+  await wrapped.do('first-step', { retries: 0 }, async () => ({ id: 1 }));
+  await wrapped.do('second-step', { retries: 0 }, async () => ({ id: 2 }));
+  assert.deepEqual(guarded, [
+    { stepName: 'first-step', stepOrdinal: 1 },
+    { stepName: 'second-step', stepOrdinal: 2 }
+  ]);
+  assert.deepEqual(observed.map(item => item.stepOrdinal), [1, 2]);
+
+  // A fresh execution replays the first durable result. The second new step
+  // must still receive ordinal 2, not ordinal 1.
+  const replayStep = storedStep(first.storedValue);
+  const replayGuarded = [];
+  const replayObserved = [];
+  const replayWrapped = createD1MeteredWorkflowStep(
+    replayStep, createD1UsageMeter(), createD1UsageMeter(), {
+      beforeStep({ stepName, stepOrdinal }) {
+        replayGuarded.push({ stepName, stepOrdinal });
+      },
+      onStepResult(value, context) {
+        replayObserved.push({ value, ...context });
+      }
+    }
+  );
+  await replayWrapped.do('first-step', { retries: 0 }, async () => {
+    throw new Error('stored first step must not execute');
+  });
+  await replayWrapped.do('second-step', { retries: 0 }, async () => ({ id: 2 }));
+  assert.deepEqual(replayGuarded, [{ stepName: 'second-step', stepOrdinal: 2 }]);
+  assert.deepEqual(replayObserved.map(item => item.stepOrdinal), [1, 2]);
+});
+
+test('durable pre-execution hold consumes its ordinal before the protected report step', async () => {
+  const reason = 'd1-governor-step-read-budget-exhausted';
+  const guardOrdinals = [];
+  const first = storedStep();
+  const wrapped = createD1MeteredWorkflowStep(
+    first, createD1UsageMeter(), createD1UsageMeter(), {
+      beforeStep({ stepName, stepOrdinal }) {
+        guardOrdinals.push({ stepName, stepOrdinal });
+        if (stepName === 'held-work') {
+          const error = Object.assign(new Error('held before business callback'), { code: reason });
+          Object.defineProperty(error, 'd1PreExecutionHold', {
+            value: { version: 1, reason, stepName, stepClass: 'work-unit' }
+          });
+          throw error;
+        }
+      }
+    }
+  );
+
+  await assert.rejects(wrapped.do('held-work', { retries: 0 }, async () => {
+    throw new Error('held business callback must not execute');
+  }), error => error.name === 'D1WorkflowStepBudgetHoldError');
+
+  await wrapped.do('protected-report', { retries: 0 }, async () => ({ saved: true }));
+  assert.deepEqual(guardOrdinals, [
+    { stepName: 'held-work', stepOrdinal: 1 },
+    { stepName: 'protected-report', stepOrdinal: 2 }
+  ]);
+});
