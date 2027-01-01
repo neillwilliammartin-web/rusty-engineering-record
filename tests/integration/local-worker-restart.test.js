@@ -91,7 +91,6 @@ function applyLocalMigrations(persistDir) {
       (authorityFence.stderr || authorityFence.stdout || 'No command output.'));
   }
 }
-}
 
 function startWorker(config, persistDir, port) {
   const child = spawn('npx', [
