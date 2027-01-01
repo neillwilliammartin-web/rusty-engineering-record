@@ -1415,6 +1415,12 @@ test('combines durable per-source results with community priority, deduplication
   assert.equal(results[0].submolt, 'technology');
   assert.equal(results[0].communitySource, true);
   assert.equal(results[0].communityPrompt, true);
+  assert.equal(results[0].ordinaryCommentCandidate, false,
+    'posts from a selected submolt stay in the thread-participation lane');
+  assert.equal(results[2].ordinaryCommentCandidate, true,
+    'fresh global-feed posts with a configured interest use the ordinary-comment lane');
+  assert.equal(results[3].ordinaryCommentCandidate, true,
+    'fresh broad-search posts use the ordinary-comment lane');
   assert.equal(results.some(item => item.id === 'global-open-question'), false);
   assert.equal(results[3].broadDiscovery, true);
   assert.deepEqual(results.diagnostics.sources.map(item => item.source), [
