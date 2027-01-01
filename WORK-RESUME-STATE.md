@@ -4067,3 +4067,13 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Next: finish the atomic D1 research projection contract. The five research source sections must be reconciled together, especially research_records and generation increments. Do not project the four new ledgers alone while their generation source is not present in the target.
 - AI reservation authority, shared public-action authority, full stale-D1 runtime and account-wide DO headroom remain release blockers. AI seed and production budget grant stay closed; preserve the 25% reserve.
 - PR #1675 remains draft/open/unmerged/undeployed. No production resources or public activity changed.
+
+## 2027-01-01T20:31:56Z UTC — resume checkpoint
+
+- PR #1675 remains open, draft, unmerged and undeployed. Latest code/evidence head: `228f47212d6269972661a7bbbe308cca8adbc38b`.
+- Added explicit missing-parity reason for each of the 16 known D1 runtime record types. Pure lookup test covers every known type and the unknown-type fallback. A first draft that fabricated all 16 rows in one snapshot was rejected as invalid by the source verifier; it was replaced with the correct storage-free catalogue test and the evidence text was corrected.
+- Latest exact-head CI lookup returned no workflow runs. Do not claim the new test passed. Earlier workflows were cancelled or belonged to earlier heads.
+- Next: implement a fixture-only, non-authorising target for one runtime family only after its source/target fields and lifecycle semantics are inspected. Prefer observational/report history; do not touch action submissions, AI quota or public reservation authority in this slice. Require crash/restart, exact replay, unknown-field preservation and complete readback.
+- Five research ledgers now have separate storage primitives, but the eight-section D1 projection still requires one atomic import/manifest and cross-ledger verification. Reservation history remains historical-only; runtime rows remain blocked.
+- AI provider usage reconciliation, durable AI reservation authority, D1-independent stale activity runtime and account-wide DO request/GB-second/SQLite read/write headroom remain separate release blockers. Preserve the 25% reserve; missing telemetry is not spare capacity.
+- No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
