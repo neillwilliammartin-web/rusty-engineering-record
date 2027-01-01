@@ -3851,7 +3851,7 @@ test('D1 community reservation seed adapter imports only settled rows and expose
     owner_created_at: job.createdAt,
     owner_updated_at: job.updatedAt
   });
-  const actionState = (job, state = 'prepared') => {
+  const actionState = (job, state = 'prepared', usageReservationId = null) => {
     const preparedAt = job.createdAt;
     const startedAt = state === 'prepared' ? null : job.updatedAt;
     const receipt = ['receipt-saved', 'readback-saved'].includes(state)
@@ -3865,7 +3865,7 @@ test('D1 community reservation seed adapter imports only settled rows and expose
       },
       submission: {
         actionId: job.id, jobId: job.id, idempotencyKey: job.idempotencyKey,
-        state, preparedAt, startedAt, receipt,
+        state, preparedAt, startedAt, receipt, usageReservationId,
         receiptSavedAt: receipt ? job.updatedAt : null,
         resolutionState: null, completedAt: null,
         recordId: job.id, parentId: job.id, recordIdempotencyKey: job.idempotencyKey,
@@ -3928,6 +3928,82 @@ test('D1 community reservation seed adapter imports only settled rows and expose
   assert.equal(result.uncertainCommunityReservationOwners[0].publicAction.outcomeHistory.length, 1);
   assert.equal(result.uncertainCommunityReservationOwners[0].publicAction.outcomeHistory[0].sequence, 1);
   assert.deepEqual(result.communityReservationOwnerInventoryIssues, []);
+
+  const usageOwnerJob = {
+    id: 'job-notification-usage-owner',
+    idempotencyKey: 'notification-reply:notification-usage-owner',
+    kind: 'notification-reply',
+    sourceId: 'post-notification-usage-owner',
+    state: 'running',
+    createdAt: '2026-12-31T14:20:00.000Z',
+    updatedAt: '2026-12-31T14:21:00.000Z',
+    payload: { ownerProfile: 'b', notificationId: 'notification-usage-owner' }
+  };
+  const usageReservation = {
+    id: 'usage-notification-owner-1',
+    bucket: 'notificationReplies',
+    chain_json: JSON.stringify(['notificationReplies', 'commentReplyAttempts']),
+    estimate: 128,
+    actual: null,
+    job_id: usageOwnerJob.id,
+    day_utc: dayUtc,
+    status: 'pending',
+    created_at: usageOwnerJob.createdAt,
+    updated_at: usageOwnerJob.updatedAt,
+    owner_state: usageOwnerJob.state,
+    owner_created_at: usageOwnerJob.createdAt,
+    owner_updated_at: usageOwnerJob.updatedAt
+  };
+  const usageInventory = await readD1CommunityReservationSeed({
+    repository: {
+      async listCommunityActionReservations() { return []; },
+      async listUnresolvedCommunityActionReservationOwnerCandidates() { return []; },
+      async listUnresolvedPublicActionUsageReservationOwnerCandidates() { return [usageReservation]; },
+      async listJobsByIds(ids) {
+        assert.deepEqual(ids, [usageOwnerJob.id]);
+        return [usageOwnerJob];
+      },
+      async listPublicActionStatesForJobs(ids) {
+        assert.deepEqual(ids, [usageOwnerJob.id]);
+        return [actionState(usageOwnerJob, 'prepared', usageReservation.id)];
+      }
+    },
+    dayUtc, seededAt
+  });
+  assert.equal(usageInventory.publicActionUsageReservationOwnerInventoryStatus, 'complete');
+  assert.deepEqual(usageInventory.pendingPublicActionUsageReservationOwners.map(owner => ({
+    reservationId: owner.reservationId,
+    bucket: owner.bucket,
+    chain: owner.chain,
+    ownerProfile: owner.ownerJob.ownerProfile,
+    jobKind: owner.ownerJob.kind,
+    submissionReservationId: owner.publicAction.submission.usageReservationId
+  })), [{
+    reservationId: usageReservation.id,
+    bucket: 'notificationReplies',
+    chain: ['notificationReplies', 'commentReplyAttempts'],
+    ownerProfile: 'b',
+    jobKind: 'notification-reply',
+    submissionReservationId: usageReservation.id
+  }]);
+  assert.deepEqual(usageInventory.publicActionUsageReservationOwnerInventoryIssues, []);
+
+  const mismatchedUsageInventory = await readD1CommunityReservationSeed({
+    repository: {
+      async listCommunityActionReservations() { return []; },
+      async listUnresolvedCommunityActionReservationOwnerCandidates() { return []; },
+      async listUnresolvedPublicActionUsageReservationOwnerCandidates() { return [usageReservation]; },
+      async listJobsByIds() { return [usageOwnerJob]; },
+      async listPublicActionStatesForJobs() {
+        return [actionState(usageOwnerJob, 'prepared', 'different-reservation-id')];
+      }
+    },
+    dayUtc, seededAt
+  });
+  assert.equal(mismatchedUsageInventory.publicActionUsageReservationOwnerInventoryStatus, 'blocked');
+  assert.equal(mismatchedUsageInventory.publicActionUsageReservationOwnerInventoryIssues[0].reason,
+    'reservation-public-action-submission-missing-or-invalid',
+    'a prepared submission must identify the exact pending usage reservation');
 
   const terminalWithoutOutcome = actionState(pendingJob);
   terminalWithoutOutcome.submission = {
