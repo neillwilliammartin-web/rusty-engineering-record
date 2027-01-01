@@ -2962,7 +2962,9 @@ export async function runResearchWorkflowInstance(input = {}) {
       return;
     }
     checkpoint.latestStepResult = value;
-    if (value.heartbeatReport && typeof value.heartbeatReport === 'object' &&
+    const stepPhase = typeof stepName === 'string' ? stepName.split(':')[2] : null;
+    if (['report', 'budget-hold-report'].includes(stepPhase) &&
+        value.heartbeatReport && typeof value.heartbeatReport === 'object' &&
         value.heartbeatReport.heartbeatId === payload.heartbeatId &&
         typeof value.heartbeatReport.status === 'string') {
       checkpoint.finalReportPersisted = true;
