@@ -1,3 +1,16 @@
+## 2027-01-01T22:02:23Z UTC — provider usage completeness checkpoint
+
+- Multi-day AI reservation collector added at `src/activity-control/d1-ai-reservation-collection.js`. It verifies the D1 snapshot, enumerates every UTC day in the bounded source interval including gap days, calls the injected day-scoped reader, enforces <=189 records/day, validates day and identity, rejects missing/duplicate/overflow records, caps the union at 10,000 and invokes the pure historical mapper. No production binding or RPC is connected.
+- Fixture coverage includes multi-day union, missing/incomplete day, wrong/duplicate identity, per-day overflow, gap-day target-only reservation and excessive date range. The UTC date regex was corrected after the first test run exposed double escaping.
+- Latest exact PR head before audit-doc commits: b22887379e3321667ef52f8a9e7575658dfcd639. Offline verification, first-pass writing regression and offline CPU profile passed. Full Source CI and fast PR feedback were still running at 22:02:23Z; recheck exact PR head and runs after the audit commits below.
+- Provider proof review: ai-workload-proof.js requires unique providerRequestId, exact provider/model and per-invocation measured Neurons; caller-supplied complete flags/sourceReference are assertions, not independent source completeness proof. Retained 2026-12-31 aggregate is 100 invocations / 607.20038557 Neurons across Gemma 4 26B and GLM 4.7 Flash with requestSource unknown and no Worker/heartbeat/reservation attribution. No request-level 2027-01-01 export is present. Do not fabricate per-invocation attribution.
+- Decision: keep provider matching strict and production AI grant closed until independently verifiable provider export scope, UTC coverage, pagination/completeness, failed/zero-Neuron attempts, request IDs, models and measured usage reconcile to durable reservations.
+- Evidence update commit 5a238c68535291b967f38c5883fb135b6bd75fc3; decision log commit d78734c11d18d5ba81f41458564344d4a826877e.
+- Next: check PR #1675 current head and exact-head CI. If all workflows pass, inspect provider source evidence requirements and continue D1 runtime/action mapping; if CI fails, inspect logs and fix without weakening gates. PR remains draft/unmerged/undeployed.
+- Production D1/KV/DO/AI/Workflow, migrations, bindings, deployment, heartbeat and public Moltbook actions remain untouched. No paid resources or Barry Onions resources used.
+
+---
+
 ## 2027-01-01T21:58Z UTC — AI ledger collection wrapper and timestamp correction
 
 - Added `src/activity-control/d1-ai-reservation-collection.js`: verifies D1 snapshot, derives UTC-day interval from earliest source reservation through snapshot day, calls the day-scoped AI ledger reader for every day including gaps, enforces 189/day, rejects missing/wrong-day/invalid/duplicate records, bounds day interval to 3,660 and multi-day union to 10,000, then calls the pure mapper.
