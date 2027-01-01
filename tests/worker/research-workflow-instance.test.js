@@ -2223,7 +2223,7 @@ test('a persisted normal heartbeat report is not overwritten when later completi
   assert.notEqual(runtime.repository.reports[0].status, 'failed',
     'the later failure must not replace the already-persisted normal report');
   assert.equal(runtime.repository.reports[0].heartbeatId, heartbeatId);
-  assert.equal(step.calls.filter(call => call.name.endsWith(':report')).length, 1,
+  assert.equal(step.calls.filter(call => call.name.includes(':report:')).length, 1,
     'the normal report durable step must complete once');
   assert.equal(step.calls.some(call => call.name.endsWith(':failure-report')), false,
     'the outer catch must not write a failure report after the normal report is confirmed');
