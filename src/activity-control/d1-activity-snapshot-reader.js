@@ -32,6 +32,7 @@ function validIso(value) {
 }
 
 function resultRows(result, index) {
+  if (Array.isArray(result)) return result;
   if (result?.success === false || !Array.isArray(result?.results)) {
     fail('batch-result-invalid:' + index);
   }
