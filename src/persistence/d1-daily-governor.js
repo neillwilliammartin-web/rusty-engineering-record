@@ -658,7 +658,7 @@ export function d1StepClassForName(stepName) {
   // more than once in one Workflow execution. Preserve the reviewed core
   // classification for those duplicate identities without accepting arbitrary
   // suffixes or broadening ordinary work-step matching.
-  const coreStepName = stepName.replace(/-\\d+$/u, '');
+  const coreStepName = stepName.replace(/-\d+$/u, '');
   if (coreStepName === 'rusty-heartbeat-initialize-v1') return 'initialization';
   if (coreStepName === 'rusty-heartbeat-finalize-v1') return 'finalization';
   if (coreStepName === 'rusty-d1-governor-settle-v1') return 'settlement';
