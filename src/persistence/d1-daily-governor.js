@@ -522,19 +522,23 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
   if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= 48) {
     return Object.freeze({ allowed: false, reason: 'natural-slot-invalid' });
   }
-  // Historical-rate fallback is diagnostic only. It cannot bound unknown
-  // account-wide usage in an Insights reporting gap, so it must never admit D1 work.
+  // D1 Insights does not publish a completeness watermark. The owner-approved
+  // estimate mode keeps measured counters distinct and adds a conservative
+  // reporting-tail allowance. Admit only the validated estimate when the
+  // estimated account-wide total, pending reservations and full heartbeat
+  // envelope fit below the existing working ceilings. Stale estimates require
+  // explicit opt-in and are bounded to the 90-minute fallback window.
   const checkedSnapshot = validateD1AccountUsageSnapshot(snapshot, { dayUtc: state.dayUtc, now, allowStaleFallback });
-  const providerVerifiedSource = snapshot?.status === 'complete' &&
-    snapshot?.completenessStatus === 'verified';
   const freshProviderSnapshot = checkedSnapshot.status === 'complete' &&
     checkedSnapshot.completenessStatus === 'verified' &&
     checkedSnapshot.freshnessMode === 'fresh';
-  const boundedVerifiedFallback = allowStaleFallback && providerVerifiedSource &&
-    checkedSnapshot.status === 'estimated' &&
+  const boundedEstimatedSnapshot = checkedSnapshot.status === 'estimated' &&
     checkedSnapshot.completenessStatus === 'estimated' &&
-    checkedSnapshot.freshnessMode === 'stale-fallback';
-  if (!freshProviderSnapshot && !boundedVerifiedFallback) {
+    checkedSnapshot.completenessWatermark === null &&
+    checkedSnapshot.estimate?.method === D1_DAILY_GOVERNOR_ESTIMATION.method &&
+    (checkedSnapshot.freshnessMode === 'fresh' ||
+      (allowStaleFallback && checkedSnapshot.freshnessMode === 'stale-fallback'));
+  if (!freshProviderSnapshot && !boundedEstimatedSnapshot) {
     return Object.freeze({ allowed: false, reason: 'account-snapshot-not-provider-verified' });
   }
   if (state.lastSnapshotTo && Date.parse(checkedSnapshot.queryWindow.to) < Date.parse(state.lastSnapshotTo)) {
@@ -892,7 +896,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
     }
     const snapshot = validateD1AccountUsageSnapshot(
       parseJson(raw, 'latest account-wide D1 usage snapshot'),
-      { dayUtc: reservation.dayUtc, now }
+      { dayUtc: reservation.dayUtc, now, allowStaleFallback: true }
     );
     if (Date.parse(snapshot.queryWindow.to) < Date.parse(reservation.snapshotWindowTo) ||
         snapshot.accountWideRowsRead < reservation.snapshotAccountWideRowsRead ||
