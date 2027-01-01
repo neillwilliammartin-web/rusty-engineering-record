@@ -210,3 +210,32 @@ The failed DELETE returned no immediate `meta.rows_read` or `meta.rows_written`.
 - Exact fixture blocked readback-saved→started UPDATE: trigger error confirmed; delayed query fingerprint not yet visible.
 - Exact fixture blocked DELETE: trigger error confirmed; delayed query fingerprint not yet visible.
 - No cost conclusion for the two blocked UPDATE/DELETE paths until their fingerprints appear or an authoritative provider statement is available.
+
+
+## Superseding final trigger-billing results — 2027-01-01T15:17:32.087Z UTC
+
+The final bounded probe and delayed D1 Insights checks now cover the fixture's INSERT, UPDATE and DELETE trigger paths on the retired Rusty candidate-test database only.
+
+- **Blocked BEFORE INSERT:** 1 execution, **0 rows read / 0 rows written** in delayed Insights.
+- **Blocked BEFORE DELETE:** 1 execution, **0 rows read / 0 rows written** in delayed Insights. The submission remained present during the test; trigger/fence were removed, then the uniquely identified probe row was deleted. Final object/row cleanup check returned no leftovers.
+- **Permitted evidence UPDATEs:** prepared→receipt-saved and receipt-saved→readback-saved, each direct provider metadata **2 reads / 2 writes**; Insights reports 4/4 across two estimated executions for the matching fingerprint.
+- **Blocked readback-saved→started UPDATE:** trigger abort confirmed and row remained readback-saved. Its individual Insights fingerprint is not visible. The combined exact-probe window's database aggregate was **201 reads / 17 writes across 19 successful statements**, matching the successful statement metadata; this shows no additional rows attributable to the failed update in that window, but the missing individual fingerprint remains a limitation.
+- Generic trigger probe independently showed 0/0 for its observed failed INSERT.
+
+### Candidate cost policy
+
+The candidate query-cost policy now accounts for both fence-affected successful write paths:
+- `heartbeat-action-submission-state-update-write`: **2 reads / 3 writes** (previously 1/3); exact usage-meter assertion added.
+- `heartbeat-runtime-record-replace`: **2 reads / 11 writes** (previously 1/11); local Wrangler integration regression exposed the extra singleton fence lookup and the bound was corrected.
+
+No other query bound changed. These are candidate admission bounds; production schema still does not install the fence table/triggers. The provider experiment used only the retired candidate-test database; no live Rusty D1, production Worker, public action, migration, AI, Workflow, KV, Durable Object, deployment or Barry Onions resource was used.
+
+### Final trigger-cost work status
+
+- Generic aborted INSERT attribution: **100% for observed SQL shape**.
+- Exact fixture blocked INSERT attribution: **100% for observed SQL shape**.
+- Exact fixture blocked DELETE attribution: **100% for observed SQL shape**.
+- Exact fixture permitted evidence-update cost: **100% for both observed transitions**.
+- Exact fixture blocked UPDATE: trigger rejection proven; no individual delayed fingerprint. Aggregate reconciliation supports no extra rows in the measured window, but individual fingerprint remains unavailable.
+- Candidate query-cost corrections and regression assertions: **100% implemented**; exact-head CI is still the acceptance gate.
+- Production release remains **39%**. All independent stale-D1 runtime, AI reservation, account-wide DO capacity, inventory/drain, migration and dependency blockers remain.
