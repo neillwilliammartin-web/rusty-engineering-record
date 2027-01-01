@@ -57,37 +57,63 @@ export async function readHeartbeatResourceSnapshot(repository, limits, at) {
   return result;
 }
 
-function hasExactPublicVisibilityProof(evidence, actionKind) {
-  if (evidence?.available !== true || evidence?.visible !== true ||
-      evidence?.verified !== true || evidence?.verificationStatus !== 'verified' ||
-      evidence?.renderedVerificationStatus !== 'verified') return false;
-  const badge = evidence.renderedBadgeEvidence;
-  if (badge?.found !== true || badge?.verified !== true) return false;
+const PUBLIC_POST_PROFILE_READBACK_SOURCES = new Set([
+  'anonymous-rendered-public-profile-posts-tab-and-api',
+  'rendered-public-profile-posts-tab-and-api'
+]);
+const PUBLIC_COMMENT_THREAD_READBACK_SOURCES = new Set([
+  'anonymous-public-thread-comments',
+  'anonymous-public-thread-comments-retry',
+  'public-agent-profile-comments',
+  'anonymous-public-agent-comments',
+  'authenticated-thread-comments',
+  'public-thread-comments-fallback',
+  'anonymous-public-thread-comments+rendered-public-post-page',
+  'anonymous-public-thread-comments-retry+rendered-public-post-page',
+  'public-agent-profile-comments+rendered-public-post-page',
+  'anonymous-public-agent-comments+rendered-public-post-page',
+  'authenticated-thread-comments+rendered-public-post-page',
+  'public-thread-comments-fallback+rendered-public-post-page'
+]);
+const PUBLIC_COMMENT_RENDERED_READBACK_SOURCES = new Set([
+  'anonymous-public-thread-comments+rendered-public-post-page',
+  'anonymous-public-thread-comments-retry+rendered-public-post-page',
+  'public-agent-profile-comments+rendered-public-post-page',
+  'anonymous-public-agent-comments+rendered-public-post-page',
+  'authenticated-thread-comments+rendered-public-post-page',
+  'public-thread-comments-fallback+rendered-public-post-page'
+]);
+
+function hasExactPublicVisibilityProof(evidence, actionKind, expectedRemoteId = null) {
+  if (evidence?.available !== true || evidence?.visible !== true) return false;
+  const validRemoteId = typeof evidence.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+  const remoteIdMatches = validRemoteId &&
+    (typeof expectedRemoteId !== 'string' || expectedRemoteId === evidence.remoteId);
   if (actionKind === 'post') {
-    return evidence.profileListed === true && evidence.renderedListed === true &&
-      ['anonymous-rendered-public-profile-posts-tab-and-api',
-        'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
+    return remoteIdMatches && evidence.profileListed === true && evidence.renderedListed === true &&
+      PUBLIC_POST_PROFILE_READBACK_SOURCES.has(evidence.profileReadbackSource);
   }
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(actionKind)) {
-    const validRemoteId = typeof evidence.remoteId === 'string' &&
-      /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
-    const exactRenderedCard = validRemoteId && badge.commentId === evidence.remoteId;
-    const exactThreadRelation = evidence.threadListed === true ||
-      (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
-    return exactRenderedCard && exactThreadRelation;
+    const listedInThread = PUBLIC_COMMENT_THREAD_READBACK_SOURCES.has(evidence.readbackSource) &&
+      (evidence.threadListed === true ||
+        (evidence.profileListed === true && evidence.parentRelationConfirmed === true));
+    const badge = evidence.renderedBadgeEvidence ?? {};
+    const exactRenderedCard = PUBLIC_COMMENT_RENDERED_READBACK_SOURCES.has(evidence.readbackSource) &&
+      badge.found === true && badge.commentId === evidence.remoteId;
+    return remoteIdMatches && (listedInThread || exactRenderedCard);
   }
   return false;
 }
 
-function stalePublicReadbackStatus(readback, actionKind) {
+function stalePublicReadbackStatus(readback, actionKind, expectedRemoteId = null) {
   if (readback?.available !== true || readback?.authoritative !== true ||
       typeof readback.visible !== 'boolean') return 'unavailable';
   if (!readback.visible) return 'not-visible';
-  // A following-list match is authoritative follow evidence. Posts and
-  // comments require exact public listing plus the rendered green Verified badge.
-  // A visible item without that badge remains held and is never a PASS.
+  // A following-list match is authoritative follow evidence. Exact public
+  // listing proves publication; the green Verified badge remains separate metadata.
   if (actionKind === 'follow-agent') return 'visible';
-  return hasExactPublicVisibilityProof(readback, actionKind)
+  return hasExactPublicVisibilityProof(readback, actionKind, expectedRemoteId)
     ? 'visible' : 'unavailable';
 }
 
@@ -485,13 +511,20 @@ export function createD1HeartbeatRuntime({
 
         const publicVisibilityEvidenceRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
           .includes(action.intent.kind);
+        const expectedRemoteId =
+          action.submission?.receipt?.submissionResult?.remoteId ??
+          action.submission?.receipt?.remoteId ??
+          action.submissionEvidence?.remoteId ??
+          action.publicReadbackEvidence?.remoteId ??
+          null;
         const savedPublicVisibilityConfirmed = hasExactPublicVisibilityProof(
-          action.publicReadbackEvidence, action.intent.kind
+          action.publicReadbackEvidence, action.intent.kind, expectedRemoteId
         );
-        // Reuse a saved visible resolution only when its exact public listing
-        // evidence was saved. A green badge is not required for publication.
-        let confirmedVisible = action.resolution?.state === 'visible' &&
-          (!publicVisibilityEvidenceRequired || savedPublicVisibilityConfirmed);
+        // Exact saved public listing is publication PASS even when the legacy
+        // resolution still says uncertain because the green badge was pending.
+        let confirmedVisible = publicVisibilityEvidenceRequired
+          ? savedPublicVisibilityConfirmed
+          : action.resolution?.state === 'visible';
         // Preserve exact saved public evidence (including the remote comment ID)
         // when a prior public listing is sufficient to settle stale recovery.
         let publicReadback = confirmedVisible
@@ -505,7 +538,7 @@ export function createD1HeartbeatRuntime({
             } else if (typeof platform.readPublic === 'function') {
               readback = await platform.readPublic(action.actionId, action.intent);
             }
-            confirmedVisible = stalePublicReadbackStatus(readback, action.intent.kind) === 'visible';
+            confirmedVisible = stalePublicReadbackStatus(readback, action.intent.kind, expectedRemoteId) === 'visible';
           } catch (error) {
             if (isD1DailyResourceLimitError(error)) throw error;
             confirmedVisible = false;
@@ -544,7 +577,7 @@ export function createD1HeartbeatRuntime({
           if (action.resolution?.state !== 'uncertain' || publicReadback) {
             await repository.recordPublicOutcome(action.actionId,{
               transportOutcome:'unknown-before-recovery',
-              publicReadback:stalePublicReadbackStatus(publicReadback, action.intent.kind),
+              publicReadback:stalePublicReadbackStatus(publicReadback, action.intent.kind, expectedRemoteId),
               ...(publicReadback ? {
                 publicReadbackEvidence: safeStalePublicReadbackEvidence(publicReadback)
               } : {}),
@@ -578,8 +611,20 @@ export function createD1HeartbeatRuntime({
         }
 
         // Persist the durable side-effect record before settling reservations.
-        // If this D1 write fails, the reservation remains open and the next
-        // natural recovery wake can safely retry the same GET-only reconciliation.
+        // Advance an existing submission marker only after its exact visible
+        // outcome is durable. A failed marker write leaves reservations open
+        // so the next natural wake can retry this same GET-only reconciliation.
+        if (action.submission) {
+          if (typeof repository.completePublicActionSubmissionReadback !== 'function') {
+            throw new Error('stale-action-submission-readback-port-unavailable');
+          }
+          const markerResult = await repository.completePublicActionSubmissionReadback(
+            action.actionId, resolution, at
+          );
+          if (!['completed', 'already-completed'].includes(markerResult?.status)) {
+            throw new Error('stale-action-submission-readback-not-confirmed:' + String(markerResult?.status ?? 'unknown'));
+          }
+        }
         if (job.state === 'held') {
           const queued = transitionJob(job, 'queued', {
             reason: 'stale-action-recovery-confirmed',
