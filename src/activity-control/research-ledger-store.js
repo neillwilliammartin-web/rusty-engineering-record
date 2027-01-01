@@ -77,6 +77,17 @@ export class ResearchLedgerStore {
     return dueAt;
   }
 
+  seedSchedule(name, nextAt) {
+    const key = requiredString(name, 'schedule-name', 200);
+    const dueAt = timestamp(nextAt, 'schedule-next-at');
+    return this.storage.transactionSync(() => {
+      this.sql.exec('INSERT OR IGNORE INTO rusty_activity_research_schedules(name,next_at) VALUES(?,?)', key, dueAt);
+      const saved = this.getSchedule(key);
+      if (saved !== dueAt) throw new Error('research-ledger-schedule-conflict');
+      return saved;
+    });
+  }
+
   getLearningRecord(id) {
     const key = requiredString(id, 'learning-id', 200);
     const row = one(this.sql, 'SELECT id,post_id,observed_at,score,payload_json FROM rusty_activity_learning_records WHERE id=?', key);
