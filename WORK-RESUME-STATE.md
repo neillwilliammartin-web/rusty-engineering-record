@@ -4117,3 +4117,13 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Corrected it: exact replay remains idempotent and cannot authorise another POST; changed permit and cross-type reuse both fail with `command-id-conflict`.
 - Latest code/test commit: `226e3ebd82c98112780f7d4d975c10a6d3a2c822`. New exact-head CI must run; previous in-progress CI does not validate this new head.
 - Keep PR #1675 draft/undeployed. No production actions/resources touched.
+
+## 2027-01-01T20:49:00Z UTC — research projection store-level and restart proof
+
+- PR #1675 remains open/draft/unmerged/undeployed. Latest code/test commit: `11fe3ab21c253c5438a9c39922b413ce88458a9c`.
+- Added a fixture-only integration regression that opens the five imported research sections through the actual `ResearchRecordStore` and `ResearchLedgerStore` APIs, checks source values and generation counters, and verifies insert/update/kind-change/delete generation semantics.
+- Extended post-commit crash recovery to reconstruct a fresh storage adapter and store instance around the same SQLite database before replay/readback. This models process/object reconstruction after a committed transaction, but remains a local SQLite fixture—not production Durable Object proof.
+- Exact-head CI for this new commit has not yet appeared. Earlier head `e505a011ecc94032b6187ff03f3180aaa75650df` had offline verification, first-pass writing and CPU profile pass; Source CI and fast feedback were still running. Those results do not validate the new head.
+- Next: wait for all exact-head workflows, inspect any failures, then review remaining projection semantics. Keep PR draft.
+- D1 runtime projection, historical reservation operational target, D1-independent stale activity runtime, durable AI reservation authority/usage proof and account-wide five-dimensional DO headroom remain release blockers.
+- No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
