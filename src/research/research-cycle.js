@@ -1193,10 +1193,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         Number.isFinite(conversationBudget.remaining)
         ? conversationBudget.remaining
         : configuredConversationChecks;
-      // Profile B spends one protected joined-thread read per cycle. The
-      // shared heartbeat-level budget still caps the combined cycles at three
-      // and is never borrowed from optional research.
-      const profileConversationCap = workProfile === 'b' ? 1 : 100;
+      // Profile B may read at most three fresh discussion threads per
+      // heartbeat. The shared protected budget is never borrowed from the
+      // optional research pool for a fourth read.
+      const profileConversationCap = workProfile === 'b' ? 3 : 100;
       const maxConversationChecksPerCycle = workUnit?.kind === 'conversation' ? 1 : Math.max(0, Math.min(
         100, configuredConversationChecks, profileConversationCap,
         requestsAvailableForConversations
