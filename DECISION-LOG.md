@@ -1,3 +1,13 @@
+## 2027-01-01T21:18:00Z — require exact public usage chain parity
+
+**Finding:** the D1 seed adapter requires the exact ordered public usage chain `[bucket, "commentReplyAttempts"]`; the snapshot verifier accepted a weaker contains-bucket condition.
+
+**Fix:** require exact ordered equality for public buckets; add a regression with an inserted extra chain element. Code commits `3d2a1cfb50cb4132de65a3d29380e20fe6ceac43` and `5461cbf949029c6e55f76c4ff58c95d210f9ab99`.
+
+**Validation:** prior exact head `8715997c18237fc53c4f5eda92e54c58b2b301a4` passed all five workflows. New head CI pending; do not carry forward the prior result. Fixture-only work; no live resources touched.
+
+---
+
 ## 2027-01-01T21:16:00Z — exact-head offline candidate validation passed
 
 PR #1675 exact head `8715997c18237fc53c4f5eda92e54c58b2b301a4` has all five workflows green. Full Source CI run `53200261677` passed the full offline suite, one-day AI workload replay, acceptance proof, reproducible candidate build, archive hashing, exact-SHA artifact attachment/upload and isolated D1/KV/DO dry-runs. Other four workflows (offline-cases, first-pass-writing, profile-isolated-components, fast-feedback) also passed.
