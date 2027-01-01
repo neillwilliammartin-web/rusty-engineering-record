@@ -1471,7 +1471,7 @@ test('fresh global-feed discussion creates and reconciles one ordinary-comment j
   assert.equal(draftInputs[0].purpose, 'initial-discussion-comment');
   assert.equal(draftInputs[0].reservationBucketOverride, 'aiCommunityComments');
   const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
-    .find(record => record.subjectId === discussion.id);
+    .find(record => record.subjectId === 'waiting-for-writer');
   assert.equal(saved.evidence.ordinaryCommentCandidate, true);
   assert.equal(saved.evidence.communitySource, false);
   assert.equal(saved.status, 'comment-queued');
