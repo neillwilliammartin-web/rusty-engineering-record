@@ -6823,3 +6823,14 @@ Production release remains 39%. No live D1/DO/Workflow/AI/KV mutation, namespace
 Read-only Cloudflare Analytics returned 100 Workers AI invocations on 31 Dec: 60 Gemma 4 26B and 40 GLM 4.7 Flash; 607.2004 Neurons, 55,761 input tokens, 6,366 output tokens, 271,743 ms inference time. All groups report `requestSource=unknown` and empty `tag`; no 1 Jan group was returned.
 
 Decision: record this as account-level provider usage evidence only. It supersedes the statement that no live Neuron consumption has been observed, but it does not establish callsite, heartbeat or reservation attribution. The 189-call source cap is not actual provider usage. Production AI reservation integration remains blocked because the live path is D1-backed and the candidate DO adapter is not wired. No AI inference or production mutation occurred.
+
+
+## 2027-01-01T17:32:00Z UTC — pure offline submission protocol and crash-injection checkpoint
+
+- Added `src/activity-control/submission-protocol.js`: immutable owner identity; append-only transition history; durable `prepared → started` one-time send permit; bounded transport receipt; exact HTTP 200 readback; separate publication and green Verified metadata; fail-closed quarantine and no-resend semantics.
+- Added `tests/unit/activity-control-submission-protocol.test.js` with a transactional fixture-storage adapter and injected before/after-commit crashes at claim, transport, readback and settlement boundaries. Exact-head CI has not yet been polled for this new head; do not claim tests pass until verified.
+- The fixture is deterministic transactional key/value storage, **not yet the repository's SQLite-backed Durable Object fixture**. Cloudflare SQLite persistence/transaction behavior, cross-isolate concurrency and D1 import parity remain unproven.
+- No production Worker/DO binding, D1 integration, public action, AI inference, live resource mutation, deployment or namespace operation. PR #1675 remains draft/open/unmerged/undeployed.
+- Stale-D1 activity remains blocked: full D1-independent discovery, notification, drafting, comments, thread participation and posts are not implemented. AI reservation authority remains hard-closed/offline. Account-wide DO requests, GB-seconds and SQLite rows read/written still lack a current complete watermark; 25% provider reserve remains unproven.
+- Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
+- Before → after: pure protocol 0%→implemented/CI pending; crash injection 0%→implemented/CI pending; SQLite fixture validation 0%→0%; D1 import parity 0%→0%; D1-independent runtime 20%→20%; production AI authority 0%→0%; account-wide DO headroom 35%→35% (unproven); release 39%→39%.
