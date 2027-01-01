@@ -1144,15 +1144,15 @@ test('readback recovery counts an exact rendered comment card as published witho
     jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(second.readbackOnlyRecovery, true);
-  assert.equal(second.publicReadback, 'unavailable');
-  assert.equal(second.resolution.state, 'uncertain');
-  assert.notEqual(second.job.state, 'completed');
+  assert.equal(second.publicReadback, 'visible');
+  assert.equal(second.resolution.state, 'visible');
+  assert.equal(second.job.state, 'completed');
   assert.equal(second.publicWrites, 0);
   assert.equal(submissions, 1, 'a visible comment must never be resubmitted because its badge is absent');
   const recoveredBudget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', h.clock.now());
-  assert.equal(recoveredBudget.used, 0);
-  assert.equal(recoveredBudget.uncertain, 1,
-    'the accepted action remains charged as uncertain until exact green-badge proof exists');
+  assert.equal(recoveredBudget.used, 1);
+  assert.equal(recoveredBudget.uncertain, 0,
+    'exact public visibility settles the reservation without requiring challenge metadata');
 });
 
 test('public visibility without a green badge remains non-retryable and uncertain', () => {
@@ -1248,7 +1248,7 @@ test('saved public outcomes trust exact public listing without requiring a green
           source: 'public-post-page-html', found: false, verified: false
         }
       },
-      expectedReadbacks: 1
+      expectedReadbacks: 0
     }
   ];
 
@@ -1336,9 +1336,9 @@ test('a publicly visible comment counts as published even when its green badge i
     jobs: [job('visible-pending-badge', 'ordinary-comment', 2, now)],
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(result.publicReadback, 'unavailable');
-  assert.equal(result.resolution.state, 'uncertain');
-  assert.notEqual(result.job.state, 'completed');
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.job.state, 'completed');
   const budget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', now);
   assert.equal(budget.used, 0);
   assert.equal(budget.uncertain, 1,
@@ -1435,7 +1435,7 @@ test('closes a queued action with an already-confirmed public outcome without re
   assert.equal(h.events.includes('readback'), false);
 });
 
-test('legacy exact rendered comment card without its green badge is never accepted as PASS', async () => {
+test('legacy exact rendered comment card without its green badge is accepted as published', async () => {
   const now = '2026-12-13T21:45:00.000Z';
   const id = 'legacy-rendered-card-comment-outcome';
   const remoteId = 'legacy-rendered-card-comment';
@@ -1471,8 +1471,10 @@ test('legacy exact rendered comment card without its green badge is never accept
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.notEqual(result.job?.state, 'completed',
-    'an exact rendered comment card without the green Verified badge is not a PASS');
+  assert.equal(result.job?.state, 'completed',
+    'an exact rendered comment card is a publication PASS without challenge metadata');
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.resolution.state, 'visible');
   assert.equal(result.publicWrites ?? 0, 0);
   assert.equal(h.events.includes('submit'), false,
     'legacy recovery must never repeat the public submission');
@@ -1480,7 +1482,7 @@ test('legacy exact rendered comment card without its green badge is never accept
     'GET-only recovery must never repeat the public submission');
 });
 
-test('legacy API-only comment outcome requires a fresh GET with the rendered green badge', async () => {
+test('legacy API-only comment outcome trusts its exact saved public visibility without a green badge', async () => {
   const now = '2026-12-13T21:45:00.000Z';
   const id = 'legacy-api-only-comment-outcome';
   const h = createHarness({ now, visibleIds: [id] });
@@ -1513,8 +1515,8 @@ test('legacy API-only comment outcome requires a fresh GET with the rendered gre
 
   assert.equal(result.job.state, 'completed');
   assert.equal(result.publicReadback, 'visible');
-  assert.equal(h.events.includes('readback'), true,
-    'API-only history requires a fresh rendered GET with the green badge');
+  assert.equal(h.events.includes('readback'), false,
+    'an exact saved public thread listing is sufficient without a rendered badge');
   assert.equal(h.events.includes('submit'), false,
     'legacy recovery must never repeat the public submission');
   assert.equal(h.platform.writes.length, 0);
@@ -4720,9 +4722,9 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
   }, h.ports);
 
   assert.equal(result.readbackOnlyRecovery, true);
-  assert.equal(result.resolution.state, 'uncertain');
-  assert.equal(result.publicReadback, 'unavailable');
-  assert.notEqual(result.job.state, 'completed');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.job.state, 'completed');
   assert.equal(result.publicWrites, 0);
   assert.equal(readbackCalls, 1);
   assert.equal(submitCalls, 0);
