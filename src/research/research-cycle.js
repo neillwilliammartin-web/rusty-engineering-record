@@ -2204,7 +2204,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               })
             : createThreadParticipationJob({
                 discussion, ownAgentId: settings.ownAgentId ?? null,
-                ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : 'a',
+                ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : null,
                 commentDraft: commentText, commentDraftEditorialReview: drafted,
                 draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
               });
