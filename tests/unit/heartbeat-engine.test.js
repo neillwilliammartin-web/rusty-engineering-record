@@ -36,7 +36,7 @@ async function runHeartbeat(input, ports) {
       : Date.parse(input.scheduledAt ?? input.scheduledSlot ?? input.wakeSlot ?? '');
   const minute = Number.isFinite(scheduledAt) ? new Date(scheduledAt).getUTCMinutes() : null;
   const defaultProfile = minute === 45 ? 'b' : 'a';
-  return runHeartbeat({
+  return engine.runHeartbeat({
     ...input,
     workProfile: input.workProfile ?? defaultProfile
   }, ports);
