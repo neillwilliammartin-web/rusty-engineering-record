@@ -1749,6 +1749,15 @@ test('stale-run recovery joins community reservations to their owning job withou
     actionType: 'follow-agent',
     now: '2026-12-07T12:00:01.000Z'
   });
+  const ownerCandidates = await f.repository.listUnresolvedCommunityActionReservationOwnerCandidates();
+  assert.equal(ownerCandidates.length, 2);
+  const ownerCandidate = ownerCandidates.find(item => item.idempotency_key ===
+    'held-community-key:community:follow:agent-1');
+  assert.equal(ownerCandidate.owner_job_id, owner.id);
+  assert.equal(ownerCandidate.owner_job_state, 'held');
+  const orphanCandidate = ownerCandidates.find(item => item.idempotency_key ===
+    'missing-owner:community:follow:agent-2');
+  assert.equal(orphanCandidate.owner_job_id, null);
   await f.repository.acquireHeartbeatLease('stale-run', '2026-12-07T12:00:00.000Z', 1000);
   const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
   assert.equal(inspection.status, 'stale');
