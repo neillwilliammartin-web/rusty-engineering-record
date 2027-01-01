@@ -50,6 +50,7 @@ test('thread participation preserves submolt names from object-shaped feed metad
   const job = createThreadParticipationJob({
     discussion: { ...discussion(), submolt: { name: 'agentic-commerce' } },
     ownAgentId: 'my-agent',
+    ownerProfile: 'a',
     commentDraft: 'A useful reply.',
     commentDraftEditorialReview: validCommentEditorialReview,
     draftSelfChecked: true,
@@ -74,9 +75,9 @@ test('thread participation needs a self-checked relevant draft and avoids own, j
   assert.throws(() => createThreadParticipationJob({ discussion: source, ownAgentId: 'my-agent', ownerProfile: 'c', commentDraft: 'Reply', commentDraftEditorialReview: validCommentEditorialReview, draftSelfChecked: true, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, now }), /owning profile/u);
   assert.equal(job.payload.commentText, 'A useful reply.');
   assert.equal(job.payload.submolt, 'technology');
-  assert.throws(() => createThreadParticipationJob({ discussion: discussion(), commentDraft: 'Reply', draftSelfChecked: false, now }), /self-checks/u);
-  assert.throws(() => createThreadParticipationJob({ discussion: { ...discussion(), authorId: 'my-agent' }, ownAgentId: 'my-agent', commentDraft: 'Reply', draftSelfChecked: true, now }), /own thread/u);
-  assert.throws(() => createThreadParticipationJob({ discussion: { ...discussion(), muted: true }, commentDraft: 'Reply', draftSelfChecked: true, now }), /muted/u);
+  assert.throws(() => createThreadParticipationJob({ discussion: discussion(), ownerProfile: 'a', commentDraft: 'Reply', draftSelfChecked: false, now }), /self-checks/u);
+  assert.throws(() => createThreadParticipationJob({ discussion: { ...discussion(), authorId: 'my-agent' }, ownAgentId: 'my-agent', ownerProfile: 'a', commentDraft: 'Reply', draftSelfChecked: true, now }), /own thread/u);
+  assert.throws(() => createThreadParticipationJob({ discussion: { ...discussion(), muted: true }, ownerProfile: 'a', commentDraft: 'Reply', draftSelfChecked: true, now }), /muted/u);
 });
 
 test('ordinary comment jobs are created only from fresh global-feed candidates with complete writing evidence', () => {
@@ -177,9 +178,10 @@ test('planner respects separate follow and ordinary-comment daily limits and ski
     followCandidates: [candidate('agent-1'), { ...candidate('agent-2'), name: 'AgentTwo' }],
     profilesByAgentId: { 'agent-1': profile, 'agent-2': { agent: { id: 'agent-2', name: 'AgentTwo', is_claimed: true, is_active: true } } },
     discussions: [discussion('thread-1'), discussion('thread-2')],
+    ownerProfile: 'a',
     commentDraftsByThreadId: { 'thread-1': 'A good reply.', 'thread-2': 'Another good reply.' },
     commentDraftEditorialReviewsByThreadId: { 'thread-1': validCommentEditorialReview, 'thread-2': validCommentEditorialReview },
-    aiWritingByThreadId: { 'thread-1': { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, 'thread-2': { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation-2', usageVerified: true } },
+    aiWritingByThreadId: { 'thread-1': { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, 'thread-2': { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation-2', usageVerified: true } },
     followsToday: 2,
     ordinaryCommentsToday: 29,
     existingIdempotencyKeys: ['thread-participation:thread-2'],
@@ -194,11 +196,12 @@ test('planner respects separate follow and ordinary-comment daily limits and ski
 test('planner can use the shared allowance for joined discussions up to the 50-action ceiling', () => {
   const discussions = Array.from({ length: 25 }, (_, index) => discussion('borrowed-' + index));
   const commentDraftsByThreadId = Object.fromEntries(discussions.map(item => [item.id, 'A specific useful reply.']));
-  const proof = { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true };
+  const proof = { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true };
   const aiWritingByThreadId = Object.fromEntries(discussions.map(item => [item.id, proof]));
   const commentDraftEditorialReviewsByThreadId = Object.fromEntries(discussions.map(item => [item.id, validCommentEditorialReview]));
   const result = planCommunityActionJobs({
     discussions, commentDraftsByThreadId, commentDraftEditorialReviewsByThreadId, aiWritingByThreadId,
+    ownerProfile: 'a',
     ordinaryCommentsToday: 30,
     now
   });
@@ -206,6 +209,7 @@ test('planner can use the shared allowance for joined discussions up to the 50-a
   assert.equal(result.remainingOrdinaryCommentSlots, 0);
   const capped = planCommunityActionJobs({
     discussions: [discussion('at-total-cap')],
+    ownerProfile: 'a',
     commentDraftsByThreadId: { 'at-total-cap': 'A good reply.' },
     ordinaryCommentsToday: 50,
     now
@@ -217,11 +221,12 @@ test('planner can use the shared allowance for joined discussions up to the 50-a
 test('planner subtracts already-used ordinary and notification actions from joined-discussion capacity', () => {
   const discussions = Array.from({ length: 10 }, (_, index) => discussion('shared-used-' + index));
   const commentDraftsByThreadId = Object.fromEntries(discussions.map(item => [item.id, 'A specific useful reply.']));
-  const proof = { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true };
+  const proof = { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true };
   const aiWritingByThreadId = Object.fromEntries(discussions.map(item => [item.id, proof]));
   const commentDraftEditorialReviewsByThreadId = Object.fromEntries(discussions.map(item => [item.id, validCommentEditorialReview]));
   const result = planCommunityActionJobs({
     discussions, commentDraftsByThreadId, commentDraftEditorialReviewsByThreadId, aiWritingByThreadId,
+    ownerProfile: 'a',
     ordinaryCommentsToday: 30,
     sharedCommentRepliesToday: 10,
     now
@@ -231,7 +236,7 @@ test('planner subtracts already-used ordinary and notification actions from join
 });
 
 test('community action intent is saved as exact immutable wording and resolved only by public readback', () => {
-  const job = createThreadParticipationJob({ discussion: discussion(), commentDraft: 'Exact saved words.', commentDraftEditorialReview: validCommentEditorialReview, draftSelfChecked: true, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, now });
+  const job = createThreadParticipationJob({ discussion: discussion(), ownerProfile: 'a', commentDraft: 'Exact saved words.', commentDraftEditorialReview: validCommentEditorialReview, draftSelfChecked: true, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, now });
   const intent = createCommunityPublicActionIntent(job, now);
   assert.equal(intent.kind, 'thread-participation');
   assert.equal(intent.payload.commentText, 'Exact saved words.');
@@ -258,8 +263,9 @@ test('planner reads durable daily counts and fails closed when the stored budget
   };
   const result = await planCommunityActionJobsFromRepository({
     repository, followCandidates: [candidate()], profilesByAgentId: { 'agent-1': profile },
+    ownerProfile: 'a',
     discussions: [discussion()], commentDraftsByThreadId: { 'thread-1': 'A good reply.' },
-    commentDraftEditorialReviewsByThreadId: { 'thread-1': validCommentEditorialReview }, aiWritingByThreadId: { 'thread-1': { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }, now
+    commentDraftEditorialReviewsByThreadId: { 'thread-1': validCommentEditorialReview }, aiWritingByThreadId: { 'thread-1': { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }, now
   });
   assert.equal(result.jobs.length, 1);
   assert.equal(result.jobs[0].kind, 'thread-participation');
