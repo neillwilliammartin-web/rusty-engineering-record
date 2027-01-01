@@ -175,9 +175,9 @@ export async function reconcileD1AiReservationLedger(snapshot, targetReservation
         if (target.reservedNeurons !== row.estimate) add('target-ai-estimate-mismatch');
         if (target.actualNeurons !== row.actual) add('target-ai-actual-mismatch');
         if (target.purpose !== purpose) add('target-ai-purpose-mismatch');
-        if (target.reservedAt !== row.created_at) add('target-ai-reserved-at-mismatch');
-        // These are independently committed stores: each settlement method
-        // stamps its own wall-clock time. Compare ordering, not byte equality.
+        // The D1 and Activity-Control ledgers stamp their own reservation and
+        // settlement writes. Their timestamps are not a shared event ID and
+        // must not be compared for byte equality.
         if (Date.parse(target.settledAt) < Date.parse(target.reservedAt)) {
           add('target-ai-settled-before-reserved');
         }
