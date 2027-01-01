@@ -6415,3 +6415,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Exact offline CPU-profile test run on the prior candidate exposed stale reporting assertions after the green-badge confirmation rule was tightened. The runtime now distinguishes public visibility from confirmed/verified actions; visible-without-badge remains held and cannot contribute to PASS.
 - Updated tests/unit/heartbeat-reporting.test.js only: visible-but-unverified comment/post/reply/history cases now expect zero confirmed actions; readback expansion counts only the one fully verified action; the green-badge exact-card fixture now includes exact thread listing and the accepted rendered-comment readback source; fully green comment and post remain confirmed; an unverified post is no longer confirmed.
 - No production code was changed by this test-alignment pass. The test run is still not accepted until the new exact-head CI completes. No live Worker/Workflow, D1/KV, DO, AI inference, Moltbook request, public action, merge or deployment occurred.
+
+
+## 2027-01-01T02:37:00Z UTC — positive rendered-comment badge fixture corrected
+
+- The fresh offline CPU profile passed all badge/visibility regression cases except the exact rendered comment-card fixture. That fixture now included the complete accepted proof (matching remote/comment ID, exact thread listing, green badge and allowed rendered-comment readback source), but its final assertions still expected zero verified and one not-verified.
+- Corrected the test-only expectations to `commentsVerified=1` and `commentActionsNotVerified=0`. The API-only post remains unconfirmed and the mixed report remains FAIL. No runtime code changed.
+- Exact-head CPU profile and full offline Source CI are rerunning. No live Worker/Workflow, D1/KV, DO, AI, Moltbook request, public action, merge or deployment occurred.
