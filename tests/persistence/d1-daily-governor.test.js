@@ -220,6 +220,52 @@ test('D1 governor estimates a fresh unverified snapshot without inventing a prov
   assert.doesNotThrow(() => validateD1AccountUsageSnapshot(snapshot(), options));
 });
 
+test('D1 stale fallback admits a bounded legacy unverified snapshot with conservative headroom', async () => {
+  const legacy = snapshot({
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient',
+    retrievedAt: '2026-12-30T01:00:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T00:55:00.000Z' }
+  });
+  const fallback = validateD1AccountUsageSnapshot(legacy, {
+    dayUtc: '2026-12-30',
+    now: '2026-12-30T01:51:00.000Z',
+    allowStaleFallback: true
+  });
+  assert.equal(fallback.status, 'estimated');
+  assert.equal(fallback.completenessStatus, 'estimated');
+  assert.equal(fallback.completenessWatermark, null,
+    'the fallback must never invent a provider completeness watermark');
+  assert.equal(fallback.freshnessMode, 'stale-fallback');
+  assert.equal(fallback.snapshotAgeMs, 51 * 60_000);
+  assert.equal(fallback.snapshotWindowAgeMs, 56 * 60_000);
+  assert.equal(fallback.estimate.tailHorizonMs, 61 * 60_000);
+  assert.ok(fallback.estimatedAccountWideRowsRead > legacy.accountWideRowsRead);
+  assert.ok(fallback.estimatedAccountWideRowsWritten > legacy.accountWideRowsWritten);
+
+  const db = createMockD1();
+  db.seed('d1_account_usage_snapshot', 'latest', legacy);
+  const governor = createD1DailyGovernor(db);
+  const reserved = await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230011500000',
+    scheduledAt: '2026-12-30T01:15:00.000Z',
+    now: '2026-12-30T01:51:00.000Z'
+  });
+  assert.equal(reserved.status, 'reserved');
+  assert.equal(reserved.reservation.snapshotFreshness, 'stale-fallback');
+  assert.ok(reserved.reservation.estimatedRowsRead > legacy.accountWideRowsRead);
+  assert.equal(db.get('d1_daily_governor', '2026-12-30').statusReportPool.status, 'active');
+
+  assert.throws(() => validateD1AccountUsageSnapshot(legacy, {
+    dayUtc: '2026-12-30',
+    now: '2026-12-30T02:31:00.000Z',
+    allowStaleFallback: true
+  }), error => error.code === 'd1-account-usage-snapshot-stale',
+  'legacy unverified estimates remain blocked after the 90-minute fallback window');
+});
+
 test('D1 governor admits validated fresh estimates and funds the report pool when headroom remains', async () => {
   const dayUtc = '2026-12-30';
   const now = '2026-12-30T01:00:00.000Z';
