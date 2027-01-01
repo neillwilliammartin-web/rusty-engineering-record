@@ -37,8 +37,11 @@ function profileAgent(profile) {
   return profile?.agent ?? profile?.data?.agent ?? null;
 }
 
-export function createFollowAgentJob({ candidate, profile, now, jobId }) {
+export function createFollowAgentJob({ candidate, profile, now, jobId, ownerProfile }) {
   const observedAt = nowIso(now);
+  if (!['a', 'b'].includes(ownerProfile)) {
+    throw new TypeError('follow requires an explicit owning profile');
+  }
   const id = cleanText(candidate?.id, 'candidate.id', 128);
   const name = cleanText(candidate?.name, 'candidate.name', 80);
   const agent = profileAgent(profile);
@@ -70,7 +73,7 @@ export function createFollowAgentJob({ candidate, profile, now, jobId }) {
     sourceId: id,
     createdAt: observedAt,
     scheduledAt: observedAt,
-    payload: { agentId: id, agentName: name, evidencePostIds, evidenceDays, relevanceScore: candidate.relevanceScore, eligibilityObservedAt: new Date(eligibilityObservedAt).toISOString(), budgetClass: 'follow-action' }
+    payload: { ownerProfile, agentId: id, agentName: name, evidencePostIds, evidenceDays, relevanceScore: candidate.relevanceScore, eligibilityObservedAt: new Date(eligibilityObservedAt).toISOString(), budgetClass: 'follow-action' }
   });
 }
 
@@ -251,7 +254,7 @@ export function planCommunityActionJobs({
     if (!id || followed.has(id) || existing.has(key)) continue;
     if (jobs.filter(job => job.kind === 'follow-agent').length >= followSlots) break;
     try {
-      const job = createFollowAgentJob({ candidate, profile: profilesByAgentId[id], now: observedAt });
+      const job = createFollowAgentJob({ candidate, profile: profilesByAgentId[id], now: observedAt, ownerProfile });
       jobs.push(job);
       existing.add(job.idempotencyKey);
     } catch (error) {
