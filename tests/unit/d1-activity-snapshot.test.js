@@ -180,6 +180,50 @@ test('rejects incomplete research scan cursor and missing generation state', asy
     /research-scan-cursor-claim-invalid/u);
 });
 
+test('accepts matching job, public-action and community-reservation ownership', async () => {
+  const rows = [
+    runtimeRecord('job', 'comment-job', {
+      id: 'comment-job', kind: 'ordinary-comment', payload: {}
+    }),
+    runtimeRecord('action_intent', 'comment-job', {
+      intent: { id: 'comment-job', idempotencyKey: 'comment-key' }
+    }),
+    runtimeRecord('action_submission', 'comment-job', { state: 'prepared' }),
+    runtimeRecord('job', 'thread-job', {
+      id: 'thread-job', kind: 'thread-participation',
+      payload: { communityReservationKey: 'community-key' }
+    })
+  ];
+  const snapshot = addRuntime(baseSnapshot(), rows);
+  snapshot.usageReservations = page([{
+    id: 'usage-1', bucket: 'ordinaryComments',
+    chain_json: '["ordinaryComments","commentReplyAttempts"]',
+    estimate: 37, actual: null, job_id: 'comment-job', day_utc: dayUtc,
+    status: 'pending', created_at: at, updated_at: at, usage_source: null
+  }]);
+  snapshot.communityActionReservations = page([{
+    idempotency_key: 'community-key', day_utc: dayUtc,
+    bucket: 'ordinary_comment', action_type: 'thread-participation',
+    amount: 1, status: 'pending', created_at: at, updated_at: at, settled_at: null
+  }]);
+  const result = await verifyD1ActivitySnapshot(await seal(snapshot));
+  assert.equal(result.status, 'verified');
+  assert.equal(result.counts.usageReservations, 1);
+  assert.equal(result.counts.communityActionReservations, 1);
+});
+
+test('rejects a missing research history generation', async () => {
+  const snapshot = baseSnapshot();
+  snapshot.researchHistoryGenerations = page([
+    { kind: 'joined-discussion', generation: 0 },
+    { kind: 'joined-conversation', generation: 0 },
+    { kind: 'muted-discussion', generation: 0 }
+  ]);
+  await seal(snapshot);
+  await assert.rejects(verifyD1ActivitySnapshot(snapshot),
+    /research-history-generation-missing:discussion-candidate/u);
+});
+
 test('rejects a changed snapshot after its fingerprint was sealed', async () => {
   const snapshot = await seal(baseSnapshot());
   snapshot.researchSchedules = page([{ name: 'discussion', next_at: at }]);
