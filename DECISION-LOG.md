@@ -6444,3 +6444,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Exact-head Source CI exposed that the call into `planDiscoveredFollowJobs()` mapped `workProfile: 'all'` to Profile A, bypassing the helper's explicit owner-profile guard. The no-owner-profile regression requires zero profile reads and zero queued follow jobs when no exact profile is assigned.
 - Changed the call to pass `null` for `all` and the exact `a` or `b` value for profile-scoped runs. The helper continues to defer before profile reads unless the owner is explicitly A or B.
 - Follow evidence, optional-read budgets, durable job idempotency and public-action safeguards are unchanged. No live Worker/Workflow, D1/KV, DO, AI, Moltbook request, public action, merge or deployment occurred.
+
+
+## 2027-01-01T02:49:30Z UTC — Profile B conversation fixtures and strict no-owner follow guard
+
+- Exact-head Source CI showed that conversation-return tests were unscoped and therefore did not exercise the Profile B conversation lane. Updated the affected tests to run explicitly as Profile B, including new-reply detection, direct return replies, skip/own-echo handling, pending-reply protection, follow-up caps, natural closure and retry behaviour. Discussion-only tests remain Profile A; the unscoped no-owner follow test remains `all`.
+- The branch had reintroduced an implicit Profile A fallback in the follow-planning caller. Removed it by passing `workProfile` unchanged as the helper's owner profile; its existing A/B guard now defers `all` before profile reads or job creation.
+- No production lane selection or public-action policy was relaxed. Exact-head CI must pass. No live Worker/Workflow, D1/KV, DO, AI inference, Moltbook request, public action, merge or deployment occurred.
