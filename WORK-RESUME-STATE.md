@@ -4345,3 +4345,15 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Next: wait for exact-head workflows; if they pass, inspect remaining reservation reconciliation and projection proof gaps. Keep reservation sections historical-only until durable target lifecycle parity and transaction proof exist.
 - Production blockers unchanged: incomplete D1 runtime projection/activity lane, D1-independent stale runtime, durable AI reservation authority and complete provider usage reconciliation, and account-wide five-dimensional DO headroom.
 - No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T22:09:03Z UTC — provider usage export completeness review
+
+- PR #1675 code head checked: `3f908468389cdee8c88690680b8ac305953efe59`; all five required workflows passed on that exact code head (Source CI, fast feedback, offline verification, first-pass writing regression and offline CPU profile).
+- Added `docs/evidence/2027-01-01-provider-usage-export-completeness-review.md`.
+- Finding: the retained account-level Workers AI aggregates do not expose stable per-invocation provider request identities or a proven join to the durable reservation ledger. The 31 Dec retained aggregate is 100 invocations / 607.20038557 Neurons, but request source is unknown and there is no Worker, heartbeat or reservation attribution. The historical 12 Dec reconciliation likewise records unknown request source and no calling Worker dimension.
+- The offline AI proof evaluator checks internal consistency of a supplied bundle, but upstream completeness flags and a non-empty source reference are assertions, not independently authenticated export evidence. It cannot turn sampled/account-level aggregates into invocation-level proof.
+- Required next: establish a complete, independently verifiable provider export with stable request IDs, model, measured Neurons, completeness watermark/pagination semantics and exact one-to-one joins to invocation + durable reservation records. If the provider cannot supply this, keep the discrepancy unattributed; never apportion aggregate totals or fabricate identities.
+- Keep production AI allowance grants closed. The D1/Activity-Control mapping remains read-only. D1 runtime projection, D1-independent stale activity runtime and account-wide five-dimensional DO headroom remain separate blockers.
+- Evidence commit: `78f185e856e9803b7ecad13317120c58cdd3908f`. New docs-only head has not yet had exact-head CI checked; the five green runs apply to code head `3f908468389cdee8c88690680b8ac305953efe59`.
+- PR #1675 remains open/draft/unmerged/undeployed. No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
