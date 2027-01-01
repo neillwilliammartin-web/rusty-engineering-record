@@ -628,7 +628,7 @@ export class RustyActivityControlStateMachine {
       status: row.status
     }));
     const snapshotAckRow = one(this.sql,
-      'SELECT day_utc,snapshot_at,fingerprint,section_counts_json,source_row_count,public_post_count_readback_json,acknowledged_at FROM rusty_activity_snapshot_import_ack WHERE singleton=1');
+      'SELECT day_utc,snapshot_at,fingerprint,section_counts_json,source_row_count,public_post_count_readback_json,d1_submitted_post_attempts_json,acknowledged_at FROM rusty_activity_snapshot_import_ack WHERE singleton=1');
     let snapshotImport = null;
     if (snapshotAckRow) {
       if (snapshotAckRow.day_utc !== day.day_utc ||
@@ -643,6 +643,9 @@ export class RustyActivityControlStateMachine {
           sourceRowCount: Number(snapshotAckRow.source_row_count),
           publicPostCountReadback: Object.freeze(JSON.parse(
             snapshotAckRow.public_post_count_readback_json
+          )),
+          d1SubmittedPostAttempts: Object.freeze(JSON.parse(
+            snapshotAckRow.d1_submitted_post_attempts_json
           )),
           acknowledgedAt: snapshotAckRow.acknowledged_at
         });
