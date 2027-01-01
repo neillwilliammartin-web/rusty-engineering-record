@@ -40,7 +40,7 @@ function durableObjectFixtureStorage() {
     sql: {
       exec(statement, ...bindings) {
         const prepared = db.prepare(statement);
-        if (/^(SELECT|PRAGMA|WITH)\\b/iu.test(statement.trim())) {
+        if (/^(SELECT|PRAGMA|WITH)\b/iu.test(statement.trim())) {
           return prepared.all(...bindings);
         }
         prepared.run(...bindings);
