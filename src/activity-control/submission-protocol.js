@@ -237,3 +237,13 @@ export function createSubmissionProtocolStore(storage) {
 export const SUBMISSION_PROTOCOL_STATES = Object.freeze([
   'prepared', 'started', 'receipt-saved', 'readback-saved', 'published', 'quarantined'
 ]);
+
+/** Recovery is deliberately conservative: only a durable prepared record may authorise POST. */
+export function getSubmissionRecoveryMode(state) {
+  if (!state) return 'prepare';
+  if (state.status === 'prepared') return 'claim-then-post';
+  if (['started', 'receipt-saved', 'quarantined'].includes(state.status)) return 'authoritative-get-only';
+  if (state.status === 'readback-saved') return 'settle-only';
+  if (state.status === 'published') return 'terminal';
+  throw new Error('unknown-submission-state');
+}
