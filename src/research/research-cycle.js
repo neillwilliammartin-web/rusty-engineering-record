@@ -454,7 +454,6 @@ async function planDiscoveredFollowJobs({
 
   const planned = await planCommunityActionJobsFromRepository({
     repository,
-    ownerProfile,
     followCandidates,
     profilesByAgentId,
     ownAgentId: settings.ownAgentId ?? null,
@@ -2612,7 +2611,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         sources,
         repository,
         summary,
-        ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : 'a',
+        ownerProfile: workProfile,
         observedFollowingNames: observedFollowingNamesForCycle
       });
       const followRetryDelay = summary.followPlanningRetryAt
