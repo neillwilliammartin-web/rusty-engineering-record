@@ -14,14 +14,18 @@ function meteredD1(db) {
     ...createD1ResearchQueryCatalogueEntries(),
     ...createD1ActivitySnapshotQueryCatalogueEntries()
   ]);
+  const reservations = [];
   const meter = {
-    reserveCost() {},
-    recordQueryReservation() {},
+    reserveCost(cost) { reservations.push({ type: 'reserve', ...cost }); },
+    recordQueryReservation(cost) { reservations.push({ type: 'query', ...cost }); },
     recordResult() {},
     recordUnknown() {},
     snapshot() { return {}; }
   };
-  return createMeteredD1Database(db, meter, { queryCatalogue });
+  return {
+    db: createMeteredD1Database(db, meter, { queryCatalogue }),
+    reservations
+  };
 }
 
 const dayUtc = '2027-01-01';
@@ -40,7 +44,11 @@ test('exports every D1 activity ledger in one bounded transaction and seals orde
     await insert.bind(id, at, at, payload).run();
   }
 
-  const snapshot = await readD1ActivitySnapshot(meteredD1(db), { dayUtc, snapshotAt: at, pageSize: 80 });
+  const metered = meteredD1(db);
+  const snapshot = await readD1ActivitySnapshot(metered.db, { dayUtc, snapshotAt: at, pageSize: 80 });
+  assert.equal(metered.reservations.filter(item => item.type === 'query').length, 8);
+  assert.equal(metered.reservations.find(item => item.type === 'reserve').rowsRead, 63_108);
+  assert.equal(metered.reservations.find(item => item.type === 'reserve').rowsWritten, 0);
   assert.equal(snapshot.runtimeRecords.complete, true);
   assert.equal(snapshot.runtimeRecords.sourceCount, 81);
   assert.equal(snapshot.runtimeRecords.rowCount, 81);
@@ -56,7 +64,9 @@ test('exports every D1 activity ledger in one bounded transaction and seals orde
 
 test('exports an empty activity ledger without treating absent record types as missing', async () => {
   const db = createD1();
-  const snapshot = await readD1ActivitySnapshot(meteredD1(db), { dayUtc, snapshotAt: at });
+  const metered = meteredD1(db);
+  const snapshot = await readD1ActivitySnapshot(metered.db, { dayUtc, snapshotAt: at });
+  assert.equal(metered.reservations.find(item => item.type === 'reserve').rowsRead, 63_108);
   assert.equal(snapshot.runtimeRecords.rowCount, 0);
   assert.equal(snapshot.usageReservations.rowCount, 0);
   assert.equal(snapshot.communityActionReservations.rowCount, 0);
