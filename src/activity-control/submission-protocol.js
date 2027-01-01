@@ -107,6 +107,12 @@ export function transitionSubmission(current, command) {
   const at = required(command.at, 'transition-time', 40);
   if (!Number.isFinite(Date.parse(at)) || new Date(Date.parse(at)).toISOString() !== at) throw new Error('invalid-transition-time');
   const base = { commandId, at, type: command.type };
+  if (TERMINAL_STATES.has(current.status)) {
+    if (command.type === 'settle') {
+      return { state: clone(current), result: { status: current.status, idempotent: true, postAllowed: false, slotReleased: current.slotReleased } };
+    }
+    throw new Error('submission-already-terminal');
+  }
   let next;
   let result;
 
@@ -124,7 +130,7 @@ export function transitionSubmission(current, command) {
       if (!TRANSPORTS.has(transport)) throw new Error('invalid-transport-outcome');
       const receipt = validateReceipt(command.receipt);
       if (transport === 'accepted' && !receipt) throw new Error('accepted-transport-requires-receipt');
-      next = append({ ...current, status: 'receipt-saved', transportOutcome: transport, receipt, receiptAt: at }, base);
+      next = append({ ...current, status: 'receipt-saved', transportOutcome: transport, receipt, receiptAt: at }, { ...base, transportOutcome: transport, receipt });
       result = { status: 'receipt-saved', postAllowed: false };
       break;
     }
@@ -133,7 +139,7 @@ export function transitionSubmission(current, command) {
       const proof = validateReadback(current.identity, command.proof, at);
       if (Date.parse(proof.readbackAt) < Date.parse(current.startedAt)) throw new Error('readback-before-send-claim');
       const transportOutcome = current.transportOutcome ?? 'unknown';
-      next = append({ ...current, status: 'readback-saved', transportOutcome, readback: proof, readbackAt: at }, base);
+      next = append({ ...current, status: 'readback-saved', transportOutcome, readback: proof, readbackAt: at }, { ...base, transportOutcome, readback: proof });
       result = { status: 'readback-saved', postAllowed: false };
       break;
     }
@@ -142,20 +148,20 @@ export function transitionSubmission(current, command) {
       const visible = current.readback?.visible === true;
       const releasable = !visible && ['not-sent', 'rejected'].includes(current.transportOutcome);
       if (!visible && !releasable) {
-        next = append({ ...current, status: 'quarantined', slotReleased: false, publication: 'uncertain' }, base);
+        next = append({ ...current, status: 'quarantined', slotReleased: false, publication: 'uncertain' }, { ...base, publication: 'uncertain', slotReleased: false });
         result = { status: 'quarantined', slotReleased: false, publication: 'uncertain', postAllowed: false };
       } else if (visible) {
         next = append({
           ...current, status: 'published', slotReleased: false, publication: 'pass',
           challengeVerified: current.readback.verifiedBadge,
           remoteId: current.readback.remoteId, outcomeRef: current.readback.outcomeRef
-        }, base);
+        }, { ...base, publication: 'pass', challengeVerified: current.readback.verifiedBadge, remoteId: current.readback.remoteId, outcomeRef: current.readback.outcomeRef });
         result = {
           status: 'published', slotReleased: false, publication: 'pass',
           challengeVerified: current.readback.verifiedBadge, postAllowed: false
         };
       } else {
-        next = append({ ...current, status: 'quarantined', slotReleased: true, publication: 'not-visible' }, base);
+        next = append({ ...current, status: 'quarantined', slotReleased: true, publication: 'not-visible' }, { ...base, publication: 'not-visible', slotReleased: true });
         result = { status: 'quarantined', slotReleased: true, publication: 'not-visible', postAllowed: false };
       }
       break;
