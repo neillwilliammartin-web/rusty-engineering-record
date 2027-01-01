@@ -154,3 +154,30 @@ test('requires explicitly marked fixture-only storage', () => {
   assert.throws(() => createD1ActivitySnapshotImportStore(storage),
     /fixture-only SQLite storage/u);
 });
+
+test('begin and finalise recover safely from crashes on both sides of their commits', async () => {
+  const storage = storageFixture();
+  const store = createD1ActivitySnapshotImportStore(storage);
+  const snapshot = await snapshotFixture();
+
+  storage.injectCrash('before-commit');
+  await assert.rejects(store.begin(snapshot), /injected-crash-before-commit/u);
+  assert.equal(store.getStatus(dayUtc).status, 'not-started');
+
+  storage.injectCrash('after-commit');
+  await assert.rejects(store.begin(snapshot), /injected-crash-after-commit/u);
+  assert.deepEqual(await store.begin(snapshot), { status: 'staging', alreadyStarted: true });
+
+  await appendAll(store, snapshot);
+  const args = { dayUtc, fingerprint: snapshot.fingerprint, completedAt: at };
+
+  storage.injectCrash('before-commit');
+  await assert.rejects(store.finalize(args), /injected-crash-before-commit/u);
+  assert.equal(store.getStatus(dayUtc).status, 'staging');
+
+  storage.injectCrash('after-commit');
+  await assert.rejects(store.finalize(args), /injected-crash-after-commit/u);
+  assert.equal(store.getStatus(dayUtc).status, 'complete');
+  assert.deepEqual(await store.finalize(args), { status: 'complete', duplicate: true });
+  assert.equal((await store.readComplete(dayUtc)).verification.status, 'verified');
+});
