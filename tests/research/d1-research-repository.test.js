@@ -402,6 +402,12 @@ test('discussion discovery history excludes expired records before applying the 
     await insert.bind(id, kind, 'moltbook', id, recentAt, recentAt,
       JSON.stringify({ id, subjectId: id, threadId: id, status: 'ai-deferred', createdAt: recentAt })).run();
   }
+  await insert.bind('discussion-candidate:comment-queued', 'discussion-candidate', 'moltbook',
+    'comment-queued', recentAt, recentAt, JSON.stringify({
+      id: 'discussion-candidate:comment-queued', subjectId: 'comment-queued',
+      status: 'comment-queued', commentDraftedAt: recentAt, createdAt: recentAt,
+      sourceCreatedAt: recentAt
+    })).run();
   const repository = createD1ResearchRepository(db);
   const since = new Date(nowMs - 72 * 60 * 60 * 1000).toISOString();
   const context = await repository.listDiscussionDiscoveryContext({ limit: 2000, since });
@@ -413,9 +419,13 @@ test('discussion discovery history excludes expired records before applying the 
   assert.equal(context.joinedDiscussionIds.length, 2000);
   assert.equal(context.conversations.length, 2000);
   assert.equal(context.mutedDiscussionIds.length, 2000);
-  assert.equal(context.candidates.length, 1,
-    'expired discussion candidates are excluded by the 72-hour eligibility window');
-  assert.equal(context.candidates[0].subjectId, 'discussion-candidate:recent');
+  assert.equal(context.candidates.length, 2,
+    'expired discussion candidates are excluded while both queued status families remain available for history');
+  assert.ok(context.candidates.some(candidate => candidate.subjectId === 'discussion-candidate:recent'));
+  const queuedOrdinary = context.candidates.find(candidate => candidate.subjectId === 'comment-queued');
+  assert.equal(queuedOrdinary?.status, 'comment-queued');
+  assert.equal(queuedOrdinary?.commentDraftedAt, recentAt,
+    'ordinary-comment history must retain its own draft timestamp');
 });
 
 test('discussion discovery retains old joined and muted blockers while excluding stale candidates', async () => {
@@ -609,7 +619,7 @@ test('Profile B candidate cursor pages past 24 ineligible records without increa
     const createdAt = new Date(Date.parse(now) - index * 1000).toISOString();
     const id = 'discussion-candidate:page-' + index;
     const payload = {
-      id, status: index === 24 ? 'discovered' : 'join-queued',
+      id, status: index === 24 ? 'discovered' : index % 2 === 0 ? 'comment-queued' : 'join-queued',
       score: index === 24 ? 1 : 100 - index, submolt: index === 24 ? 'science' : 'technology',
       sourceCreatedAt: createdAt, firstDiscoveredAt: createdAt, createdAt,
       draftQaAttemptCount: 0, draftAttemptCount: 0, terminalSkip: false,
@@ -644,7 +654,7 @@ test('Profile B candidate cursor yields after four 24-row pages and resumes from
     const createdAt = new Date(Date.parse(now) - index * 1000).toISOString();
     const id = 'discussion-candidate:blocked-' + index;
     const payload = {
-      id, status: 'join-queued', score: 1, submolt: 'technology',
+      id, status: index % 2 === 0 ? 'comment-queued' : 'join-queued', score: 1, submolt: 'technology',
       sourceCreatedAt: createdAt, firstDiscoveredAt: createdAt, createdAt,
       draftQaAttemptCount: 0, draftAttemptCount: 0, terminalSkip: false,
       skipUntil: null, nextAttemptAt: null, lastDraftAttemptAt: null
