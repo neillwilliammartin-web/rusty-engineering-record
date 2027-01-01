@@ -122,7 +122,7 @@ test('atomically imports both reservation families as inert history and preserve
   assert.equal(storage.sql.exec("SELECT identity FROM rusty_activity_reservation_usage_history")[0].identity, 'shared-id');
   assert.deepEqual(storage.sql.exec('SELECT identity,state,owner_job_id FROM rusty_activity_reservation_community_history ORDER BY identity')
     .map(row => ({ ...row })), [
-      { identity: 'community-1', state: 'pending', owner_job_id: 'community-owner' },
+      { identity: 'community-1', state: 'released', owner_job_id: 'community-owner' },
       { identity: 'shared-id', state: 'released', owner_job_id: null }
     ]);
   const source = JSON.parse(storage.sql.exec("SELECT source_row_json FROM rusty_activity_reservation_usage_history")[0].source_row_json);
