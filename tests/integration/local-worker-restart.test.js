@@ -378,13 +378,16 @@ test('local Wrangler D1 enforces both serialized orders of the one-way public-ac
   const persistDir = resolve(temp, 'write-first-state');
   const fenceFirstPersistDir = resolve(temp, 'fence-first-state');
   const port = await unusedPort();
-  const fenceFirstPort = await unusedPort();
+  let fenceFirstPort;
   let worker;
   let fenceFirstWorker;
   try {
     applyLocalMigrations(persistDir);
     worker = startWorker(phaseOneConfig, persistDir, port);
     await waitForHealth(port, worker);
+    // Allocate the second port only after the first Worker is listening, so
+    // the operating system cannot hand the same ephemeral port back to us.
+    fenceFirstPort = await unusedPort();
     const response = await fetch('http://127.0.0.1:' + port + '/authority-fence-check', {
       method: 'POST',
       headers: { 'x-rusty-isolated-test-token': token },
