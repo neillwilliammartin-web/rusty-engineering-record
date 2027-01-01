@@ -7172,3 +7172,7 @@ Exact-head CI had not yet appeared; no validation pass is claimed. No production
 ## 2027-01-01T20:36:17Z UTC — receipt/readback command replay regression
 
 Extended the command-ID conflict tests beyond send permits. Exact receipt and rendered-readback replays remain idempotent, while substituting the remote identity under the same command ID now explicitly fails. Assertions confirm the original stored receipt/readback identities are unchanged. Code/test commit: `f98b5b9121236c76a5f24e60c4c5b5fe830761b2`. Exact-head CI remains pending; no test pass is claimed.
+
+## 2027-01-01T20:38:51Z UTC — pre-submit no-send replay regression
+
+Added regression coverage for the no-send transition: exact replay is idempotent, while changing the reason under the same command ID fails with `command-id-conflict`; the original persisted reason remains unchanged. Commit: `3befef53970075b393d7640e12afde0eecc6bccb`. Exact-head CI pending; no pass claimed.
