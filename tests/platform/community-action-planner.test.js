@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createFollowAgentJob,
   createThreadParticipationJob,
+  createOrdinaryCommentJob,
   planCommunityActionJobs,
   planCommunityActionJobsFromRepository,
   createCommunityPublicActionIntent,
@@ -72,6 +73,77 @@ test('thread participation needs a self-checked relevant draft and avoids own, j
   assert.throws(() => createThreadParticipationJob({ discussion: discussion(), commentDraft: 'Reply', draftSelfChecked: false, now }), /self-checks/u);
   assert.throws(() => createThreadParticipationJob({ discussion: { ...discussion(), authorId: 'my-agent' }, ownAgentId: 'my-agent', commentDraft: 'Reply', draftSelfChecked: true, now }), /own thread/u);
   assert.throws(() => createThreadParticipationJob({ discussion: { ...discussion(), muted: true }, commentDraft: 'Reply', draftSelfChecked: true, now }), /muted/u);
+});
+
+test('ordinary comment jobs are created only from fresh global-feed candidates with complete writing evidence', () => {
+  const aiWriting = {
+    provider: 'cloudflare-workers-ai',
+    model: '@cf/google/gemma-4-26b-a4b-it',
+    neurons: 12,
+    reservationId: 'ordinary-comment-reservation',
+    usageVerified: true
+  };
+  const source = {
+    ...discussion('global-post-1'),
+    ordinaryCommentCandidate: true,
+    communitySource: false,
+    communityPrompt: false,
+    sourceCreatedAt: '2026-12-07T11:30:00Z',
+    title: 'A global discussion',
+    url: 'https://www.moltbook.com/post/global-post-1'
+  };
+  const job = createOrdinaryCommentJob({
+    discussion: source, ownAgentId: 'my-agent',
+    commentDraft: 'A precise and useful reply.',
+    commentDraftEditorialReview: validCommentEditorialReview,
+    draftSelfChecked: true, aiWriting, now
+  });
+  assert.equal(job.kind, 'ordinary-comment');
+  assert.equal(job.id, 'ordinary-comment-global-post-1');
+  assert.equal(job.idempotencyKey, 'ordinary-comment:global-post-1');
+  assert.equal(job.sourceId, 'global-post-1');
+  assert.equal(job.payload.postId, 'global-post-1');
+  assert.equal(job.payload.text, 'A precise and useful reply.');
+  assert.equal(job.payload.budgetClass, 'ordinary-comment');
+  assert.equal(job.payload.sourceCreatedAt, '2026-12-07T11:30:00.000Z');
+  assert.equal(job.payload.aiWriting.model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(job.payload.commentDraftEditorialReview.passed, true);
+
+  assert.throws(() => createOrdinaryCommentJob({
+    discussion: { ...source, communitySource: true },
+    commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
+    draftSelfChecked: true, aiWriting, now
+  }), /global-feed candidate/u);
+  assert.throws(() => createOrdinaryCommentJob({
+    discussion: { ...source, communityPrompt: true },
+    commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
+    draftSelfChecked: true, aiWriting, now
+  }), /global-feed candidate/u);
+  assert.throws(() => createOrdinaryCommentJob({
+    discussion: { ...source, authorId: 'my-agent' }, ownAgentId: 'my-agent',
+    commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
+    draftSelfChecked: true, aiWriting, now
+  }), /own post/u);
+  assert.throws(() => createOrdinaryCommentJob({
+    discussion: { ...source, alreadyJoined: true },
+    commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
+    draftSelfChecked: true, aiWriting, now
+  }), /joined or muted/u);
+  assert.throws(() => createOrdinaryCommentJob({
+    discussion: { ...source, sourceCreatedAt: '2026-12-06T00:00:00Z' },
+    commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
+    draftSelfChecked: true, aiWriting, now
+  }), /fresh source post timestamp/u);
+  assert.throws(() => createOrdinaryCommentJob({
+    discussion: source, commentDraft: 'A useful reply.',
+    commentDraftEditorialReview: validCommentEditorialReview,
+    draftSelfChecked: false, aiWriting, now
+  }), /self-checks/u);
+  assert.throws(() => createOrdinaryCommentJob({
+    discussion: source, commentDraft: 'A useful reply.',
+    commentDraftEditorialReview: validCommentEditorialReview,
+    draftSelfChecked: true, aiWriting: null, now
+  }), /AI-writing proof/u);
 });
 
 test('planner respects separate follow and ordinary-comment daily limits and skips duplicates', () => {
