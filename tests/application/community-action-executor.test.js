@@ -723,7 +723,7 @@ test('an attempted thread comment with unavailable public readback is not counte
   assert.equal(updatedJobs.at(-1).state, 'held');
 });
 
-test('an exact rendered public comment card counts as published without thread or profile-parent listing', async () => {
+test('an exact rendered comment card without thread or parent relation remains held', async () => {
   const { result, updatedJobs } = await runThreadActionWithReadback({
     available: true,
     authoritative: true,
@@ -778,7 +778,7 @@ test('a badge for a different comment ID cannot verify a joined discussion reply
   assert.equal(result.job.state, 'held');
 });
 
-test('a publicly listed thread comment counts as published without a green badge', async () => {
+test('a publicly listed thread comment without a green badge remains held', async () => {
   const { result, updatedJobs } = await runThreadActionWithReadback({
     available: true,
     authoritative: true,
