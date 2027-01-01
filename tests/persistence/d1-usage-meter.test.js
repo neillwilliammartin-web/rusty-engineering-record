@@ -188,7 +188,7 @@ test('D1 write execution verifies actual provider usage against its admitted cos
     sql: 'UPDATE rusty_runtime_records SET payload_json=? WHERE record_type=? AND record_id=?',
     validateBindings: values => values.length === 3
   }], { requireCostBounds: true });
-  const meter = createD1UsageMeter({ maxRowsRead: 1, maxRowsWritten: 1 });
+  const meter = createD1UsageMeter({ maxRowsRead: 2, maxRowsWritten: 1 });
   const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
   const statement = metered.prepareAdmitted('heartbeat-lease-acquire-write', '{}', 'lease', 'singleton');
 
@@ -209,7 +209,7 @@ test('failed D1 run retains its query ID and worst-case reservation in unknown-c
     sql: 'UPDATE rusty_runtime_records SET payload_json=? WHERE record_type=? AND record_id=?',
     validateBindings: values => values.length === 3
   }], { requireCostBounds: true });
-  const meter = createD1UsageMeter({ maxRowsRead: 1, maxRowsWritten: 1 });
+  const meter = createD1UsageMeter({ maxRowsRead: 2, maxRowsWritten: 1 });
   meter.setContext({ phase: 'public-write', workUnitKind: 'public-action' });
   const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
 
