@@ -373,14 +373,17 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
 });
 
 
-test('local Wrangler D1 enforces both serialized orders of the one-way public-action authority fence', { timeout: 150_000 }, async () => {
+test('local Wrangler D1 enforces serial and concurrent one-way public-action authority fence ordering', { timeout: 210_000 }, async () => {
   const temp = await mkdtemp(resolve(tmpdir(), 'rusty-local-d1-authority-fence-'));
   const persistDir = resolve(temp, 'write-first-state');
   const fenceFirstPersistDir = resolve(temp, 'fence-first-state');
+  const concurrentPersistDir = resolve(temp, 'concurrent-state');
   const port = await unusedPort();
   let fenceFirstPort;
+  let concurrentPort;
   let worker;
   let fenceFirstWorker;
+  let concurrentWorker;
   try {
     applyLocalMigrations(persistDir);
     worker = startWorker(phaseOneConfig, persistDir, port);
@@ -444,9 +447,35 @@ test('local Wrangler D1 enforces both serialized orders of the one-way public-ac
       noSubmissionRowsCreated: true
     });
     assert.ok(fenceFirstProof.d1Metadata.some(item => item.label === 'activate-fence-first'));
+
+    // A third clean local D1 issues the fence INSERT and submission INSERT
+    // concurrently. Either legal serial order is accepted, but no other error.
+    applyLocalMigrations(concurrentPersistDir);
+    concurrentPort = await unusedPort();
+    concurrentWorker = startWorker(phaseOneConfig, concurrentPersistDir, concurrentPort);
+    await waitForHealth(concurrentPort, concurrentWorker);
+    const concurrentResponse = await fetch('http://127.0.0.1:' + concurrentPort + '/authority-fence-check?order=concurrent', {
+      method: 'POST',
+      headers: { 'x-rusty-isolated-test-token': token },
+      signal: AbortSignal.timeout(30_000)
+    });
+    const concurrentProof = await concurrentResponse.json();
+    assert.equal(concurrentResponse.status, 200, JSON.stringify(concurrentProof));
+    assert.equal(concurrentProof.ok, true, JSON.stringify(concurrentProof));
+    assert.equal(concurrentProof.localOnly, true);
+    assert.equal(concurrentProof.publicWritesEnabled, false);
+    assert.deepEqual(concurrentProof.checks, {
+      fenceCommitted: true,
+      submissionOutcomeIsSeriallyConsistent: true
+    });
+    assert.ok(['committed', 'rejected'].includes(concurrentProof.outcomes.submission));
+    if (concurrentProof.outcomes.submission === 'rejected') {
+      assert.equal(concurrentProof.outcomes.submissionRejectedByFence, true, JSON.stringify(concurrentProof));
+    }
   } finally {
     await stopWorker(worker);
     await stopWorker(fenceFirstWorker);
+    await stopWorker(concurrentWorker);
     await rm(temp, { recursive: true, force: true });
   }
 });
