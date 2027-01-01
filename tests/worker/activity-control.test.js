@@ -3874,7 +3874,7 @@ test('existing notification synchronizer runs its bounded inbox flow against the
 
 
 test('notification reply drafting queues one job using the Durable Object AI reservation ledger', async () => {
-  const { control, database } = machine();
+  const { control, storage } = machine();
   seed(control, []);
   control.seedAiAllowance({
     dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
@@ -3951,7 +3951,7 @@ test('notification reply drafting queues one job using the Durable Object AI res
   assert.equal(job.payload.aiWriting.reservationId, draftCalls[0].reservationId);
   assert.equal(control.getNotification(notificationId).replyJobId, job.id);
 
-  const reservation = database.prepare(
+  const reservation = storage.db.prepare(
     'SELECT bucket,estimated_neurons,actual_neurons,usage_source,status FROM rusty_activity_ai_reservations WHERE reservation_id=?'
   ).get(draftCalls[0].reservationId);
   assert.deepEqual({
