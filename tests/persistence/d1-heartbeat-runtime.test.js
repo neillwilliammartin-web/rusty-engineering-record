@@ -1355,7 +1355,21 @@ test('15 prior notification replies do not exhaust the shared 50/day publishing 
   platform.readbacks.push(notification.id);
 
   const result = await runtime.run({ runId: 'notification-after-former-subcap-run', leaseMs: 60000 });
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'processed', JSON.stringify({
+    status: result.status,
+    reason: result.reason ?? null,
+    jobState: result.job?.state ?? null,
+    jobReason: result.job?.reason ?? null,
+    publicReadback: result.publicReadback ?? null,
+    publicVerificationStatus: result.publicVerificationStatus ?? null,
+    notificationSync: result.notificationSync ? {
+      available: result.notificationSync.available,
+      reason: result.notificationSync.reason ?? null,
+      replyJobsCreated: result.notificationSync.replyJobsCreated ?? null,
+      replyJobsResumed: result.notificationSync.replyJobsResumed ?? null,
+      pendingWork: result.notificationSync.pendingWork ?? null
+    } : null
+  }));
   assert.equal(result.job.kind, 'notification-reply');
   assert.equal(result.job.state, 'completed');
   assert.equal((await runtime.repository.getHeartbeatState()).notificationReplyDailyLimitHold, undefined);
