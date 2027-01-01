@@ -361,6 +361,204 @@ async function readOwnerInventory(repository, unresolved, dayUtc) {
   };
 }
 
+async function readPublicActionUsageReservationOwnerInventory(repository, seededAtMs) {
+  const empty = { status: 'complete', pending: [], unknown: [], issues: [] };
+  if (typeof repository.listUnresolvedPublicActionUsageReservationOwnerCandidates !== 'function' ||
+      typeof repository.listJobsByIds !== 'function' ||
+      typeof repository.listPublicActionStatesForJobs !== 'function') {
+    return {
+      ...empty,
+      status: 'unavailable',
+      issues: [{ reason: 'public-action-usage-owner-lookup-unavailable' }]
+    };
+  }
+  let candidates;
+  try {
+    candidates = await repository.listUnresolvedPublicActionUsageReservationOwnerCandidates();
+  } catch {
+    return {
+      ...empty,
+      status: 'blocked',
+      issues: [{ reason: 'public-action-usage-owner-candidate-read-failed' }]
+    };
+  }
+  if (!Array.isArray(candidates) || candidates.length > 2_000) {
+    return {
+      ...empty,
+      status: 'overflow',
+      issues: [{ reason: 'public-action-usage-owner-candidate-window-overflow' }]
+    };
+  }
+  const publicCandidates = candidates.filter(candidate =>
+    ['ordinaryComments', 'notificationReplies'].includes(candidate?.bucket));
+  if (publicCandidates.length === 0) return empty;
+  const issues = [];
+  const byId = new Map();
+  for (const candidate of publicCandidates) {
+    const id = candidate?.id;
+    if (typeof id !== 'string' || !id.trim() || id.length > 256 ||
+        /[\u0000-\u001f]/u.test(id) || byId.has(id)) {
+      issues.push({ reservationId: typeof id === 'string' ? id : null,
+        reason: 'public-action-usage-reservation-id-invalid-or-duplicate' });
+      continue;
+    }
+    byId.set(id, candidate);
+  }
+  const ownerJobIds = [...new Set(publicCandidates
+    .map(candidate => candidate?.job_id)
+    .filter(value => typeof value === 'string' && value.trim()))];
+  if (ownerJobIds.length > 500) {
+    return {
+      ...empty,
+      status: 'overflow',
+      issues: [...issues, { reason: 'public-action-usage-owner-job-window-overflow' }]
+    };
+  }
+  const reservationsByJob = new Map();
+  for (const candidate of publicCandidates) {
+    if (typeof candidate?.job_id !== 'string') continue;
+    const rows = reservationsByJob.get(candidate.job_id) ?? [];
+    rows.push(candidate);
+    reservationsByJob.set(candidate.job_id, rows);
+  }
+  for (const [jobId, rows] of reservationsByJob) {
+    if (rows.length > 1) {
+      issues.push({ jobId, reason: 'public-action-usage-reservation-owner-ambiguous' });
+    }
+  }
+  let jobs;
+  try {
+    jobs = ownerJobIds.length ? await repository.listJobsByIds(ownerJobIds) : [];
+  } catch {
+    return {
+      ...empty,
+      status: 'blocked',
+      issues: [...issues, { reason: 'public-action-usage-owner-job-read-failed' }]
+    };
+  }
+  if (!Array.isArray(jobs)) {
+    return {
+      ...empty,
+      status: 'blocked',
+      issues: [...issues, { reason: 'public-action-usage-owner-job-read-invalid' }]
+    };
+  }
+  const jobsById = new Map(jobs.map(job => [job?.id, job]));
+  if (jobsById.size !== ownerJobIds.length) {
+    issues.push({ reason: 'public-action-usage-owner-job-read-incomplete' });
+  }
+  let actionStates;
+  try {
+    actionStates = await repository.listPublicActionStatesForJobs(ownerJobIds);
+  } catch {
+    return {
+      ...empty,
+      status: 'blocked',
+      issues: [...issues, { reason: 'public-action-usage-public-action-state-read-failed' }]
+    };
+  }
+  if (!Array.isArray(actionStates) || actionStates.length > 500) {
+    return {
+      ...empty,
+      status: 'overflow',
+      issues: [...issues, { reason: 'public-action-usage-public-action-state-window-overflow' }]
+    };
+  }
+  const actionStatesByJob = new Map();
+  for (const state of actionStates) {
+    if (!state || typeof state.jobId !== 'string' || actionStatesByJob.has(state.jobId)) {
+      issues.push({ reason: 'public-action-usage-public-action-state-duplicate-or-invalid' });
+      continue;
+    }
+    actionStatesByJob.set(state.jobId, state);
+  }
+  const pending = [];
+  const unknown = [];
+  for (const candidate of publicCandidates) {
+    const reservationId = candidate.id;
+    if (!byId.has(reservationId)) continue;
+    const bucket = candidate.bucket;
+    const expectedKind = bucket === 'ordinaryComments' ? 'ordinary-comment' : 'notification-reply';
+    const expectedChain = [bucket, 'commentReplyAttempts'];
+    let chain;
+    try {
+      chain = JSON.parse(candidate.chain_json);
+    } catch {
+      issues.push({ reservationId, reason: 'public-action-usage-reservation-chain-invalid' });
+      continue;
+    }
+    const createdAtMs = Date.parse(candidate.created_at ?? '');
+    const updatedAtMs = Date.parse(candidate.updated_at ?? '');
+    const candidateDayValid = validUtcDay(candidate.day_utc) &&
+      Number.isFinite(createdAtMs) &&
+      new Date(createdAtMs).toISOString() === candidate.created_at &&
+      new Date(createdAtMs).toISOString().slice(0, 10) === candidate.day_utc &&
+      Number.isFinite(updatedAtMs) &&
+      new Date(updatedAtMs).toISOString() === candidate.updated_at &&
+      createdAtMs <= updatedAtMs && updatedAtMs <= seededAtMs;
+    const reservationValid = candidateDayValid &&
+      ['pending', 'unknown'].includes(candidate.status) &&
+      Number.isFinite(candidate.estimate) && candidate.estimate > 0 &&
+      candidate.actual === null &&
+      Array.isArray(chain) && JSON.stringify(chain) === JSON.stringify(expectedChain) &&
+      typeof candidate.job_id === 'string' && candidate.job_id.trim();
+    if (!reservationValid) {
+      issues.push({ reservationId, reason: 'public-action-usage-reservation-record-invalid' });
+      continue;
+    }
+    const rowsForJob = reservationsByJob.get(candidate.job_id) ?? [];
+    if (rowsForJob.length !== 1) continue;
+    const job = jobsById.get(candidate.job_id);
+    if (!job || job.id !== candidate.job_id ||
+        job.state !== candidate.owner_state ||
+        job.createdAt !== candidate.owner_created_at ||
+        job.updatedAt !== candidate.owner_updated_at ||
+        job.kind !== expectedKind ||
+        !['a', 'b'].includes(job.payload?.ownerProfile) ||
+        typeof job.idempotencyKey !== 'string' || !job.idempotencyKey.trim()) {
+      issues.push({ reservationId, reason: 'public-action-usage-reservation-owner-job-mismatch' });
+      continue;
+    }
+    const ownerProfile = job.payload.ownerProfile;
+    const actionState = actionStatesByJob.get(job.id);
+    const lifecycle = validatePublicActionLifecycle(actionState, job, ownerProfile, reservationId);
+    if (!lifecycle.publicAction) {
+      issues.push({ reservationId, reason: lifecycle.reason });
+      continue;
+    }
+    if (lifecycle.publicAction.submission.state === 'prepared' &&
+        (job.state !== 'running' || candidate.status !== 'pending')) {
+      issues.push({ reservationId, reason: 'public-action-usage-prepared-owner-state-mismatch' });
+      continue;
+    }
+    const owner = Object.freeze({
+      reservationId,
+      bucket,
+      chain: Object.freeze(expectedChain),
+      estimate: Number(candidate.estimate),
+      actual: null,
+      dayUtc: candidate.day_utc,
+      status: candidate.status,
+      ownerJob: Object.freeze({
+        id: job.id,
+        idempotencyKey: job.idempotencyKey,
+        kind: job.kind,
+        sourceId: job.sourceId,
+        state: job.state,
+        ownerProfile
+      }),
+      publicAction: lifecycle.publicAction
+    });
+    (candidate.status === 'pending' ? pending : unknown).push(owner);
+  }
+  return {
+    status: issues.length ? 'blocked' : 'complete',
+    pending,
+    unknown,
+    issues
+  };
+}
+
 /**
  * Read the bounded D1 community reservation ledger into the exact seed shape
  * accepted by the offline Activity-Control state machine. This is read-only:
@@ -400,6 +598,9 @@ export async function readD1CommunityReservationSeed({ repository, dayUtc, seede
     validated.filter(item => item.status === 'pending' || item.status === 'uncertain'),
     dayUtc
   );
+  const publicActionUsageOwnerInventory = await readPublicActionUsageReservationOwnerInventory(
+    repository, seededAtMs
+  );
   if (counts.joinedCommentCommitted > COMMUNITY_ACTION_LIMITS.ordinary_comment ||
       counts.followCommitted > COMMUNITY_ACTION_LIMITS.follow) {
     throw new Error('community-seed-bucket-overflow');
@@ -410,6 +611,10 @@ export async function readD1CommunityReservationSeed({ repository, dayUtc, seede
     uncertainCommunityReservationOwners: Object.freeze(ownerInventory.uncertain),
     communityReservationOwnerInventoryStatus: ownerInventory.status,
     communityReservationOwnerInventoryIssues: Object.freeze(ownerInventory.issues),
+    pendingPublicActionUsageReservationOwners: Object.freeze(publicActionUsageOwnerInventory.pending),
+    unknownPublicActionUsageReservationOwners: Object.freeze(publicActionUsageOwnerInventory.unknown),
+    publicActionUsageReservationOwnerInventoryStatus: publicActionUsageOwnerInventory.status,
+    publicActionUsageReservationOwnerInventoryIssues: Object.freeze(publicActionUsageOwnerInventory.issues),
     ...counts,
     totalReservations: validated.length
   });
