@@ -1,3 +1,53 @@
+## 2027-01-01T15:15:17.355Z UTC — exact fixture trigger billing and current validation status
+
+**Single candidate:** PR #1675 remains open, draft, mergeable, unmerged and undeployed. Current observed head at checkpoint: `2d6534e6f9bf619dd9fc93703e96411970830ba2`.
+
+### Provider evidence
+
+- Generic trigger-aborted INSERT: delayed D1 Insights 2 executions, 0 rows read / 0 rows written.
+- Exact authority-fence fixture BEFORE INSERT abort: delayed D1 Insights 1 execution, 0 rows read / 0 rows written.
+- Exact fixture permitted evidence updates: two executions, 4 reads / 4 writes total, or 2/2 per execution.
+- Exact fixture readback-saved→started blocked UPDATE: expected `SQLITE_CONSTRAINT_TRIGGER`; delayed fingerprint not yet visible, so no zero-cost conclusion.
+- BEFORE DELETE abort path: not measured.
+- Wider candidate-test database aggregate in the Insights window: 201 reads / 17 writes. The visible top-query fingerprints do not fully account for the aggregate; no full reconciliation claimed.
+- Final read-only cleanup check returned no probe tables/triggers or probe action_submission rows (27 reads / 0 writes).
+
+### Candidate cost policy
+
+The sole source/test adjustment is `heartbeat-action-submission-state-update-write`: read bound **1 → 2**, write bound remains **3**, basis includes the authority-fence lookup. Exact assertion is in `tests/persistence/d1-usage-meter.test.js`. Production migrations still do not install the fence; this is a candidate-only cost correction.
+
+### Exact-head checks
+
+On current code-bearing head `d877469f5eecb2d9bea8ed4a74af7d7e67d47451` (no source/test changes after it; subsequent commits are documentation-only):
+- First-pass writing — run `53157114866`: success.
+- Offline verification — run `53157114834`: success.
+- Offline CPU profile — run `53157114764`: success (offline only).
+- Source CI — run `53157114871`: in progress.
+- Fast PR feedback — run `53157114806`: in progress.
+
+### Remaining evidence gaps and release blockers
+
+- Delayed fingerprint for the blocked readback-saved→started update and measured BEFORE DELETE abort remain outstanding; do not infer zero from absence.
+- Full stale-D1 runtime, D1-independent AI reservation ownership/settlement, current account-wide DO headroom, exhaustive all-state action_submission inventory, natural Workflow drain, repeated stable inventory, clean DO seed, fresh migration ledger verification, and npm advisory triage remain release blockers.
+- No production fence migration/activation, merge, deployment, live Rusty D1 write, public action, AI, Workflow, KV, Durable Object or Barry Onions operation occurred.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Generic trigger-abort attribution (tested shape) | 0% | 100% |
+| Exact fixture blocked INSERT attribution | 0% | 100% |
+| Exact fixture allowed evidence-update measurement | 0% | 100% |
+| Exact fixture blocked UPDATE attribution | 0% | 0% |
+| Exact fixture DELETE-trigger attribution | 0% | 0% |
+| Candidate state-update bound correction + regression | 0% | 100% (CI pending) |
+| Isolated experiment cleanup verification | 0% | 100% |
+| Production release | 39% | 39% |
+
+These percentages are scoped work-item measures, not overall release readiness. The overall release estimate remains 39%.
+
+---
+
 ## 2027-01-01T15:13:43.339Z UTC — exact authority-fence trigger result and query-cost correction
 
 The exact fixture-shaped blocked INSERT now appears in D1 Insights (1 execution, 0 rows read / 0 rows written). The exact fixture's allowed evidence UPDATE ran twice and reported 4/4 total, or 2/2 per execution. The wider candidate DB aggregate is 200/16; the visible top-query fingerprints do not fully reconcile it, so no complete reconciliation is claimed.
