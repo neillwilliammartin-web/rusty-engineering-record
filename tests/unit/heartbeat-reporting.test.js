@@ -43,9 +43,9 @@ test('report gives a plain-English result with counts, pending work, allowance a
   });
   assert.equal(report.counts.workerRuns, 1);
   assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
   assert.equal(report.counts.postsVisible, 1);
-  assert.equal(report.counts.postsConfirmed, 1);
+  assert.equal(report.counts.postsConfirmed, 0);
   assert.equal(report.counts.researchProfilesCompleted, 1);
   assert.equal(report.counts.initialCommentsFirstPassAccepted, null);
   assert.equal(report.counts.initialCommentsFirstPassFailures, null);
@@ -2275,14 +2275,14 @@ test('readback-only visible-but-unverified recovery remains held without a new p
   const wake = report.scheduledWakes[0];
   assert.equal(wake.publicActionsAttempted, 0);
   assert.equal(wake.publicActionsVisible, 1);
-  assert.equal(wake.publicActionsConfirmed, 1);
+  assert.equal(wake.publicActionsConfirmed, 0);
   assert.equal(wake.publicActionsPendingVerification, 1);
   assert.equal(wake.publicActionsReadbackOnly, 1);
   assert.equal(report.counts.heldItems, 1);
   assert.equal(report.heldPublicActions.length, 1);
   assert.equal(report.outcome, 'FAIL');
   const formatted = formatHeartbeatReport(report);
-  assert.match(formatted, /0 attempted, 1 publicly visible, 1 publicly confirmed, 1 held, 1 badge metadata pending, 1 readback-only recovery/u);
+  assert.match(formatted, /0 attempted, 1 publicly visible, 0 publicly confirmed, 1 held, 1 badge metadata pending, 1 readback-only recovery/u);
 });
 
 
