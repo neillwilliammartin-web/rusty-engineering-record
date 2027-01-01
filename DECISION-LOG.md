@@ -1,3 +1,13 @@
+## 2027-01-01T00:21:56Z UTC — pre-fix audit: add GET-only recovery for quarantined actions
+
+- Re-read the exact Activity-Control result transition, `listStartedActions` query and regression tests, public-action outcome history writer, and D1 submission/readback recovery contract at the current PR head.
+- Found a blocking lifecycle gap before executor integration: `listStartedActions` intentionally excludes quarantined actions, there is no separate pending-readback list, and `recordActionResult` only permits green verification while the action is `started`. Therefore a first readback that quarantines an accepted/uncertain action cannot later be upgraded by an exact GET-only rendered green-badge proof; its reservation remains charged indefinitely.
+- Decision: defer connecting `executeCommunityActionJob` to the DO until this recovery gap is closed. Add a dedicated readback-only query for started/quarantined actions with unresolved reservations, excluding verified and terminal slot-released actions. Permit an unreleased quarantined thread action to become verified only when its saved original transport remains consistent and the later proof exactly matches profile, target, content hash, remote ID, HTTP 200 rendered page, readback time and green badge. No POST or new heartbeat-start allowance is created during recovery.
+- Preserve the terminal release rule: a released reservation remains quarantined/terminal, cannot be upgraded or resent, and cannot regain its daily slot. Accepted/timeout/unknown transport can never be rewritten to not-sent.
+- This is an offline state-machine change only. No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or public action.
+
+---
+
 ## 2027-01-01T00:20:57Z UTC — pre-change audit: integrate thread claim with the community executor
 
 - Re-read the Activity-Control architecture and integration audit, the exact `executeCommunityActionJob` flow, `RustyActivityControlStateMachine.prepareAction/claimAction/recordActionResult`, the Moltbook community readback client, and the existing executor regression tests at PR head aa992575f0889fec0d6c42c2fc55db878bd163d2.
