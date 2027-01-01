@@ -7052,3 +7052,13 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 **Correction commits:** `810ec6ffaa3d2e88428a3f90b7ce840267006bad`, `c2732bb62b92197fcdee7ff7fe88027612449b1c`.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T20:12Z — Restore baseline research generations after exact-head CI
+
+**Before:** Exact-head CI at `42d98fc758eb2f851e60c87f3ca703be9b635f67` reported 3 failures (3,184 passed): the research scan cursor completion test had no baseline generation row; the ledger generation test read null instead of zero; and the research snapshot crash/restart test found no zero baseline generation row after rollback. The earlier correction removed implicit baseline rows but did not account for the documented generation-zero baseline contract in both research stores.
+
+**Change:** Restored idempotent generation-zero row creation for the four supported history kinds in both `ResearchLedgerStore` and `ResearchRecordStore`. Snapshot import continues to restore exact source counters with an upsert inside its atomic transaction, so non-zero source generations remain exact. Duplicate source identity preflight remains in place.
+
+**Commits:** `22be1fe609a5adddc15ca1e603e69098ffc8c07b` and `883605d73e02288b6805d959b98b51e39be2a99e`.
+
+**After:** Corrections are committed; validation must run on the new PR head. No production resources or public actions were touched.
