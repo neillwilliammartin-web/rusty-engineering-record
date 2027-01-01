@@ -160,43 +160,142 @@ function deriveHeartbeatSeedState(snapshot, seededAt) {
   });
 }
 
-async function derivePublicActionUsageCounts(snapshot, dayUtc, repository) {
-  const rows = sectionRows(snapshot, 'usageReservations');
-  const settled = rows.filter(row =>
-    row.day_utc === dayUtc &&
-    ['ordinaryComments', 'notificationReplies'].includes(row.bucket) &&
-    row.status === 'settled'
-  );
-  if (settled.some(row => row.actual === null)) {
-    fail('public-usage-settlement-actual-missing');
+function readReservationChain(row) {
+  if (typeof row.chain_json !== 'string' || row.chain_json.length > 512) {
+    fail('public-usage-reservation-chain-invalid');
+  }
+  let chain;
+  try { chain = JSON.parse(row.chain_json); } catch { fail('public-usage-reservation-chain-invalid'); }
+  if (!Array.isArray(chain) || chain.some(value => typeof value !== 'string')) {
+    fail('public-usage-reservation-chain-invalid');
+  }
+  return chain;
+}
+
+function deriveSharedCommentReplyBudgetCounts(snapshot, dayUtc) {
+  let sharedCommitted = 0;
+  let sharedUsed = 0;
+  let sharedPending = 0;
+  let sharedUncertain = 0;
+  for (const row of sectionRows(snapshot, 'usageReservations')) {
+    if (row.day_utc !== dayUtc || !readReservationChain(row).includes('commentReplyAttempts')) continue;
+    let committed = 0;
+    let used = 0;
+    let pending = 0;
+    let uncertain = 0;
+    if (row.status === 'settled') {
+      if (!Number.isSafeInteger(row.actual) || row.actual < 0) {
+        fail('public-usage-settlement-actual-invalid');
+      }
+      committed = row.actual;
+      used = row.actual;
+    } else if (row.status === 'pending' || row.status === 'unknown') {
+      if (!Number.isSafeInteger(row.estimate) || row.estimate < 0) {
+        fail('public-usage-reservation-estimate-invalid');
+      }
+      committed = row.estimate;
+      if (row.status === 'pending') pending = row.estimate;
+      else uncertain = row.estimate;
+    }
+    sharedCommitted += committed;
+    sharedUsed += used;
+    sharedPending += pending;
+    sharedUncertain += uncertain;
+    if (![sharedCommitted, sharedUsed, sharedPending, sharedUncertain].every(Number.isSafeInteger) ||
+        sharedCommitted > 50) fail('shared-comment-reply-budget-overflow');
   }
 
-  const jobIds = [...new Set(settled.map(row => row.job_id))];
-  const states = await repository.listPublicActionStatesForJobs(jobIds);
-  if (!Array.isArray(states) || states.length !== jobIds.length) {
-    fail('public-usage-settlement-lifecycle-incomplete');
+  let joinedCommitted = 0;
+  let joinedUsed = 0;
+  let joinedPending = 0;
+  let joinedUncertain = 0;
+  for (const row of sectionRows(snapshot, 'communityActionReservations')) {
+    if (row.day_utc !== dayUtc || row.bucket !== 'ordinary_comment') continue;
+    if (!['settled', 'pending', 'uncertain'].includes(row.status)) continue;
+    if (!Number.isSafeInteger(row.amount) || row.amount < 0) {
+      fail('joined-comment-reply-reservation-amount-invalid');
+    }
+    joinedCommitted += row.amount;
+    if (row.status === 'settled') joinedUsed += row.amount;
+    if (row.status === 'pending') joinedPending += row.amount;
+    if (row.status === 'uncertain') joinedUncertain += row.amount;
+    if (![joinedCommitted, joinedUsed, joinedPending, joinedUncertain].every(Number.isSafeInteger) ||
+        joinedCommitted > 50) fail('joined-comment-reply-budget-overflow');
   }
-  const statesByJob = new Map(states.map(state => [state.jobId, state]));
-  for (const row of settled) {
-    const action = statesByJob.get(row.job_id);
-    const resolution = action?.outcome?.resolution?.state;
-    if (!action?.intent || action.intent.kind !==
-        (row.bucket === 'ordinaryComments' ? 'ordinary-comment' : 'notification-reply') ||
-        action.submission?.state !== 'readback-saved' ||
-        action.submission.usageReservationId !== row.id ||
-        !action.outcome || !['visible', 'not-visible'].includes(resolution) ||
-        action.submission.resolutionState !== resolution) {
-      fail('public-usage-settlement-lifecycle-incomplete');
+
+  const committed = sharedCommitted + joinedCommitted;
+  if (!Number.isSafeInteger(committed) || committed > 50) {
+    fail('combined-comment-reply-budget-overflow');
+  }
+  return Object.freeze({
+    sharedCommitted, sharedUsed, sharedPending, sharedUncertain,
+    joinedCommitted, joinedUsed, joinedPending, joinedUncertain,
+    committed
+  });
+}
+
+function derivePublicActionInventory(snapshot) {
+  const rows = sectionRows(snapshot, 'runtimeRecords');
+  const intents = new Map();
+  const submissions = new Map();
+  const outcomes = new Map();
+
+  for (const row of rows) {
+    if (row.record_type === 'action_intent') {
+      const payload = parsePayload(row, 'action-intent-payload-invalid');
+      if (intents.has(row.record_id) || !payload.intent ||
+          typeof payload.intent.kind !== 'string' ||
+          !PUBLIC_ACTION_KINDS.has(payload.intent.kind)) {
+        fail('action-intent-identity-or-kind-invalid');
+      }
+      intents.set(row.record_id, { row, intent: payload.intent });
+    } else if (row.record_type === 'action_submission') {
+      if (submissions.has(row.record_id)) fail('action-submission-identity-duplicate');
+      submissions.set(row.record_id, { row, submission: parsePayload(row, 'action-submission-payload-invalid') });
+    } else if (row.record_type === 'action_outcome') {
+      if (outcomes.has(row.record_id)) fail('action-outcome-identity-duplicate');
+      outcomes.set(row.record_id, { row, outcome: parsePayload(row, 'action-outcome-payload-invalid') });
     }
   }
 
-  const ordinaryComments = settled.filter(row => row.bucket === 'ordinaryComments').length;
-  const notificationReplies = settled.filter(row => row.bucket === 'notificationReplies').length;
-  return Object.freeze({
-    ordinaryComments,
-    notificationReplies,
-    commentReplyCommitted: ordinaryComments + notificationReplies
-  });
+  let pending = 0;
+  let unknown = 0;
+  for (const [actionId, { row: intentRow, intent }] of intents) {
+    const entry = submissions.get(actionId);
+    const outcomeEntry = outcomes.get(actionId);
+    if (!entry) {
+      if (outcomeEntry) fail('action-outcome-without-submission');
+      pending += 1;
+      continue;
+    }
+    const { row: submissionRow, submission } = entry;
+    if (submission.actionId !== actionId || submission.state !== submissionRow.state ||
+        submissionRow.parent_id !== intentRow.parent_id ||
+        !['prepared', 'started', 'receipt-saved', 'readback-saved'].includes(submission.state)) {
+      fail('action-submission-owner-or-state-invalid');
+    }
+    if (submission.state === 'prepared') {
+      if (submission.startedAt != null || outcomeEntry) fail('prepared-action-lifecycle-invalid');
+      pending += 1;
+    } else if (submission.state === 'started' || submission.state === 'receipt-saved') {
+      unknown += 1;
+    } else {
+      const resolution = outcomeEntry?.outcome?.resolution?.state;
+      if (!outcomeEntry || !['visible', 'not-visible'].includes(resolution) ||
+          submission.resolutionState !== resolution) {
+        unknown += 1;
+      }
+    }
+  }
+  for (const actionId of submissions.keys()) {
+    if (!intents.has(actionId)) fail('action-submission-without-intent');
+  }
+  for (const actionId of outcomes.keys()) {
+    if (!intents.has(actionId) || !submissions.has(actionId)) {
+      fail('action-outcome-owner-missing');
+    }
+  }
+  return Object.freeze({ pending, unknown });
 }
 
 function makeSnapshotRepository(snapshot) {
@@ -349,7 +448,8 @@ export async function buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seede
     seededAt
   });
   const heartbeatSeed = deriveHeartbeatSeedState(snapshot, seededAt);
-  const publicActionUsageCounts = await derivePublicActionUsageCounts(snapshot, verification.dayUtc, repository);
+  const publicActionUsageCounts = deriveSharedCommentReplyBudgetCounts(snapshot, verification.dayUtc);
+  const publicActionInventory = derivePublicActionInventory(snapshot);
 
   return Object.freeze({
     status: 'verified',
@@ -359,6 +459,81 @@ export async function buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seede
     snapshotCounts: verification.counts,
     communitySeed,
     publicActionUsageCounts,
+    publicActionInventory,
     ...heartbeatSeed
+  });
+}
+
+
+/**
+ * Compose the D1-owned portion of seedDay from exactly one verified snapshot.
+ * The independent account-wide DO budget grant and verified action manifests
+ * are intentionally not fabricated here.
+ */
+export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seededAt } = {}) {
+  const source = await buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt });
+  const heartbeatStateRow = sectionRows(snapshot, 'runtimeRecords')
+    .find(row => row.record_type === 'heartbeat_state' && row.record_id === 'singleton');
+  const heartbeatState = heartbeatStateRow
+    ? parsePayload(heartbeatStateRow, 'heartbeat-state-payload-invalid')
+    : null;
+  const postCountStatus = heartbeatState?.postCountReadbackStatusByUtcDate?.[source.dayUtc] ?? null;
+  const rawPostCount = heartbeatState?.postCountByUtcDate?.[source.dayUtc];
+  const postCountReadbackVerified = postCountStatus === 'available' &&
+    Number.isSafeInteger(rawPostCount) && rawPostCount >= 0 && rawPostCount <= 5;
+  if (rawPostCount !== undefined &&
+      (!Number.isSafeInteger(rawPostCount) || rawPostCount < 0 || rawPostCount > 5)) {
+    fail('post-count-readback-out-of-range');
+  }
+
+  const dailyCounts = Object.freeze({
+    verified: true,
+    postCountReadbackVerified,
+    commentReplyCommitted: source.publicActionUsageCounts.committed,
+    joinedCommentCommitted: source.communitySeed.joinedCommentCommitted,
+    postsCommitted: postCountReadbackVerified ? rawPostCount : 0,
+    followCommitted: source.communitySeed.followCommitted
+  });
+  const seedArguments = Object.freeze({
+    dayUtc: source.dayUtc,
+    fingerprint: source.fingerprint,
+    seededAt,
+    manifests: Object.freeze([]),
+    dailyCounts,
+    heartbeatCounts: source.heartbeatCounts,
+    pendingPublicActions: source.publicActionInventory.pending,
+    unknownPublicActions: source.publicActionInventory.unknown,
+    pendingCommunityReservations: source.communitySeed.pendingCommunityReservations,
+    uncertainCommunityReservations: source.communitySeed.uncertainCommunityReservations,
+    publicActionUsageReservationOwnerInventoryStatus:
+      source.communitySeed.publicActionUsageReservationOwnerInventoryStatus,
+    pendingPublicActionUsageReservationOwners:
+      source.communitySeed.pendingPublicActionUsageReservationOwners,
+    unknownPublicActionUsageReservationOwners:
+      source.communitySeed.unknownPublicActionUsageReservationOwners,
+    publicActionUsageReservationOwnerInventoryIssues:
+      source.communitySeed.publicActionUsageReservationOwnerInventoryIssues,
+    communityReservations: source.communitySeed.communityReservations,
+    lastPublicActionAt: source.lastPublicActionAt,
+    lastPostAttemptAt: source.lastPostAttemptAt
+  });
+  const sourceReady = postCountReadbackVerified &&
+    source.publicActionInventory.pending === 0 &&
+    source.publicActionInventory.unknown === 0 &&
+    source.communitySeed.pendingCommunityReservations === 0 &&
+    source.communitySeed.uncertainCommunityReservations === 0 &&
+    source.communitySeed.publicActionUsageReservationOwnerInventoryStatus === 'complete' &&
+    source.communitySeed.pendingPublicActionUsageReservationOwners.length === 0 &&
+    source.communitySeed.unknownPublicActionUsageReservationOwners.length === 0 &&
+    source.communitySeed.publicActionUsageReservationOwnerInventoryIssues.length === 0 &&
+    source.communitySeed.communityReservationOwnerInventoryStatus === 'complete' &&
+    source.communitySeed.communityReservationOwnerInventoryIssues.length === 0;
+  return Object.freeze({
+    ...source,
+    dailyCounts,
+    seedArguments,
+    sourceReady,
+    manifestImportStatus: 'withheld-until-d1-fence-and-runtime-parity',
+    requiredExternalInputs: Object.freeze(['independent-account-wide-durable-object-budget-grant'])
   });
 }
