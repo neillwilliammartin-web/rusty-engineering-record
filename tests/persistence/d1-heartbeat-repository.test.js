@@ -4411,6 +4411,16 @@ test('bulk public action state lookup returns only the latest indexed intent and
   assert.equal(states[0].outcome.transportOutcome, 'timeout');
   assert.equal(states[0].outcome.resolution.state, 'uncertain');
   assert.equal(Object.hasOwn(states[0].outcome, '_history'), false);
+  assert.deepEqual(states[0].outcomeHistory, [{
+    actionId: latestIntent.id,
+    idempotencyKey: latestIntent.idempotencyKey,
+    kind: null,
+    transportOutcome: 'timeout',
+    resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' },
+    communityReservationReleased: false,
+    recordedAt: '2026-12-07T12:00:00.000Z',
+    sequence: 1
+  }], 'the bounded lookup must retain compact, ordered outcome history for recovery');
   assert.equal(states[0].submission, null,
     'the bounded lookup must explicitly report when no submission marker exists');
 
