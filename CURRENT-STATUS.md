@@ -1,3 +1,16 @@
+## 2027-01-01T01:12:01Z — candidate validation and remaining release blockers
+
+- Sole open PR: #1675, draft/unmerged, exact head `cdeae3a1454f1e8977044695873165c4fbc9ecc4`.
+- Exact-head checks: 5/5 passed; Source CI 3,046 passed, 0 failed.
+- Report overwrite protection and full-instance late-failure regression passed.
+- 48-slot actual entrypoint/PostHog workload test passed; separate worst-case accounting harness proves 2,208 steps/day (45 + 1 per slot ×48), with 42-step headroom and mixed status-only/failure coverage.
+- Settlement catch-path reuses the exact durable identity; it is not a distinct retry. Unresolved settlement remains fail-closed.
+- Full AI workload remains unproven because 35 ordinary comments in the 48-slot workload use prewritten text.
+- Release blockers remain: full stale-D1 activity lane, live DO reservation/control-plane integration and measured capacity, production ordinary-comment producer, stale-D1 AI reservation authority.
+- No merge, deployment, production D1/KV write/migration, synthetic heartbeat or public Moltbook action.
+- Work list and department scorecard: see [current handover](CURRENT-HANDOVER-2027-01-01-0112.md).
+
+---
 ## 2027-01-01T01:05:27Z — current candidate and validation status
 
 - Sole open PR: #1675, draft/unmerged, exact head `786fc07ebc9c221760aee174c8f568378184301a`.
