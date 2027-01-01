@@ -6599,3 +6599,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Both exact-head full Source CI and fast PR feedback failed at the same local Wrangler integration test before the new authority-fence route was reached. The failure is deterministic: `heartbeat-runtime-record-replace` reported rows_read=2 against its declared bound of 1, while rows_written=5 remained within its bound of 11. The SQL updates the state column; the newly installed `BEFORE UPDATE OF record_type,state` trigger performs a singleton fence-row existence lookup. The additional read is therefore attributable to the test-only trigger now present in the local schema, not a public network request or production D1 activity.
 - Decision: increase only the runtime-record replacement read bound from 1 to 2 and revise its evidence basis to explicitly include the target-row lookup plus one singleton authority-fence lookup. Keep the existing 11-row write bound unchanged. Do not weaken/remove the trigger or bypass the metering failure. Re-run the exact local Wrangler integration test and all exact-head CI after the policy correction.
 - This is a candidate-only query-cost catalogue correction. No production D1, Cloudflare resource, Worker/Workflow, AI inference, Moltbook request, migration, namespace/binding or public action was touched.
+
+
+## 2027-01-01T14:39:30Z UTC — after-change audit: runtime replacement bound includes fence lookup
+
+- Updated `heartbeat-runtime-record-replace` in `src/persistence/d1-query-cost-policy.js` from 1 to 2 rows read; the 11-row write ceiling is unchanged. The documented basis now names the target-row lookup and singleton authority-fence lookup, matching the exact failure observed in both CI jobs.
+- Source commit: `587c33ec13dd0c237a9f7f1f4d4524340715a856`. The change is limited to static admission accounting; SQL, runtime behaviour, trigger semantics and production configuration are unchanged.
+- Validation is pending on the new exact head. Do not treat the earlier 3/5 checks or the two failed runs as validation of this correction. No production resources or public actions were used.
