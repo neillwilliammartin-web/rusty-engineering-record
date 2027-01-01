@@ -2930,6 +2930,7 @@ export async function runResearchWorkflowInstance(input = {}) {
   if (payload.preflightD1Usage) heartbeatUsageMeter.addSnapshot(payload.preflightD1Usage);
   else heartbeatUsageMeter.recordUnknown();
   const checkpoint = {
+    finalReportPersisted: false,
     envelope: null,
     latestStepResult: null,
     publicActionEvidence: null,
@@ -2961,6 +2962,11 @@ export async function runResearchWorkflowInstance(input = {}) {
       return;
     }
     checkpoint.latestStepResult = value;
+    if (value.heartbeatReport && typeof value.heartbeatReport === 'object' &&
+        value.heartbeatReport.heartbeatId === payload.heartbeatId &&
+        typeof value.heartbeatReport.status === 'string') {
+      checkpoint.finalReportPersisted = true;
+    }
     if (value.envelope && typeof value.envelope === 'object') checkpoint.envelope = value.envelope;
     if (Object.hasOwn(value, 'pendingHeartbeatCompletion')) {
       checkpoint.pendingHeartbeatCompletion = value.pendingHeartbeatCompletion;
@@ -3229,16 +3235,18 @@ export async function runResearchWorkflowInstance(input = {}) {
         // fall through to the existing fail-closed error report and reservation hold.
       }
     }
-    try {
-      await runWorkflowHeartbeatFailureReportStep({
-        step: meteredStep,
-        event: { payload },
-        env: input.env,
-        runtimeFactory: meteredRuntimeFactory,
-        error
-      });
-    } catch {
-      // Failure reporting is best-effort; preserve the original Workflow error.
+    if (!checkpoint.finalReportPersisted) {
+      try {
+        await runWorkflowHeartbeatFailureReportStep({
+          step: meteredStep,
+          event: { payload },
+          env: input.env,
+          runtimeFactory: meteredRuntimeFactory,
+          error
+        });
+      } catch {
+        // Failure reporting is best-effort; preserve the original Workflow error.
+      }
     }
     if (payload.preflightD1Reservation) {
       try {
