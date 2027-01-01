@@ -126,3 +126,40 @@ The adjustment is candidate-only. The production migration history still does no
 - Allowed exact-fixture evidence-transition cost measurement: **0% → 100%** for the two observed transitions.
 - Candidate state-update cost bound correction and exact assertion: **0% → 100%**; exact-head CI for the new head remains pending.
 - Overall production release: **39% → 39%**.
+
+
+## Exact authority-fence trigger and allowed evidence-update probe — 2027-01-01
+
+**Target:** the same Rusty retired candidate-test D1 database documented above. No live Rusty database or Worker was used.
+
+### Exact BEFORE INSERT trigger
+
+- Created the fixture-shaped singleton fence table and exact `rusty_public_action_fence_block_submission_insert` predicate/order from `tests/fixtures/d1/public-action-authority-fence.sql`.
+- Activated the singleton fence and attempted one unique `action_submission` INSERT into the existing `rusty_runtime_records` table.
+- D1 returned HTTP 400 / error 7500 / `SQLITE_CONSTRAINT_TRIGGER`, with the expected `rusty-public-action-authority-fenced` message.
+- Delayed D1 Insights later showed the exact failed INSERT fingerprint with **1 reported execution, 0 rows read and 0 rows written**. The exact failed statement therefore contributed no row reads/writes in this observed test.
+- Readback returned no probe submission. The trigger and fence table were dropped; final absence check returned no probe object or record.
+
+### Exact BEFORE UPDATE trigger and permitted evidence transitions
+
+- Inserted one uniquely identified `prepared` action_submission before activating the fence.
+- Created the exact fixture-shaped `BEFORE UPDATE OF record_type,state` trigger, activated the singleton fence, and exercised the allowed transitions:
+  - prepared → receipt-saved: **2 rows read / 2 rows written**.
+  - receipt-saved → readback-saved: **2 rows read / 2 rows written**.
+- These values came directly from D1 query response metadata for each successful statement. Delayed Insights also showed the receipt-saved statement with 4 reads / 4 writes across 2 estimated executions (2/2 per execution).
+- The attempted readback-saved → started transition returned HTTP 400 / `SQLITE_CONSTRAINT_TRIGGER`; the saved row remained `readback-saved`. Its failed-query fingerprint was not yet visible in Insights at the last check, so no separate zero-cost conclusion is recorded for that blocked update.
+- Dropped the update trigger and fence table, deleted the probe submission, and verified no trigger/table/probe record remained.
+
+### Cost-contract correction
+
+The exact successful evidence transitions show that the fence-table lookup adds one read to `heartbeat-action-submission-state-update-write`. Its candidate pre-execution bound was corrected from **1 read / 3 writes** to **2 reads / 3 writes**. The write bound remains 3, conservatively above the observed 2. A regression assertion was added in `tests/persistence/d1-usage-meter.test.js`.
+
+No other production query bound was changed. This is a candidate cost-policy correction only; the authority-fence fixture remains test-only and has not been migrated or activated in production.
+
+### Current proof status
+
+- Generic trigger-aborted INSERT: Insights 0/0 for the observed generic shape.
+- Exact fixture BEFORE INSERT abort: Insights 0/0 for the observed exact fixture shape.
+- Exact fixture permitted evidence updates: direct provider metadata 2/2 per update; Insights corroborates one update at 2/2 per estimated execution.
+- Exact fixture blocked start update and BEFORE DELETE abort: no complete delayed per-query attribution yet.
+- Overall exact authority-fence trigger billing evidence is therefore **substantially improved but not fully closed**. Do not extrapolate the tested insert/update results to the unobserved delete or blocked-update fingerprints.
