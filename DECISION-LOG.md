@@ -1,3 +1,13 @@
+## 2027-01-01T21:09:12.000Z UTC — reservation history source-owner regression coverage
+
+Added importer-level tests that reject a usage reservation with a missing D1 job owner and a community reservation whose uniquely matched job kind conflicts with action_type. The missing-owner case asserts rejection before the history target table is created. Evidence: docs/evidence/2027-01-01-offline-reservation-history-import.md.
+
+**Boundary clarified:** snapshot validation requires all usage job owners to exist and validates chain_json structure. For public-action usage buckets it additionally checks expected chain membership and intent/submission/usage-reservation linkage. It does not yet prove semantic mapping of every other bucket's chain to job payload and target AI purpose. Import preserves those values as source JSON without asserting universal semantic parity. This per-bucket mapping remains a blocker before operational migration/authority handoff.
+
+Exact code commit: 9ebfa741e08a9c1cdb5f6657f53c2c6cb4391d8b. Evidence commit: cd037fd1efe05ac4237e0587f623ba6d4374eb0b. Exact-head CI pending for these additions. PR #1675 remains draft and undeployed; no production resource touched.
+
+---
+
 ## 2027-01-01T21:09Z UTC — reservation history fixture passes exact-head CI
 
 **Exact code head:** a136c42a0a52f120938ccfdc7611237c8e10f8e6.
