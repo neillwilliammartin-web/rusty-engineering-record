@@ -1112,8 +1112,11 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.commentActionsVisible, 1);
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.commentsConfirmed, 1);
-  assert.equal(report.heldPublicActions.length, 0);
+  assert.equal(report.counts.heldItems, 1);
+  assert.equal(report.heldPublicActions.length, 1);
+  assert.equal(report.heldPublicActions[0].actionId, 'joined-comment-42');
   assert.equal(report.visibleButUnverifiedActions.length, 1);
+  assert.equal(report.outcome, 'FAIL');
 });
 
 test('pending readback-only public actions and legacy held states remain counted', () => {
@@ -1608,7 +1611,7 @@ test('a publicly visible comment without a green badge remains held and blocks P
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.verificationChallengeFailures, 0);
   assert.equal(report.counts.challengeCandidatesAbandoned, 1);
-  assert.equal(report.heldItems, 1);
+  assert.equal(report.counts.heldItems, 1);
   assert.equal(report.heldPublicActions.length, 1);
   assert.equal(report.heldPublicActions[0].actionId, 'thread-comment-1');
   assert.equal(report.visibleButUnverifiedActions.length, 1);
@@ -2016,7 +2019,7 @@ test('notification replies require a green badge for PASS; visible unverified re
     'both the visible badge-pending reply and the unlisted reply lack complete badge proof; only exact public listing counts as publication');
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 2);
-  assert.equal(report.heldItems, 2);
+  assert.equal(report.counts.heldItems, 2);
   assert.equal(report.heldPublicActions.length, 2);
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 2,
     'both visible-but-unverified and unlisted replies remain held');
