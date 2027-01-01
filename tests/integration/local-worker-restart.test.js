@@ -404,6 +404,7 @@ test('local Wrangler D1 enforces the one-way public-action authority fence', { t
       fenceGenerationImmutable: true,
       fenceCannotBeDeleted: true,
       fenceReplayBlocked: true,
+      fenceReplacementBlocked: true,
       generationPreserved: true
     });
     assert.ok(Array.isArray(proof.d1Metadata));
