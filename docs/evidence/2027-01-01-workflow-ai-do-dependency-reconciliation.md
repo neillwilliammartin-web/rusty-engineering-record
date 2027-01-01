@@ -231,3 +231,21 @@ The current SQL-storage sample is measured. Account-wide invocation/request, dur
 Code-bearing candidate head at this checkpoint: `02abffea62fe7518602ad749631824ca51b98dea`. Package-lock blob remains `d748133cd59b5cb31c1965927ab66930b7e46c19`, with `undici@7.30.5` and `ws@8.23.4`; Wrangler remains `4.172.1`. The prior exact-lockfile `npm audit --audit-level=high` returned zero vulnerabilities. Re-run exact-head Source CI before claiming current validation.
 
 No live D1/DO/Workflow/AI/KV mutation, namespace deletion, Worker deployment, public POST, billing change or Barry Onions operation occurred.
+
+
+
+## 2027-01-01T16:30:00Z UTC — account-level Workers AI provider usage observed
+
+Read-only Cloudflare Analytics GraphQL for 2026-12-31 through 2027-01-01 returned 100 Workers AI invocations on **31 December**:
+
+| Model | Calls | Input tokens | Output tokens | Neurons |
+|---|---:|---:|---:|---:|
+| `@cf/google/gemma-4-26b-a4b-it` | 60 | 33,554 | 5,664 | 459.5090837479 |
+| `@cf/zai-org/glm-4.7-flash` | 40 | 22,207 | 702 | 147.6913011074 |
+| **Total** | **100** | **55,761** | **6,366** | **607.2003855700** |
+
+Total inference time: **271,743 ms**. All returned groups have `requestSource: unknown` and empty `tag`. No 1 January group was returned in this query.
+
+This supersedes the earlier statement that no live provider Neuron consumption had been observed. It proves account-level provider usage on 31 December, but does **not** attribute calls to a particular Worker, heartbeat, profile, reservation ID or callsite. The absence of a 1 January group is not treated as proof of zero current-day usage. No AI inference was issued.
+
+The source-side daily workload/call cap remains 189 and the live production AI path remains D1-backed; the candidate DO reservation adapter is not wired into the live Worker. The 100 aggregate provider calls are not evidence that every call reserved through the intended shared ledger. **Account-level AI usage observation: 0% → 100%; production AI reservation integration/provider attribution: remains 0%.** Do not claim full AI workload proof or close the release gate.
