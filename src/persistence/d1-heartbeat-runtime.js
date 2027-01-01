@@ -58,7 +58,11 @@ export async function readHeartbeatResourceSnapshot(repository, limits, at) {
 }
 
 function hasExactPublicVisibilityProof(evidence, actionKind) {
-  if (evidence?.available !== true || evidence?.visible !== true) return false;
+  if (evidence?.available !== true || evidence?.visible !== true ||
+      evidence?.verified !== true || evidence?.verificationStatus !== 'verified' ||
+      evidence?.renderedVerificationStatus !== 'verified') return false;
+  const badge = evidence.renderedBadgeEvidence;
+  if (badge?.found !== true || badge?.verified !== true) return false;
   if (actionKind === 'post') {
     return evidence.profileListed === true && evidence.renderedListed === true &&
       ['anonymous-rendered-public-profile-posts-tab-and-api',
@@ -67,13 +71,8 @@ function hasExactPublicVisibilityProof(evidence, actionKind) {
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(actionKind)) {
     const validRemoteId = typeof evidence.remoteId === 'string' &&
       /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
-    const exactRenderedCard = validRemoteId &&
-      evidence.renderedBadgeEvidence?.found === true &&
-      evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
-    // A matching rendered public comment card is publication evidence even
-    // without a green badge. Exact thread/profile-parent listing also counts.
-    return exactRenderedCard || evidence.threadListed === true ||
-      (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+    const exactRenderedCard = validRemoteId && badge.commentId === evidence.remoteId;
+    return exactRenderedCard;
   }
   return false;
 }
