@@ -1,3 +1,11 @@
+## 2027-01-01T21:16:00Z — exact-head offline candidate validation passed
+
+PR #1675 exact head `8715997c18237fc53c4f5eda92e54c58b2b301a4` has all five workflows green. Full Source CI run `53200261677` passed the full offline suite, one-day AI workload replay, acceptance proof, reproducible candidate build, archive hashing, exact-SHA artifact attachment/upload and isolated D1/KV/DO dry-runs. Other four workflows (offline-cases, first-pass-writing, profile-isolated-components, fast-feedback) also passed.
+
+Decision: accept this as offline candidate validation only. It is not production readiness evidence for D1 activity completeness, AI reservation authority or account-wide DO headroom. Keep PR draft and undeployed; no live resources changed.
+
+---
+
 ## 2027-01-01T21:10:20.709Z UTC — exact-once cross-ledger reservation accounting
 
 **Change:** the fixture-only reservation-history importer now validates source accounting before writes: one family-qualified history identity for every source row; no duplicate identities within a family; valid unique owner references; exactly one owner for usage rows; at most one for community rows, with zero permitted only for released rows; and matching owner action kind. The D1 snapshot verifier independently proves usage owner jobs exist and validates non-released community owner lifecycle evidence.
