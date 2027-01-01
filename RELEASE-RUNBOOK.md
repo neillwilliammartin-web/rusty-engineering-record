@@ -1,3 +1,8 @@
+## 2027-01-01T01:05:27Z — current candidate release hold
+
+PR #1675 is the sole open candidate, draft/unmerged at exact head `786fc07ebc9c221760aee174c8f568378184301a`; exact-head source/offline checks are 5/5 passed. This does **not** make the candidate release-ready. The full-instance report-persisted-then-late-failure regression, complete stale-D1 public activity runtime, live DO reservation/control-plane integration, account-wide DO capacity evidence, stale-D1 AI reservation authority and full 48-slot Workflow/PostHog accounting remain blockers. Do not merge or deploy while these gates remain unresolved. Preserve normal controlled release workflow and all Free-plan/resource/public-action safeguards. No manual/synthetic heartbeat, direct upload, production D1/KV write or migration.
+
+---
 ## 2026-12-31T09:06:04.750Z UTC — exact 05:15 pre-Workflow deferral proven; PR #1669 under validation
 
 - Current production release branch head: `98d7b6bac1dac1e2b925f815ca38f1560597c704` (PR #1668 merge).
