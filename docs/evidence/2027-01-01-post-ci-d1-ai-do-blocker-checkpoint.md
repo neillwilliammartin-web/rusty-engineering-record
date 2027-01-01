@@ -56,3 +56,37 @@ No production headroom grant can be issued. Preserve the 25% provider reserve. K
 ## Safety / change record
 
 This checkpoint changed documentation only. No production D1 query or mutation, migration, KV operation, AI inference, Durable Object binding/seed/namespace operation, Worker/Workflow operation, public Moltbook write, deployment, paid resource or Barry Onions resource was used. No POST replay and no production gate was opened.
+
+
+## 2027-01-01T18:34:29Z UTC — D1 snapshot owner-link validation hardening
+
+### Before
+- The offline snapshot verifier checked that usage reservations had an owning job and that a public reservation had some intent and submission for that job.
+- It did not prove that the public reservation ID was the exact reservation named by that submission.
+- Notification reply ownership and community reservation ownership did not consistently enforce the owner job's action kind and complete lifecycle.
+
+### Change
+- Tightened the pure verifier to retain each job's full record and reconcile intent, submission and outcome records against the same owner identity.
+- Enforced matching job ID, idempotency key, action kind and source ID for intents.
+- Enforced submission action/job/idempotency identity plus matching D1 record parent, state and idempotency metadata.
+- Enforced exact usageReservationId equality for ordinaryComments and notificationReplies, the expected job kind, and matching reservation chain membership.
+- Enforced notification reply jobs to be notification-reply and community reservation owners to match the reservation action type and have saved intent/submission lifecycle.
+- Added fixture cases for a mismatched public usage reservation, wrong notification job kind, wrong community reservation job kind, and a fully linked positive case.
+
+### Exact-head validation
+- Tested PR head: 55c46c876ec18bfdfe324341b1a986bc6395e2d5.
+- Offline verification regression: passed.
+- First-pass writing regression: passed.
+- Offline CPU profile: passed.
+- Rusty source CI full offline suite: in progress at checkpoint.
+- Fast PR feedback: in progress at checkpoint.
+- No production D1 export or import was run. The actual D1 snapshot reader/export path is still absent; this is verifier hardening only.
+
+### After / remaining blockers
+- The offline snapshot verifier now checks stronger owner and reservation parity, but this does not establish that a complete snapshot can be exported from D1.
+- Next implementation unit remains a bounded, source-backed D1 snapshot reader/exporter with complete ledger/page inventory and fixture-backed parity; it must not run against production without fresh authorization.
+- AI reservation authority remains offline-only; production allowance seed remains hard-closed.
+- Account-wide DO request, duration/GB-seconds, SQLite rows-read and rows-written headroom remains unverified; preserve the 25% reserve and do not infer headroom from storage alone.
+- PR #1675 remains draft, unmerged and undeployed.
+
+No production resources, Cloudflare bindings/namespaces, D1/KV rows, AI inference, Workflow runs, public Moltbook writes, deployments, paid resources or Barry Onions resources were used or changed.
