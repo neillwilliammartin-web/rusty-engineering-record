@@ -275,7 +275,7 @@ test('one-shot fixture staging rolls back every injected pre-commit crash and sa
     const storage = storageFixture();
     await assert.rejects(
       stageD1ActivitySnapshotFixture(storage, snapshot, { crashAt }),
-      new RegExp('fixture-crash:' + crashAt.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'u')
+      new RegExp('fixture-crash:' + crashAt, 'u')
     );
     assert.equal(await verifyD1ActivitySnapshotFixtureImport(storage, dayUtc).then(
       result => result.status
