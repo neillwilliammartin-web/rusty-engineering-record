@@ -19,12 +19,15 @@ import {
   WORKFLOW_SHARD_LIMITS
 } from '../../src/activity-control/workflow-shard-state.js';
 
-function createStorage() {
+function createStorage({ failOnStatement = null } = {}) {
   const db = new DatabaseSync(':memory:');
   return {
     db,
     sql: {
       exec(statement, ...bindings) {
+        if (typeof failOnStatement === 'function' && failOnStatement(statement, bindings)) {
+          throw new Error('injected-sql-failure');
+        }
         const trimmed = statement.trim().toUpperCase();
         if (/^(CREATE|DROP|ALTER)\b/u.test(trimmed)) {
           db.exec(statement);
@@ -61,6 +64,35 @@ function grant(at = seededAt) {
   return {
     grantId: 'offline-test-grant',
     expiresAt: new Date(Date.parse(at) + 12 * 60 * 60_000).toISOString()
+  };
+}
+
+function verifiedSnapshotImport({ sectionCounts: sectionCountOverrides = {}, publicPostCountReadback } = {}) {
+  const sectionCounts = {
+    runtimeRecords: 4,
+    usageReservations: 0,
+    communityActionReservations: 1,
+    researchRecords: 0,
+    researchSchedules: 0,
+    learningRecords: 0,
+    researchScanCursors: 0,
+    researchHistoryGenerations: 4,
+    ...sectionCountOverrides
+  };
+  return {
+    snapshotAt: '2026-12-31T14:15:00.000Z',
+    fingerprint,
+    sectionCounts,
+    sourceRowCount: Object.values(sectionCounts).reduce((sum, count) => sum + count, 0),
+    publicPostCountReadback: publicPostCountReadback ?? {
+      source: 'moltbook-public-profile-feed',
+      profileUrl: 'https://www.moltbook.com/u/rustybollocks',
+      profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+      dayUtc,
+      observedAt: '2026-12-31T14:19:00.000Z',
+      count: 0,
+      postIds: []
+    }
   };
 }
 
@@ -143,7 +175,8 @@ function seed(control, manifests, options = {}) {
     communityReservations: options.communityReservations ?? [],
     lastPublicActionAt: options.lastPublicActionAt ?? null,
     lastPostAttemptAt: options.lastPostAttemptAt ?? null,
-    budgetGrant: options.budgetGrant ?? grant(at)
+    budgetGrant: options.budgetGrant ?? grant(at),
+    snapshotImport: options.snapshotImport ?? null
   });
 }
 
@@ -951,6 +984,71 @@ test('started-action recovery excludes prepared, verified and quarantined action
   });
   assert.deepEqual(recovered.map(item => item.actionId), ['recovery-started']);
   assert.equal(recovered[0].claimToken, startedClaim.claimToken);
+});
+
+test('snapshot import acknowledgement is immutable, replay-safe and survives DO restart', () => {
+  const { storage, control } = machine();
+  const snapshotImport = verifiedSnapshotImport();
+  const seeded = seed(control, [], { snapshotImport });
+  assert.deepEqual(seeded, {
+    status: 'seeded', dayUtc, actionCount: 0, snapshotImportAcknowledged: true
+  });
+
+  const expectedAck = {
+    status: 'acknowledged',
+    dayUtc,
+    snapshotAt: snapshotImport.snapshotAt,
+    fingerprint,
+    sectionCounts: snapshotImport.sectionCounts,
+    sourceRowCount: snapshotImport.sourceRowCount,
+    publicPostCountReadback: snapshotImport.publicPostCountReadback,
+    acknowledgedAt: seededAt
+  };
+  assert.deepEqual(control.getSnapshotImportAcknowledgement(), expectedAck);
+
+  const restarted = machine(storage).control;
+  assert.deepEqual(restarted.getSnapshotImportAcknowledgement(), expectedAck);
+  const replay = seed(restarted, [], { snapshotImport });
+  assert.equal(replay.status, 'already-seeded');
+  assert.equal(replay.snapshotImportAcknowledged, true);
+
+  const changedCounts = verifiedSnapshotImport({
+    sectionCounts: { runtimeRecords: snapshotImport.sectionCounts.runtimeRecords + 1 }
+  });
+  assert.throws(
+    () => seed(restarted, [], { snapshotImport: changedCounts }),
+    /snapshot-import-ack-content-mismatch/u
+  );
+  assert.throws(
+    () => storage.sql.exec(
+      'UPDATE rusty_activity_snapshot_import_ack SET fingerprint=? WHERE singleton=1',
+      'b'.repeat(64)
+    ),
+    /snapshot-import-ack-immutable/u
+  );
+  assert.throws(
+    () => storage.sql.exec('DELETE FROM rusty_activity_snapshot_import_ack WHERE singleton=1'),
+    /snapshot-import-ack-immutable/u
+  );
+});
+
+test('snapshot import acknowledgement and day seed roll back together on an injected crash', () => {
+  const storage = createStorage({
+    failOnStatement: statement => /^INSERT INTO rusty_activity_heartbeat_counts/iu.test(statement.trim())
+  });
+  const { control } = machine(storage);
+  assert.throws(
+    () => seed(control, [], {
+      snapshotImport: verifiedSnapshotImport(),
+      heartbeatCounts: [{
+        heartbeatId: 'rusty-online-20261231142000000',
+        commentReplyCount: 1
+      }]
+    }),
+    /injected-sql-failure/u
+  );
+  assert.deepEqual(control.getDayStatus(), { seeded: false });
+  assert.deepEqual(control.getSnapshotImportAcknowledgement(), { status: 'missing' });
 });
 
 test('offline state machine seeds once and treats an identical seed as idempotent', () => {
