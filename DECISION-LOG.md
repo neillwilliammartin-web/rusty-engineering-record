@@ -6907,3 +6907,16 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 **Commit:** `47be021a819edb7a6f16a68281a9c648beb2fec7`.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:43:00Z UTC — D1-to-Activity-Control target projection contract discovery
+
+**Before:** The eight-section D1 snapshot and fixture importer established bounded source inventory, fingerprint integrity and crash-safe staging, but there was no verified source-to-target mapping contract. The target Activity-Control schema was not yet compared systematically with every D1 source ledger.
+
+**Change:** Inspected the Activity-Control state-machine schema and methods, submission protocol store and snapshot validator. Added `docs/evidence/2027-01-01-d1-projection-contract-discovery.md` with an explicit mapping inventory and fail-closed projection rules. Identified four source ledgers without verified equivalent target stores (research schedules, learning records, research scan cursors and research history generations), plus lossy/unproven mappings for AI usage reservations and public-action submission history. Community reservation status and ownership also require explicit transition parity.
+
+**After:** The operational projection remains intentionally unimplemented. The next safe step is to add target storage/API support for unsupported ledgers and define lossless mappings before writing any target state. No raw JSON copy or seed shortcut is authorised. The new discovery document is the design gate for the projection implementation.
+
+**Evidence commit:** `e415989b0b163ca77714b6e9813a99fdcfbb0c34`.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
