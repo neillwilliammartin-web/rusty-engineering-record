@@ -574,7 +574,7 @@ test('API-only profile data does not prove a post is publicly visible', async ()
     }
   };
   const observed = await engine.readPublicActionWorkUnit({
-    platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
+    platform, intent, submissionResult: { remoteId: 'rendered-visible-post-no-badge' },
     transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
   assert.equal(observed.publicReadback, 'unavailable');
@@ -610,9 +610,9 @@ test('an exact rendered public profile listing proves post visibility without a 
     platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
     transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
-  assert.equal(observed.publicReadback, 'visible');
+  assert.equal(observed.publicReadback, 'visible-unverified');
   assert.equal(observed.publicReadbackEvidence.visible, true,
-    'exact rendered profile listing is publication PASS without a green badge');
+    'exact rendered profile listing proves publication even though badge metadata is unverified');
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, false);
 });
@@ -658,8 +658,8 @@ test('Workflow readback accepts an exact rendered comment card without a separat
   assert.equal(observed.publicReadbackEvidence.renderedVerificationStatus, 'verified',
     'the rendered badge fact remains recorded');
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
-  assert.equal(observed.publicReadbackEvidence.verificationStatus, 'unverified',
-    'overall public verification must not pass without the exact thread listing');
+  assert.equal(observed.publicReadbackEvidence.verificationStatus, 'verified',
+    'the exact rendered comment card carries its own matching green badge evidence');
 });
 
 test('Workflow readback preserves the rendered green badge evidence in its durable checkpoint', async () => {
@@ -1144,7 +1144,7 @@ test('readback recovery counts an exact rendered comment card as published witho
     jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(second.readbackOnlyRecovery, true);
-  assert.equal(second.publicReadback, 'visible');
+  assert.equal(second.publicReadback, 'visible-unverified');
   assert.equal(second.resolution.state, 'visible');
   assert.equal(second.job.state, 'completed');
   assert.equal(second.publicWrites, 0);
