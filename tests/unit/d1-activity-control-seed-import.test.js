@@ -273,3 +273,21 @@ test('requires a fixture-only state machine, a ready verified seed and a reviewe
     seed: seedFixture({ manifests: [{ actionId: 'unexpected' }] })
   }), /verified-d1-seed-required/u);
 });
+
+test('snapshot acknowledgement cannot be omitted or orphaned on replay/readback', () => {
+  const storage = storageFixture();
+  const seed = seedFixture();
+  importSeed(storage, seed);
+  const machine = createStateMachine(storage);
+
+  assert.throws(() => machine.seedDay({
+    ...seed.seedArguments,
+    snapshotImport: null,
+    budgetGrant
+  }), /snapshot-import-ack-omitted-on-replay/u);
+
+  storage.sql.exec('DELETE FROM rusty_activity_day WHERE singleton=1');
+  assert.throws(() => machine.getSeedAcknowledgement(dayUtc),
+    /seed-acknowledgement-snapshot-import-orphaned/u);
+});
+
