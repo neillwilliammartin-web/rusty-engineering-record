@@ -52,7 +52,6 @@ export class HeartbeatReportStore {
     catch { throw new Error('heartbeat-report-payload-corrupt'); }
     if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
         payload.heartbeatId !== row.heartbeat_id ||
-        payload.startedAt !== row.started_at ||
         payload.updatedAt !== row.updated_at) {
       throw new Error('heartbeat-report-row-payload-mismatch');
     }
