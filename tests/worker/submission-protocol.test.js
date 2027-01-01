@@ -317,7 +317,11 @@ test('definitive not-sent original post keeps its daily attempt slot reserved', 
 test('D1 prepared no-send completion closes without POST and releases only a reserved comment slot', () => {
   const ctx = prepared();
   const noSend = ctx.protocol.apply(identity.actionId, command('record-no-send', 'deadline-no-send', {
-    transportOutcome: 'not-sent', reason: 'logical-heartbeat-deadline-before-public-submit'
+    transportOutcome: 'not-sent', reason: 'logical-heartbeat-deadline-before-public-submit',
+    outcome: { actionId: identity.actionId, idempotencyKey: identity.idempotencyKey, transportOutcome: 'not-sent',
+      publicReadback: 'not-visible', publicReadbackEvidence: { available: false, visible: false },
+      submissionEvidence: { usageReservationId: identity.reservationId },
+      resolution: { state: 'not-visible', retryable: true }, recordedAt: at }
   }));
   assert.equal(noSend.status, 'readback-saved');
   assert.equal(noSend.postAllowed, false);
