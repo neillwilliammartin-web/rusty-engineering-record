@@ -1,3 +1,17 @@
+## 2027-01-01T21:00:01.910Z UTC — reservation lifecycle parity remains blocked
+
+**Review:** inspected the exact D1 community reservation SQL/repository, D1 seed adapter, Activity-Control state machine and AI accounting adapter at code head df6c476dd9c34448aa5fa6fa1dd67ceadfc8c781. All five PR workflows passed on that exact code/documentation head before this evidence-only update.
+
+**Community reservation finding:** D1 supports pending/uncertain/settled/released; Activity-Control supports pending/started/uncertain/settled/released. The target-only started state is the durable claim-before-POST boundary and cannot be inferred from a D1 pending row. D1 reservation rows do not carry the target job_id; the seed adapter derives and checks the owner against job, intent, submission, receipt/readback and outcome history. It returns settled rows separately and unresolved owner evidence for the seed gate; seedDay rejects unresolved public-action/community reservations. The current seed-row validator rejects released D1 rows, so released audit history is not imported.
+
+**Usage/AI finding:** D1 usage rows carry job_id, chain_json, fractional estimate/actual and pending/unknown/settled/released states. The target AI ledger carries integer Neuron estimates, purpose, provider/model attribution and pending/settled states, without job owner or chain and without a release state. The public-action owner inventory verifies unresolved ordinaryComments/notificationReplies rows but does not import them into the AI ledger. New provider/model receipt checks do not retrospectively attribute source rows.
+
+**Decision:** do not force either source family into operational AI/community stores. Next offline slice is a separate non-claimable reservation-history target preserving complete source rows and all states, with deterministic cross-ledger owner/chain validation and atomic fixture import/crash/replay/readback tests. Keep active claim APIs and allowance seeding separate. Keep planner blocked until all runtime/action mappings and reservation history have durable targets.
+
+**Safety:** source/schema review and evidence docs only. No live D1/DO/KV/AI/Workflow/Worker operation, migration, deployment or public action. PR #1675 remains draft and undeployed.
+ 
+---
+
 ## 2027-01-01T20:25:36.672Z UTC — regression diagnosis and correction
 
 **Observed:** fast PR feedback on 421fbd85 ran 3,195 tests, with 3,194 passing and one failure in the new research projection fixture. The SQLite adapter returned null-prototype row objects; deep strict equality against plain fixture objects failed despite identical field values.
