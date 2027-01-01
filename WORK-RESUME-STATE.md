@@ -3878,3 +3878,13 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 - **CI at checkpoint:** offline verification and first-pass writing regression passed; source CI, fast PR feedback and offline CPU profile were still running. Recheck latest PR head before claiming results.
 - **Remaining release blockers:** D1 complete source-backed activity import plus stale-D1 D1-free runtime proof; production AI reservation authority and account-wide invocation/Neuron enforcement; account-wide DO resource headroom and provider reserve evidence. Keep production AI seed closed and preserve the 25% provider reserve.
 - **Safety:** no production D1/KV/DO/AI/Workflow calls, deployment, migration, synthetic heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T18:53:39.284Z UTC — D1 source reader cost and completeness hardening
+
+- PR #1675 remains open/draft/unmerged/undeployed. Branch head before this documentation checkpoint: `f4fa85a37aedf6df735be1e1ac2eac82ad6dd8a5`.
+- The D1 activity reader now uses one admitted transactional batch across all eight required ledgers, reviewed query IDs and per-ledger row ceilings. The D1 meter reserves the aggregate worst-case read ceiling (63,108 rows, zero writes) before provider execution; each query also retains its own cost attribution.
+- Added fixture coverage for section overflow sentinel, snapshot byte ceiling, exact eight-query inventory and read-only cost bounds. Existing fixture coverage checks complete ordered pages, fingerprint verification and transactional batch requirement.
+- Latest source head CI was still running at checkpoint: source CI, fast PR feedback, offline CPU profile and offline verification regression were pending; writing regression had passed. Do not claim the latest head green until all finish.
+- **Not complete:** this is a bounded D1 snapshot exporter, not a full D1→DO import. Cross-ledger import reconciliation, notifications/page state/job joins, schedules/candidate queues, atomic shared authority, and natural stale-D1 D1-free runtime proof remain open. AI production seed remains hard-closed; account-wide DO request/duration/SQLite read-write telemetry remains unavailable. Preserve 25% provider reserve.
+- No production D1/KV/DO/AI/Workflow operation, deployment, migration, heartbeat or public Moltbook write; no paid resource or Barry Onions resource touched.
+
