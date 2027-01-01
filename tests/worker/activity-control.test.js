@@ -3925,7 +3925,8 @@ test('D1 community reservation owner inventory blocks orphaned, mismatched and o
     repository: {
       async listCommunityActionReservations() { return [reservation]; },
       async listUnresolvedCommunityActionReservationOwnerCandidates() { return [candidate(null)]; },
-      async listJobsByIds() { return []; }
+      async listJobsByIds() { return []; },
+      async listPublicActionStatesForJobs() { return []; }
     },
     dayUtc, seededAt
   });
@@ -3946,7 +3947,8 @@ test('D1 community reservation owner inventory blocks orphaned, mismatched and o
     repository: {
       async listCommunityActionReservations() { return [reservation]; },
       async listUnresolvedCommunityActionReservationOwnerCandidates() { return [candidate(mismatchedJob.id)]; },
-      async listJobsByIds() { return [mismatchedJob]; }
+      async listJobsByIds() { return [mismatchedJob]; },
+      async listPublicActionStatesForJobs() { return []; }
     },
     dayUtc, seededAt
   });
@@ -3983,7 +3985,8 @@ test('D1 community reservation owner inventory blocks orphaned, mismatched and o
       async listUnresolvedCommunityActionReservationOwnerCandidates() {
         return Array.from({ length: 2001 }, () => candidate(null));
       },
-      async listJobsByIds() { throw new Error('owner jobs must not be read after overflow'); }
+      async listJobsByIds() { throw new Error('owner jobs must not be read after overflow'); },
+      async listPublicActionStatesForJobs() { return []; }
     },
     dayUtc, seededAt
   });
