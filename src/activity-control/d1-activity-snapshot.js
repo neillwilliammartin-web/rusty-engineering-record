@@ -236,9 +236,6 @@ function validateCommunityReservations(rows, dayUtc, jobs, actionStates) {
       fail(owners.length === 0 ? 'community-reservation-owner-orphan' :
         'community-reservation-owner-ambiguous');
     }
-    if (row.status !== 'released' && owners[0].record.kind !== row.action_type) {
-      fail('community-reservation-owner-kind-mismatch');
-    }
     if (owners.length === 1 && owners[0].record?.kind !== row.action_type) {
       fail('community-reservation-owner-kind-mismatch');
     }
