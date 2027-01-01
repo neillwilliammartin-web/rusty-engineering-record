@@ -82,7 +82,7 @@ export function createActivityControlAiRepository(stub) {
     },
 
     async listAiReservations(dayUtc) {
-      if (typeof dayUtc !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/u.test(dayUtc)) {
+      if (typeof dayUtc !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(dayUtc)) {
         throw new TypeError('AI reservation ledger day is invalid');
       }
       const result = await stub.listAiReservations(dayUtc);
