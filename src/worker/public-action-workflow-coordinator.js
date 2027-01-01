@@ -1360,6 +1360,7 @@ export async function runPublicActionSubmissionStep({
       storage,
       reservation: reservationId ? { id: reservationId } : null,
       sourcePostReadback: current.workUnit.sourcePostReadback ?? null,
+      heartbeatId: current.heartbeatId,
       nowProvider: runtime.ports.clock.now
     });
     if (!['started', 'already-started', 'receipt-saved', 'readback-saved'].includes(
