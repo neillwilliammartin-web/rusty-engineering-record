@@ -1,3 +1,16 @@
+## 2027-01-01T22:00Z UTC — AI ledger collection wrapper and timestamp correction
+
+- Added `src/activity-control/d1-ai-reservation-collection.js`: verifies D1 snapshot, derives UTC-day interval from earliest source reservation through snapshot day, calls the day-scoped AI ledger reader for every day including gaps, enforces 189/day, rejects missing/wrong-day/invalid/duplicate records, bounds day interval to 3,660 and multi-day union to 10,000, then calls the pure mapper.
+- Added focused collector tests for 190 records over two days, gap-day target-only rows, incomplete reads, wrong-day response, duplicate IDs, daily overflow and excessive date range.
+- Corrected a double-escaped date regex in collector after source inspection.
+- Corrected cross-store timestamp assumption: D1 and Activity-Control independently stamp reserve and settle operations. Mapper now checks each ledger's own settlement is not earlier than its own reservation; it does not require exact timestamp equality across independent clocks. Identity, day, bucket, purpose, estimate/actual, usage source and provider/model checks remain strict.
+- Evidence updated: `docs/evidence/2027-01-01-ai-reservation-mapping-evaluator.md` commit `262157592a60251cdb8a08d40a8339dd614146fb`; decision log commit `b6c12c1d3e2b4890abda29a84186a8b148345353`.
+- Exact-head CI is pending for the latest collector/mapper changes; earlier run cancellation does not count as pass. Recheck PR #1675 head and workflow runs before any validation claim.
+- Production blockers unchanged: D1 runtime/action projection completeness, independent durable AI authority and complete provider usage export reconciliation, account-wide DO headroom. No production binding, migration, deployment, live heartbeat or public action used.
+- Next: inspect and run exact-head workflows; fix any regression without weakening checks. Then audit collection helper's date-range boundary and target-only detection. Keep PR #1675 draft/open/unmerged/undeployed.
+
+---
+
 ## 2027-01-01T21:48Z UTC — AI reservation multi-day and timestamp audit checkpoint
 
 - Latest fully validated code head: fb31f0cc8e1d1bda5ba4e435080bc801f4ee4ab0. All five workflows passed; fast feedback 3,233/3,233; Full Source CI 3,233/3,233; offline verification, first-pass writing and offline CPU profile passed.
