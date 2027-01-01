@@ -42,7 +42,7 @@ function ensureFixtureStorage(storage) {
 function createTables(storage) {
   storage.sql.exec('CREATE TABLE IF NOT EXISTS rusty_activity_d1_import_fixture_manifest (' +
     'day_utc TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, snapshot_at TEXT NOT NULL, ' +
-    'section_counts_json TEXT NOT NULL, total_rows INTEGER NOT NULL, ' +
+    'section_counts_json TEXT NOT NULL, total_rows INTEGER NOT NULL, snapshot_json TEXT NOT NULL, ' +
     "status TEXT NOT NULL CHECK(status='staged'))");
   storage.sql.exec('CREATE TABLE IF NOT EXISTS rusty_activity_d1_import_fixture_rows (' +
     'day_utc TEXT NOT NULL, fingerprint TEXT NOT NULL, section TEXT NOT NULL, ' +
