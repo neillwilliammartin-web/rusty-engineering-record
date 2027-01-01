@@ -1462,6 +1462,7 @@ test('legacy exact rendered comment card outcome is completed without requiring 
 
   const result = await runHeartbeat({
     runId: 'recheck-legacy-rendered-card-comment',
+    scheduledSlot: now,
     leaseMs: 60_000,
     jobs: [queued],
     heartbeatState: h.heartbeatState
@@ -4420,7 +4421,7 @@ test('a public action finishing beyond the logical heartbeat deadline skips furt
     deadlineAt: deadline,
     workProfile: 'a',
     leaseMs: 60_000,
-    jobs: [job('deadline-after-public-action', 'ordinary-comment', 2, start)],
+    jobs: [job('deadline-after-public-action', 'ordinary-comment', 2, start, '2026-12-11T23:15:00.000Z')],
     heartbeatState: h.heartbeatState
   }, h.ports);
 
