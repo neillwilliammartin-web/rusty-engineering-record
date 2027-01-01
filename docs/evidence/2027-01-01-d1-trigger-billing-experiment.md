@@ -312,3 +312,10 @@ Retried the exact fixture-shaped `rusty_public_action_fence_block_submission_sta
 Delayed Insights checked 15:48:30Z–15:52:58Z returned ten fingerprints for setup, seed INSERT, trigger, fence activation, readback, schema inspection and object cleanup. It contained no UPDATE fingerprint for the failed state transition, and the successful cleanup DELETE fingerprint had not yet appeared. This window is therefore not complete. Do not infer 0/0 from the missing UPDATE.
 
 **Conclusion:** exact trigger abort and row preservation are confirmed twice, but provider billing attribution for blocked readback-saved→started UPDATE remains unknown. Retain the conservative `heartbeat-action-submission-state-update-write` bound of **2 reads / 3 writes**; no further cost-bound change is justified. This is a provider telemetry limitation, not proof that the blocked statement is free.
+
+
+### Independent account Analytics SQL cross-check — 2027-01-01T15:54Z
+
+Queried `events.d1Queries` for the same retired candidate-test database and the 15:48:30Z–15:54:10Z window. The result returned ten query fingerprints covering setup INSERT, trigger/fence DDL, readback and schema inspection, but still no UPDATE fingerprint for `probe-authority-blocked-start-20270101-1549`. It reported one error on an `EXPLAIN QUERY PLAN` schema-inspection statement, unrelated to the blocked state transition. D1 Insights likewise had no failed-UPDATE fingerprint and had not yet surfaced the successful cleanup DELETE.
+
+This is a second analytics-source omission, not proof of zero billing. The failed UPDATE's direct response had no row metadata. Keep the conservative **2 reads / 3 writes** state-update bound; blocked-start provider attribution remains unknown.
