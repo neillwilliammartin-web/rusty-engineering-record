@@ -243,7 +243,38 @@ async function readOwnerInventory(repository, unresolved, dayUtc) {
       issues.push({ idempotencyKey: reservation.idempotencyKey, reason: 'reservation-public-action-submission-missing-or-invalid' });
       continue;
     }
-    const outcomeValid = (submission.state !== 'readback-saved' || outcome !== null) &&
+    const outcomeHistory = actionState.outcomeHistory;
+    const allowedTransports = new Set([
+      'accepted', 'not-sent', 'rejected', 'timeout', 'disabled', 'unknown-before-recovery'
+    ]);
+    const historyValid = Array.isArray(outcomeHistory) && outcomeHistory.length <= 20 &&
+      (outcome === null
+        ? outcomeHistory.length === 0
+        : outcomeHistory.length > 0 && outcomeHistory.every((entry, index) =>
+          entry && entry.actionId === intent.id &&
+          entry.idempotencyKey === intent.idempotencyKey &&
+          (entry.kind === null || entry.kind === intent.kind) &&
+          allowedTransports.has(entry.transportOutcome) &&
+          entry.resolution && ['visible', 'not-visible', 'uncertain'].includes(entry.resolution.state) &&
+          typeof entry.recordedAt === 'string' &&
+          Number.isFinite(Date.parse(entry.recordedAt)) &&
+          new Date(Date.parse(entry.recordedAt)).toISOString() === entry.recordedAt &&
+          entry.sequence === index + 1 &&
+          (entry.communityReservationReleased !== true ||
+            (entry.resolution.state === 'not-visible' &&
+              entry.resolution.retryable === false &&
+              ['not-sent', 'rejected'].includes(entry.transportOutcome))
+          )
+        ) &&
+        outcome.actionId === intent.id &&
+        outcome.idempotencyKey === intent.idempotencyKey &&
+        allowedTransports.has(outcome.transportOutcome) &&
+        outcome.transportOutcome === outcomeHistory[outcomeHistory.length - 1].transportOutcome &&
+        outcome.resolution?.state === outcomeHistory[outcomeHistory.length - 1].resolution.state &&
+        outcome.recordedAt === outcomeHistory[outcomeHistory.length - 1].recordedAt
+      );
+    const outcomeValid = historyValid &&
+      (submission.state !== 'readback-saved' || outcome !== null) &&
       (outcome === null || (
         outcome && typeof outcome === 'object' &&
         outcome.resolution && ['visible', 'not-visible', 'uncertain'].includes(outcome.resolution.state) &&
@@ -293,7 +324,21 @@ async function readOwnerInventory(repository, unresolved, dayUtc) {
           transportOutcome: outcome.transportOutcome ?? null,
           resolutionState: outcome.resolution.state,
           recordedAt: outcome.recordedAt
-        }) : null
+        }) : null,
+        outcomeHistory: Object.freeze(outcomeHistory.map(entry => Object.freeze({
+          actionId: entry.actionId,
+          idempotencyKey: entry.idempotencyKey,
+          kind: entry.kind,
+          transportOutcome: entry.transportOutcome,
+          resolution: Object.freeze({
+            state: entry.resolution.state,
+            retryable: entry.resolution.retryable === true,
+            reason: typeof entry.resolution.reason === 'string' ? entry.resolution.reason : null
+          }),
+          communityReservationReleased: entry.communityReservationReleased,
+          recordedAt: entry.recordedAt,
+          sequence: entry.sequence
+        })))
       })
     });
     (reservation.status === 'pending' ? pending : uncertain).push(owner);
