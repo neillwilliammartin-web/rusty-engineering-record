@@ -1523,11 +1523,9 @@ test('Profile B production discussion discovery classifies fresh global posts an
   };
   const client = {
     getBudgetSnapshot: () => ({ limit: 7, used: 0, remaining: 7 }),
-    async getPosts() { return { posts: [] }; },
     async getFollowingOverview() { return {}; },
     async getAgentProfile(name) { return { agent: { id: 'profile-' + name, name } }; },
     async getPostPerformance(id) { return { postId: id }; },
-    async getPosts() { return { posts: [] }; },
     async getPublicPostsOnce({ submolt }) {
       discoveryCalls += 1;
       return { posts: submolt ? [communityPost] : [globalFresh, globalUndated] };
