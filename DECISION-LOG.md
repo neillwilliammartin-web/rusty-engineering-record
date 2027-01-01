@@ -7214,3 +7214,13 @@ Exact-head workflows have not yet appeared; no pass is claimed. No production re
 **After:** The fixture now models the SQLite write-result contract used by the store. New exact-head CI is required before calling the fix validated. Prior head's three successful workflows and single Source CI failure remain historical evidence only.
 
 No production resource, D1, KV, DO namespace, AI, Workflow, deployment or public action was touched.
+
+## 2027-01-01T20:55:00Z UTC — index community reservation ownership once
+
+**Before:** Both snapshot validation and the read-only reservation-history reconciliation repeatedly scanned all job records for each community reservation. This was quadratic in the number of jobs and reservations. The prior exact PR head `20e9d96299db533e9d25ac0ae12a6a3f05f4f1a4` had all five CI workflows pass.
+
+**Change:** Build a key-to-owner index once in the snapshot verifier and once in the history reconciler. Preserve zero/one/multiple owner semantics and existing fail-closed checks. Added a fixture test with two jobs claiming one reservation key; verification must reject the ambiguous owner before producing a reconciliation view. Follow-on code/test head: `89b235e83ef1be60f1b65318c16cd20efabfbef3`.
+
+**After:** Lookup work is linear in jobs plus reservations rather than repeatedly scanning the full job set. This is still a read-only/offline evidence path; both reservation families remain historical-only with no operational claim/settlement authority. Exact-head CI for the follow-on commit has not yet appeared; prior CI results are not transferred.
+
+No production resource, D1, KV, DO namespace, AI, Workflow, deployment or public action was touched.
