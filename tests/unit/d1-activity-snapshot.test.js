@@ -283,6 +283,35 @@ test('rejects a public usage reservation linked to a different submission', asyn
     /public-usage-reservation-submission-mismatch/u);
 });
 
+test('rejects a public usage reservation whose chain has extra or reordered buckets', async () => {
+  const rows = [
+    runtimeRecord('job', 'comment-job', {
+      id: 'comment-job', kind: 'ordinary-comment', idempotencyKey: 'comment-key',
+      sourceId: 'comment-source', payload: {}
+    }),
+    runtimeRecord('action_intent', 'comment-job', {
+      intent: {
+        id: 'comment-job', idempotencyKey: 'comment-key',
+        kind: 'ordinary-comment', sourceId: 'comment-source'
+      }, jobId: 'comment-job', attemptNumber: 1
+    }, { idempotency_key: 'comment-key', parent_id: 'comment-job', attempt_number: 1 }),
+    runtimeRecord('action_submission', 'comment-job', {
+      actionId: 'comment-job', jobId: 'comment-job', idempotencyKey: 'comment-key',
+      state: 'prepared', preparedAt: at, usageReservationId: 'usage-1'
+    }, { idempotency_key: 'comment-key', parent_id: 'comment-job', state: 'prepared' })
+  ];
+  const snapshot = addRuntime(baseSnapshot(), rows);
+  snapshot.usageReservations = page([{
+    id: 'usage-1', bucket: 'ordinaryComments',
+    chain_json: '["ordinaryComments","extra","commentReplyAttempts"]',
+    estimate: 37, actual: null, job_id: 'comment-job', day_utc: dayUtc,
+    status: 'pending', created_at: at, updated_at: at, usage_source: null
+  }]);
+  await seal(snapshot);
+  await assert.rejects(verifyD1ActivitySnapshot(snapshot),
+    /public-usage-reservation-chain-mismatch/u);
+});
+
 test('rejects a notification linked to a job of the wrong kind', async () => {
   const snapshot = addRuntime(baseSnapshot(), [
     runtimeRecord('job', 'not-a-reply', {
