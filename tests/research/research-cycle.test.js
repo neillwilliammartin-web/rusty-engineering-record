@@ -38,8 +38,11 @@ test('compact discussion body preserves the final question when long context is 
 async function temporaryRepository(t, name = 'research.json') {
   const dir = await mkdtemp(join(tmpdir(), 'rusty-research-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const repository = createJsonResearchRepository({ filePath: join(dir, name) });
-  repository.getNotificationCommentPageStates = async () => [];
+  const baseRepository = createJsonResearchRepository({ filePath: join(dir, name) });
+  const repository = {
+    ...baseRepository,
+    async getNotificationCommentPageStates() { return []; }
+  };
   return { dir, repository };
 }
 
