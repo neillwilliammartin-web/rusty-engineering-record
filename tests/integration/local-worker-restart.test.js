@@ -75,7 +75,9 @@ function applyLocalMigrations(persistDir) {
   if (terminalIndex.status !== 0) {
     throw new Error('Local-only terminal-job index fixture failed. ' +
       (terminalIndex.stderr || terminalIndex.stdout || 'No command output.'));
-    // Test-only one-way public-action authority fence. The fixture creates
+  }
+
+  // Test-only one-way public-action authority fence. The fixture creates
   // triggers but deliberately leaves the singleton fence row absent/inactive.
   const authorityFenceFile = resolve(root, 'tests/fixtures/d1/public-action-authority-fence.sql');
   const authorityFence = spawnSync('npx', [
