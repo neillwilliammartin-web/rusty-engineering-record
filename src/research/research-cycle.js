@@ -1966,6 +1966,24 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }));
           const postTitle = String(post.title ?? item.title ?? '').slice(0, 300);
           const postBody = compactDiscussionBody(post.content ?? post.body ?? post.text ?? item.summary ?? '', 1250);
+          const ordinaryCommentCandidate = item.ordinaryCommentCandidate === true;
+          if (ordinaryCommentCandidate && (
+            !['a', 'b'].includes(sourceWorkProfile) ||
+            typeof settings.ownAgentId !== 'string' || !settings.ownAgentId.trim() ||
+            typeof authorId !== 'string' || !authorId.trim()
+          )) {
+            await repository.saveResearchRecord({
+              ...candidateRecord,
+              status: 'ai-skipped',
+              terminalSkip: true,
+              lastDraftAttemptAt: observedAt,
+              lastDraftReason: 'ordinary-comment-owner-proof-unavailable',
+              nextAttemptAt: null,
+              skipUntil: null
+            });
+            summary.initialCommentsSkipped += 1;
+            continue;
+          }
           summary.initialThreadsChecked += 1;
           // Keep discovery and fresh-thread reads useful even when drafting is
           // held, but do not read creative/RSS context until a draft can run.
@@ -2011,8 +2029,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           try { drafted = await writing.draftComment({
             reservationScopeId: `r:${heartbeatId ?? 'unscoped'}:discussion:${item.id}`,
             maxRewriteAttempts: settings.firstPassOnly ? 0 : undefined,
-            purpose: 'initial-discussion-comment',
-            reservationBucketOverride: item.ordinaryCommentCandidate === true ? 'aiCommunityComments' : undefined,
+            purpose: ordinaryCommentCandidate ? 'community-comment' : 'initial-discussion-comment',
             maxOutputTokens: 384,
             maxInputChars: 2_500,
             compactPrompt: 'initial-discussion',
@@ -2110,7 +2127,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             recentDraftHistory.unshift({
               createdAt: observedAt,
               text: commentText,
-              category: 'initial-discussion-comment',
+              category: ordinaryCommentCandidate ? 'community-comment' : 'initial-discussion-comment',
               openingPattern: commentText.split(/\s+/u).slice(0, 4).join(' ').toLowerCase(),
               structureKey: /\bmeans\b/iu.test(commentText) ? 'means-led-explanation'
                 : /\bbecause\b/iu.test(commentText) ? 'because-led-explanation' : 'single-point-observation'
