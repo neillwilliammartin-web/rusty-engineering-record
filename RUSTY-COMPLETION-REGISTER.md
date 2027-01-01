@@ -1,3 +1,15 @@
+## 2027-01-01T15:21:07.871Z UTC — direct blocked DELETE attribution recorded
+
+- Separate exact fixture-shaped blocked DELETE (`probe-authority-delete-20270101-1514`) appears in delayed D1 Insights: 1 execution, 0 reads / 0 writes. This is direct provider evidence for the observed statement; pre/post audit #8284078941/#8284084923.
+- Later 15:16 duplicate fingerprint aggregates 5 executions / 1 read / 1 write, consistent with successful cleanup but not isolating the blocked attempt.
+- Exact blocked INSERT 0/0; allowed evidence updates 2/2 each; state-update cost bound 2/3.
+- Blocked readback-saved→started UPDATE remains un-attributed; do not infer zero.
+- Before → after: exact blocked DELETE attribution 0% → 100% (observed statement); blocked UPDATE attribution 0% → 0% pending; production release 39% → 39%.
+- No production fence/migration/activation or live Rusty resource change.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`.
+
+---
+
 ## 2027-01-01T15:19:12.388Z UTC — DELETE trigger delayed Insights qualification
 
 - Exact BEFORE DELETE trigger aborted as expected; row preserved; trigger/fence removed; probe row deleted after fence removal; final cleanup query empty.
