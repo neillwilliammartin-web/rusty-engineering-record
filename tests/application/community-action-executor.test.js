@@ -739,14 +739,15 @@ test('an exact rendered public comment card counts as published without thread o
     },
     readbackSource: 'public-agent-profile-comments+rendered-public-post-page'
   });
-  assert.equal(result.status, 'processed');
-  assert.equal(result.publicReadback, 'visible',
-    'the exact rendered comment card is public visibility even without a thread/profile listing relation');
-  assert.equal(result.publicVerificationStatus, 'verified',
-    'the green badge is verified only when its comment ID matches the exact remote ID');
-  assert.equal(result.ordinaryCommentsSent, 1);
-  assert.equal(result.job.state, 'completed');
-  assert.equal(updatedJobs.at(-1).state, 'completed');
+  assert.equal(result.status, 'held');
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicVerificationStatus, 'unverified',
+    'a badge-bearing page card without thread or confirmed parent relation is not a verified reply');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.reason, 'public-readback-visible-without-green-badge');
+  assert.equal(result.ordinaryCommentsSent, 0);
+  assert.equal(result.job.state, 'held');
+  assert.equal(updatedJobs.at(-1).state, 'held');
 });
 
 test('a badge for a different comment ID cannot verify a joined discussion reply', async () => {
@@ -767,12 +768,13 @@ test('a badge for a different comment ID cannot verify a joined discussion reply
     },
     readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page'
   });
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'held');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicVerificationStatus, 'unverified',
     'a badge for a different remote comment ID cannot verify this reply');
-  assert.equal(result.job.state, 'completed',
-    'the exact public thread listing is publication success even if the badge belongs to another comment');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.reason, 'public-readback-visible-without-green-badge');
+  assert.equal(result.job.state, 'held');
 });
 
 test('a publicly listed thread comment counts as published without a green badge', async () => {
@@ -787,13 +789,15 @@ test('a publicly listed thread comment counts as published without a green badge
     readbackSource: 'anonymous-public-thread-comments',
     evidence: 'public-comment-visible-but-green-verification-not-confirmed'
   });
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'held');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicVerificationStatus, 'unverified');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.reason, 'public-readback-visible-without-green-badge');
   assert.equal(result.ordinaryCommentsAttempted, 1);
-  assert.equal(result.ordinaryCommentsSent, 1, 'exact public thread listing counts even while the green badge is pending');
-  assert.equal(result.job.state, 'completed');
-  assert.equal(updatedJobs.at(-1).state, 'completed');
+  assert.equal(result.ordinaryCommentsSent, 0);
+  assert.equal(result.job.state, 'held');
+  assert.equal(updatedJobs.at(-1).state, 'held');
 });
 
 
