@@ -252,19 +252,26 @@ function deriveSharedCommentReplyBudgetCounts(snapshot, dayUtc) {
 
 function derivePublicActionInventory(snapshot) {
   const rows = sectionRows(snapshot, 'runtimeRecords');
+  const jobs = new Map();
   const intents = new Map();
   const submissions = new Map();
   const outcomes = new Map();
 
   for (const row of rows) {
-    if (row.record_type === 'action_intent') {
+    if (row.record_type === 'job') {
+      const job = parsePayload(row, 'public-action-job-payload-invalid');
+      if (job.id !== row.record_id || jobs.has(job.id)) fail('public-action-job-identity-invalid');
+      jobs.set(job.id, { row, job });
+    } else if (row.record_type === 'action_intent') {
       const payload = parsePayload(row, 'action-intent-payload-invalid');
       if (intents.has(row.record_id) || !payload.intent ||
-          typeof payload.intent.kind !== 'string' ||
+          payload.intent.id !== row.record_id ||
+          typeof payload.jobId !== 'string' ||
+          payload.jobId !== row.parent_id ||
           !PUBLIC_ACTION_KINDS.has(payload.intent.kind)) {
         fail('action-intent-identity-or-kind-invalid');
       }
-      intents.set(row.record_id, { row, intent: payload.intent });
+      intents.set(row.record_id, { row, intent: payload.intent, jobId: payload.jobId });
     } else if (row.record_type === 'action_submission') {
       if (submissions.has(row.record_id)) fail('action-submission-identity-duplicate');
       submissions.set(row.record_id, { row, submission: parsePayload(row, 'action-submission-payload-invalid') });
@@ -274,33 +281,50 @@ function derivePublicActionInventory(snapshot) {
     }
   }
 
-  const jobs = new Map(rows.filter(row => row.record_type === 'job').map(row => [
-    row.record_id,
-    { row, job: parsePayload(row, 'job-payload-invalid') }
-  ]));
+  const visibleProof = outcome =>
+    outcome?.resolution?.state === 'visible' &&
+    outcome.publicReadbackEvidence?.available === true &&
+    outcome.publicReadbackEvidence?.visible === true;
+  const notVisibleProof = outcome =>
+    outcome?.resolution?.state === 'not-visible' &&
+    outcome.publicReadback === 'not-visible' &&
+    (outcome.publicReadbackEvidence?.available === true &&
+      outcome.publicReadbackEvidence?.visible === false ||
+      outcome.publicReadbackEvidence?.available === false &&
+      ['submission-receipt-confirms-not-sent',
+        'submission-receipt-confirms-platform-rejection',
+        'public-actions-disabled-before-network'].includes(outcome.publicReadbackEvidence?.evidence));
+
   let pending = 0;
   let unknown = 0;
-  for (const [actionId, { row: intentRow, intent }] of intents) {
+  for (const [actionId, { row: intentRow, intent, jobId }] of intents) {
+    const owner = jobs.get(jobId);
+    if (!owner || owner.job.kind !== intent.kind ||
+        owner.job.idempotencyKey !== intent.idempotencyKey ||
+        owner.job.sourceId !== intent.sourceId) {
+      fail('action-intent-owner-mismatch');
+    }
+
     const entry = submissions.get(actionId);
     const outcomeEntry = outcomes.get(actionId);
+    const outcome = outcomeEntry?.outcome ?? null;
     if (!entry) {
-      if (outcomeEntry) {
-        const owner = jobs.get(intentRow.parent_id);
-        const outcome = outcomeEntry.outcome;
-        const legacyVisibleThread = owner?.job?.kind === 'thread-participation' &&
-          owner.row.state === 'completed' &&
-          outcome.resolution?.state === 'visible' &&
-          (outcome.publicReadbackEvidence?.visible === true ||
-            outcome.publicReadback?.visible === true);
-        if (!legacyVisibleThread) fail('action-outcome-without-submission');
+      if (!outcome) {
+        pending += 1;
         continue;
       }
-      pending += 1;
-      continue;
+      const legacyVisibleThread = owner.job.kind === 'thread-participation' &&
+        owner.job.state === 'completed' && visibleProof(outcome);
+      if (legacyVisibleThread) continue;
+      fail('action-outcome-without-valid-submission');
     }
+
     const { row: submissionRow, submission } = entry;
-    if (submission.actionId !== actionId || submission.state !== submissionRow.state ||
-        submissionRow.parent_id !== intentRow.parent_id ||
+    if (submission.actionId !== actionId ||
+        submission.jobId !== jobId ||
+        submission.idempotencyKey !== intent.idempotencyKey ||
+        submission.state !== submissionRow.state ||
+        submissionRow.parent_id !== jobId ||
         !['prepared', 'started', 'receipt-saved', 'readback-saved'].includes(submission.state)) {
       fail('action-submission-owner-or-state-invalid');
     }
@@ -309,21 +333,19 @@ function derivePublicActionInventory(snapshot) {
       pending += 1;
     } else if (submission.state === 'started' || submission.state === 'receipt-saved') {
       unknown += 1;
-    } else {
-      const resolution = outcomeEntry?.outcome?.resolution?.state;
-      if (!outcomeEntry || !['visible', 'not-visible'].includes(resolution) ||
-          submission.resolutionState !== resolution) {
-        unknown += 1;
-      }
+    } else if (!outcome ||
+        !['visible', 'not-visible'].includes(outcome.resolution?.state) ||
+        submission.resolutionState !== outcome.resolution.state ||
+        !(visibleProof(outcome) || notVisibleProof(outcome))) {
+      unknown += 1;
     }
   }
+
   for (const actionId of submissions.keys()) {
     if (!intents.has(actionId)) fail('action-submission-without-intent');
   }
   for (const actionId of outcomes.keys()) {
-    if (!intents.has(actionId) || !submissions.has(actionId)) {
-      fail('action-outcome-owner-missing');
-    }
+    if (!intents.has(actionId)) fail('action-outcome-without-intent');
   }
   return Object.freeze({ pending, unknown });
 }
