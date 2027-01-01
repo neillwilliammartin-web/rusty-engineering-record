@@ -65,3 +65,24 @@ No production D1/KV/DO/AI/Workflow operation, migration, binding, deployment, he
 - The pass confirms offline test/build checks only. It does not establish production D1 snapshot completeness, activate the fixture importer, prove account-wide AI reservation authority or establish current Durable Object account headroom.
 - PR #1675 remains draft/open/unmerged/undeployed. Production AI seed remains closed. Account-wide DO telemetry remains unknown and the 25% provider reserve remains protected.
 - No production resource, binding, migration, deployment, live heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:39:08.337Z — AI provider/model attribution and regression correction
+
+### Change
+- Durable Activity-Control AI reservation rows now store `provider` and `provider_model`; existing SQLite Durable Object ledgers add these nullable columns without rebuilding existing reservation rows.
+- The AI accounting adapter rejects new reservations without the exact Cloudflare Workers AI provider/model pair.
+- Writing, repair, critique and verification reservation paths pass the exact model selected for the corresponding inference.
+- Added tests for durable attribution, conflicting reservation replay, missing attribution, adapter enforcement, and migration of an existing reservation table while preserving legacy rows.
+
+### Regression and correction
+- Full source CI exposed one test-only mismatch: SQLite returned a null-prototype row, while the migration test compared it directly with a plain object.
+- The assertion now normalises the row with object spread before comparison. The stored values were already correct; no production logic change was needed for this correction.
+- The exact latest PR head must pass the full source suite and fast feedback before this change is considered validated.
+
+### Remaining authority limits
+- Provider/model attribution is now persisted per reservation, but the complete provider-request-to-reservation measured-usage reconciliation still needs a complete current-day evidence bundle.
+- Production AI seed remains hard-closed.
+- Account-wide DO request, duration/GB-second and SQLite row-read/write evidence remains unavailable. Preserve the 25% provider reserve.
+- D1 operational state projection, production sender fence/drain proof and D1-free stale-snapshot runtime proof remain open.
+- No production resource, deployment, migration, live binding, public Moltbook action, paid resource or Barry Onions resource was used or changed.
