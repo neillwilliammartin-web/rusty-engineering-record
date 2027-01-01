@@ -34,7 +34,7 @@ function communityOwnerIndex(snapshot) {
     const key = payload?.communityReservationKey;
     if (typeof key !== 'string') continue;
     const owners = index.get(key) ?? [];
-    owners.push({ jobId: row.record_id, kind: payload?.kind });
+    owners.push({ jobId: row.record_id, kind: envelope?.kind ?? payload?.kind });
     index.set(key, owners);
   }
   for (const owners of index.values()) {
