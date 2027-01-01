@@ -605,10 +605,10 @@ test('fresh global-feed candidates create ordinary-comment jobs while retaining 
     'the new public job must retain the exact profile that owns the source and submission');
   assert.equal(queued[0].payload.text, draftedText);
   assert.equal(queued[0].payload.budgetClass, 'ordinary-comment');
-  assert.equal(draftInput.purpose, 'initial-discussion-comment',
-    'ordinary global-feed comments retain the specialised first-discussion prompt and question-alignment checks');
-  assert.equal(draftInput.reservationBucketOverride, 'aiCommunityComments',
-    'ordinary comments charge the community-comment budget rather than the smaller thread-join budget');
+  assert.equal(draftInput.purpose, 'community-comment',
+    'ordinary global-feed comments use the dedicated community-comment AI budget');
+  assert.equal(draftInput.reservationBucketOverride, undefined,
+    'the community-comment purpose selects its own first-draft and repair budgets');
   assert.equal(queued[0].payload.aiWriting.reservationId, 'ordinary-comment-producer-proof');
   assert.equal(queued[0].payload.commentDraftEditorialReview.passed, true);
   const saved = await repository.getResearchRecord(candidateId);
@@ -1468,8 +1468,8 @@ test('fresh global-feed discussion creates and reconciles one ordinary-comment j
   assert.equal(queued[0].payload.budgetClass, 'ordinary-comment');
   assert.equal(queued[0].payload.ownerProfile, 'a');
   assert.equal(queued[0].payload.sourceAuthorId, 'human-agent');
-  assert.equal(draftInputs[0].purpose, 'initial-discussion-comment');
-  assert.equal(draftInputs[0].reservationBucketOverride, 'aiCommunityComments');
+  assert.equal(draftInputs[0].purpose, 'community-comment');
+  assert.equal(draftInputs[0].reservationBucketOverride, undefined);
   const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
     .find(record => record.subjectId === 'waiting-for-writer');
   assert.equal(saved.evidence.ordinaryCommentCandidate, true);
