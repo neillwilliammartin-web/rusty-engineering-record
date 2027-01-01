@@ -190,8 +190,7 @@ export function createPreparedSubmission(identity, { commandId, at } = {}) {
 }
 
 export function createSubmissionProtocolStore(storage) {
-  if (!storage || typeof storage.transactionSync !== 'function' ||
-      typeof storage.get !== 'function' || typeof storage.put !== 'function') {
+  if (!storage || typeof storage.transactionSync !== 'function') {
     throw new TypeError('transactional-key-value-storage-required');
   }
   return Object.freeze({
@@ -211,10 +210,7 @@ export function createSubmissionProtocolStore(storage) {
     },
     get(actionId) {
       const key = STORAGE_PREFIX + required(actionId, 'action-id', 128);
-      const value = typeof storage.get === 'function'
-        ? storage.get(key)
-        : storage.transactionSync(tx => tx.get(key));
-      return clone(value ?? null);
+      return storage.transactionSync(tx => clone(tx.get(key) ?? null));
     },
     apply(actionId, command) {
       const key = STORAGE_PREFIX + required(actionId, 'action-id', 128);
