@@ -1479,7 +1479,7 @@ function safeAnalyticsInteger(value, field) {
   return value;
 }
 
-async function fetchCompleteCurrentErroredWorkflowInstances(fetchImpl, accountId, headers, expectedCount, sleep) {
+async function fetchCompleteCurrentErroredWorkflowInstances(fetchImpl, accountId, headers, sleep) {
   let lastDiagnostics = null;
   for (let attempt = 1; attempt <= MAX_ERRORED_WORKFLOW_LIST_ATTEMPTS; attempt += 1) {
     const response = await requestCloudflareJson(fetchImpl,
@@ -1498,12 +1498,15 @@ async function fetchCompleteCurrentErroredWorkflowInstances(fetchImpl, accountId
     const complete = response?.success === true &&
       Array.isArray(instances) &&
       reportedCount === returnedCount &&
-      returnedCount === expectedCount &&
-      !hasCursor;
+      !hasCursor &&
+      instances.every(instance => typeof instance?.id === 'string' &&
+        /^rusty-online-[0-9]{17}$/u.test(instance.id) &&
+        instance.status === 'errored' &&
+        instance.trigger_source === 'binding') &&
+      new Set(instances.map(instance => instance.id)).size === instances.length;
     if (complete) return instances;
     lastDiagnostics = {
       success: response?.success === true,
-      expectedCount,
       reportedCount,
       returnedCount,
       hasCursor
@@ -1514,8 +1517,7 @@ async function fetchCompleteCurrentErroredWorkflowInstances(fetchImpl, accountId
   }
   throw new Error(
     'Cloudflare did not return a complete current errored Workflow instance list after ' +
-    MAX_ERRORED_WORKFLOW_LIST_ATTEMPTS + ' bounded attempts (expected ' +
-    lastDiagnostics.expectedCount + ', reported ' +
+    MAX_ERRORED_WORKFLOW_LIST_ATTEMPTS + ' bounded attempts (reported ' +
     (lastDiagnostics.reportedCount ?? 'invalid-or-missing') + ', returned ' +
     (lastDiagnostics.returnedCount ?? 'invalid-or-missing') + ', cursor=' +
     lastDiagnostics.hasCursor + ', success=' + lastDiagnostics.success +
@@ -2418,7 +2420,7 @@ function readAccountAnalytics(response, {
   };
 }
 
-function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = false, verifiedHistoricalErroredWorkflowInstanceIds = [] } = {}) {
+function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = false, verifiedHistoricalErroredWorkflowInstanceIds = [], allowExpiredHistoricalErroredInstances = false } = {}) {
   requireCondition(response?.success === true && Array.isArray(response.result) && response.result_info,
     'Cloudflare did not return a complete account Workflow list.');
   const total = safeAnalyticsInteger(response.result_info.total_count, 'Workflow resource');
@@ -2467,9 +2469,15 @@ function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = f
       'The historical errored Workflow allowlist contains a duplicate or unrecognised instance.'
     );
     const allowedHistoricalErrorCount = expectedRustyWorkflow ? verifiedHistoricalIds.size : 0;
+    const expiredHistoricalErroredWorkflowInstanceCount = expectedRustyWorkflow && allowExpiredHistoricalErroredInstances
+      ? errored - allowedHistoricalErrorCount
+      : 0;
+    const erroredInventoryMatches = allowExpiredHistoricalErroredInstances && expectedRustyWorkflow
+      ? expiredHistoricalErroredWorkflowInstanceCount >= 0
+      : errored === allowedHistoricalErrorCount;
     const mayBeNaturallyInFlight = expectedRustyWorkflow && allowExpectedRustyActiveInstances;
     requireCondition(
-      errored === allowedHistoricalErrorCount &&
+      erroredInventoryMatches &&
       (mayBeNaturallyInFlight
         ? unsafeActiveCount === 0
         : normalActiveCount + unsafeActiveCount === 0),
@@ -2498,6 +2506,9 @@ function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = f
     expectedWorkflowCreatedOn,
     expectedWorkflowActiveInstanceCount,
     verifiedHistoricalErroredWorkflowInstanceIds: [...verifiedHistoricalErroredWorkflowInstanceIds],
+    expiredHistoricalErroredWorkflowInstanceCount: expectedWorkflow
+      ? Math.max(0, safeAnalyticsInteger(expectedWorkflow.instances.errored, 'Workflow errored instance') - verifiedHistoricalErroredWorkflowInstanceIds.length)
+      : 0,
     plannedStepsPerHeartbeat: FREE_PLAN_LIMITS.workflowStepsPerHeartbeat,
     plannedStepsPerDay,
     freeWorkflowStepsPerDay: FREE_PLAN_LIMITS.workflowStepsPerDay,
@@ -2609,6 +2620,7 @@ export function evaluateCloudflareFreeReserve({
   workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
   workflowActivatedOn = null,
   verifiedHistoricalErroredWorkflowInstanceIds = [],
+  allowExpiredHistoricalErroredInstances = false,
   enforceCpuAcceptance = true
 }) {
   const from = Date.parse(since);
@@ -2627,7 +2639,8 @@ export function evaluateCloudflareFreeReserve({
   const workerUsage = readRustyWorkerUsageModel(workerSettingsResponse);
   const workflow = readWorkflowInventory(workflowResponse, {
     allowExpectedRustyActiveInstances: workflowActivatedOn !== null,
-    verifiedHistoricalErroredWorkflowInstanceIds
+    verifiedHistoricalErroredWorkflowInstanceIds,
+    allowExpiredHistoricalErroredInstances
   });
   if (workflowActivatedOn !== null) {
     requireCondition(workflow.expectedWorkflowPresent,
@@ -2873,8 +2886,14 @@ export async function runCloudflareFreeReserveCheck({
     // new failure. Enumerate the actual errored set, then verify every current
     // member against the exact allowlist. Unknown errors still fail closed.
     const erroredInstances = await fetchCompleteCurrentErroredWorkflowInstances(
-      fetchImpl, accountId, headers, erroredCount, sleep
+      fetchImpl, accountId, headers, sleep
     );
+    requireCondition(erroredCount >= erroredInstances.length,
+      'Cloudflare Workflow aggregate errored count is lower than its complete retained errored list; release reserve check fails closed.');
+    const expiredHistoricalErroredWorkflowInstanceCount = erroredCount - erroredInstances.length;
+    console.error('[rusty-release] verified ' + erroredInstances.length +
+      ' retained errored Workflow instances; aggregate-only historical count=' +
+      expiredHistoricalErroredWorkflowInstanceCount + ' (Free-plan retention).');
     const knownHistoricalErrors = new Map(
       KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.map(item => [item.id, item])
     );
@@ -2941,6 +2960,7 @@ export async function runCloudflareFreeReserveCheck({
       workflowInstancesResponse: snapshotInstancesResponse,
       workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
       workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds,
+      allowExpiredHistoricalErroredInstances: true,
       enforceCpuAcceptance
     });
     return workflowActiveCountReconciliation
@@ -3037,7 +3057,7 @@ export async function runCloudflareFreeReserveCheck({
         : 0;
       const currentErroredInstances = currentErroredCount > 0
         ? await fetchCompleteCurrentErroredWorkflowInstances(
-          fetchImpl, accountId, headers, currentErroredCount, sleep
+          fetchImpl, accountId, headers, sleep
         )
         : [];
       const currentErroredIds = currentErroredInstances.map(instance => instance?.id);
