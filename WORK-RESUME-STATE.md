@@ -4127,3 +4127,13 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Next: wait for all exact-head workflows, inspect any failures, then review remaining projection semantics. Keep PR draft.
 - D1 runtime projection, historical reservation operational target, D1-independent stale activity runtime, durable AI reservation authority/usage proof and account-wide five-dimensional DO headroom remain release blockers.
 - No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T20:51:00Z UTC — verify every research store after adapter reconstruction
+
+- PR #1675 latest code/test commit: `768985a4f61377f29184eb01baee2bfbfe959fd7`; still draft/open/unmerged/undeployed.
+- Review found the restart-recovery test reconstructed `ResearchRecordStore` but did not re-open all ledger APIs on the reconstructed adapter. Added fresh `ResearchLedgerStore` checks for schedule, learning record, scan cursor and history generation after post-commit crash recovery.
+- This remains an in-memory SQLite fixture with a newly constructed adapter/store objects over the same database handle. It models object/adapter reconstruction, not a process restart, disk durability or production Durable Object persistence.
+- Exact-head CI for this commit has not yet appeared. Previous head `6993c296e6be51c64e97a9b61a5df4de7fd2f0c8` had CPU profile, first-pass writing and offline verification passing; Source CI and fast feedback were still running. Those results do not validate this newer commit.
+- Next: wait for exact-head checks; inspect failures and do not claim a pass before GitHub reports completion.
+- Production blockers unchanged: incomplete D1 runtime projection/activity lane, historical-only reservation targets, D1-independent stale runtime, durable AI reservation authority/complete provider reconciliation, and account-wide five-dimensional DO headroom.
+- No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
