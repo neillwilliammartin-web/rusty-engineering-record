@@ -7,6 +7,10 @@ import {
   fingerprintD1ActivitySnapshot
 } from '../../src/activity-control/d1-activity-snapshot.js';
 import { createD1ActivitySnapshotImportStore } from '../../src/activity-control/d1-activity-snapshot-import.js';
+import {
+  stageD1ActivitySnapshotFixture,
+  verifyD1ActivitySnapshotFixtureImport
+} from '../../src/activity-control/offline-d1-activity-import.js';
 
 const dayUtc = '2027-01-01';
 const at = '2027-01-01T18:55:00.000Z';
@@ -196,4 +200,22 @@ test('begin and finalise recover safely from crashes on both sides of their comm
   assert.equal(store.getStatus(dayUtc).status, 'complete');
   assert.deepEqual(await store.finalize(args), { status: 'complete', duplicate: true });
   assert.equal((await store.readComplete(dayUtc)).verification.status, 'verified');
+});
+
+test('one-shot fixture staging verifies the complete stored snapshot and every row on readback', async () => {
+  const storage = storageFixture();
+  const snapshot = await snapshotFixture();
+  const staged = await stageD1ActivitySnapshotFixture(storage, snapshot);
+  assert.equal(staged.status, 'staged');
+  const verified = await verifyD1ActivitySnapshotFixtureImport(storage, dayUtc);
+  assert.equal(verified.status, 'verified');
+  assert.equal(verified.fingerprint, snapshot.fingerprint);
+  assert.equal(verified.totalRows, 4);
+  storage.sql.exec(
+    "UPDATE rusty_activity_d1_import_fixture_rows SET row_json='{}' WHERE section='researchHistoryGenerations'"
+  );
+  await assert.rejects(
+    verifyD1ActivitySnapshotFixtureImport(storage, dayUtc),
+    /stored-row-content-mismatch:researchHistoryGenerations/u
+  );
 });
