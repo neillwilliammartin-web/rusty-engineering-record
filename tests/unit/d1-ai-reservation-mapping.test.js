@@ -5,7 +5,11 @@ import {
   D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS,
   fingerprintD1ActivitySnapshot
 } from '../../src/activity-control/d1-activity-snapshot.js';
-import { reconcileD1AiReservationLedger } from '../../src/activity-control/d1-ai-reservation-mapping.js';
+import {
+  D1_AI_RESERVATION_BUCKET_CHAINS,
+  D1_AI_RESERVATION_PURPOSE_BUCKETS,
+  reconcileD1AiReservationLedger
+} from '../../src/activity-control/d1-ai-reservation-mapping.js';
 
 const dayUtc = '2027-01-01';
 const reservedAt = '2027-01-01T10:00:00.000Z';
@@ -213,4 +217,67 @@ test('rejects duplicate and unmatched target reservations', async () => {
   ]);
   assert.ok(unmatched.blockers.some(item => item.code === 'target-ai-reservation-unmatched'));
   assert.ok(unmatched.blockers.some(item => item.code === 'target-ai-reservation-missing'));
+});
+
+
+test('covers every supported AI purpose prefix and exact bucket chain', async () => {
+  for (const [purpose, bucket] of Object.entries(D1_AI_RESERVATION_PURPOSE_BUCKETS)) {
+    const snapshot = await snapshotFixture();
+    const mappedJobId = purpose === 'verification'
+      ? 'ai-verification:scope-1'
+      : purpose === 'writing-critic'
+        ? 'ai-writing-critic:scope-1:attempt-0'
+        : 'ai-writing:' + purpose + ':scope-1:attempt-0';
+    const job = snapshot.runtimeRecords.pages[0].rows[0];
+    job.record_id = mappedJobId;
+    job.payload_json = JSON.stringify({ id: mappedJobId, kind: 'ai-writing', payload: {} });
+    const row = snapshot.usageReservations.pages[0].rows[0];
+    row.job_id = mappedJobId;
+    row.bucket = bucket;
+    row.chain_json = JSON.stringify(D1_AI_RESERVATION_BUCKET_CHAINS[bucket]);
+    row.id = await d1Id(mappedJobId);
+    await reseal(snapshot);
+
+    const result = await reconcileD1AiReservationLedger(snapshot, [
+      targetRecord(snapshot, { purpose })
+    ]);
+    assert.equal(result.status, 'reconciled-historical-only', purpose);
+    assert.equal(result.records[0].purpose, purpose);
+    assert.equal(result.records[0].bucket, bucket);
+  }
+});
+
+test('blocks aggregate, unused and unknown source buckets', async () => {
+  for (const [bucket, chain, expected] of [
+    ['aiCalls', ['aiCalls'], 'ai-calls-purpose-unmapped'],
+    ['aiCommunityWriting', ['aiCommunityWriting', 'aiNeurons'], 'source-usage-bucket-unsupported'],
+    ['aiExperimentalLane', ['aiExperimentalLane'], 'source-usage-bucket-unsupported']
+  ]) {
+    const snapshot = await snapshotFixture();
+    snapshot.usageReservations.pages[0].rows[0].bucket = bucket;
+    snapshot.usageReservations.pages[0].rows[0].chain_json = JSON.stringify(chain);
+    await reseal(snapshot);
+    const result = await reconcileD1AiReservationLedger(snapshot, []);
+    assert.ok(result.blockers.some(item => item.code === expected), bucket);
+    assert.equal(result.records.length, 0);
+  }
+});
+
+test('rejects a missing D1 job owner before attempting target reconciliation', async () => {
+  const snapshot = await snapshotFixture();
+  snapshot.usageReservations.pages[0].rows[0].job_id = 'missing-ai-job';
+  await reseal(snapshot);
+  await assert.rejects(reconcileD1AiReservationLedger(snapshot, []),
+    /usage-reservation-owner-orphan/u);
+});
+
+test('requires a supported measured or estimated source settlement', async () => {
+  const snapshot = await snapshotFixture();
+  snapshot.usageReservations.pages[0].rows[0].usage_source = null;
+  await reseal(snapshot);
+  const result = await reconcileD1AiReservationLedger(snapshot, [
+    targetRecord(snapshot, { usageSource: null })
+  ]);
+  assert.ok(result.blockers.some(item => item.code === 'source-ai-usage-source-missing'));
+  assert.equal(result.records.length, 0);
 });
