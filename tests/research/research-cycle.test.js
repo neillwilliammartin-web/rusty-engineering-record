@@ -1964,7 +1964,7 @@ test('conversation follow-up drafting is capped at three attempts per research c
       { id: `old-${index}`, author_name: 'Human', content: 'Earlier contribution.' },
       { id: `new-${index}`, author_name: 'Human', content: `A new and worthwhile point for discussion number ${index}.` }
     ] }; } },
-    writing: { async draftComment() { calls += 1; return { accepted: true, text: `A new useful reply number ${calls} with a different point.`, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } },
+    writing: { async draftComment() { calls += 1; return { accepted: true, text: `A new useful reply number ${calls} with a different point.`, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation-' + calls, usageVerified: true } }; } },
     repository: { ...repository, async saveJob(job) { queued.push(job); } }
   });
   assert.equal(result.conversationRepliesAttempted, 3);
@@ -1998,6 +1998,7 @@ test('joined conversation checks rotate by overdue visit rather than repository 
     });
   }
   const queued = [];
+  let draftCalls = 0;
   const result = await runAutonomousResearchCycle({
     workProfile: 'b',
     now: '2026-12-08T10:00:00Z',
@@ -2013,9 +2014,10 @@ test('joined conversation checks rotate by overdue visit rather than repository 
     },
     writing: {
       async draftComment() {
+        draftCalls += 1;
         return {
           accepted: true, text: 'A distinct follow-up point that moves this discussion forward.',
-          aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'fairness-test', usageVerified: true }
+          aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'fairness-test-' + draftCalls, usageVerified: true }
         };
       }
     },
