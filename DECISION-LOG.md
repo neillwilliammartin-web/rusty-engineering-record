@@ -6801,3 +6801,17 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Source commits: `03c1f4a72f64d63850188453ba5b5780e3186164`, `2ea66074fc7217b4b88c8b39fd3218b133464de2`, `4a982ae6fe15162835e62202271833521d66bce3`.
 - Exact-head CI is pending. These tests cover both serial orderings under local workerd D1; they do not prove a simultaneous concurrency race, production D1 trigger billing, or account-wide capacity.
 - No production migration, D1/DO/KV operation, Worker/Workflow deployment, AI inference or public Moltbook action occurred. PR #1675 remains draft.
+
+
+
+## 2027-01-01T16:18:55.469Z UTC — retained Workflow boundary and account-wide DO storage correction
+
+**Decision:** treat the 78-item retained Workflow list as the current detail inventory, not the 35-error resource aggregate. The aggregate reports 35 errored / 52 complete; the complete cursor-paginated retained list reports 52 complete / 26 errored, with no active/queued/paused/waiting/terminated/rollingBack instances. The errored-only endpoint independently returns the same 26 IDs. All 26 are a subset of the previously verified exact allowlist.
+
+Two error details have crossed the three-day Free retention boundary: `rusty-online-20261229154500000` and `rusty-online-20261229161500000`. Aggregate-only historical count is now 9; seven identities remain unavailable. Do not invent their identities or retry/terminate old instances. **Retained Workflow inventory/drain is 100%; public-action reconciliation remains 85%** (eight of ten unique actions visible, two scheduled posts uncertain/not-visible).
+
+**Durable Object storage denominator:** Cloudflare defines 1 GB as 1,000,000,000 bytes. Nine Rusty SQLite namespaces store 47,702,016 bytes, or about 0.95% of the Free 5 GB allowance. This supersedes the earlier 0.89% figure that used a GiB denominator. Request/duration/SQLite row usage records are absent for 9 Dec–1 Jan; absence is not zero or a completeness watermark. DO headroom remains 35%, not a pass.
+
+D1 ledger 0012/0013 and the full 81-row all-state action_submission inventory are verified read-only. Dependency package-lock is unchanged (undici 7.30.5 / ws 8.23.4); previous exact-lockfile npm audit high returned zero. Exact-head CI remains pending.
+
+Production release remains 39%. No live D1/DO/Workflow/AI/KV mutation, namespace deletion, Worker deploy, public POST, billing change or Barry Onions operation.
