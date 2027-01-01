@@ -5,6 +5,7 @@ import worker, { RustyActivityControl } from '../../src/activity-control/index.j
 import { RustyActivityControlStateMachine } from '../../src/activity-control/state-machine.js';
 import { createActivityControlAiRepository } from '../../src/activity-control/ai-accounting-adapter.js';
 import { createDailyPublicActionRecoveryAdapter, createPublicActionRecoveryAdapter } from '../../src/activity-control/public-action-recovery.js';
+import { commitNotificationInboxPageWorkUnit, persistNotificationInboxItemWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createAccountedAiRunner, createAccountedAiWritingService } from '../../src/content/ai-writing-service.js';
 import { calculateDailyWorkflowStepEnvelope, canStartPublicAction, DAILY_WORKFLOW_STEP_LIMITS } from '../../src/activity-control/daily-workflow-budget.js';
 import {
@@ -3738,4 +3739,61 @@ test('D1 community reservation seed adapter rejects incomplete, mismatched and o
       ...valid, idempotencyKey: 'thread-overflow-' + index
     }))), dayUtc, seededAt
   }), /community-seed-window-invalid-or-overflowed/u);
+});
+
+
+test('notification inbox persistence and atomic cursor commit run against the Durable Object repository', async () => {
+  const { control } = machine();
+  seed(control, []);
+  const item = {
+    id: 'do-notification-inbox-event-1',
+    type: 'comment_reply',
+    created_at: '2026-12-31T14:25:00.000Z',
+    post_id: 'do-notification-post-1',
+    comment_id: 'do-notification-comment-1',
+    actor: { id: 'human-agent', name: 'HumanAgent' },
+    content: 'A public reply notification persisted by the Durable Object.'
+  };
+  const first = await persistNotificationInboxItemWorkUnit({
+    repository: control,
+    item,
+    checkedAt: '2026-12-31T14:30:00.000Z'
+  });
+  assert.equal(first.status, 'persisted');
+  assert.equal(first.persisted, true);
+  assert.equal(first.notification.category, 'reply');
+  assert.equal(first.notification.postId, 'do-notification-post-1');
+  assert.equal(first.notification.commentId, 'do-notification-comment-1');
+  assert.equal(control.listPendingNotifications(10).length, 1,
+    'the DO repository must expose the saved inbox event to the existing notification synchronizer');
+
+  const replay = await persistNotificationInboxItemWorkUnit({
+    repository: control,
+    item,
+    checkedAt: '2026-12-31T14:30:01.000Z'
+  });
+  assert.equal(replay.status, 'already-persisted');
+  assert.equal(replay.notificationId, first.notificationId);
+  assert.equal(control.listPendingNotifications(10).length, 1,
+    'replaying the same inbox event must not create a duplicate notification');
+
+  const committed = await commitNotificationInboxPageWorkUnit({
+    repository: control,
+    pageFullyProcessed: true,
+    pageCursorAtStart: null,
+    nextPageCursor: 'do-inbox-page-cursor-2',
+    hasMore: true
+  });
+  assert.deepEqual(committed, {
+    status: 'committed',
+    reason: null,
+    pageCursorPersisted: true,
+    pageCursorAdvanced: true,
+    pageCursorHasMore: true,
+    scanCursorReset: true,
+    atomic: true
+  });
+  assert.equal(control.getNotificationPageCursor(), 'do-inbox-page-cursor-2');
+  assert.equal(control.getNotificationScanCursor()?.postId, null,
+    'the page cursor advance and scan-cursor reset must be committed together');
 });
