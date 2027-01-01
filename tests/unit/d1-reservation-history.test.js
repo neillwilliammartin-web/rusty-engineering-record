@@ -99,3 +99,21 @@ test('keeps a released community reservation historical when its owner is absent
   assert.equal(released.ownerJobId, null);
   assert.equal(released.state, 'released');
 });
+
+test('rejects ambiguous community reservation ownership before reconciliation', async () => {
+  const snapshot = await fixture();
+  snapshot.runtimeRecords = page([
+    job('research-job', { communityReservationKey: 'duplicate-owner-key' }),
+    job('second-job', { communityReservationKey: 'duplicate-owner-key' })
+  ]);
+  snapshot.recordTypeInventory.job = 2;
+  snapshot.communityActionReservations = page([{
+    idempotency_key: 'duplicate-owner-key', day_utc: dayUtc,
+    bucket: 'ordinary_comment', action_type: 'thread-participation',
+    amount: 1, status: 'pending', created_at: at, updated_at: at,
+    settled_at: null
+  }]);
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+  await assert.rejects(reconcileD1ReservationHistory(snapshot),
+    /community-reservation-owner-ambiguous/u);
+});
