@@ -1,4 +1,4 @@
-## 2027-01-01T22:00Z UTC — AI ledger collection wrapper and timestamp correction
+## 2027-01-01T21:58Z UTC — AI ledger collection wrapper and timestamp correction
 
 - Added `src/activity-control/d1-ai-reservation-collection.js`: verifies D1 snapshot, derives UTC-day interval from earliest source reservation through snapshot day, calls the day-scoped AI ledger reader for every day including gaps, enforces 189/day, rejects missing/wrong-day/invalid/duplicate records, bounds day interval to 3,660 and multi-day union to 10,000, then calls the pure mapper.
 - Added focused collector tests for 190 records over two days, gap-day target-only rows, incomplete reads, wrong-day response, duplicate IDs, daily overflow and excessive date range.
