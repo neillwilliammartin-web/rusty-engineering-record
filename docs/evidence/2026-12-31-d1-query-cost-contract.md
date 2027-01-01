@@ -52,7 +52,7 @@ The table lists all 128 fixed query IDs and the single generated-family pattern 
 | `daily-governor-update-state-cas` | 1 | 1 | single-governor-row-update |
 | `daily-usage-reservation-window-read` | 1,001 | 0 | indexed-daily-ledger-overflow-sentinel |
 | `heartbeat-acknowledge-notification-write` | 1 | 3 | notification-row-state-index-and-pending-index-removal |
-| `heartbeat-action-submission-state-update-write` | 1 | 3 | submission-row-state-index-and-pending-index-change |
+| `heartbeat-action-submission-state-update-write` | 2 | 3 | submission-row-state-index-pending-index-and-authority-fence-trigger-lookup |
 | `heartbeat-ai-invocation-increment` | 1 | 1 | single-counter-row-update |
 | `heartbeat-ai-invocation-initialise` | 1,001 | 5 | runtime-record-insert-plus-primary-and-three-shared-indexes |
 | `heartbeat-ai-usage-report-read` | 4,000 | 0 | daily-1000-reservation-and-chain-depth-cap |
@@ -279,3 +279,12 @@ The recovery path is now explicitly bounded so its write envelope cannot be cons
 Updated conservative sums: startup 12,140 reads / 176 writes; stale recovery 42,099 reads / 6,542 writes. The stale write sum includes the 6,000-write community reconciliation, two bounded action-reconciliation envelopes, two pre-publication job updates and 100 usage settlements at four writes each. Both remain below the 25,000/400 startup and 150,000/7,400 public-action phase ceilings.
 
 Latest exact code/test head `3a4bbcc6b616da9a6f9e9b4bbb2c2a1df24756d0` passed full source CI (2,865/2,865), fast feedback (2,721/2,721 across 142 files), offline CPU profile and first-pass writing regression. Reproducible production build/archive, exact-SHA proof, dry-run artifact upload and isolated build/runtime checks passed. Draft PR #1675 remains unmerged; production unchanged.
+
+
+## 2027-01-01 authority-fence trigger cost correction
+
+A controlled provider experiment on Rusty's retired candidate-test D1 database used the exact fixture-shaped BEFORE UPDATE trigger. Both permitted action-submission evidence transitions returned 2 rows read / 2 rows written. The extra read is the singleton fence lookup; the existing 3-row write reservation remains conservative. The `heartbeat-action-submission-state-update-write` declaration above is therefore corrected to 2 reads / 3 writes.
+
+The exact fixture BEFORE INSERT trigger's blocked action_submission INSERT appeared in delayed D1 Insights with 0 rows read / 0 rows written. The blocked readback-saved→started update returned `SQLITE_CONSTRAINT_TRIGGER`, but its delayed query fingerprint was not yet present. The BEFORE DELETE abort path was not measured. No conclusion is claimed for those unobserved failed-query fingerprints.
+
+The probe used only the retired Rusty candidate-test database; the production fence fixture remains test-only, and no production migration or activation occurred. The new bound has a regression assertion in `tests/persistence/d1-usage-meter.test.js`. Exact-head CI remains the acceptance gate for the source/test correction.
