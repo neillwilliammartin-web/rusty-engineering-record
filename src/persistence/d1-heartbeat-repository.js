@@ -3533,6 +3533,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
 
     listCommunityActionReservations: community.listCommunityActionReservations,
+    async listUnresolvedCommunityActionReservationOwnerCandidates() {
+      // Reuse the existing bounded, indexed owner-join query. It returns a
+      // 2001-row sentinel so callers can fail closed on overflow.
+      return allAdmitted('heartbeat-stale-community-reservation-candidates-read');
+    },
     getCommunityActionReservation: community.getCommunityActionReservation,
     reserveCommunityAction: community.reserveCommunityAction,
     markCommunityActionUncertain: community.markCommunityActionUncertain,
