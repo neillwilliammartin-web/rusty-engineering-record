@@ -2691,6 +2691,7 @@ test('heartbeat can defer research to a durable phase without releasing its leas
   const input = {
     runId: 'deferred-research-phase',
     scheduledSlot: now,
+    workProfile: 'a',
     leaseMs: 60_000,
     deferResearchToCoordinator: true,
     jobs: [],
