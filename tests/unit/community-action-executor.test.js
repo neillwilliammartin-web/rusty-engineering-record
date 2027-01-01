@@ -739,7 +739,6 @@ test('unknown-before-recovery thread participation stays quarantined without a g
   const visibleBudget = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(visibleBudget.buckets.ordinary_comment.used, 0);
   assert.equal(visibleBudget.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(visibleBudget.buckets.ordinary_comment.uncertain, 0);
 });
 
 test('uncertain public writes preserve safe transport error diagnostics without retrying', async () => {
