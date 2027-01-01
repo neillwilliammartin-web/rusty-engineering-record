@@ -590,3 +590,15 @@ The isolated SQLite state machine now closes the caller-supplied-heartbeat-ID ga
 Exact code head `07475cf2d066fa7a7b8986891a2ee27b626de745` passed all five workflows. Source CI passed 3,068/3,068 tests, production build/reproducibility and artifact checks, plus all isolated Wrangler dry-runs. CPU profile, fast feedback, offline verification and first-pass writing passed.
 
 **This does not yet fence the production D1 workflow.** The production Worker still has no DO binding, and its public-action coordinator still submits through the D1 path without calling this claim. The new guard becomes a real cross-store fence only after every public POST is forced through the DO lease and claim, with no D1 fallback, and old D1-only Workflow instances are proven unable to bypass the new authority. No live binding, production wiring, D1/KV/DO/Worker/AI/Moltbook activity, public action, merge or deployment.
+
+
+## 2027-01-01T09:06:00Z UTC — read-only public-comment usage reservation inventory
+
+The D1 seed adapter now exposes a bounded inventory of unresolved public-comment usage reservations, in addition to the earlier community-action reservation inventory.
+
+- The existing stale-usage candidate query includes the exact `chain_json` in its result projection and is exposed through `listUnresolvedPublicActionUsageReservationOwnerCandidates()`. It retains the 2,001-row sentinel; more than 2,000 unresolved usage candidates or owner jobs causes a fail-closed overflow.
+- The adapter recognises only `ordinaryComments` and `notificationReplies`. It validates the exact resource chain, reservation ID, positive estimate, null actual, pending/unknown state, canonical creation/update timestamps and day, exact owner job and timestamps, explicit Profile A/B job ownership, intent identity, submission identity and exact `usageReservationId`, and bounded ordered outcome history. Duplicate reservations for one job, missing owner/action evidence, mismatched identity, malformed chain or contradictory timestamps block the inventory.
+- Notification synchronisation now persists the originating work profile on accepted reply jobs and draft-failure markers. The runtime passes the exact profile into the synchronizer; no profile is inferred from the intent or notification contents.
+- Offline tests cover both public-comment usage buckets, a cross-midnight unknown reservation, a Profile B notification-reply owner and an exact reservation-ID mismatch. Exact head `6fe0d94085cf045e44e1111d0efe34c58b3f9371` passed all five PR workflows, including 3,069/3,069 Source CI tests and all isolated build/runtime dry-runs.
+
+**Boundary:** this inventory is read-only evidence. It does not stage or import reservation rows into DO, create DO actions, make work claimable, settle or release D1 usage, or authorise public POSTs. Started/accepted/timeout/unknown outcomes remain GET-only and unresolved work remains held. The production D1 authority fence, old-Workflow send drain, immutable fingerprinted snapshot import, DO claim enforcement, Workers AI reservation authority, account-wide DO headroom and live binding are still mandatory before any cutover.
