@@ -2848,3 +2848,11 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 - **Production release remains 39%, draft/unmerged/undeployed.** Outstanding: natural stale-D1 status-only proof; D1-independent runtime + live AI reservation proof; account-wide DO request/duration/row headroom; two uncertain posts; trigger-read billing attribution.
 
 No live mutation, deploy, public POST, namespace deletion, billing change or Barry Onions operation.
+
+
+
+## 2027-01-01T16:30:00Z UTC — Workers AI provider usage observation
+
+- Account-level 31 Dec analytics: 100 calls (60 Gemma 4 26B, 40 GLM 4.7 Flash), 607.2004 Neurons, 55,761 input tokens, 6,366 output tokens, 271,743 ms inference time.
+- `requestSource=unknown` and empty `tag` on all groups; no 1 Jan group returned. This proves aggregate provider usage only, not which heartbeat/reservation consumed it.
+- Account-level provider usage observation 0% → 100%; production AI reservation integration remains 0% (live D1-backed path; DO adapter not live-wired). No inference or production state change.
