@@ -265,7 +265,7 @@ export function createD1ActivitySnapshotImportStore(storage) {
           completedAt, dayUtc, fingerprint);
         return { status: 'complete', duplicate: false };
       });
-      await this.readComplete(dayUtc);
+      await readCompleteSnapshot(dayUtc);
       return result;
     },
 
