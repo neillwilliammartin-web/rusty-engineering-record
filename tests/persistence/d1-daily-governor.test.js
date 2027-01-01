@@ -152,10 +152,9 @@ test('D1 snapshot freshness covers the 30-minute poller cadence and fails closed
 test('D1 stale fallback is bounded and extends the estimate across the complete reporting gap', () => {
   assert.equal(D1_DAILY_GOVERNOR_LIMITS.snapshotFallbackMaxAgeMs, 90 * 60_000);
   const stale = snapshot({
-    status: 'unverified',
-    completenessStatus: 'unverified',
-    completenessWatermark: null,
-    completenessReason: 'provider-completeness-watermark-missing-or-insufficient',
+    status: 'complete',
+    completenessStatus: 'verified',
+    completenessWatermark: '2026-12-30T00:55:00.000Z',
     retrievedAt: '2026-12-30T01:00:00.000Z',
     queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T00:55:00.000Z' }
   });
@@ -546,9 +545,9 @@ test('D1 reservation rejects a stale snapshot before creating any reservation', 
     heartbeatId: 'rusty-online-20261230011500000',
     scheduledAt: '2026-12-30T01:15:00.000Z',
     now: '2026-12-30T01:51:00.000Z'
-  }), error => error.code === 'account-snapshot-not-provider-verified');
+  }), error => error.code === 'd1-account-usage-snapshot-stale');
   assert.equal(db.get('d1_daily_governor', '2026-12-30'), null,
-    'an estimate-only stale snapshot must not create or fund a D1 reservation');
+    'a stale snapshot must not create or fund a D1 reservation');
   await assert.rejects(governor.readLatestSnapshot({
     reservation: {
       dayUtc: '2026-12-30',
