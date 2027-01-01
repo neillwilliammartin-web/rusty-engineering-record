@@ -6463,3 +6463,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 
 - The Profile B fairness/rotation test is intended to prove one-read round-robin selection, but its fixture requested five checks. The implementation correctly enforced the hard maximum of three, producing three reads and failing the one-read assertion.
 - Set `maxConversationChecksPerCycle: 1` for this test. Other tests separately cover Profile B's maximum-three thread-read cap. No production code changed; no live resources or public activity.
+
+
+## 2027-01-01T02:57:30Z UTC — clarify Profile B per-cycle and heartbeat read caps
+
+- Correction to the 02:52:00Z and 02:53:30Z entries: the current design allows one joined-conversation read per individual Profile B research cycle, while the shared heartbeat-level `research-thread-reads` lane allows at most three total across all work units. Earlier wording that described three reads per individual cycle was based on a superseded source snapshot and was inaccurate.
+- Current tests reflect the actual contract: one-read individual cycles, three successive one-read cycles selecting the most overdue conversations, and a shared heartbeat ceiling of three. The seven-request discovery reserve and optional-research pool remain separate.
+- This is an audit clarification only. No runtime change or live activity.
