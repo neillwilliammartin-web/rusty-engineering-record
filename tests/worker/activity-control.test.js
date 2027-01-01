@@ -543,6 +543,10 @@ test('GET-only recovery adapter verifies a started comment using the rendered pu
         verified: true,
         verificationStatus: 'verified',
         remoteId: 'remote-recovery-comment',
+        threadListed: true,
+        readbackStatusCode: 200,
+        readbackAt: '2026-12-31T14:30:01.000Z',
+        outcomeRef: 'https://www.moltbook.com/post/target-recovery-adapter-comment',
         renderedBadgeEvidence: {
           source: 'public-post-page-html',
           found: true,
@@ -682,6 +686,10 @@ test('GET-only recovery adapter leaves a claim started when the recovery read is
   platform.readPublic = async () => ({
     available: true, visible: true, verified: true, verificationStatus: 'verified',
     remoteId: 'remote-recovered-after-not-sent',
+    threadListed: true,
+    readbackStatusCode: 200,
+    readbackAt: '2026-12-31T14:30:02.000Z',
+    outcomeRef: 'https://www.moltbook.com/post/target-recovery-adapter-not-sent',
     renderedBadgeEvidence: {
       source: 'public-post-page-html', found: true, verified: true,
       commentId: 'remote-recovered-after-not-sent'
@@ -709,7 +717,15 @@ test('GET-only recovery adapter maps original posts to rendered profile proof', 
         return {
           available: true, visible: true, verified: true, verificationStatus: 'verified',
           remoteId: 'remote-recovery-post',
-          renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true }
+          profileListed: true,
+          profileTab: 'Posts',
+          readbackStatusCode: 200,
+          readbackAt: '2026-12-31T14:30:01.000Z',
+          outcomeRef: 'https://www.moltbook.com/u/test-agent?tab=posts',
+          renderedBadgeEvidence: {
+            source: 'public-profile-posts-tab-html', found: true, verified: true,
+            postId: 'remote-recovery-post'
+          }
         };
       }
     },
@@ -3613,6 +3629,10 @@ test('daily GET-only recovery resolves the exact UTC Durable Object and never su
       return {
         available: true, visible: true, verified: true, verificationStatus: 'verified',
         remoteId: 'remote-daily-recovery',
+        threadListed: true,
+        readbackStatusCode: 200,
+        readbackAt: '2026-12-31T14:30:01.000Z',
+        outcomeRef: 'https://www.moltbook.com/post/target-daily-recovery',
         renderedBadgeEvidence: {
           source: 'public-post-page-html', found: true, verified: true,
           commentId: 'remote-daily-recovery'
