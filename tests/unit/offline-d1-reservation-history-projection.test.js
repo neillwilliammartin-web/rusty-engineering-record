@@ -16,13 +16,13 @@ function page(rows = []) {
     pages: [{ cursor: null, nextCursor: null, rowCount: rows.length, rows }] };
 }
 
-function job(id, payload = {}) {
+function job(id, payload = {}, kind = 'research') {
   return {
     record_type: 'job', record_id: id, idempotency_key: null, parent_id: null,
     secondary_key: null, tertiary_key: null, attempt_number: null,
     state: 'completed', priority: null, scheduled_at: null, next_attempt_at: null,
     day_utc: dayUtc, bucket: null, amount: null, created_at: at, updated_at: at,
-    payload_json: JSON.stringify({ id, kind: 'research', payload })
+    payload_json: JSON.stringify({ id, kind, payload })
   };
 }
 
@@ -41,7 +41,7 @@ async function snapshotFixture() {
   }
   snapshot.runtimeRecords = page([
     job('usage-owner'),
-    job('community-owner', { communityReservationKey: 'community-1' })
+    job('community-owner', { communityReservationKey: 'community-1' }, 'thread-participation')
   ]);
   snapshot.recordTypeInventory.job = 2;
   snapshot.usageReservations = page([{
@@ -61,8 +61,8 @@ async function snapshotFixture() {
     {
       idempotency_key: 'community-1', day_utc: dayUtc,
       bucket: 'ordinary_comment', action_type: 'thread-participation',
-      amount: 1, status: 'pending', created_at: at, updated_at: at,
-      settled_at: null, source_extension: 'pending-kept'
+      amount: 1, status: 'released', created_at: at, updated_at: at,
+      settled_at: null, source_extension: 'released-with-owner-kept'
     }
   ]);
   snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
