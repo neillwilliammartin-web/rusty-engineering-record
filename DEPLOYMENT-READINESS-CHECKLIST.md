@@ -198,3 +198,14 @@ Cloudflare account Analytics reports 100 Workers AI invocations on 31 Dec: 60 Ge
 - No production Worker/DO binding, D1/KV/AI/Workflow mutation, namespace operation, public Moltbook action, deployment or paid resource was used.
 - Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
 - Progress: submission protocol + SQLite fixture 0%→implemented/validated offline; D1 field/receipt parity partial; D1 import/shared claim authority still open; D1-independent runtime 20%; production AI authority 0%; DO storage 0.89% used but daily request/duration/row headroom unproven; production release remains 39%.
+
+
+## 2027-01-01T18:20:00Z UTC — offline submission protocol gate closed
+
+- PR #1675 exact head: `25aa81be24b4da562db2d5b2e86bac56fa0fa0a7`; draft/open/unmerged/undeployed. Exact-head Source CI, fast PR feedback, offline verification, first-pass writing and CPU profile all passed. Fast lane: 3,111 passed / 0 failed. Full Source CI passed the complete offline suite, one-day AI workload replay, exact-SHA acceptance proof, reproducible build/archive and isolated D1/KV + DO host builds.
+- Pure submission reducer, SQLite-backed DO storage adapter, restart/crash injection and D1-compatible no-send evidence are implemented and validated offline. No production binding or integration is authorised by these results.
+- **Closed for this slice:** pure transition protocol and SQLite fixture validation.
+- **Still open:** D1→DO import completeness/outcome parity; single atomic claim combining lease, caps, pacing, reservation and submission authority; full D1-independent stale-D1 activity runtime and natural status-only proof; production AI reservation authority/provider attribution; current account-wide DO request, GB-seconds and SQLite rows-read/written watermark; 25% provider reserve proof.
+- DO storage observation remains 47,702,016 bytes (~45.49 MiB; ~0.95% of decimal 5 GB). Requests, duration/GB-seconds and row metrics lack current records after 8 Dec; missing records are not zero usage or a completeness watermark. DO headroom remains unproven at 35%.
+- Production release remains **39% and blocked**. No production Worker/DO binding, D1/KV/AI/Workflow mutation, namespace operation, public action, deployment, paid resource or unrelated project operation occurred.
+- Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
