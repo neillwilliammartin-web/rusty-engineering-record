@@ -1,7 +1,4 @@
-import {
-  D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS,
-  verifyD1ActivitySnapshot
-} from './d1-activity-snapshot.js';
+import { verifyD1ActivitySnapshot } from './d1-activity-snapshot.js';
 
 function fail(code) {
   throw new Error('d1-reservation-history-' + code);
@@ -32,6 +29,15 @@ export async function reconcileD1ReservationHistory(snapshot) {
       return [row.record_id, { row, payload: payload.payload ?? payload }];
     }));
 
+  const communityOwnersByKey = new Map();
+  for (const [jobId, job] of jobs) {
+    const key = job.payload?.communityReservationKey;
+    if (typeof key !== 'string') continue;
+    const owners = communityOwnersByKey.get(key) ?? [];
+    owners.push(jobId);
+    communityOwnersByKey.set(key, owners);
+  }
+
   const usage = sectionRows(snapshot, 'usageReservations').map(row => {
     const owner = jobs.get(row.job_id);
     if (!owner) fail('usage-owner-missing-after-verification');
@@ -47,8 +53,7 @@ export async function reconcileD1ReservationHistory(snapshot) {
   });
 
   const community = sectionRows(snapshot, 'communityActionReservations').map(row => {
-    const owners = [...jobs.entries()].filter(([, job]) =>
-      job.payload?.communityReservationKey === row.idempotency_key);
+    const owners = communityOwnersByKey.get(row.idempotency_key) ?? [];
     if (row.status !== 'released' && owners.length !== 1) {
       fail('community-owner-reconciliation-failed');
     }
@@ -56,7 +61,7 @@ export async function reconcileD1ReservationHistory(snapshot) {
     return {
       kind: 'community-action-reservation-history',
       identity: row.idempotency_key,
-      ownerJobId: owners[0]?.[0] ?? null,
+      ownerJobId: owners[0] ?? null,
       state: row.status,
       bucket: row.bucket,
       dayUtc: row.day_utc,
