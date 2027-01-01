@@ -219,6 +219,12 @@ function countHeldItems(events, status) {
       details.jobId ?? details.remoteId;
     return typeof id === 'string' && id.trim() ? 'action:' + id.trim() : null;
   };
+  const actionRequiresBadge = event =>
+    ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+      .includes(event.details?.actionKind ?? event.details?.jobKind);
+  const verificationConfirmed = event => hasCompleteRenderedPublicProof(
+    event.details, event.details?.actionKind ?? event.details?.jobKind
+  );
   const isPubliclyVisible = event => {
     if (!['public-action-attempted', 'public-action-confirmed', 'public-action-held',
       'public-action-readback-updated'].includes(event.type)) return false;
@@ -229,13 +235,18 @@ function countHeldItems(events, status) {
       ['visible', 'visible-unverified'].includes(details.readbackStatus) ||
       details.confirmed === true || details.resolution === 'visible';
   };
+  const verifiedActionKeys = new Set(events.filter(verificationConfirmed).map(actionKey).filter(Boolean));
   const visibleActionKeys = new Set(events.filter(isPubliclyVisible).map(actionKey).filter(Boolean));
   for (const event of events) {
     const details = event.details ?? {};
     const key = actionKey(event);
     const publiclyVisible = isPubliclyVisible(event) ||
       (key !== null && visibleActionKeys.has(key));
-    const isHeld = !publiclyVisible && (
+    const unverifiedPublicAction = actionRequiresBadge(event) &&
+      ['public-action-attempted', 'public-action-confirmed', 'public-action-held',
+        'public-action-readback-updated'].includes(event.type) &&
+      !verificationConfirmed(event) && !(key !== null && verifiedActionKeys.has(key));
+    const isHeld = unverifiedPublicAction || (!publiclyVisible && (
       ['public-action-held', 'public-action-readback-updated', 'work-item-held'].includes(event.type) ||
       details.held === true ||
       details.status === 'held' ||
@@ -246,7 +257,7 @@ function countHeldItems(events, status) {
       details.state === 'paused' ||
       details.jobState === 'paused' ||
       details.job?.state === 'paused'
-    );
+    ));
     if (!isHeld) continue;
     const heldKey = details.jobId ?? details.job?.id ?? details.actionId ?? details.intentId ??
       details.reservationId ?? details.remoteId ?? event.id ?? ('anonymous-held-' + heldKeys.size);
@@ -665,7 +676,7 @@ function buildScheduledWakeSummaries(events) {
       evidence.requiresVerification ||= requiresPublicVerification(event);
       evidence.verificationConfirmed ||= verificationConfirmed(event);
       evidence.held ||= ['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
-        !publicVisible(event);
+        (!publicVisible(event) || (requiresPublicVerification(event) && !verificationConfirmed(event)));
       wake.publicActionEvidence.set(actionKey, evidence);
     }
     if ((event.type === 'error-detected' || event.details?.error === true) &&
@@ -681,7 +692,7 @@ function buildScheduledWakeSummaries(events) {
         publicActionsAttempted: actionEvidence.filter(item => item.attempted).length,
         publicActionsVisible: actionEvidence.filter(item => item.visible).length,
         publicActionsConfirmed: actionEvidence.filter(item => item.confirmed).length,
-        publicActionsHeld: actionEvidence.filter(item => item.held && !item.visible).length,
+        publicActionsHeld: actionEvidence.filter(item => item.held && !item.verificationConfirmed).length,
         publicActionsPendingVerification: actionEvidence.filter(item =>
           item.visible && item.requiresVerification && !item.verificationConfirmed).length,
         publicActionsReadbackOnly: actionEvidence.filter(item => item.readbackOnlyRecovery).length,
@@ -1285,7 +1296,7 @@ export function buildHeartbeatReport({
   const descriptions = actionEvents
     .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed', 'public-action-confirmed', 'public-action-held', 'public-action-readback-updated', 'error-detected', 'notification-inbox-unavailable', 'profile-check-unavailable', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'].includes(event.type))
     .map((event) => event.type === 'public-action-held' && publicVisible(event) && !verificationConfirmed(event)
-      ? 'A public action is visible on Moltbook; green-badge metadata is separate.'
+      ? 'A public action is visible but lacks its rendered green Verified badge; it remains held.'
       : event.description);
   const scheduledWakes = buildScheduledWakeSummaries(normalizedEvents);
   const latestWorkflowSummary = normalizedEvents.slice().reverse()
@@ -1353,14 +1364,13 @@ export function buildHeartbeatReport({
   if (sharedCommentBudgetUnavailable) {
     cleanProblems.push('The shared comment budget could not be read; new comment actions remain held until a fresh budget read succeeds.');
   }
-  // Publication is judged by exact public visibility, not by badge metadata.
-  // Keep a hold only while an attempted action lacks exact visibility or a
-  // visibility record is internally inconsistent; a visible comment without a
-  // green badge remains published and is reported separately.
+  // Exact public visibility is diagnostic evidence; PASS additionally requires
+  // the rendered green Verified badge for every post/comment/reply action.
   const verificationPending = counts.publicActionsAttempted > counts.publicActionsVisible ||
-    counts.publicActionsVisible > counts.publicActionsConfirmed;
+    counts.publicActionsVisible > counts.publicActionsConfirmed ||
+    visibleButUnverifiedActions.length > 0;
   if (verificationPending) {
-    cleanProblems.push('One or more attempted public actions still lack exact public visibility confirmation; a missing green badge alone is not a failure.');
+    cleanProblems.push('One or more public actions lack exact visibility or rendered green Verified badge proof; those actions remain held and this heartbeat cannot PASS.');
   }
   if (dailyCommentCapacity?.status === 'NOT VERIFIED') {
     cleanProblems.push('The exhausted daily comment/reply allowance lacks complete public readback evidence; this heartbeat cannot PASS.');
@@ -1723,9 +1733,14 @@ export function buildHeartbeatReport({
       readbackAt: cleanLine(event.details?.readbackAt),
       resolution: cleanLine(resolutionState(event))
     }));
+  const verifiedPublicActionKeys = new Set(actionEvents.filter(verificationConfirmed)
+    .map(publicActionKey).filter(Boolean));
+  const isUnverifiedPublicAction = event => requiresPublicVerification(event) &&
+    !verificationConfirmed(event) &&
+    !(publicActionKey(event) !== null && verifiedPublicActionKeys.has(publicActionKey(event)));
   const heldPublicActions = [...new Map(actionEvents
     .filter(event => ['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
-      !isPubliclyVisibleAction(event))
+      (!isPubliclyVisibleAction(event) || isUnverifiedPublicAction(event)))
     .map(event => [publicActionKey(event) ?? 'event:' + String(event.id), event])).values()]
     .map(event => ({
       at: event.at,
@@ -1737,12 +1752,12 @@ export function buildHeartbeatReport({
     }));
   const visibleButUnverifiedActions = [...new Map(actionEvents
     .filter(event => isPublicActionEvent(event) && isPubliclyVisibleAction(event) &&
-      requiresPublicVerification(event) && !verificationConfirmed(event))
+      isUnverifiedPublicAction(event))
     .map(event => [publicActionKey(event) ?? 'event:' + String(event.id), event])).values()]
     .map(event => ({
       at: event.at,
       description: cleanLine(event.description) ??
-        'A public action is visible on Moltbook; green-badge metadata is separate.',
+        'A public action is visible but lacks its rendered green Verified badge; it remains held.',
       actionKind: cleanLine(event.details?.actionKind),
       actionId: cleanLine(event.details?.actionId),
       publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
@@ -1928,10 +1943,10 @@ export function formatHeartbeatReport(report) {
     ? heldPublicActions.map(item => `- ${item.description}${item.actionKind ? ` [${item.actionKind}${item.actionId ? ' ' + item.actionId : ''}]` : ''}${item.publicReadbackStatus ? `; public readback: ${item.publicReadbackStatus}` : ''}${item.publicVerificationStatus ? `; verification: ${item.publicVerificationStatus}` : ''}.`)
     : ['- No public actions are currently held in this heartbeat.']));
   const visibleButUnverifiedActions = Array.isArray(report.visibleButUnverifiedActions) ? report.visibleButUnverifiedActions : [];
-  lines.push('', 'PUBLIC ACTIONS VISIBLE — BADGE STATUS SEPARATE');
+  lines.push('', 'PUBLIC ACTIONS VISIBLE BUT UNVERIFIED — HELD');
   lines.push(...(visibleButUnverifiedActions.length
-    ? visibleButUnverifiedActions.map(item => `- ${item.description}${item.actionKind ? ` [${item.actionKind}${item.actionId ? ' ' + item.actionId : ''}]` : ''}; public publication: confirmed; green-badge metadata: ${item.publicVerificationStatus ?? 'unknown'}.`)
-    : ['- No publicly visible actions with separate badge metadata recorded.']));
+    ? visibleButUnverifiedActions.map(item => `- ${item.description}${item.actionKind ? ` [${item.actionKind}${item.actionId ? ' ' + item.actionId : ''}]` : ''}; public visibility: observed; rendered green Verified badge: ${item.publicVerificationStatus ?? 'not confirmed'}.`)
+    : ['- No visible-but-unverified public actions recorded.']));
   lines.push('', 'MOLTBOOK CHALLENGE OUTCOME');
   lines.push(`- One-use answers rejected by Moltbook: ${report.counts?.verificationChallengeFailures ?? 0}.`);
   lines.push(`- Challenge candidates abandoned before any answer submission: ${report.counts?.challengeCandidatesAbandoned ?? 0}.`);
