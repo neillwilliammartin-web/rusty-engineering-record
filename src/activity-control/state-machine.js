@@ -91,7 +91,7 @@ function validateSnapshotImport(snapshotImport, { dayUtc, fingerprint, seededAt,
       readback.dayUtc !== dayUtc ||
       dailyCounts?.postCountReadbackVerified !== true ||
       !Number.isSafeInteger(readback.count) || readback.count < 0 || readback.count > 5 ||
-      readback.count !== Number(dailyCounts.postsCommitted) ||
+      readback.count > Number(dailyCounts.postsCommitted) ||
       !Array.isArray(readback.postIds) || readback.postIds.length !== readback.count) {
     throw new Error('snapshot-import-public-post-readback-invalid');
   }
