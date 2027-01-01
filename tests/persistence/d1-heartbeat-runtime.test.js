@@ -1530,7 +1530,7 @@ test('stale public action without positive readback holds only its job and lets 
 });
 
 
-test('stale publicly listed comments without a green badge remain quarantined without a second write', async () => {
+test('stale publicly listed comments without a green badge are published without a second write', async () => {
   const clock = createFakeClock('2026-12-07T18:30:00.000Z');
   const platform = createFakePlatform();
   platform.readPublic = async actionId => ({
@@ -1567,12 +1567,12 @@ test('stale publicly listed comments without a green badge remain quarantined wi
 
   const recovered = await runtime.recoverStaleRun(clock.now());
   assert.equal(recovered.released, true);
-  assert.deepEqual(recovered.reconciledActions, []);
-  assert.deepEqual(recovered.heldActions, [job.id]);
-  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
+  assert.deepEqual(recovered.reconciledActions, [job.id]);
+  assert.deepEqual(recovered.heldActions, []);
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
   const outcome = await runtime.repository.getPublicOutcome(job.id);
-  assert.equal(outcome.resolution.state, 'uncertain');
-  assert.equal(outcome.publicReadback, 'unavailable');
+  assert.equal(outcome.resolution.state, 'visible');
+  assert.equal(outcome.publicReadback, 'visible');
   assert.equal(outcome.publicReadbackEvidence.visible, true);
   assert.equal(outcome.publicReadbackEvidence.threadListed, true);
   assert.equal(outcome.publicReadbackEvidence.verified, false);
