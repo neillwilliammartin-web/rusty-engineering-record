@@ -375,10 +375,9 @@ function hasExactPublicListing(job, outcome) {
   if (!['visible', 'visible-unverified'].includes(outcome?.publicReadback) ||
       evidence.available !== true || evidence.visible !== true) return false;
   if (job?.kind === 'post') {
-    return evidence.readbackSource === 'anonymous-public-individual-post-api' ||
-      (evidence.profileListed === true && evidence.renderedListed === true &&
-        ['anonymous-rendered-public-profile-posts-tab-and-api',
-          'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource));
+    return evidence.profileListed === true && evidence.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
   }
   if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
   const validRemoteId = typeof evidence.remoteId === 'string' &&
@@ -563,10 +562,9 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   const remoteIdMatches = validRemoteId &&
     (submittedRemoteId === null || submittedRemoteId === readback.remoteId);
   const postListingConfirmed = intent.kind !== 'post' || (
-    readback?.readbackSource === 'anonymous-public-individual-post-api' ||
-    (readback?.profileListed === true && readback?.renderedListed === true &&
-      ['anonymous-rendered-public-profile-posts-tab-and-api',
-        'rendered-public-profile-posts-tab-and-api'].includes(readback?.profileReadbackSource))
+    readback?.profileListed === true && readback?.renderedListed === true &&
+    ['anonymous-rendered-public-profile-posts-tab-and-api',
+      'rendered-public-profile-posts-tab-and-api'].includes(readback?.profileReadbackSource)
   );
   const exactRenderedCommentCard = commentAction &&
     readback?.renderedBadgeEvidence?.found === true &&
@@ -586,9 +584,20 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     readback?.renderedBadgeEvidence?.verified === true;
   const commentBadgeMatches = !commentAction ||
     (remoteIdMatches && readback.renderedBadgeEvidence?.commentId === readback.remoteId);
+  const commentVerificationSources = [
+    'anonymous-public-thread-comments+rendered-public-post-page',
+    'anonymous-public-thread-comments-retry+rendered-public-post-page',
+    'public-agent-profile-comments+rendered-public-post-page',
+    'anonymous-public-agent-comments+rendered-public-post-page',
+    'authenticated-thread-comments+rendered-public-post-page',
+    'public-thread-comments-fallback+rendered-public-post-page'
+  ];
+  const commentVerificationSourceConfirmed = !commentAction || (
+    commentListingConfirmed && commentVerificationSources.includes(readback?.readbackSource)
+  );
   const verified = readback?.visible === true && readback?.verified === true &&
     verificationConfirmed && renderedBadgeConfirmed && commentBadgeMatches &&
-    postListingConfirmed && commentListingConfirmed;
+    commentVerificationSourceConfirmed && postListingConfirmed && commentListingConfirmed;
   // Public visibility is publication PASS; badge/challenge state is separate.
   const publicVisibilityConfirmed = intent.kind === 'post'
     ? postListingConfirmed
@@ -1671,10 +1680,8 @@ export async function readPublicActionWorkUnit({
       ['anonymous-rendered-public-profile-posts-tab-and-api',
         'rendered-public-profile-posts-tab-and-api'].includes(result?.profileReadbackSource)
     );
-    const directIndividualPostReadback = intent.kind === 'post' &&
-      result?.readbackSource === 'anonymous-public-individual-post-api' && remoteIdMatches;
     const postPublicVisibilityConfirmed = intent.kind !== 'post' ||
-      (remoteIdMatches && (postListingConfirmed || directIndividualPostReadback));
+      (remoteIdMatches && postListingConfirmed);
     const exactRenderedCommentVisible = commentAction &&
       renderedBadgeEvidence?.found === true &&
       remoteIdMatches &&
@@ -1688,10 +1695,21 @@ export async function readPublicActionWorkUnit({
     const commentPublicVisibilityConfirmed = !commentAction || (
       remoteIdMatches && (commentListingConfirmed || exactRenderedCommentVisible)
     );
+    const commentVerificationSources = [
+      'anonymous-public-thread-comments+rendered-public-post-page',
+      'anonymous-public-thread-comments-retry+rendered-public-post-page',
+      'public-agent-profile-comments+rendered-public-post-page',
+      'anonymous-public-agent-comments+rendered-public-post-page',
+      'authenticated-thread-comments+rendered-public-post-page',
+      'public-thread-comments-fallback+rendered-public-post-page'
+    ];
+    const commentVerificationSourceConfirmed = !commentAction || (
+      commentListingConfirmed && commentVerificationSources.includes(result?.readbackSource)
+    );
     const verifiedPublicResult = result?.visible === true &&
       result?.verified === true && verificationConfirmed &&
       renderedBadgeConfirmed && commentBadgeMatches &&
-      postListingConfirmed && commentListingConfirmed;
+      commentVerificationSourceConfirmed && postListingConfirmed && commentListingConfirmed;
     const publicVisibilityConfirmed = intent.kind === 'post'
       ? postPublicVisibilityConfirmed
       : commentAction ? commentPublicVisibilityConfirmed : result?.visible === true;
