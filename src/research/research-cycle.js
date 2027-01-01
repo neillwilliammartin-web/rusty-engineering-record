@@ -1215,6 +1215,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           continue;
         }
         if (conversation.nextCheckAt && Date.parse(conversation.nextCheckAt) > Date.parse(observedAt)) continue;
+        if (!['a', 'b'].includes(workProfile)) {
+          summary.conversationsDeferred += 1;
+          continue;
+        }
         if (conversationChecksThisCycle >= maxConversationChecksPerCycle) continue;
         conversationChecksThisCycle += 1;
         try {
