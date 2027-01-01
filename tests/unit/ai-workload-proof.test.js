@@ -143,6 +143,7 @@ test('rejects stale or future evidence and does not expose production grant auth
 test('enforces the reservation ceiling separately from measured provider consumption', () => {
   const input = evidence();
   input.invocations[0].reservedNeurons = AI_WORKLOAD_PROOF_LIMITS.workingNeuronLimit + 1;
+  input.reservationLedger.records[0].reservedNeurons = AI_WORKLOAD_PROOF_LIMITS.workingNeuronLimit + 1;
   input.reservationLedger.records[0].reservedNeurons = input.invocations[0].reservedNeurons;
   assert.throws(() => evaluateAiWorkloadEvidence(input, {
     expectedDayUtc: dayUtc, now, bucketLimits
