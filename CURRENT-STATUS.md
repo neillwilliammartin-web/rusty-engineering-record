@@ -1,3 +1,15 @@
+## 2027-01-01T01:05:27Z — current candidate and validation status
+
+- Sole open PR: #1675, draft/unmerged, exact head `786fc07ebc9c221760aee174c8f568378184301a`.
+- Exact-head checks: 5/5 passed (Source CI, fast PR feedback, offline CPU profile, offline verification regression, first-pass writing regression).
+- Current report-persistence source guard only accepts the `report` / `budget-hold-report` durable step phases with matching heartbeat ID and valid status.
+- Full-instance late-failure regression is still missing; do not call the overwrite fix complete.
+- Workflow accounting: 2,064/day is successful-path test evidence; 2,208/day is a design/admission ceiling, not a worst-case entrypoint integration proof.
+- Release blockers remain: full stale-D1 activity lane, production DO integration and measured capacity, AI reservation authority, real ordinary-comment producer and complete workflow workload proof.
+- No merge, deployment, production D1/KV write/migration, synthetic heartbeat or public Moltbook action.
+- Work list and department scorecard: see [current handover](CURRENT-HANDOVER-2027-01-01-0105.md).
+
+---
 ## 2026-12-31T09:36:00Z UTC — current production and workspace checkpoint
 
 - Production release branch `rusty-production-release-20261211`: `84e9c9de8041a45dc81d41e65ebcdeef0fb1793f`.
