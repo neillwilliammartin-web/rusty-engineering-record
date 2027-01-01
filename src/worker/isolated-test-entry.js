@@ -289,6 +289,11 @@ export default {
           run('pre-fence-evidence-delete-after-fence', env.DB.prepare(`DELETE FROM rusty_runtime_records
             WHERE record_type='action_submission' AND record_id=?`)
             .bind(prefix + ':prepared')));
+        const blockedEvidenceRetype = await expectBlocked('pre-fence-evidence-retype-after-fence', () =>
+          run('pre-fence-evidence-retype-after-fence', env.DB.prepare(`UPDATE rusty_runtime_records
+            SET record_type='retired_action_evidence'
+            WHERE record_type='action_submission' AND record_id=?`)
+            .bind(prefix + ':prepared')));
         const blockedFenceUpdate = await expectBlocked('fence-generation-update', () =>
           run('fence-generation-update', env.DB.prepare(`UPDATE rusty_public_action_authority_fence
             SET generation=? WHERE fence_id=1`).bind(prefix + ':replacement')));
@@ -326,6 +331,7 @@ export default {
           oldPreparedCannotStart: blockedPreparedStart.blocked,
           repositoryGenericInsertBlocked: blockedGenericInsert.blocked,
           preFenceEvidenceCannotBeDeleted: blockedEvidenceDelete.blocked,
+          preFenceEvidenceCannotBeRetyped: blockedEvidenceRetype.blocked,
           fenceGenerationImmutable: blockedFenceUpdate.blocked,
           fenceCannotBeDeleted: blockedFenceDelete.blocked,
           fenceReplayBlocked: blockedFenceReplay.blocked,
@@ -337,7 +343,7 @@ export default {
           checks,
           blockedOperations: [
             blockedPrepared, blockedStarted, blockedReceiptInsert, blockedPreparedStart,
-            blockedGenericInsert, blockedEvidenceDelete, blockedFenceUpdate,
+            blockedGenericInsert, blockedEvidenceDelete, blockedEvidenceRetype, blockedFenceUpdate,
             blockedFenceDelete, blockedFenceReplay, blockedFenceReplace
           ],
           d1Metadata: metrics,
