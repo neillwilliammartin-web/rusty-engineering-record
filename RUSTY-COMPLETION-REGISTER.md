@@ -1,3 +1,76 @@
+## 2027-01-01T15:11:48.247Z UTC — current consolidated candidate and D1 trigger-billing experiment
+
+**Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`. Current PR head `2759d648802921e57ceb505290435d244889392c`; base release SHA `0321f9409484816a26a87e89d6c9eb95ece80007`. PR remains open, draft, mergeable, unmerged and undeployed.
+
+### Exact-head validation
+
+The latest code-bearing head `2acd55f83da92d0bc993509eef87c9cdbe6dec90` passed all five required workflows on 1 January:
+- Source CI — run `53156490062`, success.
+- Fast PR feedback — run `53156490123`, success.
+- Offline verification regression — run `53156490023`, success.
+- First-pass writing regression — run `53156490058`, success.
+- Offline CPU profile — run `53156490335`, success.
+
+Later commits `c1f251b08566ab7e6b29c5b3f379ea2c94819ee`, `319b973cec203772689b5021f2c65c49d7212c59` and `2759d648802921e57ceb505290435d244889392c` update evidence/checkpoint documents only; no source or test files changed. Offline CPU is not Cloudflare production CPU evidence.
+
+### D1 trigger-billing experiment
+
+- User authorised a tightly scoped provider experiment.
+- Both probes ran only on Rusty's retired candidate-test D1 database `rustybollocks-live-candidate-test` (`a36759d9-e4ec-4fd2-b564-a40ee51e6dcb`), bound to a Worker tagged `retired-not-live`, with public actions disabled and a dummy Moltbook key. The live Rusty database was not used; Barry Onions was untouched.
+- The generic trigger-aborted INSERT now appears in D1 Insights with 2 executions, 0 rows read and 0 rows written. The database aggregate reconciles to successful statement metadata. This evidence is scoped to the generic test trigger only.
+- A second probe used the exact singleton authority-fence table and BEFORE INSERT predicate/order from `tests/fixtures/d1/public-action-authority-fence.sql`. It aborted as expected and was cleaned up, but its exact INSERT fingerprint has not yet appeared in Insights. Exact fixture-trigger billing remains unproven.
+- Both probes' temporary objects were dropped and final absence checks passed. No production D1, Worker, public action, AI, Workflow, KV, Durable Object, migration or deployment was touched.
+- Production query bounds remain unchanged. Do not extrapolate the generic probe result to the exact authority-fence trigger.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; audit comments #8283905791, #8283938408, #8283983133, #8283990569 and #8284000841.
+
+### Current release blockers
+
+1. Full stale-D1 runtime proof, including discovery, notifications, Gemma drafting, ordinary comments, thread participation and original posts.
+2. AI reservation ownership/settlement integrated into the D1-independent runtime; source budget ceilings alone are not live reservation proof.
+3. Account-wide Durable Object headroom with a current complete freshness/completeness watermark; missing metrics do not imply spare capacity.
+4. Exact authority-fence trigger billing attribution and complete cost-model integration before any production fence migration/activation.
+5. Exhaustive all-state `action_submission` inventory preserving envelopes, payloads, owner/job/intent/outcome evidence and orphan rows.
+6. Natural drain of old Workflows without terminate/restart; receipt and rendered public readback or quarantine for started/receipt-saved actions.
+7. Stable repeated inventory passes, then clean-state DO seed only after no unresolved actions.
+8. Fresh production migration ledger verification before any schema operation.
+9. Dependency advisory triage for three high-severity npm advisories.
+
+No merge, deployment, migration, fence activation or live Rusty resource change is authorised by these offline checks.
+
+### Department scorecard (current candidate assessment)
+
+| Department | Completion |
+|---|---:|
+| D1 cost protection | 100% |
+| Durable Object control plane | 60% |
+| Independent stale-D1 runtime | 20% |
+| Ordinary-comment production | 45% |
+| Notification independence | 40% |
+| Discovery independence | 20% |
+| AI budget authority | 45% |
+| Shared public-action safeguards | 80% |
+| Workflow workload limits | 85% |
+| Account-wide resource proof | 10% |
+| **Overall estimate** | **39%** |
+
+### Latest work — before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Generic trigger-abort provider attribution (tested shape only) | 0% | 100% |
+| Exact authority-fence fixture trigger provider attribution | 0% | 0% |
+| Isolated provider experiment execution and cleanup | 0% | 100% |
+| D1 experiment evidence and resume checkpoint | 0% | 100% |
+| Production release | 39% | 39% |
+
+The percentages measure the named work item, not overall release readiness. Provider proof for the exact authority-fence fixture is still open; the overall release remains 39%.
+
+### Next
+
+Recheck delayed D1 Insights for the exact fixture INSERT fingerprint and reconcile it against candidate database totals. Keep PR #1675 draft/unmerged until every existing release blocker is closed and the exact final source head has all required checks green. Preserve the single-candidate rule.
+
+---
+
 ## 2026-12-23T19:26:10Z — completed: stale recovery scope and promotion-only release lifecycle deployed
 
 - **PR #1071** — merged and deployed as the preceding v348 Worker release. Exact merge commit `30eefcca920c6f4835f2873d5f783159aba0cdd2`.
