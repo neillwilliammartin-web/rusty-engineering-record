@@ -113,6 +113,22 @@ test('only one durable prepared-to-started transition can authorise POST', () =>
     /send-already-claimed/);
 });
 
+test('reusing a command ID with a different send permit is a conflict, not an idempotent replay', () => {
+  const { store } = harness();
+  prepare(store);
+  const first = store.apply(identity.actionId,
+    command('claim-send', 'claim-reused', { sendPermit: 'permit-original' }));
+  assert.equal(first.postAllowed, true);
+  const exactReplay = store.apply(identity.actionId,
+    command('claim-send', 'claim-reused', { sendPermit: 'permit-original' }));
+  assert.equal(exactReplay.idempotent, true);
+  assert.equal(exactReplay.postAllowed, false);
+  assert.throws(() => store.apply(identity.actionId,
+    command('claim-send', 'claim-reused', { sendPermit: 'permit-substituted' })),
+  /command-id-conflict/u);
+  assert.equal(store.get(identity.actionId).sendPermit, 'permit-original');
+});
+
 test('crash before claim commit rolls back; crash after commit recovers GET-only', () => {
   const before = harness();
   prepare(before.store);
