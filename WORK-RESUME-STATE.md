@@ -4110,3 +4110,10 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Latest test commit: `3befef53970075b393d7640e12afde0eecc6bccb`. Exact-head CI not yet available.
 - Replay conflict tests now cover claim permit, transport receipt, authoritative readback and pre-submit no-send evidence.
 - Keep PR #1675 draft and undeployed. Do not claim validation until checks finish.
+
+## 2027-01-01T20:41:25Z UTC — worker fixture replay test correction
+
+- During review, found a legacy worker/SQLite test asserting that a changed send permit with the same command ID should be idempotent. This contradicted the new replay-signature rule.
+- Corrected it: exact replay remains idempotent and cannot authorise another POST; changed permit and cross-type reuse both fail with `command-id-conflict`.
+- Latest code/test commit: `226e3ebd82c98112780f7d4d975c10a6d3a2c822`. New exact-head CI must run; previous in-progress CI does not validate this new head.
+- Keep PR #1675 draft/undeployed. No production actions/resources touched.
