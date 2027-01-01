@@ -23,10 +23,13 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
     // author-filtered API listing plus the exact rendered Posts-tab badge.
     // Tests that need the weaker API-only case opt in with apiOnlyPostIds.
     if (result?.visible !== true) return result;
+    const exactRemoteId = typeof result.remoteId === 'string' && result.remoteId
+      ? result.remoteId : id;
     if (intent?.kind === 'post') {
       if (apiOnlyPostIdSet.has(id)) {
         return {
           ...result,
+          remoteId: exactRemoteId,
           profileListed: true,
           renderedListed: null,
           profileReadbackSource: 'anonymous-public-profile-api-only',
@@ -37,6 +40,7 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
       }
       return {
         ...result,
+        remoteId: exactRemoteId,
         profileListed: true,
         renderedListed: true,
         profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
@@ -48,11 +52,12 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
     if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent?.kind)) {
       return {
         ...result,
+        remoteId: exactRemoteId,
         threadListed: true,
         readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
         renderedVerificationStatus: 'verified',
         renderedBadgeEvidence: {
-          source: 'public-post-page-html', commentId: result.remoteId,
+          source: 'public-post-page-html', commentId: exactRemoteId,
           found: true, verified: true
         }
       };
