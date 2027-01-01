@@ -700,11 +700,8 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   }
 
   const running = transitionJob(job, 'running', { reason: 'community-action-intent-and-budget-saved' });
-  const heartbeatDigits = typeof heartbeatId === 'string'
-    ? heartbeatId.slice('rusty-online-'.length) : '';
   const validAttemptHeartbeatId = typeof heartbeatId === 'string' &&
-    heartbeatId.startsWith('rusty-online-') && heartbeatDigits.length === 17 &&
-    [...heartbeatDigits].every(character => character >= '0' && character <= '9');
+    heartbeatId.trim().length > 0 && heartbeatId.length <= 128;
   const runningWithHeartbeat = job.kind === 'thread-participation' && validAttemptHeartbeatId
     ? Object.freeze({
         ...running,
