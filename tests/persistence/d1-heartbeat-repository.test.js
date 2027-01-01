@@ -4411,9 +4411,13 @@ test('bulk public action state lookup returns only the latest indexed intent and
   assert.equal(states[0].outcome.transportOutcome, 'timeout');
   assert.equal(states[0].outcome.resolution.state, 'uncertain');
   assert.equal(Object.hasOwn(states[0].outcome, '_history'), false);
+  assert.equal(states[0].submission, null,
+    'the bounded lookup must explicitly report when no submission marker exists');
 
   const query = queries.find(item => item.sql.includes('WITH requested_jobs AS'));
   assert.ok(query, 'bulk public action state lookup must use the parent/attempt index');
+  assert.match(query.sql, /LEFT JOIN rusty_runtime_records AS submission/u,
+    'the same bounded lookup must join the exact submission marker without another query');
   assert.deepEqual(JSON.parse(query.values[0]), [owner.id, 'job-without-intent']);
   const plan = explainPlan(db.database, query);
   assert.match(plan, /idx_rusty_runtime_parent/u);
