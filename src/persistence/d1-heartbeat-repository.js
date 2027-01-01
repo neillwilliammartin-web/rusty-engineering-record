@@ -444,7 +444,7 @@ const HEARTBEAT_JOB_CANDIDATE_WINDOW_SQL = `SELECT record_id FROM rusty_runtime_
 const HEARTBEAT_STALE_RUNNING_JOBS_READ_SQL = `SELECT record_id,payload_json FROM rusty_runtime_records
          WHERE record_type='job' AND state='running' ORDER BY created_at ASC,record_id ASC LIMIT 2000`;
 const HEARTBEAT_STALE_USAGE_RESERVATION_CANDIDATES_READ_SQL = `WITH reservation_candidates AS (
-           SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
+           SELECT id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at
            FROM rusty_usage_reservations
            WHERE status IN ('pending','unknown')
            ORDER BY created_at ASC,id ASC LIMIT 2001
