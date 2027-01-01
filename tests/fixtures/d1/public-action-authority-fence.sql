@@ -72,11 +72,14 @@ WHEN OLD.record_type = 'action_submission'
     OR NEW.created_at IS NOT OLD.created_at
     OR json_valid(OLD.payload_json) <> 1
     OR json_valid(NEW.payload_json) <> 1
-    OR json_remove(OLD.payload_json,
-         '$.state', '$.receipt', '$.receiptSavedAt', '$.resolutionState', '$.completedAt')
-       IS NOT
-       json_remove(NEW.payload_json,
-         '$.state', '$.receipt', '$.receiptSavedAt', '$.resolutionState', '$.completedAt')
+    OR (
+      NOT (OLD.state = 'prepared' AND NEW.state = 'started')
+      AND json_remove(OLD.payload_json,
+           '$.state', '$.receipt', '$.receiptSavedAt', '$.resolutionState', '$.completedAt')
+         IS NOT
+         json_remove(NEW.payload_json,
+           '$.state', '$.receipt', '$.receiptSavedAt', '$.resolutionState', '$.completedAt')
+    )
   )
 BEGIN
   SELECT RAISE(ABORT, 'rusty-public-action-submission-transition-protected');
