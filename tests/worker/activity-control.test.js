@@ -3743,18 +3743,55 @@ test('D1 community reservation seed adapter imports only settled rows and expose
     updatedAt: '2026-12-31T14:15:00.000Z', settledAt: '2026-12-31T14:15:00.000Z'
   };
   const pending = {
-    ...settled, idempotencyKey: 'thread-pending-1', status: 'pending',
-    updatedAt: '2026-12-31T14:16:00.000Z', settledAt: null
+    ...settled,
+    idempotencyKey: 'thread-participation:thread-pending:community:' + dayUtc + ':1',
+    status: 'pending', updatedAt: '2026-12-31T14:16:00.000Z', settledAt: null
   };
   const uncertain = {
-    ...settled, idempotencyKey: 'thread-uncertain-1', status: 'uncertain',
-    updatedAt: '2026-12-31T14:17:00.000Z', settledAt: null
+    ...settled,
+    idempotencyKey: 'follow-agent:agent-uncertain:community:' + dayUtc + ':1',
+    bucket: 'follow', actionType: 'follow-agent',
+    status: 'uncertain', updatedAt: '2026-12-31T14:17:00.000Z', settledAt: null
   };
+  const pendingJob = {
+    id: 'job-thread-pending', idempotencyKey: 'thread-participation:thread-pending',
+    kind: 'thread-participation', sourceId: 'thread-pending', state: 'queued',
+    createdAt: pending.createdAt, updatedAt: pending.updatedAt,
+    payload: { ownerProfile: 'b', budgetClass: 'ordinary-comment' }
+  };
+  const uncertainJob = {
+    id: 'job-follow-uncertain', idempotencyKey: 'follow-agent:agent-uncertain',
+    kind: 'follow-agent', sourceId: 'agent-uncertain', state: 'running',
+    createdAt: uncertain.createdAt, updatedAt: uncertain.updatedAt,
+    payload: { ownerProfile: 'a', budgetClass: 'follow-action' }
+  };
+  const ownerCandidate = (reservation, job) => ({
+    idempotency_key: reservation.idempotencyKey,
+    day_utc: dayUtc,
+    bucket: reservation.bucket,
+    action_type: reservation.actionType,
+    status: reservation.status,
+    created_at: reservation.createdAt,
+    updated_at: reservation.updatedAt,
+    owner_job_id: job.id,
+    owner_job_state: job.state,
+    owner_created_at: job.createdAt,
+    owner_updated_at: job.updatedAt
+  });
   const result = await readD1CommunityReservationSeed({
-    repository: { async listCommunityActionReservations(requestedDay) {
-      assert.equal(requestedDay, dayUtc);
-      return [settled, pending, uncertain];
-    } },
+    repository: {
+      async listCommunityActionReservations(requestedDay) {
+        assert.equal(requestedDay, dayUtc);
+        return [settled, pending, uncertain];
+      },
+      async listUnresolvedCommunityActionReservationOwnerCandidates() {
+        return [ownerCandidate(pending, pendingJob), ownerCandidate(uncertain, uncertainJob)];
+      },
+      async listJobsByIds(ids) {
+        assert.deepEqual(ids, [pendingJob.id, uncertainJob.id]);
+        return [pendingJob, uncertainJob];
+      }
+    },
     dayUtc, seededAt
   });
   assert.deepEqual(result.communityReservations, [settled]);
@@ -3763,6 +3800,12 @@ test('D1 community reservation seed adapter imports only settled rows and expose
   assert.equal(result.pendingCommunityReservations, 1);
   assert.equal(result.uncertainCommunityReservations, 1);
   assert.equal(result.totalReservations, 3);
+  assert.equal(result.communityReservationOwnerInventoryStatus, 'complete');
+  assert.deepEqual(result.pendingCommunityReservationOwners.map(item => item.ownerJob.id), ['job-thread-pending']);
+  assert.equal(result.pendingCommunityReservationOwners[0].ownerJob.ownerProfile, 'b');
+  assert.deepEqual(result.uncertainCommunityReservationOwners.map(item => item.ownerJob.id), ['job-follow-uncertain']);
+  assert.equal(result.uncertainCommunityReservationOwners[0].ownerJob.ownerProfile, 'a');
+  assert.deepEqual(result.communityReservationOwnerInventoryIssues, []);
 
   const { control } = machine();
   assert.throws(() => seed(control, [], {
