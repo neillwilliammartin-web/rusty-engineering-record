@@ -3824,3 +3824,13 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 - No production Worker/DO binding, D1/KV/AI/Workflow mutation, namespace operation, public Moltbook action, deployment or paid resource was used.
 - Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
 - Progress: submission protocol + SQLite fixture 0%→implemented/validated offline; D1 field/receipt parity partial; D1 import/shared claim authority still open; D1-independent runtime 20%; production AI authority 0%; DO storage 0.89% used but daily request/duration/row headroom unproven; production release remains 39%.
+
+
+## 2027-01-01T18:21:10Z UTC — exact-head CI green; D1/AI/DO blockers re-baselined
+
+- PR #1675 exact source head `00dc15d8b600abfc894c0f76aa343d7251d12ed1`: all five required workflows PASS. Source CI run 53179148320 attempt 2 passed; fast PR feedback 53179148374, offline verification 53179148227, first-pass writing 53179148290 and offline CPU profile 53179148304 passed. Full source job completed with no failed steps.
+- Inspected current Activity-Control source. Offline state machine and SQLite submission lifecycle exist; D1 community seed adapter validates community and public-action reservation owners against job/intent/submission/outcome state. This is not yet a complete D1 import: notification/page/cursor inventory, discovery state, full snapshot fingerprint/count reconciliation, and atomic shared authority remain incomplete.
+- AI ledger remains offline-only (10,000 daily Neurons, 6,748 working, 189 invocations). Production `seedAiAllowance` deliberately throws `account-wide-durable-object-budget-unverified`; verifier remains hard-closed. Do not relax.
+- DO storage remains 47,702,016 bytes / 45.49 MiB / 0.89% of 5 GiB. Current account-wide requests, duration/GB-seconds, rows read and rows written remain unavailable after 8 Dec; missing telemetry is not zero and cannot support a budget grant.
+- Next: implement pure offline D1 snapshot manifest/reconciliation verifier with complete section/count/page/fingerprint and owner-link checks; then fixture import parity for notifications/discovery/submission/AI reservations; then shared atomic authority and D1-free runtime zero-D1 tests. Keep production binding, allowance seed and DO budget grant closed.
+- Documentation-only evidence: `docs/evidence/2027-01-01-post-ci-d1-ai-do-blocker-checkpoint.md`. No production resources, AI, public writes, deployment, migration, Barry Onions or paid resources touched. PR #1675 remains draft/open/unmerged/undeployed; release remains 39%.
