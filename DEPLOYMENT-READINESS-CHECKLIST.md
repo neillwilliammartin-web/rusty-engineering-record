@@ -130,3 +130,29 @@ This file restores the deployment checklist that was absent from the current can
 ## Safety boundary
 
 No paid upgrade. No synthetic heartbeat, fake public activity, challenge replay, manual production Workflow dispatch, live AI inference, migration, fence activation, Durable Object seed, Worker deploy, or Barry Onions operation was performed as part of this checklist. All nine Durable Object namespaces are treated as Rusty-related and protected from deletion.
+
+
+
+## 2027-01-01T16:18:55.469Z UTC — retained Workflow / DO evidence refresh
+
+**Candidate:** PR #1675, code head `02abffea62fe7518602ad749631824ca51b98dea`, draft/unmerged/undeployed. **Production release: 39%.**
+
+- Workflow resource aggregate: 35 errored / 52 complete; zero queued/running/paused/waiting/terminated/unknown/rollingBack. Full retained list: 78 = 52 complete / 26 errored. All 26 retained errors match the previously verified exact allowlist. Two older records expired under three-day Free retention (`rusty-online-20261229154500000`, `rusty-online-20261229161500000`); nine aggregate-only errors remain, seven with no retained identity. No active Workflow backlog exists. **Retained Workflow inventory/drain: 100%.**
+- 13 public-write durable steps = 10 unique action IDs; 8 visible, 2 scheduled posts remain uncertain/not-visible. Three legacy thread actions are resolved by positive visible action_outcome and completed jobs despite no submission marker. **Public-action reconciliation: 85%.**
+- D1 0012/0013 ledger and full 81-row all-state action_submission inventory verified read-only; all linked. **Migration-ledger readback: 100%; action_submission inventory: 100%.**
+- DO namespace inventory: 9/9 SQLite-backed and Rusty-related. SQL storage 47,702,016 bytes = 0.95% of the 5 GB Free allowance (decimal GB). Request, duration/GB-seconds and SQLite rows read/written lack current analytics; **overall DO headroom remains 35%, not a pass**.
+- Dependency triage: exact lockfile undici 7.30.5 / ws 8.23.4; prior npm audit high = 0 vulnerabilities. Latest exact-head CI still running.
+
+| Gate | Before | After | Status |
+|---|---:|---:|---|
+| Retained Workflow inventory / drain | 0% | 100% | No active instances; 26 retained errors classified |
+| Public-action reconciliation | 70% | 85% | Two scheduled posts still uncertain |
+| Live D1 migration ledger | 0% | 100% | 0012/0013 verified |
+| All-state action_submission inventory | 0% | 100% | 81 rows, all linked |
+| Natural stale-D1 status-only proof | 0% | 0% | Outstanding |
+| Production AI reservation integration | 0% | 0% | D1-backed live path; DO adapter offline-only |
+| DO account-wide headroom | 25% | 35% | Storage measured; other daily dimensions missing |
+| Dependency advisory triage | 0% | 100% | Prior exact-lockfile npm audit high = zero |
+| Production release | 39% | 39% | Blocked |
+
+No migration, live database mutation, DO/Workflow mutation, Worker deployment, public action, billing change or unrelated project operation.
