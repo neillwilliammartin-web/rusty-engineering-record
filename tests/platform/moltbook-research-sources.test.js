@@ -1494,3 +1494,63 @@ test('Profile B listDiscussions rotates its two protected community feeds every 
   assert.equal(next.length, 2);
   assert.equal(new Set([...first, ...next]).size, 4, JSON.stringify({ first, next }));
 });
+
+
+test('Profile B production discussion discovery classifies fresh global posts and excludes undated globals', async () => {
+  let discoveryCalls = 0;
+  const globalFresh = {
+    id: 'production-global-fresh',
+    title: 'AI agent reliability',
+    content: 'This AI agent discussion explains how to keep reliable systems safe after a timeout.',
+    created_at: '2026-12-31T14:00:00.000Z',
+    author: { id: 'global-author', name: 'GlobalAuthor' },
+    upvotes: 8,
+    comment_count: 2
+  };
+  const globalUndated = {
+    id: 'production-global-undated',
+    title: 'AI agent memory',
+    content: 'This AI agent discussion has no trustworthy source timestamp.'
+  };
+  const communityPost = {
+    id: 'production-community-thread',
+    title: 'Community AI thread',
+    content: 'This selected community AI thread is a joined-discussion candidate.',
+    created_at: '2026-12-31T14:00:00.000Z',
+    author: { id: 'community-author', name: 'CommunityAuthor' },
+    upvotes: 4,
+    comment_count: 2
+  };
+  const client = {
+    getBudgetSnapshot: () => ({ limit: 7, used: 0, remaining: 7 }),
+    async getPublicPostsOnce({ submolt }) {
+      discoveryCalls += 1;
+      return { posts: submolt ? [communityPost] : [globalFresh, globalUndated] };
+    },
+    async search(query) {
+      discoveryCalls += 1;
+      return { posts: [] };
+    },
+    async searchOnce(query) {
+      discoveryCalls += 1;
+      return { posts: [] };
+    }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI', 'agents'] });
+  const discussions = await sources.listDiscussions({
+    limit: 10,
+    now: '2026-12-31T14:30:00.000Z',
+    workProfile: 'b'
+  });
+
+  assert.equal(discoveryCalls, 7,
+    'Profile B keeps its three global feeds, two community feeds and two protected searches');
+  const freshGlobal = discussions.find(item => item.id === 'production-global-fresh');
+  assert.equal(freshGlobal?.ordinaryCommentCandidate, true);
+  assert.equal(freshGlobal?.communitySource, false);
+  const community = discussions.find(item => item.id === 'production-community-thread');
+  assert.equal(community?.communitySource, true);
+  assert.equal(community?.ordinaryCommentCandidate, false);
+  assert.equal(discussions.some(item => item.id === 'production-global-undated'), false,
+    'an undated global post must not be routed into thread participation');
+});
