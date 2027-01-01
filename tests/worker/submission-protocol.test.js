@@ -73,7 +73,7 @@ function receipt(ctx, outcome = 'accepted', id = 'receipt-1') {
 }
 function readback(ctx, visible = true, badge = false, id = 'readback-1') {
   return ctx.protocol.apply(identity.actionId, command('record-readback', id, {
-    proof: { readbackStatusCode: 200, profile: identity.profile, kind: identity.kind,
+    proof: { source: 'authoritative-rendered-get', readbackStatusCode: 200, profile: identity.profile, kind: identity.kind,
       targetId: identity.targetId, contentHash: identity.contentHash, visible,
       remoteId: visible ? 'remote-1' : null, outcomeRef: visible ? 'public-action-1' : null,
       verifiedBadge: badge, readbackAt: at }
@@ -109,7 +109,7 @@ test('isolated RustyActivityControl wrapper persists protocol through SQLite DO 
     sendPermit: 'second-permit'
   })), /send-already-claimed/);
   restarted.applySubmission(identity.actionId, command('record-readback', 'do-readback', {
-    proof: { readbackStatusCode: 200, profile: identity.profile, kind: identity.kind,
+    proof: { source: 'authoritative-rendered-get', readbackStatusCode: 200, profile: identity.profile, kind: identity.kind,
       targetId: identity.targetId, contentHash: identity.contentHash, visible: true,
       remoteId: 'remote-do', outcomeRef: 'public-action-do', verifiedBadge: false,
       readbackAt: at }
