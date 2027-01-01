@@ -3588,6 +3588,7 @@ test('environment-disabled public action performs no readback and is not counted
   const jobs = [job('disabled-public-action', 'ordinary-comment', 2, now)];
   const result = await engine.runHeartbeat({
     runId: 'disabled-public-action-run',
+    workProfile: 'a',
     leaseMs: 60_000,
     jobs,
     heartbeatState: h.heartbeatState
