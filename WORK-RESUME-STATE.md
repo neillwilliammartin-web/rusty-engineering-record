@@ -1,3 +1,18 @@
+## 2027-01-01T21:06:23.607Z UTC — reservation history importer hardened; exact-head CI pending
+
+- PR #1675 current branch received a fixture-only reservation history importer for D1 usage and community reservations. It preserves source rows, source states, fractional estimates, owner references and extension fields in a dedicated non-claimable history table with one manifest and one SQLite transaction.
+- Follow-up audit found the snapshot verifier permits released community rows with zero owners, but also permitted multiple owner candidates for released rows. The importer now rejects ambiguous owners for every status, permits zero only for released, requires exactly one for non-released, and verifies the unique owner action kind.
+- Owner action kind is read from the runtime job envelope; community reservation key is read from its nested payload.
+- Added regression test for ambiguous owners on a released reservation.
+- Post-commit replay test now reconstructs a fresh storage adapter wrapper around the same committed SQLite database. This is adapter restart coverage, not process/disk restart or production Durable Object durability.
+- Exact latest code head before docs writes: aacb33df326ffbe17c9bd46aab3cdc3d10e9d732.
+- Docs commits: evidence update 1a2699e67e4ecd754e5e5957a3b867ff57becf43; decision log c09f17524b71e1cecbae01431707d7299db76d37. Resume-state update is the next sequential write; recheck PR head after it.
+- Exact-head CI has not yet been returned for the new importer and regression. Do not claim the new test or full candidate is green until all workflows finish on the exact current PR head.
+- Next: verify latest PR head and run results; inspect importer for remaining identity/readback and source-owner parity gaps; run focused test and full offline CI. Keep PR draft and do not merge/deploy.
+- No production D1/DO/KV/AI/Workflow/Worker, migration, deployment, heartbeat, or public Moltbook action. No Barry Onions resources touched.
+
+---
+
 ## 2027-01-01T21:03:05Z UTC — non-claimable reservation-history fixture importer added; exact-head CI pending
 
 - Added src/activity-control/offline-d1-reservation-history.js and tests/unit/offline-d1-reservation-history.test.js.
