@@ -1963,6 +1963,23 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         const record=parse({payload_json:row.payload_json});
         const outcome=row.outcome_payload_json ? parse({payload_json:row.outcome_payload_json}) : null;
         const { _history, ...latestOutcome } = outcome ?? {};
+        const submissionRecord=row.submission_payload_json
+          ? parse({payload_json:row.submission_payload_json}) : null;
+        const { _history: _submissionHistory, ...latestSubmission } = submissionRecord ?? {};
+        const hasSubmission = row.submission_record_id !== null || row.submission_payload_json !== null;
+        if (hasSubmission && (
+          !submissionRecord ||
+          row.submission_record_id !== row.record_id ||
+          row.submission_parent_id !== row.parent_id ||
+          row.submission_idempotency_key !== record.intent.idempotencyKey ||
+          !['prepared','started','receipt-saved','readback-saved'].includes(row.submission_state) ||
+          latestSubmission.actionId !== row.record_id ||
+          latestSubmission.jobId !== row.parent_id ||
+          latestSubmission.idempotencyKey !== record.intent.idempotencyKey ||
+          latestSubmission.state !== row.submission_state
+        )) {
+          throw new Error('stale-action-submission-identity-mismatch');
+        }
         return {
           actionId:row.record_id,jobId:row.parent_id,jobState:row.owner_state??null,
           intent:clone(record.intent),
@@ -1971,6 +1988,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           publicReadback:latestOutcome.publicReadback??null,
           publicReadbackEvidence:latestOutcome.publicReadbackEvidence
             ? clone(latestOutcome.publicReadbackEvidence) : null,
+          submission:hasSubmission ? clone(latestSubmission) : null,
+          submissionState:hasSubmission ? row.submission_state : null,
+          submissionEvidence:latestOutcome.submissionEvidence
+            ? clone(latestOutcome.submissionEvidence) : null,
           outcomeRecorded:!!outcome
         };
       }).sort((left, right) =>
