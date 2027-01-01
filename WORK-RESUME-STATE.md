@@ -1,3 +1,18 @@
+## 2027-01-01T01:32:00Z — DO notification storage/cursor proof and exact-head validation
+
+Resume from [CURRENT-HANDOVER-2027-01-01-0132.md](CURRENT-HANDOVER-2027-01-01-0132.md).
+
+- Sole open PR: #1675, draft/unmerged; branch `feat/d1-query-cost-observability-20261231`.
+- Exact PR head: `dbcfb72c435988d2067659f695aed40aa45645fd`; base release SHA `0321f9409484816a26a87e89d6c9eb95ece80007`.
+- Exact-head checks: 5/5 passed; Source CI 3,054/3,054.
+- Ordinary-comment producer: fresh global-feed/search candidates only; timestamp required within 72 hours. Community submolt candidates stay thread-participation. Deterministic job identity, AI proof, saved editorial review, candidate reconciliation and D1 history/cursor handling are tested.
+- DO notification storage/cursor integration: DO state-machine repository persists inbox events idempotently and commits inbox page cursor plus scan-cursor reset atomically. This is a storage/cursor slice only, not full notification execution or public replies.
+- Saved-report overwrite/full-instance late-failure regression passed; 48-slot actual entrypoint/PostHog workload and 2,208-step worst-case/mixed-path accounting passed; settlement catch path is same-identity replay, not a distinct retry.
+- User requires every work-list update to show before %, after %, and percentage-point change. Investigation alone does not increase completion.
+- Continue on PR #1675 only. Do not create a parallel runtime candidate. Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / all caps and safety gates.
+- Remaining work: complete stale-D1 public activity, full notification synchronizer/AI reservation/reply path, production DO integration/capacity proof, stale-D1 AI reservation authority, full AI workload proof and rendered public acceptance of ordinary-comment posts.
+
+---
 ## 2027-01-01T01:31:20Z — source-read ordering and exact-head validation
 
 Resume from [CURRENT-HANDOVER-2027-01-01-0131.md](CURRENT-HANDOVER-2027-01-01-0131.md).
