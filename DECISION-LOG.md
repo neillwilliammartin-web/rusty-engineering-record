@@ -6538,3 +6538,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The seed adapter validates that history is present when an outcome exists, absent when no outcome exists, bounded, sequential, tied to the exact intent/idempotency key, and internally consistent with the latest outcome. A release marker is accepted only for confirmed non-visible `not-sent`/`rejected` outcomes. An absent historical `kind` is omitted in the frozen projection, not emitted as `null`.
 - This history is evidence only. It does not import a submission, create a DO action, grant a claim, release/settle a D1 reservation or authorise a POST. Started/accepted/timeout/unknown and uncertain actions remain GET-only/quarantined.
 - Exact head `bf85b7ab793c35addde2a1d43fa3929f59389372` passed all five PR workflows: full Source CI (offline suite, reproducible build, isolated D1/KV runtime and DO host dry-runs), CPU profile, fast PR feedback, offline verification and first-pass writing. PR #1675 remains draft/open/unmerged. No production deployment or public Moltbook activity.
+
+
+## 2027-01-01T04:45:00Z UTC — production public-action authority remains D1-only; DO claim not wired
+
+- Exact head `acbfaf0999b4ae83a42e7436f56e2f7795378704` passed all five workflows (Source CI/full offline suite and isolated dry-runs, CPU profile, fast feedback, offline verification and first-pass writing).
+- Source review confirms `wrangler.production-live.jsonc` has Workflow, D1 and Workers AI bindings but no Activity-Control Durable Object namespace. `public-action-workflow-coordinator.js` does not invoke `claimAction()`; the current D1-backed path calls `submitPublicActionWorkUnit()` directly. The DO `claimAction()` records the supplied heartbeat ID but does not itself validate a live DO heartbeat lease.
+- Decision: keep production deployment blocked. The next implementation increment must add a DO heartbeat lease/fencing check, make DO claim mandatory before every public POST, and persist transport receipt/outcome in that same authority. Old D1-only Workflow instances must be proven unable to bypass the gate during cutover. Merely copying D1 prepared state into the DO is unsafe while the D1 Workflow can still resume.
+- No production configuration change, live binding, live D1/KV/DO/Worker/AI/Moltbook operation, public action, merge or deployment.
