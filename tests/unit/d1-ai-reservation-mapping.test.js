@@ -217,12 +217,12 @@ test('rejects a target settlement timestamp earlier than its reservation', async
   assert.ok(result.blockers.some(item => item.code === 'target-ai-settled-before-reserved'));
 });
 
-test('rejects a D1 settlement timestamp earlier than its reservation', async () => {
+test('snapshot verification rejects a D1 settlement timestamp earlier than its reservation', async () => {
   const snapshot = await snapshotFixture();
   snapshot.usageReservations.pages[0].rows[0].updated_at = '2027-01-01T09:59:59.000Z';
   await reseal(snapshot);
-  const result = await reconcileD1AiReservationLedger(snapshot, [targetRecord(snapshot)]);
-  assert.ok(result.blockers.some(item => item.code === 'source-ai-settled-before-reserved'));
+  await assert.rejects(reconcileD1AiReservationLedger(snapshot, [targetRecord(snapshot)]),
+    /usage-reservation-invalid/u);
 });
 
 test('supports source reservations from an earlier UTC day in a current snapshot', async () => {
@@ -387,12 +387,14 @@ test('fails closed when a required day read is missing or incomplete', async () 
     payload_json: JSON.stringify({ id: secondJobId, kind: 'ai-writing', payload: {} })
   });
   snapshot.recordTypeInventory.job = 2;
+  snapshot.runtimeRecords = page(snapshot.runtimeRecords.pages[0].rows);
   snapshot.usageReservations.pages[0].rows.push({
     ...snapshot.usageReservations.pages[0].rows[0],
     id: await d1Id(secondJobId), job_id: secondJobId, day_utc: secondDay,
     created_at: secondDay + 'T10:00:00.000Z',
     updated_at: secondDay + 'T10:00:03.000Z'
   });
+  snapshot.usageReservations = page(snapshot.usageReservations.pages[0].rows);
   await reseal(snapshot);
 
   await assert.rejects(collectAndReconcileD1AiReservations(snapshot, async day => {
@@ -420,11 +422,13 @@ test('rejects a day response that repeats a previous UTC day', async () => {
     payload_json: JSON.stringify({ id: secondJobId, kind: 'ai-writing', payload: {} })
   });
   snapshot.recordTypeInventory.job = 2;
+  snapshot.runtimeRecords = page(snapshot.runtimeRecords.pages[0].rows);
   snapshot.usageReservations.pages[0].rows.push({
     ...snapshot.usageReservations.pages[0].rows[0], id: await d1Id(secondJobId),
     job_id: secondJobId, day_utc: secondDay, created_at: secondDay + 'T10:00:00.000Z',
     updated_at: secondDay + 'T10:00:03.000Z'
   });
+  snapshot.usageReservations = page(snapshot.usageReservations.pages[0].rows);
   await reseal(snapshot);
   await assert.rejects(collectAndReconcileD1AiReservations(snapshot, async day => {
     const record = targetRecord(snapshot);
@@ -461,12 +465,14 @@ test('queries gap days to detect target-only AI reservations absent from D1 rows
     payload_json: JSON.stringify({ id: finalJobId, kind: 'ai-writing', payload: {} })
   });
   snapshot.recordTypeInventory.job = 2;
+  snapshot.runtimeRecords = page(snapshot.runtimeRecords.pages[0].rows);
   snapshot.usageReservations.pages[0].rows.push({
     ...snapshot.usageReservations.pages[0].rows[0], id: await d1Id(finalJobId),
     job_id: finalJobId, day_utc: finalDay,
     created_at: finalDay + 'T10:00:00.000Z',
     updated_at: finalDay + 'T10:00:03.000Z'
   });
+  snapshot.usageReservations = page(snapshot.usageReservations.pages[0].rows);
   await reseal(snapshot);
   const gapTarget = {
     ...targetRecord(snapshot),
