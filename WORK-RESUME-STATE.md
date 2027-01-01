@@ -1,3 +1,17 @@
+## 2027-01-01T15:08:28.053Z UTC — isolated D1 trigger-abort experiment completed; provider attribution pending
+
+- User explicitly authorised a production experiment where it helps close a deployment evidence gap.
+- Selected only Rusty's retired candidate-test D1 database `rustybollocks-live-candidate-test` (`a36759d9-e4ec-4fd2-b564-a40ee51e6dcb`), bound to `rustybollocks-ai-agent-candidate-test` tagged `retired-not-live`. Its public-action flag is false and its Moltbook key is a dummy value. The live Rusty Worker uses a different database; Barry Onions was not touched.
+- Created a uniquely named lookup table, parent table and BEFORE INSERT trigger; the trigger's matching insert aborted with HTTP 400 / `SQLITE_CONSTRAINT_TRIGGER`. Cloudflare returned no per-query `rows_read` or `rows_written` metadata for the failed statement.
+- The non-matching control insert succeeded with 2 rows read / 1 written. Readback showed only the control row. The trigger and both tables were dropped; the final `sqlite_master` check found zero probe objects.
+- First D1 Insights check at 15:07:11Z was too early: no probe statement or aggregate row appeared. This is not evidence of zero billing. Recheck after the documented ingestion delay and reconcile database totals; until then trigger-abort billing remains unproven.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; pre/post experiment audit comments #8283905791 and #8283938408.
+- Before → after: isolated experiment execution 0% → 100%; trigger-abort provider billing attribution 0% → 0% (pending delayed Insights); production release 39% → 39%.
+- No live Rusty D1 write, production migration, Worker/Workflow action, AI inference, public Moltbook activity, KV, Durable Object, deployment or Barry Onions operation occurred.
+- Next: repeat the exact candidate-database Insights query after ingestion delay; do not change production cost bounds unless provider evidence resolves the trigger-abort attribution.
+
+---
+
 ## 2026-12-31T05:05:17.464Z UTC — CPU acceptance remains pending for final Worker
 
 - Old-version preflight CPU: Cron p95 11.203 ms / max 12.364 ms, above strict <10 ms. This sample predates the final readback fixes and must not be attributed to current Worker `d9035d8e-8cb4-4d2d-844d-a649979ecad5`.
