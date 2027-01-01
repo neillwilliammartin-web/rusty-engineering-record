@@ -7425,3 +7425,14 @@ No production resource, D1, KV, DO namespace, AI, Workflow, deployment or public
 **After:** Added `docs/evidence/2027-01-01-provider-usage-export-completeness-review.md`; resume checkpoint records the exact code-head CI result and later docs-only commits. Five workflows passed on code head `3f908468389cdee8c88690680b8ac305953efe59`. Docs-only commit chain now continues through `9a88a3ed0b94a59d75de7e4f2b90e3f2031beaa0`; exact-head CI for this latest documentation head must be checked separately.
 
 PR #1675 remains draft/open/unmerged/undeployed. No production resource, D1, KV, DO, AI, Workflow, deployment, public action, paid resource or Barry Onions resource was touched.
+
+
+## 2027-01-01T22:12:31Z UTC — heartbeat_report remains unsupported
+
+**Before:** The runtime projection matrix classified `heartbeat_report` as unsupported because report persistence and heartbeat completion parity had not been proven. The D1 repository and application expose save, point-read and latest-list report operations.
+
+**Inspection:** D1 stores a report keyed by heartbeat ID, parented to that ID, with started/updated timestamps and exact report JSON; the application writes the event set before the report and reads report plus events separately. The target Activity-Control state machine has no heartbeat report persistence/read API or report references. Generic notification records have different lifecycle/default semantics and cannot stand in for reports.
+
+**Decision:** Keep `heartbeat_report` unsupported-conflicting, target null, and non-authorising. Do not import through notification APIs or raw generic record insertion. Require a dedicated report store/API and fixture-only crash/restart parity proof before reconsidering the mapping.
+
+**After:** Added `docs/evidence/2027-01-01-heartbeat-report-projection-parity-review.md`. All five workflows were green on the exact reviewed code head `1c7a192086ff24d81b8cca40b02a60d013160ece`; the evidence/resume/decision documentation commits are docs-only and need separate exact-head CI verification. PR #1675 remains draft/open/unmerged/undeployed. No production resources or public actions were touched.
