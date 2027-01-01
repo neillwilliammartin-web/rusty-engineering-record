@@ -370,14 +370,33 @@ function isVerifiedPostOutcome(job, outcome) {
     badge.verified === true;
 }
 
+function hasExactPublicListing(job, outcome) {
+  const evidence = outcome?.publicReadbackEvidence ?? {};
+  if (!['visible', 'visible-unverified'].includes(outcome?.publicReadback) ||
+      evidence.available !== true || evidence.visible !== true) return false;
+  if (job?.kind === 'post') {
+    return evidence.profileListed === true && evidence.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
+  }
+  if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
+  const listedInThread = evidence.threadListed === true ||
+    (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+  const validRemoteId = typeof evidence.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+  const exactRenderedCard = evidence.renderedBadgeEvidence?.found === true &&
+    validRemoteId && evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
+  return listedInThread || exactRenderedCard;
+}
+
 function isPubliclyVisiblePostOutcome(job, outcome) {
-  // A rendered listing without the green Verified badge is not a PASS.
-  return isVerifiedPostOutcome(job, outcome);
+  // Exact rendered profile listing proves publication; the badge is separate metadata.
+  return job?.kind === 'post' && hasExactPublicListing(job, outcome);
 }
 
 function isPubliclyVisibleCommentOutcome(job, outcome) {
-  // Exact presence is insufficient: require the rendered green Verified badge.
-  return isVerifiedCommentOutcome(job, outcome);
+  // Exact thread/parent listing or a matching rendered comment card proves publication.
+  return hasExactPublicListing(job, outcome);
 }
 
 function isVerifiedCommentOutcome(job, outcome) {
@@ -539,20 +558,28 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     ['anonymous-rendered-public-profile-posts-tab-and-api',
       'rendered-public-profile-posts-tab-and-api'].includes(readback?.profileReadbackSource)
   );
+  const validRemoteCommentId = typeof readback?.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId);
+  const exactRenderedCommentCard = commentAction &&
+    readback?.renderedBadgeEvidence?.found === true &&
+    validRemoteCommentId &&
+    readback.renderedBadgeEvidence.commentId === readback.remoteId;
   const commentListingConfirmed = !commentAction || readback?.threadListed === true ||
-    (readback?.profileListed === true && readback?.parentRelationConfirmed === true);
+    (readback?.profileListed === true && readback?.parentRelationConfirmed === true) ||
+    exactRenderedCommentCard;
   const renderedBadgeConfirmed = readback?.renderedVerificationStatus === 'verified' &&
     readback?.renderedBadgeEvidence?.found === true &&
     readback?.renderedBadgeEvidence?.verified === true;
   const commentBadgeMatches = !commentAction ||
-    (typeof readback?.remoteId === 'string' &&
-      readback.renderedBadgeEvidence?.commentId === readback.remoteId);
+    (validRemoteCommentId && readback.renderedBadgeEvidence?.commentId === readback.remoteId);
   const verified = readback?.visible === true && readback?.verified === true &&
     verificationConfirmed && renderedBadgeConfirmed && commentBadgeMatches &&
     postListingConfirmed && commentListingConfirmed;
-  const publicVisibilityConfirmed = intent.kind === 'post' || commentAction
-    ? verified
-    : readback?.visible === true;
+  // Publication is established by the exact public listing. The green badge
+  // remains a separate challenge-verification signal and never blocks PASS.
+  const publicVisibilityConfirmed = intent.kind === 'post'
+    ? postListingConfirmed
+    : commentAction ? commentListingConfirmed : readback?.visible === true;
   const publicReadback = definitiveNoPublicResult ? 'not-visible'
     : readback?.available === true && readback?.visible === true && publicVisibilityConfirmed
       ? 'visible'
@@ -584,9 +611,8 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
           evidence: 'rendered-public-profile-post-card-green-badge-confirmed'
         }
       : null;
-  // Preserve the rendered badge as a separate fact, but do not promote it
-  // to an overall verified public success when the exact listing/parent proof
-  // required for this action is missing.
+  // Preserve the rendered badge as separate challenge metadata. Exact
+  // public listing controls publication status; the badge controls verification only.
   const publicVerificationStatus = verified
     ? 'verified'
     : (commentAction || intent.kind === 'post') && readback?.verificationStatus === 'verified'
