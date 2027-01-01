@@ -60,6 +60,9 @@ export async function collectAndReconcileD1AiReservations(snapshot, listAiReserv
       }
       targetIds.add(record.reservationId);
       targetReservations.push(record);
+      if (targetReservations.length > 10_000) {
+        throw new Error('AI reservation multi-day union exceeds the bounded collection limit');
+      }
     }
   }
 
