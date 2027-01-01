@@ -491,3 +491,19 @@ The resulting Rusty accounting ceiling is 48 × (45 metered heartbeat durable id
 The 44-step calculator in `src/activity-control/daily-workflow-budget.js` remains an offline three-shard planning model. It is not wired into the live entrypoint and does not enforce the current Worker admission path. The three-shard architecture remains unselected. Do not conflate its 44-step planning input with the live 45-identity admission guard.
 
 Evidence at PR #1675 head `cdeae3a1454f1e8977044695873165c4fbc9ecc4`: full Source CI, fast PR feedback, offline verification, first-pass writing and offline CPU-profile checks all passed. The tests prove the report-persistence late-failure path, settlement identity replay, actual PostHog step accounting and the 48-slot worst-case admission arithmetic. They do not prove the stale-D1 public-action/AI runtime or account-wide Durable Object headroom. No production changes, merge or deployment.
+
+
+## 2027-01-01T03:15:00Z UTC — unresolved community reservation owner inventory progress
+
+The D1-to-DO seed work now has a read-only owner-bound inventory for pending and uncertain community reservations:
+
+- `src/persistence/d1-heartbeat-repository.js` exposes the existing bounded unresolved-reservation candidate query, which joins the reservation idempotency-key prefix to its owner job ID/state.
+- `src/activity-control/d1-community-seed-adapter.js` validates each unresolved row against exactly one candidate and the bounded owner-job lookup. It checks the exact idempotency-key prefix, owner job ID/state/timestamps, action kind, source ID, owner profile and budget class. Orphans, duplicates, mismatches and overflow are reported as blocked/unavailable/overflow.
+- The adapter returns separate pending/uncertain owner inventories for diagnostics. It does **not** import those rows into the Durable Object, claim or settle them, or infer that a pending reservation is safe to POST.
+- `RustyActivityControlStateMachine.seedDay()` continues to reject pending/uncertain reservations. Action-intent, submission, receipt and readback state are still not imported; the full public-action submission lifecycle remains a release blocker.
+
+The exact code candidate `89e186328b2e68ff8101ce5af6e77a3aed7c3fba` passed all five PR workflows (full offline suite, offline CPU profile, fast PR feedback, offline verification and first-pass writing). The subsequent change to this document and the decision log is documentation-only. No live D1, KV, Durable Object, Worker, AI or Moltbook activity occurred. PR #1675 remains draft and unmerged; no production deployment is authorised.
+
+### Next control-plane increment
+
+Build a bounded D1 inventory that attaches each owner job to its latest public-action intent, submission state, transport receipt and outcome/readback evidence. Preserve `prepared` separately from `started`, `receipt-saved`, `readback-saved` and uncertain states. Only after that evidence is complete should a separate offline DO seed/import operation be designed. Any `started`, accepted, timeout or unknown transport must remain GET-only/quarantined; never convert it back into a claimable prepared action.
