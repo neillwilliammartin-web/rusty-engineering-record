@@ -600,10 +600,10 @@ test('fresh global-feed candidates create ordinary-comment jobs while retaining 
     'the new public job must retain the exact profile that owns the source and submission');
   assert.equal(queued[0].payload.text, draftedText);
   assert.equal(queued[0].payload.budgetClass, 'ordinary-comment');
-  assert.equal(draftInput.purpose, 'community-comment',
-    'ordinary global-feed comments use the dedicated community-comment AI purpose');
-  assert.equal(draftInput.reservationBucketOverride, undefined,
-    'the purpose itself selects the community-comment AI budget bucket without an override');
+  assert.equal(draftInput.purpose, 'initial-discussion-comment',
+    'ordinary global-feed comments retain the specialised first-discussion prompt and question-alignment checks');
+  assert.equal(draftInput.reservationBucketOverride, 'aiCommunityComments',
+    'ordinary comments charge the community-comment budget rather than the smaller thread-join budget');
   assert.equal(queued[0].payload.aiWriting.reservationId, 'ordinary-comment-producer-proof');
   assert.equal(queued[0].payload.commentDraftEditorialReview.passed, true);
   const saved = await repository.getResearchRecord(candidateId);
