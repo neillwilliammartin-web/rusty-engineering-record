@@ -43,25 +43,22 @@ The Activity-Control AI ledger does not persist this generic chain array. Its cu
 
 ### Accounted AI writing service
 
-| Purpose | D1 leaf bucket | Reservation identity prefix |
+| Reservation purpose | D1 leaf bucket | Reservation identity prefix |
 |---|---|---|
 | scheduled-post | aiScheduledPosts | ai-writing:scheduled-post: |
-| scheduled-post-repair | aiScheduledPosts | ai-writing:scheduled-post-repair: |
 | community-comment | aiCommunityComments | ai-writing:community-comment: |
 | community-comment-repair | aiCommunityCommentRepairs | ai-writing:community-comment-repair: |
 | conversation-follow-up | aiConversationReturns | ai-writing:conversation-follow-up: |
-| conversation-follow-up-repair | aiConversationReturns | ai-writing:conversation-follow-up-repair: |
 | initial-discussion-comment | aiInitialDiscussionComments | ai-writing:initial-discussion-comment: |
-| initial-discussion-comment-repair | aiInitialDiscussionComments | ai-writing:initial-discussion-comment-repair: |
 | notification-reply | aiNotificationReplies | ai-writing:notification-reply: |
-| notification-reply-repair | aiNotificationReplyRepairs | ai-writing:notification-reply-repair: |
+| notification-reply (repair override) | aiNotificationReplyRepairs | ai-writing:notification-reply: |
 | research-recommendation | aiResearchRecommendations | ai-writing:research-recommendation: |
 | research-scout | aiResearchRecommendations | ai-writing:research-scout: |
 | research-skeptic | aiResearchRecommendations | ai-writing:research-skeptic: |
 | research-synthesizer | aiResearchRecommendations | ai-writing:research-synthesizer: |
-| writing-critic | aiWritingCritiques | ai-writing:writing-critic: |
+| writing-critic | aiWritingCritiques | ai-writing-critic: |
 
-The writer also has a default leaf bucket of aiCommunityComments when a purpose has no explicit map; that fallback must not be treated as proof that an unknown historical purpose is semantically equivalent to community-comment.
+The model assignment table also contains labels such as scheduled-post-repair, conversation-follow-up-repair, initial-discussion-comment-repair and notification-reply-repair. Those labels do not necessarily become the reservation purpose in the actual repair call. The draft function retains the original purpose for most repairs; community comment repair explicitly changes the reservation purpose to community-comment-repair. Notification reply repair retains notification-reply but supplies aiNotificationReplyRepairs as reservationBucketOverride. Therefore a purpose-to-bucket evaluator must allow notification-reply with either aiNotificationReplies or aiNotificationReplyRepairs, and must not invent distinct reservation purposes from model labels alone.
 
 ### Accounted non-writing AI runner
 
@@ -70,7 +67,7 @@ The writer also has a default leaf bucket of aiCommunityComments when a purpose 
 - The challenge solver is instantiated with purpose verification and stable reservation IDs.
 - Its reservation ID prefix is ai-verification:; the target AI ledger derives purpose from the reservation ID prefix.
 
-### Source identity
+## Source identity
 
 For D1 AI reservations, the source repository derives the D1 row id as usage-ai- plus SHA-256(job_id), while retaining the original caller identity in job_id. The Activity-Control AI writer accepts a reservationId and derives its purpose from that ID. For AI-writing IDs, the purpose is the segment immediately after ai-writing:. For other ai- IDs, it is the segment after ai- and before the next colon.
 
