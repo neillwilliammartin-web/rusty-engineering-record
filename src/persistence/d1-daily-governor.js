@@ -653,14 +653,19 @@ const D1_HEARTBEAT_WORKFLOW_PHASES = new Set([
 ]);
 
 export function d1StepClassForName(stepName) {
-  if (stepName === 'rusty-heartbeat-initialize-v1') return 'initialization';
-  if (stepName === 'rusty-heartbeat-finalize-v1' ||
-      stepName === 'rusty-d1-governor-settle-v1' ||
-      (typeof stepName === 'string' && stepName.startsWith('rusty-research:') &&
-       (stepName.endsWith(':failure-report') || stepName.endsWith(':budget-hold-report')))) {
-    return stepName === 'rusty-d1-governor-settle-v1' ? 'settlement' : 'finalization';
-  }
   if (typeof stepName !== 'string') return null;
+  // Cloudflare appends a numeric suffix when a durable step name is invoked
+  // more than once in one Workflow execution. Preserve the reviewed core
+  // classification for those duplicate identities without accepting arbitrary
+  // suffixes or broadening ordinary work-step matching.
+  const coreStepName = stepName.replace(/-\\d+$/u, '');
+  if (coreStepName === 'rusty-heartbeat-initialize-v1') return 'initialization';
+  if (coreStepName === 'rusty-heartbeat-finalize-v1') return 'finalization';
+  if (coreStepName === 'rusty-d1-governor-settle-v1') return 'settlement';
+  if (stepName.startsWith('rusty-research:') &&
+      (stepName.endsWith(':failure-report') || stepName.endsWith(':budget-hold-report'))) {
+    return 'finalization';
+  }
   const parts = stepName.split(':');
   // The initial durable research step is exactly three parts; its ID is the
   // natural UTC slot identity (rusty-online-YYYYMMDDHHMMSSmmm).
