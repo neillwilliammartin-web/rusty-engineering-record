@@ -132,3 +132,63 @@ test('historical-only reservations block readiness until a durable history targe
   assert.throws(() => assertD1ActivityProjectionPlanReady(plan),
     /unsupported-source-mapping/u);
 });
+
+test('every known runtime record remains blocked with an explicit missing-parity reason', async () => {
+  const snapshot = await snapshotFixture();
+  const types = [
+    'action_intent', 'action_outcome', 'action_submission', 'ai_quota_lock',
+    'heartbeat_event', 'heartbeat_report', 'heartbeat_state', 'job', 'notification',
+    'notification_comment_page_cursor', 'notification_draft_pacing',
+    'notification_page_cursor', 'notification_scan_cursor', 'operation_mode',
+    'post_draft', 'post_slot'
+  ];
+  const reasons = new Map([
+    ['action_intent', 'public-action-owner-attempt-and-identity-mapping-not-proven'],
+    ['action_outcome', 'outcome-terminal-readback-and-visibility-semantics-not-proven'],
+    ['action_submission', 'receipt-readback-state-machine-not-proven'],
+    ['ai_quota_lock', 'quota-lock-day-reset-and-idempotent-seed-not-proven'],
+    ['heartbeat_event', 'heartbeat-event-slot-profile-identity-and-replay-not-proven'],
+    ['heartbeat_report', 'report-persistence-and-completion-parity-not-proven'],
+    ['heartbeat_state', 'singleton-lease-recovery-and-holds-parity-not-proven'],
+    ['job', 'job-idempotency-and-state-transition-parity-not-proven'],
+    ['notification', 'notification-lifecycle-and-linked-reply-job-parity-not-proven'],
+    ['notification_comment_page_cursor', 'comment-page-inventory-checkpoint-parity-not-proven'],
+    ['notification_draft_pacing', 'pacing-lease-and-timestamp-semantics-not-proven'],
+    ['notification_page_cursor', 'page-cursor-cas-and-continuation-parity-not-proven'],
+    ['notification_scan_cursor', 'scan-cursor-inventory-and-resume-parity-not-proven'],
+    ['operation_mode', 'mode-transition-and-enforcement-parity-not-proven'],
+    ['post_draft', 'draft-content-and-publication-linkage-not-proven'],
+    ['post_slot', 'scheduled-slot-claim-and-expiry-parity-not-proven']
+  ]);
+  const rows = types.map((record_type, index) => ({
+    record_type, record_id: 'runtime-' + index, idempotency_key: null,
+    parent_id: null, secondary_key: null, tertiary_key: null,
+    attempt_number: null, state: 'active', priority: null, scheduled_at: null,
+    next_attempt_at: null, day_utc: dayUtc, bucket: null, amount: null,
+    created_at: at, updated_at: at,
+    payload_json: JSON.stringify({ fixture: true, recordType: record_type })
+  }));
+  snapshot.runtimeRecords.pages[0].rows = rows;
+  snapshot.runtimeRecords.pages[0].rowCount = rows.length;
+  snapshot.runtimeRecords.rowCount = rows.length;
+  snapshot.runtimeRecords.sourceCount = rows.length;
+  snapshot.recordTypeInventory = Object.fromEntries(
+    D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES.map(type =>
+      [type, rows.filter(row => row.record_type === type).length])
+  );
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+
+  const plan = await createD1ActivityProjectionPlan(snapshot);
+  const runtime = plan.classifications.filter(row => row.sourceSection === 'runtimeRecords');
+  assert.equal(runtime.length, types.length);
+  for (const row of runtime) {
+    assert.equal(row.classification, 'unsupported-conflicting');
+    assert.equal(row.target, null);
+    assert.equal(row.createsAuthority, false);
+    assert.equal(row.reason, reasons.get(row.sourceIdentity.split(':')[1]));
+  }
+  assert.equal(plan.status, 'blocked-unsupported-mapping');
+  assert.equal(plan.createsAuthority, false);
+  assert.equal(plan.grantsAiAllowance, false);
+  assert.equal(plan.createsClaimableActions, false);
+});
