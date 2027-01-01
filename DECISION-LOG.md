@@ -7156,3 +7156,15 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 **Code commits:** `a88687558dff5c211d69d687cd9955f74f1f556b`, `58f81300bd18bc24574ddc44ceb470cf7ac3a380`; evidence update `d84f16a84d5150bdc38377ef0e9dd9b93561ad3c`.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T20:35:28Z UTC — submission command-ID replay conflict guard
+
+**Before:** `transitionSubmission` considered a repeated command ID idempotent whenever the transition type matched. The original event did not prove that a replay carried the same send permit or other semantic command input. Reusing an ID with a substituted permit could therefore be misreported as a harmless replay.
+
+**Change:** Added a deterministic replay signature containing only allowlisted semantic inputs for claim-send, transport receipt, pre-submit no-send, authoritative readback and settlement. Signature comparison now precedes idempotent return. Added a regression that proves a substituted send permit is rejected and the original persisted permit is unchanged.
+
+**After:** Exact command replay remains idempotent and never grants a second POST permit. Same-ID/different-payload replay fails closed with `command-id-conflict`. Receipt/readback signatures use existing sanitizers; arbitrary fields are not persisted. Older events without a signature fail closed on command-ID reuse.
+
+**Commit:** `205d10f1b55be21bb57dfcb4392784f2445aa4bc` (protocol) and `02ddd041f62f35be5c388e85c67f925b55f63581` (regression).
+
+Exact-head CI had not yet appeared; no validation pass is claimed. No production resource, D1, KV, DO namespace, AI, Workflow, deployment or public action was touched.
