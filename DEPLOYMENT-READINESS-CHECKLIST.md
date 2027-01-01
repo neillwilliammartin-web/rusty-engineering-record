@@ -9,6 +9,29 @@
 
 Percentages measure completion of each workstream's acceptance evidence, not code volume. A source implementation or fixture test cannot be counted as production integration. “100% source” or “100% offline” is distinct from production readiness.
 
+## The 14 deployment jobs — live tracker
+
+This is the single grouped job list requested by Neill. The detailed workstream table below remains the evidence ledger. Percentages are acceptance-evidence completion, not code volume. A job is marked complete only when its stated exit condition is evidenced. Offline/source completion never substitutes for production proof.
+
+| # | Deployment job | Complete | Exit condition |
+|---:|---|---:|---|
+| 1 | Exact-head CI and reproducible candidate build | **80%** | All five required workflows pass on the final exact candidate SHA; production build is reproducible and its deployable-asset manifest is tied to that SHA. |
+| 2 | D1 stale-estimate admission and safe status-only reporting logic | **85%** | Finish edge-case/source audit; estimator metadata, 90/95-minute age bounds, x2 full-gap estimate and 75% ceilings remain fail-closed. |
+| 3 | Natural stale-D1/status-only heartbeat proof | **0%** | A naturally scheduled production heartbeat proves stale/D1-denied status-only reporting with attributable Worker and Workflow evidence. No synthetic heartbeat. |
+| 4 | Complete D1 snapshot and source-row classification | **65%** | All eight sections, counts, cursors, overflow sentinels and fingerprint are complete; every row has an explicit exact/lossless, unsupported or conflicting classification. |
+| 5 | D1 runtime, notification, job and research projection parity | **65%** | Exact target mapping/readback for supported runtime types; unsupported heartbeat_report remains excluded until its dedicated store contract is proven. |
+| 6 | Usage/community reservation history and operational lifecycle parity | **90% offline / 0% operational** | Preserve both history families exactly, then prove owner, chain, claim/settle/release and restart semantics in the target without turning history into authority. |
+| 7 | One-generation snapshot → seed builder → DO import acknowledgement | **20%** | Derive every D1-sourced seed field from one verified fingerprint; import atomically, acknowledge that same fingerprint, verify both sides, and prove crash/replay/tamper handling. |
+| 8 | Public-action inventory and uncertain-outcome reconciliation | **75%** | Resolve remaining uncertain/not-visible actions using GET/readback only; no POST replay. Preserve positive visibility and legacy evidence. |
+| 9 | D1 authority fence, legacy Workflow bypass audit and started-send drain | **85% offline / 0% production** | Prove atomic production INSERT/UPDATE fence, block every old entrypoint/retry, preserve immutable evidence, and drain or quarantine every already-started send. |
+| 10 | Atomic shared Activity-Control authority and live reservation/claim ports | **20%** | One atomic authority owns lease, profile/daily/heartbeat caps, pacing, resource reservations and submission claims; no legacy route can bypass it. |
+| 11 | Complete D1-independent stale-D1 activity runtime | **20%** | Bounded discovery, notifications, thread reads, Gemma drafting, comments/replies, thread participation and posts all work with the same authority and lifecycle as the normal path. |
+| 12 | Production AI reservation authority at every call site | **0%** | Durable independent AI reserve/settle is integrated into every provider call site; production grants remain closed until budget proof passes. |
+| 13 | Provider request-level AI attribution and account-wide resource/billing proof | **20%** | Obtain independently verifiable provider request IDs and exact reservation joins; prove current D1, AI and all five DO dimensions within 75% ceilings; close remaining D1 trigger-cost attribution. |
+| 14 | Final release governance and separately approved cutover | **20%** | Recheck Workflow drain, migration ledger, dependency policy and final exact-head CI; align audit docs; obtain separate explicit approval for merge, migration/fence, DO binding/seed, deployment and live validation. |
+
+**Current focus:** Job 7 — the verified snapshot and fixture importer exist, but the seed still accepts independently supplied values. The next change must bind seed derivation and acknowledgement to one verified snapshot fingerprint. Job 1 exact-head CI is also being rerun after the latest offline fence/cost-test corrections.
+
 ## All remaining work before deployment
 
 | Workstream / acceptance requirement | Complete | Remaining / exit condition |
