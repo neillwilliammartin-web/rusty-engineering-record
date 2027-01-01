@@ -220,6 +220,10 @@ export class RustyActivityControl {
     return this.machine.settleUsage(reservationId, actualNeurons, options);
   }
 
+  listAiReservations(dayUtc) {
+    return this.machine.listAiReservations(dayUtc);
+  }
+
   getAiQuotaLock(dayUtc) {
     return this.machine.getAiQuotaLock(dayUtc);
   }
