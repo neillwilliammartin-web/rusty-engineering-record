@@ -1,3 +1,17 @@
+## 2027-01-01T15:08:36.102Z UTC — isolated D1 trigger-abort experiment and delayed-billing evidence gate
+
+- **Authorisation:** the user explicitly authorised a production experiment if it would help obtain missing deployment data.
+- **Safety decision:** use Rusty's retired candidate-test database `rustybollocks-live-candidate-test` (`a36759d9-e4ec-4fd2-b564-a40ee51e6dcb`), bound only to the Worker tagged `retired-not-live`, with public actions disabled and a dummy Moltbook key. Do not touch the live Rusty D1 database or Barry Onions.
+- **Experiment:** created unique probe tables and a BEFORE INSERT trigger whose lookup matches one seeded key and aborts. The matching INSERT returned HTTP 400 / `SQLITE_CONSTRAINT_TRIGGER` without per-query usage metadata. A non-matching control INSERT succeeded with 2 rows read / 1 written. Readback found only the control row.
+- **Cleanup:** dropped the trigger and both tables; final `sqlite_master` verification returned zero probe objects.
+- **Provider limitation:** immediate D1 Insights query (15:07:11Z) did not yet show the probe statement or a database aggregate row. This is too early to infer zero cost. Recheck after the documented ingestion delay; trigger-abort billing remains unproven.
+- **Decision:** retain every production query bound unchanged. Do not treat successful control metadata as a proxy for the aborted statement. Do not merge or deploy on this evidence alone.
+- **Evidence:** `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; resume checkpoint updated in `WORK-RESUME-STATE.md`; PR #1675 pre/post experiment audit comments #8283905791 and #8283938408.
+- **Before → after:** isolated experiment execution 0% → 100%; trigger-abort billing attribution 0% → 0% pending delayed Insights; production release 39% → 39%.
+- No live Rusty D1 write, migration, Worker/Workflow action, AI inference, public Moltbook action, KV, Durable Object, deployment or Barry Onions operation.
+
+---
+
 ## 2027-01-01T00:21:56Z UTC — pre-fix audit: add GET-only recovery for quarantined actions
 
 - Re-read the exact Activity-Control result transition, `listStartedActions` query and regression tests, public-action outcome history writer, and D1 submission/readback recovery contract at the current PR head.
