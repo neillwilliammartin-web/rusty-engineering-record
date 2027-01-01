@@ -520,8 +520,13 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH terminal_job_candida
                ORDER BY candidate.attempt_number DESC LIMIT 1
              )
              AND outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-             AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
-             AND COALESCE(json_extract(outcome.payload_json,'$.publicReadbackEvidence.staleRecoveryReadback'),0) != 1
+             AND (
+               json_extract(outcome.payload_json,'$.resolution.state')='visible'
+               OR (
+                 json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                 AND COALESCE(json_extract(outcome.payload_json,'$.publicReadbackEvidence.staleRecoveryReadback'),0) != 1
+               )
+             )
          ),
          owner_counts AS (
            SELECT MAX(COUNT(*), (SELECT COUNT(*) FROM terminal_job_candidates)) AS owner_count
@@ -1969,9 +1974,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           safeToReleaseLease:false
         };
       }
-      // Terminal uncertain community owners are excluded by the owner-ID
-      // query above. Current-run terminal actions are still selected by the
-      // updated_at fence and must receive their bounded readback.
+      // Terminal jobs with a saved visible outcome are included so interrupted
+      // local finalisation can complete without another public GET. Terminal
+      // uncertain outcomes with a saved stale-recovery readback are excluded.
       const actions=actionRows.map((row)=>{
         const record=parse({payload_json:row.payload_json});
         const outcome=row.outcome_payload_json ? parse({payload_json:row.outcome_payload_json}) : null;
