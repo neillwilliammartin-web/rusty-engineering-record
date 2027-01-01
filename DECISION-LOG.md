@@ -1,3 +1,12 @@
+## 2027-01-01T00:06:54Z UTC — pre-doc audit: release position must match validated prototype
+
+- Re-read the current Activity-Control architecture sections on terminal proof, release rules, required offline evidence, prototype scope and production release gates at exact PR head 89fe7021664b7482f2d2d9d71e170a478735d1e5; source blob 9161ec2fa950c76efef42ad9b5b221614e97e8fe, test blob 19551513adb50547803f55233337807656f60445, architecture blob d477c5d227616840224ad12b2c269cae88f264ac.
+- The document still says the post-claim release path is not implemented, but the exact-head validated SQLite prototype now has an additive `slot_released` marker and durable outcome-history gate. It releases only with original persisted `not-sent`/`rejected` transport plus exact authoritative rendered-page HTTP 200 not-visible evidence; prior visible evidence and accepted/timeout/unknown outcomes remain charged. The action stays quarantined and unclaimable; heartbeat starts remain consumed.
+- Decision: update only the implementation-status text and terminal-release explanation to reflect the validated offline code. Preserve the hard production blockers: no D1 reservation-chain import, no community executor/Workflow claim wiring, no stale-D1 full public lane, no account-wide DO headroom proof, no namespace/binding or production activation.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, DO namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T00:05:52Z UTC — after-fix audit: freeze status-report expiry test clock
 
 - Corrected the status-report pool regression to use Node's test-context Date-only mock at the fixture's original scheduled time, 2026-12-31T12:15:00.000Z, and restore the mock with t.after.
