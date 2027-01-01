@@ -597,7 +597,8 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   );
   const verified = readback?.visible === true && readback?.verified === true &&
     verificationConfirmed && renderedBadgeConfirmed && commentBadgeMatches &&
-    commentVerificationSourceConfirmed && postListingConfirmed && commentListingConfirmed;
+    commentVerificationSourceConfirmed && postListingConfirmed &&
+      (commentListingConfirmed || exactRenderedCommentVisible);
   // Public visibility is publication PASS; badge/challenge state is separate.
   const publicVisibilityConfirmed = intent.kind === 'post'
     ? postListingConfirmed
