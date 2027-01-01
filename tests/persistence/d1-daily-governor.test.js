@@ -260,6 +260,35 @@ test('D1 governor admits validated fresh estimates and funds the report pool whe
   }
 });
 
+test('D1 governor normalizes a legacy empty report-pool object and funds it safely', async () => {
+  const db = createMockD1();
+  const dayUtc = '2026-12-30';
+  const now = '2026-12-30T01:00:00.000Z';
+  const legacyState = createInitialD1DailyGovernorState(dayUtc, now);
+  legacyState.statusReportPool = {};
+  db.seed('d1_daily_governor', dayUtc, legacyState);
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient'
+  }));
+
+  const governor = createD1DailyGovernor(db);
+  const reserved = await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230011500000',
+    scheduledAt: '2026-12-30T01:15:00.000Z',
+    now
+  });
+  const saved = db.get('d1_daily_governor', dayUtc);
+
+  assert.equal(reserved.status, 'reserved');
+  assert.equal(saved.statusReportPool.status, 'active');
+  assert.equal(saved.statusReportPool.reservedRowsRead, D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead);
+  assert.equal(saved.statusReportPool.reservedRowsWritten, D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsWritten);
+  assert.equal(saved.statusReportPool.claims.length, 0);
+});
+
 test('D1 governor budgets all databases, local primary usage, poller overhead and 25 percent reserve', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
   state.primaryRowsRead = 100000;
