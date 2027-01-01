@@ -526,7 +526,7 @@ const PUBLIC_PROFILE_READBACK_SOURCES = new Set([
   'rendered-public-profile-posts-tab-and-api'
 ]);
 
-function validatePublicPostCountReadback(readback, dayUtc, seededAt) {
+function validatePublicPostCountReadback(readback, dayUtc, snapshotAt, seededAt) {
   if (readback == null) return null;
   if (!readback || typeof readback !== 'object' || Array.isArray(readback) ||
       readback.status !== 'verified' ||
@@ -546,6 +546,7 @@ function validatePublicPostCountReadback(readback, dayUtc, seededAt) {
       !Number.isFinite(observedAtMs) ||
       new Date(observedAtMs).toISOString() !== readback.observedAt ||
       readback.observedAt.slice(0, 10) !== dayUtc ||
+      observedAtMs < Date.parse(snapshotAt) ||
       observedAtMs > Date.parse(seededAt)) {
     fail('public-post-count-readback-time-invalid');
   }
@@ -574,6 +575,7 @@ function validatePublicPostCountReadback(readback, dayUtc, seededAt) {
   return Object.freeze({
     source: readback.source,
     profileUrl: readback.profileUrl,
+    profileReadbackSource: readback.profileReadbackSource,
     dayUtc,
     observedAt: readback.observedAt,
     count,
@@ -623,7 +625,7 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
   );
   if (d1SubmittedPostAttemptsCount > 5) fail('d1-submitted-post-attempt-count-invalid');
   const publicPostEvidence = validatePublicPostCountReadback(
-    publicPostCountReadback, source.dayUtc, seededAt
+    publicPostCountReadback, source.dayUtc, source.snapshotAt, seededAt
   );
   const postCountReadbackVerified = publicPostEvidence !== null;
   const dailyCounts = Object.freeze({
@@ -647,10 +649,18 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
       uncertain: source.publicActionUsageCounts.sharedUncertain
     })] : [])
   ]);
+  const snapshotImport = postCountReadbackVerified ? Object.freeze({
+    snapshotAt: source.snapshotAt,
+    fingerprint: source.fingerprint,
+    sectionCounts: source.snapshotCounts,
+    sourceRowCount: Object.values(source.snapshotCounts).reduce((sum, count) => sum + count, 0),
+    publicPostCountReadback: publicPostEvidence
+  }) : null;
   const seedArguments = Object.freeze({
     dayUtc: source.dayUtc,
     fingerprint: source.fingerprint,
     seededAt,
+    snapshotImport,
     manifests: Object.freeze([]),
     dailyCounts,
     heartbeatCounts: source.heartbeatCounts,
