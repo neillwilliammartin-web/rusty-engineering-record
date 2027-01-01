@@ -1,3 +1,15 @@
+## 2027-01-01T15:13:35.561Z UTC — exact fixture trigger evidence and narrowly corrected state-update bound
+
+- D1 Insights now contains the exact fixture-shape blocked `action_submission` INSERT with 1 execution, 0 rows read and 0 rows written.
+- The permitted state-update SQL under the exact active fixture fence ran twice and reported 4 reads / 4 writes total (2/2 per execution).
+- Candidate policy correction: `heartbeat-action-submission-state-update-write` read bound raised 1 → 2; write bound remains 3; basis names the authority-fence trigger lookup. Exact policy regression asserts 2/3.
+- This does not activate or install the production fence. No other bound changed. Visible Insights fingerprints are not a complete account of the wider 200/16 aggregate, so no full reconciliation is claimed.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; audit #8284056228.
+- Before → after: exact fixture blocked-INSERT attribution 0% → 100% for observed statement; allowed evidence-transition measurement 0% → 100% for observed paths; candidate bound correction/test 0% → 100% (exact-head CI pending); production release 39% → 39%.
+- Do not rely on the previous exact-head checks for this new source/test change. Keep PR #1675 draft/unmerged pending all five checks and all independent release gates.
+
+---
+
 ## 2027-01-01T15:10:50.166Z UTC — delayed D1 Insights narrows trigger billing uncertainty
 
 - Generic test trigger: the aborted INSERT fingerprint is present in D1 Insights (2 executions, 0 rows_read, 0 rows_written); database aggregate reconciles to successful statement metadata. Treat this as provider evidence only for that generic trigger shape.
