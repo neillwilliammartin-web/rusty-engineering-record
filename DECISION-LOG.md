@@ -6483,3 +6483,15 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Full Source CI passed targeted research/editorial regressions, the full offline test suite, exact-commit acceptance proof generation, production build and byte-for-byte reproducibility, deployable-asset hashing/archive proof, exact prebuilt-candidate upload dry-run, isolated build, isolated runtime with isolated D1/KV bindings, and isolated Rusty activity-control Durable Object host dry-run. No deployment or live resource creation occurred.
 - CPU profile passed the offline Workflow entrypoint, scheduled/reporting, writing/notification, full fake-D1 heartbeat, representative single-heartbeat and one thread-participation work-unit profiles. Benchmark sections requiring unavailable matching baseline scopes were skipped, not failed.
 - Exact candidate is CI-accepted for offline build/test purposes only. Merge/deploy remains blocked by stale-D1 end-to-end lane, DO reservation/control-plane integration, Workers AI reserve/settlement integration and account-wide Durable Object capacity proof. No production change, public action, merge or deployment occurred.
+
+
+## 2027-01-01T03:09:00Z UTC — owner-bound inventory for unresolved D1 community reservations
+
+- Exposed the existing bounded `heartbeat-stale-community-reservation-candidates-read` query through the D1 heartbeat repository. The read-only community seed adapter now joins pending/uncertain reservation rows to their exact owner jobs through that bounded candidate list and `listJobsByIds`.
+- Inventory validation checks exact reservation key prefix, owner job ID/state/timestamps, action kind, source ID, owner profile (`a`/`b`) and budget class. Orphans, mismatches, missing lookup methods and candidate-window overflow are reported as blocked/unavailable/overflow; they are never imported or claimed.
+- `seedDay` continues to reject every pending/uncertain community reservation. No action intents/submissions are imported yet, and the adapter is not wired into live heartbeat execution. No new SQL, schema migration or production D1 query class was added.
+
+## 2027-01-01T03:09:30Z UTC — sent-comment accounting requires verified resolution
+
+- The CPU-profile regression showed `ordinaryCommentsSent` incremented for `publicReadback: visible` even when `resolution.state` was `uncertain` due missing thread/parent or green-badge proof.
+- Changed the counter to increment only when `resolution.state === 'visible'`. `ordinaryCommentsAttempted` and public-write spacing remain charged on the attempt; uncertain reservations remain held. No POST, retry, GET recovery or badge-validation logic changed.
