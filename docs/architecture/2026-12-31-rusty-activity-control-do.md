@@ -576,3 +576,17 @@ A prepared marker is therefore not proof that its old Workflow can no longer sub
 - Only after exact import verification may prepared actions be considered for DO claim, and then only if the account-wide DO capacity/budget grant is independently proven. Started/receipt-saved/unknown actions remain GET-only/quarantined. Existing shared caps, profile ownership, spacing, verification and no-resend rules remain in force.
 
 This design has an important availability consequence: the handoff cannot safely be improvised after D1 has already exhausted its write allowance. The D1 fence and import reserve must be planned and funded in the bounded D1 daily budget before the stale-D1 condition. No live D1/DO state, binding, Worker, AI or Moltbook activity is authorised by this design note.
+
+
+## 2027-01-01T04:57:00Z UTC — isolated DO claims now require an owned active heartbeat lease
+
+The isolated SQLite state machine now closes the caller-supplied-heartbeat-ID gap:
+
+- Inside the same synchronous transaction as the action claim, `claimAction()` reads the stored `heartbeat_state.activeRun`. The supplied heartbeat ID must match its exact run ID; `startedAt` must be valid and no later than claim time; `leaseExpiresAt` must be valid and strictly later than claim time.
+- Missing, mismatched or expired DO leases fail with `heartbeat-lease-not-owned-or-expired` before action status, counters, pacing or reservation state can mutate.
+- Preparation remains possible without a live lease because it cannot submit. Recording a result and GET-only recovery remain possible after lease expiry; the new lease rule applies only to a new public-action claim.
+- Offline tests cover absent lease, wrong owner, expired lease, same-heartbeat claims, natural lease completion between heartbeat groups and the 50-comment cap across natural heartbeats.
+
+Exact code head `07475cf2d066fa7a7b8986891a2ee27b626de745` passed all five workflows. Source CI passed 3,068/3,068 tests, production build/reproducibility and artifact checks, plus all isolated Wrangler dry-runs. CPU profile, fast feedback, offline verification and first-pass writing passed.
+
+**This does not yet fence the production D1 workflow.** The production Worker still has no DO binding, and its public-action coordinator still submits through the D1 path without calling this claim. The new guard becomes a real cross-store fence only after every public POST is forced through the DO lease and claim, with no D1 fallback, and old D1-only Workflow instances are proven unable to bypass the new authority. No live binding, production wiring, D1/KV/DO/Worker/AI/Moltbook activity, public action, merge or deployment.
