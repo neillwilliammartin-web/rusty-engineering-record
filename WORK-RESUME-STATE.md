@@ -4103,3 +4103,10 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Exact receipt/readback replay returns idempotently; changing remote identity under the same command ID fails with `command-id-conflict`; original persisted identity remains unchanged.
 - Latest code/test commit: `f98b5b9121236c76a5f24e60c4c5b5fe830761b2`. Exact-head CI has not yet appeared. Do not claim validation until it runs and passes.
 - Keep PR #1675 draft. No production integration or live resources.
+
+## 2027-01-01T20:38:51Z UTC — no-send replay regression
+
+- Added a same-command-ID regression for `record-no-send`: exact replay is idempotent; substituting the no-send reason is rejected with `command-id-conflict`; persisted reason remains unchanged.
+- Latest test commit: `3befef53970075b393d7640e12afde0eecc6bccb`. Exact-head CI not yet available.
+- Replay conflict tests now cover claim permit, transport receipt, authoritative readback and pre-submit no-send evidence.
+- Keep PR #1675 draft and undeployed. Do not claim validation until checks finish.
