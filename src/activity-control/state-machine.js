@@ -287,6 +287,7 @@ export class RustyActivityControlStateMachine {
     publicActionUsageReservationOwnerInventoryStatus,
     pendingPublicActionUsageReservationOwners,
     unknownPublicActionUsageReservationOwners,
+    publicActionUsageReservationOwnerInventoryIssues,
     communityReservations = [],
     lastPublicActionAt = null,
     lastPostAttemptAt = null,
@@ -323,7 +324,9 @@ export class RustyActivityControlStateMachine {
         !Array.isArray(pendingPublicActionUsageReservationOwners) ||
         pendingPublicActionUsageReservationOwners.length !== 0 ||
         !Array.isArray(unknownPublicActionUsageReservationOwners) ||
-        unknownPublicActionUsageReservationOwners.length !== 0) {
+        unknownPublicActionUsageReservationOwners.length !== 0 ||
+        !Array.isArray(publicActionUsageReservationOwnerInventoryIssues) ||
+        publicActionUsageReservationOwnerInventoryIssues.length !== 0) {
       throw new Error('unresolved-public-action-usage-reservations-at-seed');
     }
     const communityReservationSeed = validateSeedCommunityReservations(
