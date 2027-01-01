@@ -587,7 +587,17 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         // need a configured interest or the separate broad-search signal.
         const communityPrompt = communitySource && !matched.length &&
           isOpenConversationPrompt(post, { now });
+        const sourceCreatedAt = post.created_at ?? post.createdAt ?? null;
+        const sourceCreatedAtMs = Date.parse(sourceCreatedAt ?? '');
+        const sourceAgeMs = observedAtMs - sourceCreatedAtMs;
+        const ordinaryCommentCandidate = !communitySource &&
+          Number.isFinite(sourceCreatedAtMs) && Number.isFinite(observedAtMs) &&
+          sourceAgeMs >= -5 * 60_000 &&
+          sourceAgeMs <= DISCUSSION_MAX_AGE_HOURS * 60 * 60_000;
         if (!matched.length && !communityPrompt && !broadDiscovery) return [];
+        // Global posts have no community-thread fallback: without a fresh
+        // source timestamp they are not safe ordinary-comment candidates.
+        if (!communitySource && !ordinaryCommentCandidate) return [];
         return [{
           id,
           title: typeof post.title === 'string' ? post.title : '',
@@ -596,11 +606,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           tags: matched,
           communityPrompt,
           communitySource,
-          ordinaryCommentCandidate: !communitySource &&
-            Number.isFinite(Date.parse(post.created_at ?? post.createdAt ?? '')) &&
-            Number.isFinite(observedAtMs) &&
-            observedAtMs - Date.parse(post.created_at ?? post.createdAt ?? '') >= -5 * 60_000 &&
-            observedAtMs - Date.parse(post.created_at ?? post.createdAt ?? '') <= DISCUSSION_MAX_AGE_HOURS * 60 * 60_000,
+          ordinaryCommentCandidate,
           broadDiscovery,
           submolt: submoltNameFrom(post),
           authorId: author?.id ?? null,
@@ -612,7 +618,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           upvotes: Number(post.upvotes ?? post.upvote_count ?? post.score ?? 0) || 0,
           commentCount: Number(post.comment_count ?? post.comments_count ?? 0) || 0,
           url: typeof post.url === 'string' ? post.url : typeof post.permalink === 'string' ? post.permalink : null,
-          createdAt: post.created_at ?? post.createdAt ?? null
+          createdAt: sourceCreatedAt
         }];
       }).slice(0, candidateLimit);
       Object.defineProperty(discovered, 'diagnostics', {
