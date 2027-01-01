@@ -1155,7 +1155,7 @@ test('readback recovery counts an exact rendered comment card as published witho
     'the accepted action remains charged as uncertain until exact green-badge proof exists');
 });
 
-test('publicly visible posts and comments count as published without a green badge', () => {
+test('public visibility without a green badge remains non-retryable and uncertain', () => {
   for (const kind of ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']) {
     const intent = createPublicActionIntent({
       id: 'action-' + kind, idempotencyKey: 'key-' + kind,
@@ -1163,9 +1163,9 @@ test('publicly visible posts and comments count as published without a green bad
       createdAt: '2026-12-15T19:00:00.000Z'
     });
     const result = resolvePublicAction(intent, 'accepted', 'visible-unverified');
-    assert.equal(result.state, 'visible', kind);
+    assert.equal(result.state, 'uncertain', kind);
     assert.equal(result.retryable, false, kind);
-    assert.equal(result.reason, 'public-readback-confirmed', kind);
+    assert.equal(result.reason, 'public-readback-visible-without-green-badge', kind);
   }
 });
 
