@@ -4799,9 +4799,9 @@ test('readback-only recovery settles a quarantined post once rendered public vis
   }, h.ports);
 
   assert.equal(result.readbackOnlyRecovery, true);
-  assert.equal(result.publicReadback, 'unavailable');
-  assert.equal(result.resolution.state, 'uncertain');
-  assert.notEqual(result.job.state, 'completed');
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.job.state, 'completed');
   assert.equal(result.publicWrites, 0);
   assert.equal(readbackCalls, 1);
   assert.equal(submitCalls, 0);
