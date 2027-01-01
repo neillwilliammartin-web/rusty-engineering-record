@@ -46,6 +46,7 @@ test('Profile A checkpoints a discussion candidate after an unavailable fresh-th
       return structuredClone(record);
     },
     async listOpenJobs() { return []; },
+    async getNotificationCommentPageStates() { return []; },
     async getSchedule() { return '2026-12-27T12:00:00.000Z'; },
     async setSchedule(_key, value) { return value; }
   };
