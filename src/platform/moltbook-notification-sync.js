@@ -1941,7 +1941,7 @@ function captureNotificationDraftFailureDiagnostics(error) {
 }
 
 async function saveRejectedDraftMarker({
-  repository, previousJob, jobId, notificationId, currentPostId,
+  repository, previousJob, jobId, notificationId, currentPostId, ownerProfile = null,
   notification, author, commentText, receivedAt, checkedAt,
   failureKind = 'transient', failureReason = 'draft-generation-failed', failureDiagnostics = null,
   attemptAlreadyReserved = false, additionalAttempts = 0, firstPassOnly = false
@@ -1976,6 +1976,7 @@ async function saveRejectedDraftMarker({
     kind: 'notification-reply',
     sourceId: currentPostId,
     payload: {
+      ...(ownerProfile === 'a' || ownerProfile === 'b' ? { ownerProfile } : {}),
       postId: currentPostId,
       parentCommentId: notification.parentCommentId ?? null,
       notificationId,
@@ -2049,6 +2050,7 @@ async function draftNotificationReplyWorkUnit({
   currentPostId,
   id,
   notificationId,
+  ownerProfile = null,
   author,
   content,
   receivedAt,
@@ -2247,7 +2249,7 @@ async function draftNotificationReplyWorkUnit({
   let attemptMarker;
   try {
     attemptMarker = await saveRejectedDraftMarker({
-      repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
+      repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId, ownerProfile,
       notification, author, commentText: content.trim(), receivedAt, checkedAt: draftCheckedAt,
       failureKind: 'transient', failureReason: 'draft-generation-in-progress', firstPassOnly
     });
@@ -2366,6 +2368,7 @@ async function draftNotificationReplyWorkUnit({
     kind: 'notification-reply',
     sourceId: currentPostId,
     payload: {
+      ...(ownerProfile === 'a' || ownerProfile === 'b' ? { ownerProfile } : {}),
       text: replyText.trim(),
       aiWriting,
       commentDraftEditorialReview: sanitiseWritingExampleReview(draft),
@@ -2621,6 +2624,7 @@ export function createMoltbookNotificationSynchronizer({
   repository,
   agentName,
   agentId = null,
+  ownerProfile = null,
   draftReply,
   clock,
   maxPosts = 20,
@@ -2646,6 +2650,7 @@ export function createMoltbookNotificationSynchronizer({
   }
   if (typeof agentName !== 'string' || !agentName.trim()) throw new TypeError('agentName is required');
   if (agentId !== null && (typeof agentId !== 'string' || !agentId.trim())) throw new TypeError('agentId must be a non-empty string when supplied');
+  if (ownerProfile !== null && !['a', 'b'].includes(ownerProfile)) throw new TypeError('ownerProfile must be a or b when supplied');
   if (typeof draftReply !== 'function') throw new TypeError('a guarded notification reply writer is required');
   if (!clock || typeof clock.now !== 'function') throw new TypeError('notification clock is required');
   if (!Number.isInteger(maxPosts) || maxPosts < 1 || maxPosts > 100) throw new TypeError('maxPosts must be from 1 to 100');
@@ -3177,6 +3182,7 @@ export function createMoltbookNotificationSynchronizer({
         currentPostId,
         id,
         notificationId: safeNotificationId,
+        ownerProfile,
         author,
         content,
         receivedAt,
@@ -4378,6 +4384,7 @@ export function createMoltbookNotificationSynchronizer({
             currentPostId,
             id,
             notificationId,
+            ownerProfile,
             author,
             content,
             receivedAt,
