@@ -218,7 +218,8 @@ function validateUsageReservations(rows, dayUtc, jobs, actionStates) {
       if (lifecycle.submission.usageReservationId !== row.id) {
         fail('public-usage-reservation-submission-mismatch');
       }
-      if (!chain.includes(row.bucket)) {
+      const expectedChain = [row.bucket, 'commentReplyAttempts'];
+      if (JSON.stringify(chain) !== JSON.stringify(expectedChain)) {
         fail('public-usage-reservation-chain-mismatch');
       }
     }
