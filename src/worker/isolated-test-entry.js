@@ -279,6 +279,16 @@ export default {
             SET state='started',updated_at=?
             WHERE record_type='action_submission' AND record_id=? AND state='prepared'`)
             .bind(at, prefix + ':prepared')));
+        const blockedGenericInsert = await expectBlocked('generic-insert-on-conflict-do-nothing', () =>
+          run('generic-insert-on-conflict-do-nothing', env.DB.prepare(`INSERT INTO rusty_runtime_records
+            (record_type,record_id,state,created_at,updated_at,payload_json)
+            VALUES ('action_submission',?,'prepared',?,?,?)
+            ON CONFLICT(record_type,record_id) DO NOTHING`)
+            .bind(prefix + ':generic-insert', at, at, '{}')));
+        const blockedEvidenceDelete = await expectBlocked('pre-fence-evidence-delete-after-fence', () =>
+          run('pre-fence-evidence-delete-after-fence', env.DB.prepare(`DELETE FROM rusty_runtime_records
+            WHERE record_type='action_submission' AND record_id=?`)
+            .bind(prefix + ':prepared')));
         const blockedFenceUpdate = await expectBlocked('fence-generation-update', () =>
           run('fence-generation-update', env.DB.prepare(`UPDATE rusty_public_action_authority_fence
             SET generation=? WHERE fence_id=1`).bind(prefix + ':replacement')));
@@ -311,6 +321,8 @@ export default {
           newStartedBlocked: blockedStarted.blocked,
           newReceiptSavedBlocked: blockedReceiptInsert.blocked,
           oldPreparedCannotStart: blockedPreparedStart.blocked,
+          repositoryGenericInsertBlocked: blockedGenericInsert.blocked,
+          preFenceEvidenceCannotBeDeleted: blockedEvidenceDelete.blocked,
           fenceGenerationImmutable: blockedFenceUpdate.blocked,
           fenceCannotBeDeleted: blockedFenceDelete.blocked,
           fenceReplayBlocked: blockedFenceReplay.blocked,
@@ -321,7 +333,8 @@ export default {
           checks,
           blockedOperations: [
             blockedPrepared, blockedStarted, blockedReceiptInsert, blockedPreparedStart,
-            blockedFenceUpdate, blockedFenceDelete, blockedFenceReplay
+            blockedGenericInsert, blockedEvidenceDelete, blockedFenceUpdate,
+            blockedFenceDelete, blockedFenceReplay
           ],
           d1Metadata: metrics,
           localOnly: true,
