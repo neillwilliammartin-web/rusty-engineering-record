@@ -1411,7 +1411,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                   scheduledAt: observedAt,
                   payload: {
                     threadId,
-                    ownerProfile: workProfile,
+                    ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : 'a',
                     commentText: drafted.text.trim().slice(0, 2000),
                     aiWriting: drafted.aiWriting,
                     commentDraftEditorialReview: sanitiseCommentDraftEditorialReview(drafted),
@@ -2198,13 +2198,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           const baseJob = ordinaryCommentJob
             ? createOrdinaryCommentJob({
                 discussion, ownAgentId: settings.ownAgentId ?? null, ownAgentName,
-                ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : null,
+                ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : 'a',
                 commentDraft: commentText, commentDraftEditorialReview: drafted,
                 draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
               })
             : createThreadParticipationJob({
                 discussion, ownAgentId: settings.ownAgentId ?? null,
-                ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : null,
+                ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : 'a',
                 commentDraft: commentText, commentDraftEditorialReview: drafted,
                 draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
               });
