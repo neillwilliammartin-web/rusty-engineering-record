@@ -547,7 +547,7 @@ function validatePublicPostCountReadback(readback, dayUtc, snapshotAt, seededAt)
       new Date(observedAtMs).toISOString() !== readback.observedAt ||
       readback.observedAt.slice(0, 10) !== dayUtc ||
       observedAtMs < Date.parse(snapshotAt) ||
-      observedAtMs > Date.parse(seededAt)) {
+      observedAtMs < Date.parse(snapshotAt) || observedAtMs > Date.parse(seededAt)) {
     fail('public-post-count-readback-time-invalid');
   }
   if (Date.parse(seededAt) - observedAtMs > 90 * 60 * 1000) {
@@ -575,6 +575,7 @@ function validatePublicPostCountReadback(readback, dayUtc, snapshotAt, seededAt)
   return Object.freeze({
     source: readback.source,
     profileUrl: readback.profileUrl,
+    profileReadbackSource: readback.profileReadbackSource,
     profileReadbackSource: readback.profileReadbackSource,
     dayUtc,
     observedAt: readback.observedAt,
@@ -633,7 +634,7 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     postCountReadbackVerified,
     commentReplyCommitted: source.publicActionUsageCounts.sharedCommitted,
     joinedCommentCommitted: source.publicActionUsageCounts.joinedCommitted,
-    postsCommitted: Math.max(publicPostEvidence?.count ?? 0, d1SubmittedPostAttemptsCount),
+    postsCommitted: publicPostEvidence?.count ?? 0,
     followCommitted: source.communitySeed.followCommitted
   });
   const unresolvedSharedUsage = source.publicActionUsageCounts.sharedPending > 0 ||
@@ -656,6 +657,13 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     sourceRowCount: Object.values(source.snapshotCounts).reduce((sum, count) => sum + count, 0),
     publicPostCountReadback: publicPostEvidence
   }) : null;
+  const snapshotImport = publicPostEvidence === null ? null : Object.freeze({
+    snapshotAt: source.snapshotAt,
+    fingerprint: source.fingerprint,
+    sectionCounts: source.snapshotCounts,
+    sourceRowCount: Object.values(source.snapshotCounts).reduce((sum, count) => sum + count, 0),
+    publicPostCountReadback: publicPostEvidence
+  });
   const seedArguments = Object.freeze({
     dayUtc: source.dayUtc,
     fingerprint: source.fingerprint,
@@ -676,7 +684,8 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     publicActionUsageReservationOwnerInventoryIssues,
     communityReservations: source.communitySeed.communityReservations,
     lastPublicActionAt: source.lastPublicActionAt,
-    lastPostAttemptAt: source.lastPostAttemptAt
+    lastPostAttemptAt: source.lastPostAttemptAt,
+    ...(snapshotImport ? { snapshotImport } : {})
   });
   const sourceReady = postCountReadbackVerified &&
     source.publicActionUsageCounts.sharedPending === 0 &&
