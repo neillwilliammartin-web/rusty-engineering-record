@@ -28,7 +28,7 @@ export function classifyHeartbeatWorkflowStepRole(stepName, {
   }
 
   const parts = stepName.split(':');
-  if (parts.length < 4 || !/^\\d+$/u.test(parts[1])) return 'unknown';
+  if (parts.length < 4 || !/^\d+$/u.test(parts[1])) return 'unknown';
   let phase;
   try {
     phase = decodeURIComponent(parts[2]);
