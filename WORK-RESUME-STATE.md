@@ -1,3 +1,20 @@
+## 2027-01-01T01:33:00Z — exact-head validation and additional offline DO proofs
+
+Resume from [CURRENT-HANDOVER-2027-01-01-0133.md](CURRENT-HANDOVER-2027-01-01-0133.md).
+
+- Sole open PR: #1675, draft/unmerged; branch `feat/d1-query-cost-observability-20261231`.
+- Exact PR head: `dbcfb72c435988d2067659f695aed40aa45645fd`; base release SHA `0321f9409484816a26a87e89d6c9eb95ece80007`.
+- Exact-head checks: 5/5 passed; Source CI 3,054/3,054.
+- Ordinary-comment producer: fresh global-feed/search posts only, valid source timestamp within 72 hours, deterministic job, AI proof, saved editorial review, replay reconciliation, D1 history/cursor lifecycle and source-read ordering tested. Its specialised first-discussion prompt/Gemma model charges the `aiCommunityComments` budget lane; community thread participation remains in `aiInitialDiscussionComments`.
+- D1-to-DO community seed adapter: read-only, bounded, settled-only import; pending/uncertain rows are surfaced and seed gate rejects unresolved holds. Offline only, not live binding.
+- DO notification storage/cursor proof: idempotent inbox event persistence and atomic page-cursor/scan-cursor commit using the DO state-machine repository. Offline only, not full synchronizer or reply path.
+- Report preservation/full-instance regression, 48-slot actual entrypoint/PostHog and 2,208 worst-case accounting pass. Settlement catch path is same-identity replay, not a distinct retry.
+- Work list must show before %, after %, and pp change. Investigation alone does not increase completion.
+- Continue on PR #1675 only. Do not create parallel candidates. Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / all caps and safety gates.
+- Remaining work: full stale-D1 runtime, live D1-to-DO integration, full notification sync/reply/ack, stale-D1 AI reservation authority, account-wide DO capacity, full 50-draft/repair workload proof, distinct settlement retry if needed, and rendered public Verified acceptance.
+
+---
+
 ## 2027-01-01T01:32:00Z — DO notification storage/cursor proof and exact-head validation
 
 Resume from [CURRENT-HANDOVER-2027-01-01-0132.md](CURRENT-HANDOVER-2027-01-01-0132.md).
