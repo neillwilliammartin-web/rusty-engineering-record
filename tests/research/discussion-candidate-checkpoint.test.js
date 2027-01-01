@@ -97,3 +97,29 @@ test('Profile A checkpoints a discussion candidate after an unavailable fresh-th
   });
   assert.deepEqual(afterRetry, { kind: 'discussion-candidate', recordId: candidate.id });
 });
+
+test('comment-queued global candidates are not selected for a second draft', () => {
+  const candidate = {
+    id: 'discussion-candidate:ordinary-comment-already-queued',
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'ordinary-comment-already-queued',
+    title: 'A useful global discussion about reliable systems',
+    summary: 'A practical discussion about how to avoid repeating an operation after a timeout.',
+    sourceCreatedAt: '2026-12-27T08:00:00.000Z',
+    firstDiscoveredAt: '2026-12-27T08:00:00.000Z',
+    createdAt: '2026-12-27T08:00:00.000Z',
+    status: 'comment-queued',
+    commentJobId: 'ordinary-comment-ordinary-comment-already-queued',
+    evidence: { ordinaryCommentCandidate: true, communitySource: false }
+  };
+  const selected = selectNextResearchWorkUnit({
+    now,
+    heartbeatId,
+    workProfile: 'b',
+    candidates: [candidate],
+    discoveryDue: false
+  });
+  assert.equal(selected, null,
+    'a saved ordinary-comment job must not be drafted or queued again');
+});
