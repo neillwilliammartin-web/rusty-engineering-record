@@ -96,7 +96,7 @@ function createLocalResearchRuntime(env, markerId, subrequestBudgetSnapshot, now
           }
         }
         const sourceResult = await sources.readDiscussionDiscoverySourceWorkUnit({
-          source, limit: 50, workProfile, allowSearches
+          source, limit: 50, workProfile, allowSearches, now: observedAt
         });
         const budgetSnapshot = getSubrequestBudgetSnapshot();
         await repository.saveResearchRecord({
