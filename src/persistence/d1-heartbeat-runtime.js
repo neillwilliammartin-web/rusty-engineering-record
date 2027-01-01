@@ -14,6 +14,7 @@ import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
 import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-errors.js';
 import { createD1UsageMeter, createMeteredD1Database } from './d1-usage-meter.js';
+import { createD1ActivitySnapshotQueryCatalogueEntries } from '../activity-control/d1-activity-snapshot-reader.js';
 import { D1_DAILY_GOVERNOR_LIMITS } from './d1-daily-governor.js';
 
 const MAX_STALE_ACTIONS_PER_RECOVERY_PASS = 2;
@@ -369,7 +370,8 @@ export function createD1HeartbeatRuntime({
   const meteredDb = createMeteredD1Database(db, usageMeter, {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue([
       ...createD1CommunityActionBudgetQueryCatalogueEntries(),
-      ...createD1ResearchQueryCatalogueEntries()
+      ...createD1ResearchQueryCatalogueEntries(),
+      ...createD1ActivitySnapshotQueryCatalogueEntries()
     ])
   });
   const repository = assertD1HeartbeatRepository(createD1HeartbeatRepository(meteredDb, {
