@@ -65,8 +65,22 @@ test('exports every D1 activity ledger in one bounded transaction and seals orde
 test('exports an empty activity ledger without treating absent record types as missing', async () => {
   const db = createD1();
   const metered = meteredD1(db);
+  await db.prepare(`
+    INSERT INTO rusty_community_action_reservations
+      (idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at)
+    VALUES ('old-day','2026-12-31','ordinary_comment','thread-participation',1,'released',
+      '2026-12-31T23:00:00.000Z','2026-12-31T23:00:00.000Z',NULL)
+  `).run();
+  await db.prepare(`
+    INSERT INTO rusty_community_action_reservations
+      (idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at)
+    VALUES ('current-day','2027-01-01','ordinary_comment','thread-participation',1,'released',
+      '2027-01-01T11:00:00.000Z','2027-01-01T11:00:00.000Z',NULL)
+  `).run();
   const snapshot = await readD1ActivitySnapshot(metered.db, { dayUtc, snapshotAt: at });
   assert.equal(metered.reservations.find(item => item.type === 'reserve').rowsRead, 63_108);
+  assert.equal(snapshot.communityActionReservations.rowCount, 1);
+  assert.equal(snapshot.communityActionReservations.pages[0].rows[0].idempotency_key, 'current-day');
   assert.equal(snapshot.runtimeRecords.rowCount, 0);
   assert.equal(snapshot.usageReservations.rowCount, 0);
   assert.equal(snapshot.communityActionReservations.rowCount, 0);
