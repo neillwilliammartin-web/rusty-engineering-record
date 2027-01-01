@@ -1181,7 +1181,8 @@ test('joined conversations are not checked before their next visit is due', asyn
   const { repository } = await temporaryRepository(t);
   await repository.saveResearchRecord({ id: 'conversation:later', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'later', threadId: 'later', joinedAt: '2026-12-07T09:00:00Z', createdAt: '2026-12-07T09:00:00Z', nextCheckAt: '2026-12-07T11:00:00Z', status: 'active' });
   let reads = 0;
-  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, sources: { async getDiscussionThread() { reads += 1; return { available: true, comments: [] }; } }, repository });
+  const result = await runAutonomousResearchCycle({
+    workProfile: 'b', now: '2026-12-07T10:00:00Z', settings: {}, sources: { async getDiscussionThread() { reads += 1; return { available: true, comments: [] }; } }, repository });
   assert.equal(reads, 0);
   assert.equal(result.conversationsChecked, 0);
 });
@@ -1244,7 +1245,8 @@ test('Rustys own verified follow-up is not mistaken for a new human reply', asyn
   const { repository } = await temporaryRepository(t);
   await repository.saveResearchRecord({ id: 'conversation:own-echo', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'own-echo', threadId: 'own-echo', joinedAt: '2026-12-07T09:00:00Z', createdAt: '2026-12-07T09:00:00Z', lastCommentCount: 1, lastCommentIds: ['old'], ourCommentText: 'Rustys own follow-up text.', nextCheckAt: '2026-12-07T09:30:00Z', status: 'active' });
   let writerCalls = 0;
-  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, ownAgentName: 'Rusty', writing: { async draftComment() { writerCalls += 1; return { accepted: true, text: 'Should not happen.' }; } }, repository, sources: { async getDiscussionThread() { return { available: true, post: { title: 'Thread' }, comments: [{ id: 'old', author_name: 'Other', content: 'Old comment.' }, { id: 'new', author_name: 'Rusty', content: 'Rustys own follow-up text.' }] }; } } });
+  const result = await runAutonomousResearchCycle({
+    workProfile: 'b', now: '2026-12-07T10:00:00Z', settings: {}, ownAgentName: 'Rusty', writing: { async draftComment() { writerCalls += 1; return { accepted: true, text: 'Should not happen.' }; } }, repository, sources: { async getDiscussionThread() { return { available: true, post: { title: 'Thread' }, comments: [{ id: 'old', author_name: 'Other', content: 'Old comment.' }, { id: 'new', author_name: 'Rusty', content: 'Rustys own follow-up text.' }] }; } } });
   const saved = (await repository.listResearchRecords({ kind: 'joined-conversation' }))[0];
   assert.equal(result.conversationsWithNewActivity, 0);
   assert.equal(writerCalls, 0);
