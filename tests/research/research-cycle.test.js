@@ -1865,7 +1865,7 @@ test('return visits get first call on the shared AI budget before new discussion
   } };
   const result = await runAutonomousResearchCycle({
     workProfile: 'b',
-    workProfile: 'a', now: '2026-12-08T04:00:00Z', settings: { interests: ['AI'] }, sources, writing,
+    workProfile: 'b', now: '2026-12-08T04:00:00Z', settings: { interests: ['AI'] }, sources, writing,
     repository: { ...repository, async saveJob(job) { queued.push(job); } } });
   assert.deepEqual(purposes, ['conversation-follow-up', 'initial-discussion-comment']);
   assert.deepEqual(researchUsed, [['A new agent memory technique'], ['A separate discussion about AI agents', 'A new agent memory technique']]);
