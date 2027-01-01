@@ -227,8 +227,15 @@ test('post-commit crash is recovered by exact replay; tampering and a different 
   assert.equal((await projectD1ResearchSectionsFixture(restartedStorage, snapshot)).status,
     'already-imported');
   const restartedRecords = new ResearchRecordStore(restartedStorage);
+  const restartedLedgers = new ResearchLedgerStore(restartedStorage);
   assert.deepEqual(restartedRecords.get('research-1'),
     JSON.parse(snapshot.researchRecords.pages[0].rows[0].payload_json));
+  assert.equal(restartedLedgers.getSchedule('discussion'),
+    '2027-01-01T22:00:00.000Z');
+  assert.deepEqual(restartedLedgers.getLearningRecord('learning-1'),
+    JSON.parse(snapshot.learningRecords.pages[0].rows[0].payload_json));
+  assert.equal(restartedLedgers.getScanCursor('cursor-1').version, 4);
+  assert.equal(restartedLedgers.getHistoryGeneration('discussion-candidate'), 7);
 
   restartedStorage.sql.exec(
     "UPDATE rusty_activity_research_records SET lane='tampered' WHERE id='research-1'"
