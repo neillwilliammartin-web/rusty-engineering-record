@@ -104,7 +104,7 @@ const writeOverrides = Object.freeze({
   'heartbeat-report-upsert-returning': bound(1, 5, 'report-row-plus-primary-and-three-shared-indexes'),
   'heartbeat-events-bulk-insert': bound(100, 600, 'one-hundred-event-rows-plus-five-index-writes-per-event'),
   'heartbeat-runtime-record-insert': bound(1, 11, 'runtime-row-plus-primary-three-shared-three-unique-and-three-job-index-writes'),
-  'heartbeat-runtime-record-replace': bound(1, 11, 'runtime-row-plus-primary-shared-unique-and-job-index-writes'),
+  'heartbeat-runtime-record-replace': bound(2, 11, 'target-row-lookup-plus-singleton-authority-fence-lookup-and-runtime-index-writes'),
   'heartbeat-research-record-save': bound(1, 7, 'research-row-three-secondary-indexes-and-two-generation-trigger-writes'),
   'heartbeat-link-notification-reply-job-write': bound(2, 3, 'notification-row-state-index-and-pending-index-write'),
   'research-learning-record-save': bound(1, 4, 'learning-row-primary-unique-post-and-observed-index-writes'),
