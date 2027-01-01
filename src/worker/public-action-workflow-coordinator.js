@@ -983,8 +983,12 @@ export async function runPublicActionPreparationStep({
       if (typeof runtime.ports.storage?.savePublicActionPreparation !== 'function') {
         throw new TypeError('public-action preparation marker storage is unavailable');
       }
+      if (prepared.heartbeatId !== undefined && prepared.heartbeatId !== null &&
+          prepared.heartbeatId !== current.heartbeatId) {
+        throw new Error('prepared public action changed its logical heartbeat identity');
+      }
       const preparation = await runtime.ports.storage.savePublicActionPreparation(
-        prepared.actionId, now, prepared.reservationId ?? null
+        prepared.actionId, now, prepared.reservationId ?? null, current.heartbeatId
       );
       if (!preparation || !['prepared', 'already-prepared'].includes(preparation.status) ||
           preparation.submission?.actionId !== prepared.actionId ||
@@ -1007,6 +1011,7 @@ export async function runPublicActionPreparationStep({
         preparedPublicAction: Object.freeze({
           actionId: prepared.actionId,
           reservationId: prepared.reservationId ?? null,
+          heartbeatId: current.heartbeatId,
           kind: prepared.kind,
           utcDate: prepared.utcDate,
           ...(prepared.sourcePostReadback ? { sourcePostReadback: prepared.sourcePostReadback } : {})
