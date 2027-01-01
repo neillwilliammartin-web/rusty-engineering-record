@@ -28,7 +28,7 @@ const REQUIRED_RUNTIME_RECORD_TYPES = Object.freeze([
   'post_slot'
 ]);
 
-const SECTION_LIMITS = Object.freeze({
+export const D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS = Object.freeze({
   runtimeRecords: 20_000,
   usageReservations: 10_000,
   communityActionReservations: 500,
@@ -116,7 +116,7 @@ function validateSection(name, section) {
   if (!plainObject(section) || section.complete !== true ||
       !Number.isSafeInteger(section.rowCount) || section.rowCount < 0 ||
       section.sourceCount !== section.rowCount ||
-      section.rowCount > SECTION_LIMITS[name] ||
+      section.rowCount > D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS[name] ||
       !Array.isArray(section.pages) || section.pages.length < 1 ||
       section.pages.length > 256) fail('section-incomplete:' + name);
 
