@@ -1951,7 +1951,7 @@ test('D1 AI budget exhaustion terminally skips a discussion without creating a d
   assert.equal(saved[0].skipUntil, null);
 });
 
-test('Profile B processes at most three protected conversations per cycle and preserves later replies', async t => {
+test('Profile B processes one protected conversation per cycle and preserves later replies', async t => {
   const { repository } = await temporaryRepository(t);
   for (let index = 1; index <= 5; index += 1) {
     await repository.saveResearchRecord({ id: `conversation:cap-${index}`, kind: 'joined-conversation', lane: 'moltbook', subjectId: `cap-${index}`, threadId: `cap-${index}`, joinedAt: '2026-12-07T09:00:00Z', createdAt: '2026-12-07T09:00:00Z', lastCommentCount: 1, lastCommentIds: [`old-${index}`], nextCheckAt: '2026-12-08T03:00:00Z', status: 'active' });
@@ -1967,18 +1967,18 @@ test('Profile B processes at most three protected conversations per cycle and pr
     writing: { async draftComment() { calls += 1; return { accepted: true, text: `A new useful reply number ${calls} with a different point.`, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation-' + calls, usageVerified: true } }; } },
     repository: { ...repository, async saveJob(job) { queued.push(job); } }
   });
-  assert.equal(result.conversationRepliesAttempted, 3);
-  assert.equal(result.conversationRepliesQueued, 3);
-  assert.equal(calls, 3);
-  assert.equal(queued.length, 3);
+  assert.equal(result.conversationRepliesAttempted, 1);
+  assert.equal(result.conversationRepliesQueued, 1);
+  assert.equal(calls, 1);
+  assert.equal(queued.length, 1);
   const saved = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 10 });
   const untouchedDue = saved.filter(item =>
     !item.lastCheckedAt &&
     item.nextCheckAt === '2026-12-08T03:00:00Z' &&
     Array.isArray(item.lastCommentIds) && item.lastCommentIds.length === 1
   );
-  assert.equal(untouchedDue.length, 2,
-    'the two conversations beyond the three-read Profile B cap remain due with their original comment baseline');
+  assert.equal(untouchedDue.length, 4,
+    'the four conversations beyond the one-read Profile B return-visit cap remain due with their original comment baseline');
 });
 
 test('Profile B rotates one joined-conversation read per cycle by overdue visit rather than repository creation order', async t => {
