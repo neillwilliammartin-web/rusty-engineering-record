@@ -20,6 +20,7 @@ export function createD1() {
     'tests/fixtures/d1/terminal-job-updated-index.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
+    exec(sql) { database.exec(sql); },
     prepare(sql) {
       let values = [];
       const readOnly = /^(SELECT|PRAGMA|WITH)\b/u.test(sql.trim().toUpperCase());
