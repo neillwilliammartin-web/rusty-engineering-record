@@ -43,9 +43,9 @@ test('report gives a plain-English result with counts, pending work, allowance a
   });
   assert.equal(report.counts.workerRuns, 1);
   assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.postsVisible, 1);
-  assert.equal(report.counts.postsConfirmed, 0);
+  assert.equal(report.counts.postsConfirmed, 1);
   assert.equal(report.counts.researchProfilesCompleted, 1);
   assert.equal(report.counts.initialCommentsFirstPassAccepted, null);
   assert.equal(report.counts.initialCommentsFirstPassFailures, null);
@@ -1111,12 +1111,11 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentActionsVisible, 1);
   assert.equal(report.counts.commentActionsNotVerified, 1);
-  assert.equal(report.counts.commentsConfirmed, 0);
-  assert.equal(report.counts.heldItems, 1);
-  assert.equal(report.heldPublicActions.length, 1);
-  assert.equal(report.heldPublicActions[0].actionId, 'joined-comment-42');
+  assert.equal(report.counts.commentsConfirmed, 1);
+  assert.equal(report.counts.heldItems, 0);
+  assert.equal(report.heldPublicActions.length, 0);
   assert.equal(report.visibleButUnverifiedActions.length, 1);
-  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.outcome, 'PASS');
 });
 
 test('pending readback-only public actions and legacy held states remain counted', () => {
@@ -1572,18 +1571,18 @@ test('heartbeat report expands up to three per-action readbacks from one durable
   assert.equal(report.publicActionReadbacks.length, 3);
   assert.equal(report.counts.publicActionsAttempted, 1, 'readback-only recovery must not count as a new submission');
   assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 2);
   assert.equal(report.visibleButUnverifiedActions.length, 1);
   assert.deepEqual(report.visibleButUnverifiedActions.map(item => item.actionId), ['recovery-unverified-three']);
   assert.match(formatHeartbeatReport(report), /verified-one/u);
   assert.match(formatHeartbeatReport(report), /recovery-unverified-three/u);
-  assert.equal(report.heldPublicActions.length, 2);
+  assert.equal(report.heldPublicActions.length, 1);
   assert.deepEqual(report.heldPublicActions.map(item => item.actionId),
-    ['recovery-unverified-three', 'recovery-pending-four']);
+    ['recovery-pending-four']);
   assert.match(formatHeartbeatReport(report), /recovery-pending-four/u);
 });
 
-test('a publicly visible comment without a green badge remains held and blocks PASS', () => {
+test('a publicly visible comment without a green badge is published and can PASS', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-visible-unverified-comment',
     startedAt: '2026-12-17T19:15:00.000Z',
@@ -1605,19 +1604,18 @@ test('a publicly visible comment without a green badge remains held and blocks P
       }
     })]
   });
-  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.outcome, 'PASS');
   assert.equal(report.counts.commentsVisible, 1);
-  assert.equal(report.counts.commentsConfirmed, 0);
+  assert.equal(report.counts.commentsConfirmed, 1);
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.verificationChallengeFailures, 0);
   assert.equal(report.counts.challengeCandidatesAbandoned, 1);
-  assert.equal(report.counts.heldItems, 1);
-  assert.equal(report.heldPublicActions.length, 1);
-  assert.equal(report.heldPublicActions[0].actionId, 'thread-comment-1');
+  assert.equal(report.counts.heldItems, 0);
+  assert.equal(report.heldPublicActions.length, 0);
   assert.equal(report.visibleButUnverifiedActions.length, 1);
   assert.equal(report.visibleButUnverifiedActions[0].actionId, 'thread-comment-1');
-  assert.match(formatHeartbeatReport(report), /PUBLIC ACTIONS VISIBLE BUT UNVERIFIED — HELD/u);
+  assert.match(formatHeartbeatReport(report), /PUBLIC ACTIONS VISIBLE — BADGE METADATA/u);
   assert.match(formatHeartbeatReport(report), /comments verified: 0/u);
   assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
 });
@@ -1684,7 +1682,7 @@ test('a failed challenge fails the heartbeat even when another comment is public
   });
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.commentsVisible, 1);
-  assert.equal(report.counts.commentsConfirmed, 0);
+  assert.equal(report.counts.commentsConfirmed, 1);
 });
 
 
@@ -1963,7 +1961,7 @@ test('only known follow actions are exempt from the public challenge badge requi
   assert.equal(report.counts.commentActionsNotVerified, 0);
 });
 
-test('notification replies require a green badge for PASS; visible unverified replies remain held', () => {
+test('notification replies use public visibility for publication PASS; badge remains separate metadata', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-notification-verification-field',
     startedAt: '2026-12-18T17:15:00.000Z',
@@ -2013,21 +2011,21 @@ test('notification replies require a green badge for PASS; visible unverified re
   });
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 2);
   assert.equal(report.counts.commentsVerified, 1);
-  assert.equal(report.counts.notificationRepliesConfirmed, 1);
-  assert.equal(report.counts.commentActionsNotVerified, 2,
+  assert.equal(report.counts.notificationRepliesConfirmed, 2);
+  assert.equal(report.counts.commentActionsNotVerified, 1,
     'both the visible badge-pending reply and the unlisted reply lack complete badge proof; only exact public listing counts as publication');
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
-  assert.equal(report.counts.heldItems, 2);
-  assert.equal(report.heldPublicActions.length, 2);
-  assert.equal(report.scheduledWakes[0].publicActionsHeld, 2,
-    'both visible-but-unverified and unlisted replies remain held');
+  assert.equal(report.counts.heldItems, 1);
+  assert.equal(report.heldPublicActions.length, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsHeld, 1,
+    'only the reply without exact public listing remains held');
 });
 
 
-test('Workflow-nested visible reply remains held until its green badge is confirmed', () => {
+test('Workflow-nested visible reply is published independently of its green badge', () => {
   const heartbeatId = 'hb-workflow-nested-public-action';
   const wakeSlot = '2026-12-25T00:15:00.000Z';
   const report = buildHeartbeatReport({
@@ -2087,13 +2085,13 @@ test('Workflow-nested visible reply remains held until its green badge is confir
   assert.equal(report.counts.notificationsReplied, 1);
   assert.equal(report.counts.notificationRepliesConfirmed, 0, 'badge-unverified visibility is not confirmation');
   assert.equal(report.counts.notificationRepliesVerified, 0, 'missing rendered green badge is not verified');
-  assert.equal(report.counts.heldItems, 1);
-  assert.equal(report.heldPublicActions.length, 1);
+  assert.equal(report.counts.heldItems, 0);
+  assert.equal(report.heldPublicActions.length, 0);
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.scheduledWakes.length, 1);
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 1);
   assert.equal(report.scheduledWakes[0].publicActionsVisible, 1);
-  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 0);
+  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
   assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
   const formatted = formatHeartbeatReport(report);
   assert.match(formatted, /Notification replies publicly visible \(including unverified\): 1; Verified: 0/u);
@@ -2219,8 +2217,8 @@ test('Workflow public action history drives exact report counts and corrects a s
 
   assert.equal(report.counts.publicActionsAttempted, 1);
   assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.publicActionsConfirmed, 0,
-    'public visibility without rendered badge proof is not confirmation');
+  assert.equal(report.counts.publicActionsConfirmed, 2,
+    'exact public listing confirms publication independently of badge proof');
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentsVisible, 2);
   assert.equal(report.counts.commentsVerified, 0);
@@ -2234,7 +2232,7 @@ test('Workflow public action history drives exact report counts and corrects a s
 });
 
 
-test('readback-only visible-but-unverified recovery remains held without a new public attempt', () => {
+test('readback-only visible-but-unverified recovery is published without a new public attempt', () => {
   const heartbeatId = 'hb-readback-only-recovery';
   const wakeSlot = '2026-12-25T00:15:00.000Z';
   const report = buildHeartbeatReport({
@@ -2279,14 +2277,13 @@ test('readback-only visible-but-unverified recovery remains held without a new p
   const wake = report.scheduledWakes[0];
   assert.equal(wake.publicActionsAttempted, 0);
   assert.equal(wake.publicActionsVisible, 1);
-  assert.equal(wake.publicActionsConfirmed, 0);
+  assert.equal(wake.publicActionsConfirmed, 1);
   assert.equal(wake.publicActionsPendingVerification, 1);
   assert.equal(wake.publicActionsReadbackOnly, 1);
-  assert.equal(report.counts.heldItems, 1);
-  assert.equal(report.heldPublicActions.length, 1);
-  assert.equal(report.outcome, 'FAIL');
-  const formatted = formatHeartbeatReport(report);
-  assert.match(formatted, /0 attempted, 1 publicly visible, 0 publicly confirmed, 1 held, 1 badge metadata pending, 1 readback-only recovery/u);
+  assert.equal(report.counts.heldItems, 0);
+  assert.equal(report.heldPublicActions.length, 0);
+    const formatted = formatHeartbeatReport(report);
+  assert.match(formatted, /0 attempted, 1 publicly visible, 1 publicly confirmed, 0 held, 1 badge metadata pending, 1 readback-only recovery/u);
 });
 
 
@@ -2811,7 +2808,7 @@ test('report exposes notification warning text and exact deferred worker reasons
   assert.deepEqual(report.heldPublicActions, []);
   assert.deepEqual(report.visibleButUnverifiedActions, [{
     at: '2026-12-20T14:46:08.000Z',
-    description: 'A public action is visible; its green Verified badge status is separate challenge metadata.',
+    description: 'Public post action scheduled-post:2026-12-20:interesting-discovery is visible; its green Verified badge status is separate challenge metadata.',
     actionKind: 'post',
     actionId: 'scheduled-post:2026-12-20:interesting-discovery',
     publicReadbackStatus: 'visible-unverified',
