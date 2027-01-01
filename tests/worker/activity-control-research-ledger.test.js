@@ -272,6 +272,27 @@ test('research snapshot import suppresses triggers, restores exact generations a
   );
 });
 
+test('research snapshot import rejects duplicate record identities before opening a transaction', () => {
+  const storage = createStorage();
+  const control = new RustyActivityControl({ storage });
+  const record = {
+    id: 'duplicate-import', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'post-duplicate', createdAt: at, updatedAt: at, payload: { source: 'fixture' }
+  };
+  const generations = {
+    'joined-discussion': 0, 'joined-conversation': 0,
+    'muted-discussion': 0, 'discussion-candidate': 0
+  };
+  assert.throws(() => control.importIndependentResearchSnapshot({
+    records: [record, { ...record, payload: { source: 'conflict' } }],
+    generations, fingerprint: 'c'.repeat(64)
+  }), /duplicate-research-record-import-id/u);
+  assert.equal(control.getIndependentResearchRecord(record.id), null);
+  assert.equal(storage.sql.exec(
+    'SELECT active FROM rusty_activity_research_import_mode WHERE singleton=1'
+  )[0].active, 0);
+});
+
 test('research snapshot import rolls back all records and generations after an injected crash', () => {
   const storage = createStorage();
   const control = new RustyActivityControl({ storage });
@@ -302,6 +323,9 @@ test('research snapshot import rolls back all records and generations after an i
   const restarted = new RustyActivityControl({ storage });
   assert.equal(restarted.getIndependentResearchRecord('import-crash'), null);
   assert.equal(restarted.getIndependentResearchHistoryGeneration('joined-conversation'), 0);
+  assert.equal(storage.sql.exec(
+    'SELECT active FROM rusty_activity_research_import_mode WHERE singleton=1'
+  )[0].active, 0);
   assert.deepEqual(restarted.importIndependentResearchSnapshot({ records, generations, fingerprint }), {
     status: 'imported', fingerprint, recordCount: 1, generations
   });
