@@ -2295,11 +2295,13 @@ test('a stale-snapshot natural heartbeat completes one durable status-only Workf
   assert.equal(logs[0].d1RowsWritten, 0);
 });
 
-test('funded status-report pool writes one durable D1 report and does not repeat it on Workflow replay', async () => {
-  const reportScheduledAt = '2027-01-01T12:15:00.000Z';
-  const reportHeartbeatId = 'rusty-online-20270101121500000';
+test('funded status-report pool writes one durable D1 report and does not repeat it on Workflow replay', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-31T12:15:00.000Z') });
+  t.after(() => t.mock.timers.reset());
+  const reportScheduledAt = '2026-12-31T12:15:00.000Z';
+  const reportHeartbeatId = 'rusty-online-20261231121500000';
   const reportDay = '2027-01-01';
-  const state = createInitialD1DailyGovernorState(reportDay, '2027-01-01T00:00:00.000Z');
+  const state = createInitialD1DailyGovernorState(reportDay, '2026-12-31T00:00:00.000Z');
   state.statusReportPool = {
     version: 1,
     dayUtc: reportDay,
@@ -2307,8 +2309,8 @@ test('funded status-report pool writes one durable D1 report and does not repeat
     reservedRowsRead: 10_800,
     reservedRowsWritten: 1_104,
     claims: [],
-    createdAt: '2027-01-01T00:00:00.000Z',
-    expiresAt: '2027-01-02T00:00:00.000Z'
+    createdAt: '2026-12-31T00:00:00.000Z',
+    expiresAt: '2027-01-01T00:00:00.000Z'
   };
   const records = new Map();
   const key = (type, id) => type + ':' + id;
@@ -2400,7 +2402,7 @@ test('funded status-report pool writes one durable D1 report and does not repeat
         slotIndex: 24,
         reservedRowsRead: 225,
         reservedRowsWritten: 23,
-        expiresAt: '2027-01-02T00:00:00.000Z'
+        expiresAt: '2027-01-01T00:00:00.000Z'
       }
     }
   };
@@ -2421,8 +2423,7 @@ test('funded status-report pool writes one durable D1 report and does not repeat
     env: { RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true', DB: database },
     runtimeFactory: async () => { throw new Error('status-only Workflow must not construct business runtime'); },
     logger: { info(entry) { logs.push(entry); } },
-    nowProvider: () => Date.parse(reportScheduledAt)
-  };
+      };
 
   const first = await runResearchWorkflowInstance(input);
   const replay = await runResearchWorkflowInstance(input);
