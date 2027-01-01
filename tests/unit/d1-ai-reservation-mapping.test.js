@@ -376,7 +376,7 @@ test('reconciles more than 189 AI records across multiple UTC days', async () =>
 
 test('fails closed when a required day read is missing or incomplete', async () => {
   const snapshot = await snapshotFixture();
-  const secondDay = '2027-01-02';
+  const secondDay = '2026-12-31';
   const secondJobId = 'ai-writing:community-comment:second-day:attempt-0';
   snapshot.runtimeRecords.pages[0].rows.push({
     ...snapshot.runtimeRecords.pages[0].rows[0],
@@ -413,7 +413,7 @@ test('fails closed when a required day read is missing or incomplete', async () 
 
 test('rejects a day response that repeats a previous UTC day', async () => {
   const snapshot = await snapshotFixture();
-  const secondDay = '2027-01-02';
+  const secondDay = '2026-12-31';
   const secondJobId = 'ai-writing:community-comment:second-day:attempt-0';
   snapshot.runtimeRecords.pages[0].rows.push({
     ...snapshot.runtimeRecords.pages[0].rows[0], record_id: secondJobId,
@@ -455,8 +455,8 @@ test('rejects duplicate identities and invalid per-day target rows', async () =>
 
 test('queries gap days to detect target-only AI reservations absent from D1 rows', async () => {
   const snapshot = await snapshotFixture();
-  const gapDay = '2027-01-02';
-  const finalDay = '2027-01-03';
+  const gapDay = '2026-12-31';
+  const finalDay = '2026-12-30';
   const finalJobId = 'ai-writing:community-comment:final-day:attempt-0';
   snapshot.runtimeRecords.pages[0].rows.push({
     ...snapshot.runtimeRecords.pages[0].rows[0], record_id: finalJobId,
@@ -488,7 +488,7 @@ test('queries gap days to detect target-only AI reservations absent from D1 rows
     if (day === gapDay) return [gapTarget];
     return [];
   });
-  assert.deepEqual(calls, [dayUtc, gapDay, finalDay]);
+  assert.deepEqual(calls, [finalDay, gapDay, dayUtc]);
   assert.ok(result.reconciliation.blockers.some(item =>
     item.code === 'target-ai-reservation-unmatched' &&
     item.sourceId === gapTarget.reservationId));
