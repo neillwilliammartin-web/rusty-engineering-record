@@ -2888,3 +2888,12 @@ No live mutation, deploy, public POST, namespace deletion, billing change or Bar
 - No production Worker/DO binding, D1/KV/AI/Workflow mutation, namespace operation, public Moltbook action, deployment or paid resource was used.
 - Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
 - Progress: submission protocol + SQLite fixture 0%→implemented/validated offline; D1 field/receipt parity partial; D1 import/shared claim authority still open; D1-independent runtime 20%; production AI authority 0%; DO storage 0.89% used but daily request/duration/row headroom unproven; production release remains 39%.
+
+
+## 2027-01-01T18:20:00Z UTC — pure submission protocol and SQLite fixture validated
+
+- PR #1675 exact tested head: `00dc15d8b600abfc894c0f76aa343d7251d12ed1`. Exact-head Source CI, fast feedback, offline verification, first-pass writing and offline CPU profile passed. Fast feedback: 3,111 passed / 0 failed. Full Source CI also passed offline AI workload replay, exact-SHA acceptance proof, reproducible production build/archive and isolated D1/KV + DO host builds.
+- Added pure append-only submission transitions and a SQLite-backed DO storage adapter. Tests cover immutable D1 action identity, exact reservation references, one-way send permit, sanitised D1 receipt, authoritative rendered GET, publication-vs-badge separation, pre-submit no-send, quarantine, idempotent settlement and injected crash/restart boundaries.
+- D1 pre-submit no-send evidence is checked against exact action ID, idempotency key, transport outcome, no-readback evidence, reservation ID and timestamp. Only an allowlisted summary is persisted; reason codes are constrained. It cannot be used after a POST claim. A not-sent post never releases the post-attempt slot.
+- This closes the **offline submission protocol + SQLite fixture** work item only. D1→DO import completeness/parity and shared atomic claim remain open. Stale-D1 independent activity runtime and natural status-only proof remain open. Production AI reservation authority/provider attribution remains 0%. Account-wide DO headroom remains unproven (storage 47,702,016 bytes, ~0.95% of 5 GB; current requests, GB-seconds and SQLite rows-read/written unavailable after 8 Dec). Release remains 39%.
+- Next: implement and validate the offline D1→DO import/completeness fence and full all-state action_submission parity. No production integration, binding, seed, D1 mutation, AI inference, public action, namespace operation or deployment.
