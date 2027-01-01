@@ -754,6 +754,20 @@ export class RustyActivityControlStateMachine {
         proof.outcomeRef.length > 0 && proof.outcomeRef.length <= 256 ? proof.outcomeRef : null;
       const expectedVerificationSource = action.kind === 'post'
         ? 'rendered-public-profile' : 'rendered-public-post-page';
+      const exactCommentIdentity = !['comment', 'reply', 'thread'].includes(action.kind) || (
+        typeof proof?.remoteId === 'string' &&
+        proof.remoteId.length > 0 && proof.remoteId.length <= 256 &&
+        proof?.renderedBadgeCommentId === proof.remoteId &&
+        (proof?.threadListed === true ||
+          (proof?.profileListed === true && proof?.parentRelationConfirmed === true))
+      );
+      const exactPostIdentity = action.kind !== 'post' || (
+        typeof proof?.remoteId === 'string' &&
+        proof.remoteId.length > 0 && proof.remoteId.length <= 256 &&
+        proof?.renderedBadgePostId === proof.remoteId &&
+        proof?.profileListed === true &&
+        proof?.profileTab === 'Posts'
+      );
       const exactIdentity = proof?.verificationSource === expectedVerificationSource &&
         proof?.profile === action.profile &&
         proof?.kind === action.kind &&
@@ -761,7 +775,9 @@ export class RustyActivityControlStateMachine {
         proof?.contentHash === action.content_hash &&
         proof?.readbackStatusCode === 200 &&
         readbackTimeValid &&
-        safeOutcomeRef !== null;
+        safeOutcomeRef !== null &&
+        exactCommentIdentity &&
+        exactPostIdentity;
       const proofTransportOutcome = ['not-sent', 'rejected', 'accepted', 'timeout', 'unknown-before-recovery', 'disabled']
         .includes(proof?.transportOutcome) ? proof.transportOutcome : null;
       const transportOutcome = threadTransport?.transportOutcome ?? proofTransportOutcome;
@@ -805,6 +821,13 @@ export class RustyActivityControlStateMachine {
         kind: ACTION_KINDS.has(proof?.kind) ? proof.kind : null,
         targetId: typeof proof?.targetId === 'string' ? proof.targetId : null,
         contentHash: typeof proof?.contentHash === 'string' ? proof.contentHash : null,
+        remoteId: typeof proof?.remoteId === 'string' ? proof.remoteId.slice(0, 256) : null,
+        renderedBadgeCommentId: typeof proof?.renderedBadgeCommentId === 'string' ? proof.renderedBadgeCommentId.slice(0, 256) : null,
+        renderedBadgePostId: typeof proof?.renderedBadgePostId === 'string' ? proof.renderedBadgePostId.slice(0, 256) : null,
+        threadListed: proof?.threadListed === true,
+        profileListed: proof?.profileListed === true,
+        parentRelationConfirmed: proof?.parentRelationConfirmed === true,
+        profileTab: proof?.profileTab === 'Posts' ? 'Posts' : null,
         readbackStatusCode: Number.isInteger(proof?.readbackStatusCode) ? proof.readbackStatusCode : null,
         readbackAt: readbackAt === null ? null : proof.readbackAt,
         outcomeRef: safeOutcomeRef,
