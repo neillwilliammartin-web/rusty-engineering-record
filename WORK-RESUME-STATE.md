@@ -1,3 +1,15 @@
+## 2027-01-01T15:10:43.109Z UTC — delayed D1 Insights: generic probe reconciled; exact fixture probe pending
+
+- The generic trigger-aborted INSERT now appears in candidate-test D1 Insights with 2 executions, `rows_read=0`, `rows_written=0`. Database aggregate for the window is 200 reads / 8 writes and reconciles to successful statement metadata. This proves zero rows read/written in Insights for the observed generic probe shape only.
+- A second probe used the exact authority-fence fixture shape against the same retired Rusty candidate-test database. The exact INSERT fingerprint has not yet appeared in Insights; its billing attribution remains pending.
+- Both experiments were run only against `rustybollocks-live-candidate-test` (`a36759d9-e4ec-4fd2-b564-a40ee51e6dcb`), not the live Rusty database. Both probes were cleaned up and verified absent. No Barry Onions resources touched.
+- Production D1 query bounds remain unchanged. Do not extrapolate generic-trigger evidence to the exact authority-fence trigger.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; exact fixture pre/post comments #8283983133/#8283990569; delayed Insights correction comment #8284000841.
+- Before → after: generic trigger provider attribution 0% → 100% for observed generic shape; exact authority-fence trigger provider attribution 0% → 0% pending; production release 39% → 39%.
+- Next: recheck delayed Insights for the exact fixture INSERT fingerprint, then reconcile it against the candidate DB aggregate. Keep PR #1675 draft/unmerged.
+
+---
+
 ## 2027-01-01T15:08:28.053Z UTC — isolated D1 trigger-abort experiment completed; provider attribution pending
 
 - User explicitly authorised a production experiment where it helps close a deployment evidence gap.
