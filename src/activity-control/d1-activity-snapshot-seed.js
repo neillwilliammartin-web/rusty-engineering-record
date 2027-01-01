@@ -40,7 +40,7 @@ function readHeartbeatCounter(value, code) {
   if (value == null) return null;
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       typeof value.heartbeatId !== 'string' ||
-      !/^rusty-online-\\d{17}$/u.test(value.heartbeatId) ||
+      !/^rusty-online-\d{17}$/u.test(value.heartbeatId) ||
       !Number.isSafeInteger(value.count) || value.count < 0 || value.count > 3) {
     fail(code);
   }
@@ -96,7 +96,7 @@ function deriveHeartbeatSeedState(snapshot, seededAt) {
       if (!lane || typeof lane !== 'object' || Array.isArray(lane) ||
           !['discussion', 'notification'].includes(lane.lane) ||
           typeof lane.dayUtc !== 'string' ||
-          !/^\\d{4}-\\d{2}-\\d{2}$/u.test(lane.dayUtc)) {
+          !/^\d{4}-\d{2}-\d{2}$/u.test(lane.dayUtc)) {
         fail('heartbeat-state-comment-lane-invalid');
       }
       const laneAt = canonicalTimestamp(lane.at, 'heartbeat-state-comment-lane-time-invalid', seededAtMs);
