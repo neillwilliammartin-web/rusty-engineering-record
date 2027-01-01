@@ -2876,3 +2876,15 @@ No live mutation, deploy, public POST, namespace deletion, billing change or Bar
 - The first Source CI attempt was cancelled; its job was restarted and remains in progress. Do not claim full Source CI/build proof until the restarted job completes on the current head.
 - Protocol and SQLite fixture slice: implemented and exact-head fast suite passed. D1→DO import parity, shared atomic caps/lease claim, stale-D1 public runtime, production AI authority and account-wide DO headroom remain open. Production release remains 39%.
 - No live Rusty resources, production binding, D1, AI, Workflow, KV, DO namespace, public Moltbook action or deployment were changed.
+
+
+## 2027-01-01T18:12:00Z UTC — D1 parity and exact-head offline submission validation
+
+- Exact tested source head before this documentation-only update: `e6a34eadaae9b61bf2dbb908ef58a09a6fbc0bce`. PR #1675 remains draft/open/unmerged/undeployed.
+- Pure submission transition protocol and SQLite-backed isolated DO fixture are implemented. D1 parity now covers exact action kinds, null reservation for original posts, required reservation for comments/replies/thread actions, sanitised D1 receipt shape and transport vocabulary, and prepared pre-submit no-send completion tied to exact D1 outcome identity.
+- Exact-head workflows all PASS: Source CI `53178519394`, fast PR feedback `53178519382`, offline verification `53178519385`, first-pass writing `53178519389`, offline CPU profile `53178519367`. Full offline suite: **3,109 passed / 0 failed / 0 cancelled / 0 skipped**. AI Neuron one-day offline replay, exact-SHA proof, reproducible production build, archive/hash, prebuilt upload dry-run and isolated D1/KV + DO host builds passed.
+- Read-only Cloudflare GraphQL: 9 DO namespaces have 47,702,016 bytes current SQLite storage (~45.49 MiB; ~0.89% of 5 GB). Invocation and periodic metrics (requests, duration, CPU, rows read/written) return data only through 2026-12-08; no newer records through 2027-01-01. This is missing current daily evidence, not zero usage.
+- Remaining blockers: complete D1→DO import/outcome reconciliation; atomic shared lease/action/reservation/submission authority; full D1-independent stale activity runtime; production AI reservation authority; complete account-wide DO request/duration/row headroom; fresh migration/fence and Workflow/dependency follow-ups. Offline AI ledger is tested (10,000 daily Neurons, 6,748 working, 189 invocations and bucket/parent limits) but production seed remains closed.
+- No production Worker/DO binding, D1/KV/AI/Workflow mutation, namespace operation, public Moltbook action, deployment or paid resource was used.
+- Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
+- Progress: submission protocol + SQLite fixture 0%→implemented/validated offline; D1 field/receipt parity partial; D1 import/shared claim authority still open; D1-independent runtime 20%; production AI authority 0%; DO storage 0.89% used but daily request/duration/row headroom unproven; production release remains 39%.
