@@ -393,7 +393,6 @@ function hasExactPublicListing(job, outcome) {
     evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
   return listedInThread || exactRenderedCard;
 }
-}
 
 function isPubliclyVisiblePostOutcome(job, outcome) {
   // Exact rendered profile listing proves publication; the badge is separate metadata.
