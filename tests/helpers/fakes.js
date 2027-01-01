@@ -20,6 +20,8 @@ export function createFakePlatform() {
   const readbacks = [];
   const profileChecks = [];
   const sourcePostReads = [];
+  const remoteIdFor = actionId =>
+    'remote-' + String(actionId).replace(/[^A-Za-z0-9_-]/g, '-');
   let profileAvailable = true;
   let publicProfileSnapshot = null;
   return {
@@ -44,6 +46,7 @@ export function createFakePlatform() {
       return {
         accepted: true,
         actionId: action.id,
+        remoteId: remoteIdFor(action.id),
         verificationRequired: true,
         verificationStatus: 'verified',
         verified: true,
@@ -52,6 +55,7 @@ export function createFakePlatform() {
     },
     async readPublic(actionId, intent) {
       const visible = readbacks.includes(actionId);
+      const remoteId = remoteIdFor(actionId);
       const base = {
         available: true,
         authoritative: true,
@@ -59,7 +63,7 @@ export function createFakePlatform() {
         verified: visible,
         verificationStatus: visible ? 'verified' : 'unknown',
         actionId,
-        ...(visible ? { remoteId: actionId } : {})
+        ...(visible ? { remoteId } : {})
       };
       if (!visible) return base;
       if (intent?.kind === 'post') {
@@ -82,7 +86,7 @@ export function createFakePlatform() {
           readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
           renderedVerificationStatus: 'verified',
           renderedBadgeEvidence: {
-            source: 'public-post-page-html', commentId: actionId, found: true, verified: true
+            source: 'public-post-page-html', commentId: remoteId, found: true, verified: true
           }
         };
       }
