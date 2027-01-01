@@ -92,6 +92,9 @@ test('writing routes first drafts and repairs to their assigned specialist model
     assert.equal(repo.calls[index * 2][2], estimateWritingReservation({
       model: models[index], maxInputChars: inputChars, maxOutputTokens: outputTokens
     }), 'each call reserves against the exact model that will run it');
+    assert.equal(repo.calls[index * 2][5].providerModel, models[index],
+      'the durable reservation records the exact provider model for each attempt');
+    assert.equal(repo.calls[index * 2][5].provider, 'cloudflare-workers-ai');
   }
 });
 
@@ -174,6 +177,10 @@ test('AI writer reserves before inference and settles measured neurons', async (
   assert.equal(result.neurons, 23.75);
   assert.equal(result.usageVerified, true);
   assert.equal(repo.calls[0][0], 'reserve');
+  assert.deepEqual(repo.calls[0][5], {
+    provider: 'cloudflare-workers-ai',
+    providerModel: '@cf/google/gemma-4-26b-a4b-it'
+  });
   assert.equal(repo.calls[1][0], 'settle');
   assert.equal(repo.calls[1][2], 23.75);
 });
