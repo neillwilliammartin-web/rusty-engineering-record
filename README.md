@@ -1,3 +1,10 @@
+# Current handover pointer — 2027-01-01T01:12:01Z
+
+Latest operational checkpoint: [CURRENT-HANDOVER-2027-01-01-0112.md](CURRENT-HANDOVER-2027-01-01-0112.md). Sole open candidate PR #1675 is draft/unmerged at exact head `cdeae3a1454f1e8977044695873165c4fbc9ecc4`; all five exact-head checks pass, including Source CI 3,046/3,046. Full-instance report preservation, 48-slot actual entrypoint/PostHog accounting, 2,208-step worst-case/mixed-path accounting and settlement identity replay are now covered by offline regressions. Stale-D1/DO/AI/resource release blockers remain.
+
+The prior 2027-01-01 01:05Z checkpoint is superseded for work completion and exact candidate SHA.
+
+---
 # Current handover pointer — 2027-01-01T01:05:27Z
 
 Latest operational checkpoint: [CURRENT-HANDOVER-2027-01-01-0105.md](CURRENT-HANDOVER-2027-01-01-0105.md). The sole open candidate is PR #1675, draft/unmerged, exact head `786fc07ebc9c221760aee174c8f568378184301a`. Exact-head CI is 5/5 passed; this does not prove live Moltbook acceptance or production readiness. Full-instance late-failure regression and the stale-D1/DO/AI/resource gates remain open.
