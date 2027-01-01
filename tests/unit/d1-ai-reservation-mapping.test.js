@@ -186,14 +186,38 @@ test('rejects source reservation IDs that do not hash the exact D1 job owner', a
   assert.ok(result.blockers.some(item => item.code === 'source-ai-reservation-id-mismatch'));
 });
 
-test('requires exact reservation, settlement and usage-source parity', async () => {
+test('requires exact reservation time and usage-source parity', async () => {
   const snapshot = await snapshotFixture();
   const result = await reconcileD1AiReservationLedger(snapshot, [
-    targetRecord(snapshot, { reservedAt: settledAt, settledAt: reservedAt, usageSource: 'estimated' })
+    targetRecord(snapshot, { reservedAt: settledAt, settledAt: '2027-01-01T10:00:04.000Z', usageSource: 'estimated' })
   ]);
   assert.ok(result.blockers.some(item => item.code === 'target-ai-reserved-at-mismatch'));
-  assert.ok(result.blockers.some(item => item.code === 'target-ai-settled-at-mismatch'));
   assert.ok(result.blockers.some(item => item.code === 'target-ai-usage-source-mismatch'));
+});
+
+test('accepts independent settlement timestamps when both follow reservation time', async () => {
+  const snapshot = await snapshotFixture();
+  const result = await reconcileD1AiReservationLedger(snapshot, [
+    targetRecord(snapshot, { settledAt: '2027-01-01T10:00:04.000Z' })
+  ]);
+  assert.equal(result.status, 'reconciled-historical-only');
+  assert.equal(result.records.length, 1);
+});
+
+test('rejects a target settlement timestamp earlier than its reservation', async () => {
+  const snapshot = await snapshotFixture();
+  const result = await reconcileD1AiReservationLedger(snapshot, [
+    targetRecord(snapshot, { settledAt: '2027-01-01T09:59:59.000Z' })
+  ]);
+  assert.ok(result.blockers.some(item => item.code === 'target-ai-settled-before-reserved'));
+});
+
+test('rejects a D1 settlement timestamp earlier than its reservation', async () => {
+  const snapshot = await snapshotFixture();
+  snapshot.usageReservations.pages[0].rows[0].updated_at = '2027-01-01T09:59:59.000Z';
+  await reseal(snapshot);
+  const result = await reconcileD1AiReservationLedger(snapshot, [targetRecord(snapshot)]);
+  assert.ok(result.blockers.some(item => item.code === 'source-ai-settled-before-reserved'));
 });
 
 test('supports source reservations from an earlier UTC day in a current snapshot', async () => {
