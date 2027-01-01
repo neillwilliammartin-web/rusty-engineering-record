@@ -596,6 +596,8 @@ test('fresh global-feed candidates create ordinary-comment jobs while retaining 
   assert.equal(queued[0].idempotencyKey, 'ordinary-comment:global-ordinary-post');
   assert.equal(queued[0].sourceId, 'global-ordinary-post');
   assert.equal(queued[0].payload.postId, 'global-ordinary-post');
+  assert.equal(queued[0].payload.ownerProfile, 'b',
+    'the new public job must retain the exact profile that owns the source and submission');
   assert.equal(queued[0].payload.text, draftedText);
   assert.equal(queued[0].payload.budgetClass, 'ordinary-comment');
   assert.equal(draftInput.purpose, 'initial-discussion-comment',
