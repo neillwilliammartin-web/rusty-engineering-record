@@ -162,7 +162,12 @@ export class ResearchRecordStore {
       if (!payload || typeof payload!=='object' || Array.isArray(payload)) throw new Error('invalid-research-record-import-payload');
       return {id,kind,lane,subjectId,createdAt,updatedAt,payloadJson:record.payload_json};
     });
-        for (const kind of HISTORY_KINDS) if (!Number.isSafeInteger(generations[kind]) || generations[kind]<0) {
+        const identities=new Set();
+    for (const row of normalized) {
+      if (identities.has(row.id)) throw new Error('duplicate-research-record-import-id');
+      identities.add(row.id);
+    }
+    for (const kind of HISTORY_KINDS) if (!Number.isSafeInteger(generations[kind]) || generations[kind]<0) {
       throw new Error('invalid-research-record-import-generation');
     }
     if (Object.keys(generations).some(kind=>!HISTORY_KINDS.includes(kind))) throw new Error('unknown-research-record-import-generation');
