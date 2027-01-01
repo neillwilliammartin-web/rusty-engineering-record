@@ -438,6 +438,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         throw new TypeError('optional budget fallback is restricted to Profile B submolt reads');
       }
       const profileB = workProfile === 'b';
+      const observedAtMs = typeof now === 'number' ? now : Date.parse(now);
       const readPosts = (options, { allowBudgetFallback = false } = {}) => readPublicPostsWithFallback(client, options, {
         fallbackClient,
         primaryMethod: profileB ? 'getPublicPostsOnce' : 'getPosts',
