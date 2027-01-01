@@ -2835,3 +2835,16 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 - Profile A completed with warnings. It checked four of five feed sources; the fifth was deferred on its separate optional lane. It checked three discussion threads, queued zero initial comments, skipped three, and recorded two independent-critic draft failures, zero first-pass acceptances and zero accepted repairs. Notifications had six pending items, the inbox read did not fail, the page cursor correctly did not advance, and the post scan was deferred for budget.
 - A narrow error-level query for the exact 04:15 invocation returned **zero error events**. The remaining issues are incomplete heartbeat continuation, critic/repair quality, optional feed deferral and the unresolved CPU-limit/CPU-cost question—not an inbox read error or challenge failure.
 - No heartbeat replay, challenge replay, public test action, production D1/KV query, Workers AI request, migration, schedule/limit/model change or deployment was performed during this inspection. Gemma and the £0 Cloudflare Free configuration remain unchanged.
+
+
+
+## 2027-01-01T16:18:55.469Z UTC — latest completion and release-gate checkpoint
+
+- **Workflow inventory/drain:** 78 retained instances = 52 complete / 26 errored. Resource aggregate 35 errored / 52 complete, with zero active/queued/paused/waiting/terminated/rollingBack. All 26 retained errors match the previously verified allowlist. Two old details expired under three-day retention; aggregate-only historical count now 9. No Workflow was resumed, retried, terminated or deleted. Drain 0% → 100%.
+- **Action reconciliation:** 13 durable public-write steps map to 10 unique actions; eight positively visible, two scheduled posts remain uncertain/not-visible. Three legacy thread actions have positive visible action_outcome and completed jobs without a submission marker. Reconciliation 70% → 85%.
+- **Live D1:** migration ledger IDs 1–13 verified; 0012/0013 applied. All-state action_submission inventory 81 rows, all linked. Inventory 0% → 100%; no D1 write or migration.
+- **Durable Objects:** nine Rusty SQLite namespaces, 47,702,016 bytes total = 0.95% of Free 5 GB storage using decimal GB. Request/duration/row usage lacks current analytics; DO headroom 25% → 35%, not a pass.
+- **Dependencies:** exact lockfile has undici 7.30.5 and ws 8.23.4; previous npm audit high returned zero vulnerabilities. Exact-head CI pending.
+- **Production release remains 39%, draft/unmerged/undeployed.** Outstanding: natural stale-D1 status-only proof; D1-independent runtime + live AI reservation proof; account-wide DO request/duration/row headroom; two uncertain posts; trigger-read billing attribution.
+
+No live mutation, deploy, public POST, namespace deletion, billing change or Barry Onions operation.
