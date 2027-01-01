@@ -9,7 +9,7 @@ function fail(code) {
 }
 
 function validDay(value) {
-  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/u.test(value)) return false;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
   const timestamp = Date.parse(value + 'T00:00:00.000Z');
   return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
 }
@@ -43,9 +43,10 @@ async function digest(value) {
 }
 
 function validateStorage(storage) {
-  if (!storage?.sql || typeof storage.sql.exec !== 'function' ||
+  if (storage?.fixtureOnly !== true || !storage.sql ||
+      typeof storage.sql.exec !== 'function' ||
       typeof storage.transactionSync !== 'function') {
-    throw new TypeError('SQLite Durable Object storage is required');
+    throw new TypeError('fixture-only SQLite storage is required');
   }
 }
 
