@@ -232,6 +232,17 @@ test('independent research records preserve D1 fields and generation triggers', 
   assert.equal(control.deleteIndependentResearchRecord('research-1'), true);
   assert.equal(control.getIndependentResearchHistoryGeneration('discussion-candidate'), 2);
   assert.equal(control.deleteIndependentResearchRecord('research-1'), false);
+
+  const legacyPayload = {
+    id: 'research-legacy', kind: 'ordinary', createdAt: at,
+    detail: { retained: true }
+  };
+  assert.deepEqual(control.saveIndependentResearchRecord(legacyPayload), {
+    ...legacyPayload, updatedAt: at
+  });
+  assert.deepEqual(control.getIndependentResearchRecord('research-legacy'), {
+    ...legacyPayload, updatedAt: at
+  });
 });
 
 test('research snapshot import suppresses triggers, restores exact generations and verifies replay', () => {
@@ -260,6 +271,7 @@ test('research snapshot import suppresses triggers, restores exact generations a
     status: 'imported', fingerprint, recordCount: 2, generations
   });
   assert.deepEqual(control.snapshotIndependentResearchGenerations(), generations);
+  assert.deepEqual(control.getIndependentResearchRecord('import-joined'), JSON.parse(records[0].payload_json));
   assert.equal(control.importIndependentResearchSnapshot({ records, generations, fingerprint }).status, 'already-imported');
 
   control.researchRecords.sql.exec(
