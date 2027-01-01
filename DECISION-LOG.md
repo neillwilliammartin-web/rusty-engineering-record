@@ -1,3 +1,15 @@
+## 2027-01-01T16:00:29.932Z UTC — retention-aware Workflow accounting and publication visibility semantics
+
+**Decision:** the release checker must compare the Workflow resource aggregate with the complete retained status=errored list without assuming their counts are identical. The three-day Free retention boundary was observed directly: one retained error disappeared between snapshots while the aggregate count remained 35. Verify every retained ID and detail exactly; record the aggregate-only historical difference; fail closed if the aggregate is below the retained list, the list is incomplete, or any retained error is unknown. Do not invent identities for expired instances.
+
+**Publication rule:** exact public visibility is publication PASS and counts against capacity; the green Verified badge is separate challenge metadata. Fresh GET-only recovery may settle visible outcomes without the badge. Persisted visible-unverified state without exact public evidence remains uncertain. Never replay a POST during recovery.
+
+**Current evidence:** 79 retained Workflow instances (52 complete / 27 errored), 8 aggregate-only historical errors; 27/27 retained IDs match allowlist. Dependency audit high = zero vulnerabilities. DO SQL storage 47,702,016 bytes (45.49 MiB); other current usage dimensions unavailable; DO headroom 35%. Candidate PR #1675 remains unmerged/undeployed; release 39%.
+
+No live production resources changed. Exact-head CI pending.
+
+---
+
 ## 2027-01-01T15:58:07.977Z UTC — live D1 migration ledger and action inventory verified
 
 Decision: close the live migration-ledger readback gate and the all-state action_submission inventory gate using read-only evidence only.
