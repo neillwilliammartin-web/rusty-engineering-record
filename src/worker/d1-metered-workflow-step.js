@@ -230,6 +230,7 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
   };
 
   const originalSleep = (...args) => step.sleep(...args);
+  const observedSleepStepNames = new Set();
   const meteredSleep = async (...args) => {
     const stepName = args[0];
     let identity = stepIdentities.get(stepName);
@@ -250,7 +251,19 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
       }
       identity = rememberStepIdentity(stepName);
     }
-    return originalSleep(...args);
+    const observeSleep = status => {
+      if (observedSleepStepNames.has(stepName)) return;
+      observedSleepStepNames.add(stepName);
+      observeStepResult({ kind: 'rusty-workflow-sleep-checkpoint', status }, stepName, identity.stepOrdinal);
+    };
+    try {
+      const result = await originalSleep(...args);
+      observeSleep('completed');
+      return result;
+    } catch (error) {
+      observeSleep('failed');
+      throw error;
+    }
   };
 
   return new Proxy(step, {
