@@ -1,3 +1,20 @@
+## 2027-01-01T21:38Z UTC — AI purpose/bucket repair mapping verified
+
+- Exact code head 6a2e4a98076edc474002440110fe317b345375c3 passed all five workflows: fast feedback 3,232/3,232; Full Source CI 3,232/3,232; offline verification, writing regression and offline CPU profile passed.
+- Reviewed actual ai-writing-service repair call path and corrected evaluator semantics:
+  - community-comment repair changes reservation purpose to community-comment-repair and uses aiCommunityCommentRepairs;
+  - scheduled-post, conversation-follow-up and initial-discussion-comment repairs retain their base reservation purpose and bucket;
+  - notification-reply repair retains notification-reply purpose but uses aiNotificationReplyRepairs bucket override;
+  - model-only repair labels are not automatically reservation purposes.
+- D1 AI mapper now represents purpose -> allowed bucket set and regression tests all supported purpose/bucket combinations, including both notification-reply buckets.
+- Evidence: docs/evidence/2027-01-01-ai-reservation-mapping-evaluator.md (commit c8f34b09cce9eceef5cfe7408fe19c862f909a99); purpose-chain map corrected in docs/evidence/2027-01-01-usage-reservation-chain-purpose-map.md (commit 8cb5451494e153afd15665730bdff19101223672); decision log commit f643d791e98d8d112a237983d43d3096fc4ab1dc.
+- Mapper remains read-only, no SQL/RPC/storage; target ledger match only. No allowance seeding or claim creation.
+- Remaining: production D1 runtime/action mapping, complete provider usage reconciliation, durable independent AI reservation authority and account-wide DO headroom. Account-wide telemetry remains incomplete. Projection planner stays blocked.
+- Next: remove false 189-record global cap from the multi-day target ledger union (target API is 189/day, while D1 snapshot may cover multiple days); add a regression for multi-day unions; then audit AI mapper target-list completeness and exact D1 settled timestamp semantics.
+- PR #1675 remains draft/open/unmerged/undeployed. No production resources, migration, bindings, heartbeat or public Moltbook action changed.
+
+---
+
 ## 2027-01-01T21:30:01Z UTC — AI reservation mapping evaluator exact-head CI green
 
 - Exact code head dbd6dc8cfb86090c5fa7a592fcabe44661b991e2 passed all five workflows: fast feedback 3,228/3,228; Full Source CI 3,228/3,228; offline verification, first-pass writing and offline CPU profile passed.
