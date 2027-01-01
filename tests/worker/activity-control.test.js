@@ -1032,6 +1032,36 @@ test('snapshot import acknowledgement is immutable, replay-safe and survives DO 
   );
 });
 
+test('snapshot acknowledgement preserves public feed count separately from conservative post cap', () => {
+  const { control } = machine();
+  const snapshotImport = verifiedSnapshotImport();
+  const seeded = seed(control, [], {
+    snapshotImport,
+    dailyCounts: { postsCommitted: 1 }
+  });
+
+  assert.equal(seeded.status, 'seeded');
+  assert.equal(control.getDayStatus().postsCommitted, 1);
+  assert.equal(control.getSnapshotImportAcknowledgement().publicPostCountReadback.count, 0);
+});
+
+test('snapshot acknowledgement rejects a public count above the conservative post cap', () => {
+  const { control } = machine();
+  const base = verifiedSnapshotImport();
+  const snapshotImport = verifiedSnapshotImport({
+    publicPostCountReadback: {
+      ...base.publicPostCountReadback,
+      count: 1,
+      postIds: ['public-post-1']
+    }
+  });
+
+  assert.throws(
+    () => seed(control, [], { snapshotImport, dailyCounts: { postsCommitted: 0 } }),
+    /snapshot-import-public-post-readback-invalid/u
+  );
+});
+
 test('snapshot import acknowledgement and day seed roll back together on an injected crash', () => {
   const storage = createStorage({
     failOnStatement: statement => /^INSERT INTO rusty_activity_heartbeat_counts/iu.test(statement.trim())
