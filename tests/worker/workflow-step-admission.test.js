@@ -25,7 +25,7 @@ test('classifies exact special Workflow steps and normal envelope phases', () =>
   }), 'settlement-after-failure');
   assert.equal(classifyHeartbeatWorkflowStepRole('rusty-d1-governor-settle-v1', {
     settlementCount: 1
-  }), 'settlement-retry');
+  }), 'unknown', 'a second distinct settlement identity must fail closed');
 
   const prefix = 'rusty-online-20270101111500000:';
   assert.equal(classifyHeartbeatWorkflowStepRole(prefix + '12:discussion-discovery:discussion-source'), 'work');
@@ -65,7 +65,7 @@ test('step admission reserves report, failure-report and settlement capacity', (
   assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 42, role: 'settlement-first' }), true);
   assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 43, role: 'settlement-first' }), false);
   assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 45, role: 'settlement-after-failure' }), true);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 46, role: 'settlement-retry' }), false);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 46, role: 'settlement-after-failure' }), false);
 });
 
 test('initialisation and status-only steps are limited to the first durable step', () => {
