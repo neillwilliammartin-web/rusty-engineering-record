@@ -1,3 +1,15 @@
+## 2027-01-01T21:16:00Z UTC — exact-head CI green; continue cross-ledger parity
+
+- PR #1675 exact head: `8715997c18237fc53c4f5eda92e54c58b2b301a4`.
+- All five workflows passed: full Source CI `53200261677`, offline-cases, first-pass-writing, profile-isolated-components and fast-feedback.
+- Full Source CI passed full offline tests, one-day AI Neuron replay, exact-commit acceptance proof, reproducible candidate build, archive hash, proof artifact, candidate upload and isolated D1/KV/DO dry-runs.
+- Cross-ledger importer hardening is included: exact-once family-qualified source accounting, owner-reference validation and overlapping raw-ID regression.
+- This is offline/isolated evidence only. Production D1 activity lane, AI reservation authority and account-wide DO headroom remain unproven.
+- Next: inspect cross-ledger parity gaps (job owner, action chain, public-action lifecycle, outcome/readback linkage); add fixture tests for missing/mismatched owner, chain and lifecycle where existing verifier coverage is insufficient. Keep projection planner blocked until every runtime/action mapping and reservation history has durable verified target.
+- PR #1675 remains draft, unmerged and undeployed. No live Cloudflare resources or public actions touched.
+
+---
+
 ## 2027-01-01T21:10:20.709Z UTC — exact-once cross-ledger accounting added; CI pending
 
 - The previous exact candidate head a136c42a0a52f120938ccfdc7611237c8e10f8e6 passed all five workflows, including full offline suite, one-day AI replay, reproducible builds, isolated D1/KV runtime and isolated DO host dry-run.
