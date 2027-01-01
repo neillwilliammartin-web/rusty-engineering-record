@@ -56,7 +56,7 @@ This closes the current SQL-storage observation gap only. Invocation/request and
 | Terminal public-action reconciliation | 0% | 75% | Exact rendered visible-unbadged posts/comments are publication PASS and count against daily capacity; the green badge is separate metadata. Not-visible thread actions and unavailable reply recovery remain held/quarantined for GET-only reconciliation. Durable D1 action_submission inventory is still required. |
 | Dependency advisory triage | 0% | 100% triage | `npm audit --audit-level=high` returned zero vulnerabilities. Current candidate and audited commit `db4c03d` have identical `package.json` and `package-lock.json` blobs; the Source CI run was cancelled only after the audit stage. Repeat after any dependency change. |
 | Production migration ledger | 0% | 0% | Live 0012/0013 ledger readback remains outstanding. No migration run. |
-| Exact-head CI | 0% | 60% | Fast feedback passed 3,072/3,072 on an earlier source head; later stale-estimate changes are running through fresh checks. Source CI on the final head is pending. |
+| Exact-head CI | 0% | 80% | Four of five required workflows passed on this exact head: fast feedback, first-pass writing, offline verification and offline CPU profile (46 profiles). Source CI retry is queued after a workflow-concurrency cancellation; full suite, one-day AI replay and build dry-runs are not yet accepted. |
 | Production release | 39% | 39% | Still blocked by the evidence gates above. |
 
 ### Correct stale-D1 admission rule
@@ -80,10 +80,10 @@ No live production D1 SQL, Worker/Workflow mutation, AI inference, public Moltbo
 
 # Rusty production deployment readiness checklist
 
-**Recorded:** 2027-01-01T16:27:00Z UTC  
+**Recorded:** 2027-01-01T16:43:00Z UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Reviewed head:** `6a6a4daf6659a25e614b162666661098f41489d8`  
+**Reviewed head:** `59357cabe56c05fdfd4e4ac287893c233375fd60`  
 **Release status:** 39% — blocked; no merge or deployment approved.
 
 This file restores the deployment checklist that was absent from the current candidate tree. Not every item is a reason to delay deployment: post-deploy natural CPU and heartbeat validation must remain post-deploy checks, not pre-deploy gates.
@@ -104,7 +104,7 @@ This file restores the deployment checklist that was absent from the current can
 | Dependency advisory triage | 0% | 100% triage | Exact lockfile has `undici@7.30.5` and `ws@8.23.4` overrides. Source CI `npm audit --audit-level=high` reported zero vulnerabilities on the same package/lockfile blobs; repeat on current head pending. |
 | Production migration ledger | 0% | 100% | Read-only live Rusty D1 `d1_migrations` ledger confirms migrations 0012 and 0013 are applied. No migration was run in this work. |
 | Account-wide production resource headroom | 0% | 20% | D1 usage snapshots and DO class count are known; remaining D1/DO/AI/Worker headroom is not fully demonstrated. |
-| Exact-head required CI | 0% | 60% | First-pass, offline verification and CPU profile passed on earlier code head; current Source CI and fast feedback are pending after latest changes. |
+| Exact-head required CI | 0% | 80% | Four of five required workflows passed on exact head: fast feedback, first-pass writing, offline verification and offline CPU profile. Source CI retry is queued after cancellation during the full suite. |
 | Production release | 39% | 39% | Blocked by the evidence gates above. |
 
 ## Required before merge / deployment
