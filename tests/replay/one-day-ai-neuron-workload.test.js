@@ -290,10 +290,16 @@ const variedComments = [
     calls.push({ model, input, neurons, isCritic: false, response });
     return { response, usage: { neurons } };
   } };
-  const runtime = createRustyWorkerRuntime({
-    DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
+  const db = createD1();
+  const env = {
+    DB: db, MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
     MOLTBOOK_ACCOUNT_ID: 'rusty-account', MOLTBOOK_DEFAULT_SUBMOLT: 'general', AI: ai
-  }, { fetchImpl: async () => { throw new Error('the workload replay must not access the network'); }, clock: { now: () => NOW }, enforceEditorialScore: true });
+  };
+  const createHeartbeatRuntime = () => createRustyWorkerRuntime(env, {
+    fetchImpl: async () => { throw new Error('the workload replay must not access the network'); },
+    clock: { now: () => NOW }, enforceEditorialScore: true
+  });
+  let runtime = createHeartbeatRuntime();
 
   // Model AI Neurons already consumed by a separate Worker on the same account.
   // This baseline is synthetic; the real account-wide dashboard figure remains a release check.
@@ -307,6 +313,8 @@ const variedComments = [
 
   // Five scheduled original posts.
   for (let index = 0; index < 5; index += 1) {
+    // Each scheduled post is a separate natural heartbeat execution.
+    runtime = createHeartbeatRuntime();
     accepted.push(await runtime.writing.draftPost({
       purpose: 'scheduled-post', maxOutputTokens: 160,
       reservationScopeId: `offline-daily-post-${index + 1}`,
@@ -317,6 +325,7 @@ const variedComments = [
 
   // Eighteen ordinary comments, two conversation follow-ups and ten initial discussion comments.
   for (let index = 0; index < 18; index += 1) {
+    if (index % 3 === 0) runtime = createHeartbeatRuntime();
     accepted.push(await runtime.writing.draftComment({
       purpose: 'community-comment', maxOutputTokens: 256,
       reservationScopeId: `offline-daily-comment-${index + 1}`,
@@ -325,6 +334,7 @@ const variedComments = [
     }));
   }
   for (let index = 0; index < 2; index += 1) {
+    if (index % 3 === 0) runtime = createHeartbeatRuntime();
     accepted.push(await runtime.writing.draftComment({
       purpose: 'conversation-follow-up', maxOutputTokens: 256,
       reservationScopeId: `offline-daily-follow-up-${index + 1}`,
@@ -333,6 +343,7 @@ const variedComments = [
     }));
   }
   for (let index = 0; index < 10; index += 1) {
+    if (index % 3 === 0) runtime = createHeartbeatRuntime();
     accepted.push(await runtime.writing.draftComment({
       purpose: 'initial-discussion-comment', maxOutputTokens: 256,
       reservationScopeId: `offline-daily-initial-comment-${index + 1}`,
@@ -342,8 +353,9 @@ const variedComments = [
   }
 
   // All fifteen permitted notification replies use the same adapter as the live inbox path.
-  const notificationWriter = createMoltbookCommentDraftAdapter(input => runtime.writing.draftComment(input));
   for (let index = 0; index < 15; index += 1) {
+    if (index % 3 === 0) runtime = createHeartbeatRuntime();
+    const notificationWriter = createMoltbookCommentDraftAdapter(input => runtime.writing.draftComment(input));
     accepted.push(await notificationWriter({
       purpose: 'notification-reply', reservationScopeId: `offline-daily-notification-${index + 1}`,
       subject: `Notification ${index + 1}`,
@@ -366,6 +378,7 @@ const variedComments = [
     measuredNeurons(verificationInput, '@cf/zai-org/glm-4.7-flash') +
     2 * measuredNeurons(verificationInput, '@cf/google/gemma-4-26b-a4b-it')
   );
+  runtime = createHeartbeatRuntime();
   const verificationReservation = await runtime.repository.reserveUsage(
     'aiVerificationChecks', verificationNeurons, 'one-day-verification-allowance-model', NOW
   );
@@ -532,14 +545,22 @@ test('community work cannot consume the protected notification reserve and each 
     const response = isPost ? sourceAlignedPost(input, writerCalls) : sourceAlignedComment(input, writerCalls);
     return { response, usage: { neurons } };
   } };
-  const runtime = createRustyWorkerRuntime({
-    DB: createD1(), MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
+  const db = createD1();
+  const env = {
+    DB: db, MOLTBOOK_API_KEY: 'test-key', MOLTBOOK_AGENT_NAME: 'rustybollocks', MOLTBOOK_AGENT_ID: 'b682038d-a0c4-4db3-bda4-79bb7a103918',
     MOLTBOOK_ACCOUNT_ID: 'rusty-account', MOLTBOOK_DEFAULT_SUBMOLT: 'general', AI: ai
-  }, { fetchImpl: async () => { throw new Error('allowance replay must not access the network'); }, clock: { now: () => now }, enforceEditorialScore: true });
+  };
+  const createHeartbeatRuntime = () => createRustyWorkerRuntime(env, {
+    fetchImpl: async () => { throw new Error('allowance replay must not access the network'); },
+    clock: { now: () => now }, enforceEditorialScore: true
+  });
+  let runtime = createHeartbeatRuntime();
 
   const attempts = [];
   const writerCallsAfterAttempt = [];
   for (let index = 0; index < 45; index += 1) {
+    // Three drafts is the maximum community-comment workload per heartbeat.
+    if (index % 3 === 0) runtime = createHeartbeatRuntime();
     attempts.push(await runtime.writing.draftComment({
       purpose: 'community-comment', reservationScopeId: `offline-reserve-community-${index + 1}`,
       subject: 'Community comment ' + (index + 1),
@@ -584,6 +605,7 @@ test('community work cannot consume the protected notification reserve and each 
   assert.equal(notificationBudget.remaining, calculateAiDailyBudget().aiNotificationReplies);
 
   const beforeNotificationCalls = calls.length;
+  runtime = createHeartbeatRuntime();
   const notification = await runtime.writing.draftComment({
     purpose: 'notification-reply', reservationScopeId: 'offline-reserve-notification-day-one',
     subject: 'A direct notification reply',
@@ -603,6 +625,7 @@ test('community work cannot consume the protected notification reserve and each 
   now = '2026-12-09T00:00:00.000Z';
   const beforeNextDayCalls = calls.length;
   const beforeNextDayWriterCalls = writerCalls;
+  runtime = createHeartbeatRuntime();
   const retriedPost = await runtime.writing.draftPost({
     purpose: 'scheduled-post', reservationScopeId: 'offline-reserve-next-day-post',
     subject: 'Retry the missed original post slot',
