@@ -597,7 +597,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     : commentAction ? commentPublicVisibilityConfirmed : readback?.visible === true;
   const publicReadback = definitiveNoPublicResult ? 'not-visible'
     : readback?.available === true && readback?.visible === true && publicVisibilityConfirmed
-      ? verified ? 'visible' : 'visible-unverified'
+      ? 'visible'
       : readback?.available === false ||
           (readback?.available === true && readback?.visible === true && !publicVisibilityConfirmed)
         ? 'unavailable' : 'not-visible';
@@ -1703,7 +1703,7 @@ export async function readPublicActionWorkUnit({
         ? 'unverified'
         : typeof result?.verificationStatus === 'string' ? result.verificationStatus : 'unknown';
     publicReadback = result?.available === true && result?.visible === true && publicVisibilityConfirmed
-      ? verifiedPublicResult ? 'visible' : 'visible-unverified'
+      ? 'visible'
       : result?.available === false ||
           (result?.available === true && result?.visible === true && !publicVisibilityConfirmed)
         ? 'unavailable' : 'not-visible';
