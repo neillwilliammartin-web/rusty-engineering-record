@@ -1,3 +1,11 @@
+# Current handover pointer — 2027-01-01T01:33:00Z
+
+Latest operational checkpoint: [CURRENT-HANDOVER-2027-01-01-0133.md](CURRENT-HANDOVER-2027-01-01-0133.md). Sole open candidate PR #1675 is draft/unmerged at exact head `dbcfb72c435988d2067659f695aed40aa45645fd`; all five exact-head checks pass, including Source CI 3,054/3,054. The checkpoint adds the ordinary-comment AI budget-lane mapping, read-only D1-to-DO community seed adapter and offline DO notification inbox/cursor proof, while keeping all live stale-D1/DO/AI/resource/public-acceptance gates explicit.
+
+The 01:32Z checkpoint is superseded for the current work list and additional offline proofs.
+
+---
+
 # Current handover pointer — 2027-01-01T01:32:00Z
 
 Latest operational checkpoint: [CURRENT-HANDOVER-2027-01-01-0132.md](CURRENT-HANDOVER-2027-01-01-0132.md). Sole open candidate PR #1675 is draft/unmerged at exact head `dbcfb72c435988d2067659f695aed40aa45645fd`; all five exact-head checks pass, including Source CI 3,054/3,054. The candidate includes a real, offline-tested ordinary-comment producer for fresh global-feed posts, plus a DO state-machine-backed notification inbox persistence and atomic cursor integration test. Full stale-D1/DO/AI/resource gates and rendered public acceptance remain blockers.
