@@ -156,7 +156,7 @@ test('every known runtime record has an explicit fail-closed parity reason', () 
   for (const [recordType, reason] of expected) {
     assert.equal(getD1RuntimeProjectionGap(recordType), reason);
   }
-  for (const unknownType of ['future-unrecognised-type', 'constructor', '__proto__', 'toString']) {
+  for (const unknownType of ['future-unrecognised-type', 'constructor', '__proto__', 'toString', '', null, undefined, 42, {}]) {
     assert.equal(getD1RuntimeProjectionGap(unknownType), 'unknown-runtime-record-type');
   }
 });
