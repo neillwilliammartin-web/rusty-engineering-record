@@ -68,7 +68,7 @@ test('SQLite fixture: duplicate prepare is idempotent and immutable owner confli
   assert.equal(ctx.protocol.get(identity.actionId).status, 'prepared');
 });
 
-test('durable claim is the one-way POST permit; a second claim cannot send again', () => {
+test('submission identity requires an exact reservation ID', () => {\n  assert.throws(() => createPreparedSubmission({ ...identity, reservationId: null }, { commandId: 'prepare-missing-reservation', at }), /invalid-reservation-id/);\n});\n\ntest('durable claim is the one-way POST permit; a second claim cannot send again', () => {
   const ctx = prepared();
   assert.equal(claim(ctx).postAllowed, true);
   assert.equal(ctx.protocol.get(identity.actionId).status, 'started');
