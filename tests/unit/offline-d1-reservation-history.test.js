@@ -182,3 +182,36 @@ test('rejects non-fixture storage and a second UTC day', async () => {
   await assert.rejects(importD1ReservationHistoryFixture(storage, nextDay),
     /different-day-import-already-present/u);
 });
+
+test('rejects ambiguous owners even for released historical community rows', async () => {
+  const snapshot = await snapshotFixture();
+  const jobs = snapshot.runtimeRecords.pages[0].rows;
+  const first = jobs[0];
+  first.payload_json = JSON.stringify({
+    id: 'research-job',
+    kind: 'thread-participation',
+    communityReservationKey: 'released-community-key',
+    payload: {}
+  });
+  jobs.push({
+    ...first,
+    record_id: 'second-owner',
+    payload_json: JSON.stringify({
+      id: 'second-owner',
+      kind: 'thread-participation',
+      communityReservationKey: 'released-community-key',
+      payload: {}
+    })
+  });
+  snapshot.runtimeRecords.pages[0].rowCount = jobs.length;
+  snapshot.runtimeRecords.pages[0].rows = jobs;
+  snapshot.runtimeRecords.rowCount = jobs.length;
+  snapshot.runtimeRecords.sourceCount = jobs.length;
+  snapshot.recordTypeInventory.job = jobs.length;
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+
+  await assert.rejects(
+    importD1ReservationHistoryFixture(storageFixture(), snapshot),
+    /offline-d1-reservation-history-community-owner-ambiguous/u
+  );
+});
