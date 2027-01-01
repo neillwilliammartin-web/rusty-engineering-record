@@ -106,3 +106,20 @@ The history-only importer remains the correct safe representation for all source
 Do not change the projection planner to ready. The next proof should add exact chain validation for known public-action lanes and a deterministic, explicit AI per-bucket mapper that rejects missing provider attribution, fractional Neuron values, unknown/released states, missing job lineage and unsupported buckets. The mapper must be pure/offline and must not seed allowance or create claims.
 
 No production D1/DO/KV/AI/Workflow/Worker, migration, deployment, heartbeat, public Moltbook action or Barry Onions resource was accessed or changed.
+
+
+## Exact public-action chain parity check — 2027-01-01T21:21:59.297Z UTC
+
+The snapshot verifier now requires exact ordered chain equality for both public-action usage buckets:
+
+- ordinaryComments: [ordinaryComments, commentReplyAttempts]
+- notificationReplies: [notificationReplies, commentReplyAttempts]
+
+A row with an inserted extra bucket or reordered parent is rejected as public-usage-reservation-chain-mismatch. This closes the earlier gap where the verifier only required the leaf bucket to appear somewhere in the chain.
+
+Regression and exact-head validation:
+- Code commits: 3d2a1cfb50cb4132de65a3d29380e20fe6ceac43, 5461cbf949029c6e55f76c4ff58c95d210f9ab99.
+- Exact PR head: b39e3ca463ead46412f44bf744a774b7b36ca802.
+- All five workflows passed: fast feedback 3,217/3,217; Full Source CI 3,217/3,217; offline verification, first-pass writing and offline CPU profile passed.
+
+This validates the public-action chain contract only. Generic non-public AI chains still lack a shared canonical runtime hierarchy validator; the AI purpose/provider/model, integer Neuron, lifecycle and source-owner mapping blockers remain.
