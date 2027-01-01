@@ -197,3 +197,37 @@ Across the six retained errored Workflows with public-write steps, eight of ten 
 ### Query cost and safety
 
 Live D1 provider metadata for the complete inventory and targeted joins: **1,174 rows read / 0 rows written**. EXPLAIN and PRAGMA metadata statements reported 0/0. This is an explicitly recorded one-off read cost, not a continuing workload. No D1 mutation, migration, fence activation, Workflow/DO mutation, AI inference, Worker deployment or public POST was performed.
+
+
+
+## 2027-01-01T16:24Z UTC — refreshed retained Workflow inventory and DO storage denominator
+
+This addendum supersedes the 16:00 retained Workflow count and corrects the earlier storage percentage denominator.
+
+### Workflow retention and drain
+
+Fresh read-only API evidence for `rusty-research-workflow` / `rusty-moltbook-live`:
+- Resource aggregate: **35 errored / 52 complete**; zero queued, running, paused, terminated, unknown, waiting, waitingForPause or rollingBack.
+- Complete cursor-paginated retained list: **78 total = 52 complete + 26 errored**. The errored-only endpoint independently returns the same 26 IDs, with no cursor.
+- The 26 current retained IDs are a subset of the previously verified exact allowlist. No active Workflow backlog remains to drain; no Workflow was resumed, retried, terminated, deleted or otherwise changed.
+- Two old error details have now crossed the three-day Free retention boundary: `rusty-online-20261229154500000` (first observed expiring between the 15:40Z and 15:52Z snapshots) and `rusty-online-20261229161500000` (now absent from the 16:24Z retained list). The latter was the oldest previously retained ID and had no public-write step.
+- Aggregate-only historical difference is now **9** (35 resource aggregate minus 26 retained details). Only the two expiry identities above are known; the other seven aggregate-only identities remain unavailable. Do not invent their details.
+- Current retained error classification: 15 D1 daily row-read-limit-before-governor slots, 1 old RPC receiver `bind` mismatch, 5 readback-recovery request-budget failures, 4 D1 governor initialization deferrals, and 1 research-record-upsert cost-bound incident. Sum: 26.
+- The previously enumerated 13 public-write Workflow step attempts still represent 10 unique action IDs (duplicate durable step identities are not additional public actions). Eight unique actions have positive public visibility; two scheduled posts remain not-visible/uncertain/held. Three legacy thread actions without an `action_submission` marker have positive visible `action_outcome` records and completed jobs; they are not orphans.
+
+**Workflow retained inventory/drain: 0% → 100%.** This does not close the separate public-action reconciliation gate, which remains 85%.
+
+### Durable Object storage denominator correction
+
+Cloudflare pricing documentation defines 1 GB as 1,000,000,000 bytes. The nine Rusty SQLite namespaces total **47,702,016 bytes**, therefore:
+- **0.95%** of the 5 GB Free SQLite storage allowance (decimal GB).
+- Approximately 47.7 MB of stored data.
+- The previous 0.89% figure used a 5 GiB denominator and is superseded.
+
+The current SQL-storage sample is measured. Account-wide invocation/request, duration/GB-seconds and SQLite rows-read/rows-written analytics still have no records from 9 December through 1 January. Missing analytics is not zero usage or a billing completeness watermark. DO headroom remains **35%**, not a pass; retain the 25% provider reserve and keep the production DO binding closed.
+
+### Exact candidate and dependency audit
+
+Code-bearing candidate head at this checkpoint: `02abffea62fe7518602ad749631824ca51b98dea`. Package-lock blob remains `d748133cd59b5cb31c1965927ab66930b7e46c19`, with `undici@7.30.5` and `ws@8.23.4`; Wrangler remains `4.172.1`. The prior exact-lockfile `npm audit --audit-level=high` returned zero vulnerabilities. Re-run exact-head Source CI before claiming current validation.
+
+No live D1/DO/Workflow/AI/KV mutation, namespace deletion, Worker deployment, public POST, billing change or Barry Onions operation occurred.
