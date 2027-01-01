@@ -183,6 +183,10 @@ function reserveOwnedCommunityAction(control, options) {
 }
 
 function claim(control, actionId, profile, heartbeatId, now) {
+  if (!control.getHeartbeatLeaseState().activeRun) {
+    const acquired = control.acquireHeartbeatLease(heartbeatId, now, 30 * 60 * 1000);
+    if (!acquired.acquired) throw new Error('test heartbeat lease could not be acquired');
+  }
   return control.claimAction({ actionId, profile, heartbeatId, now });
 }
 
@@ -433,6 +437,41 @@ test('D1-independent action queue prepares exact manifests idempotently and list
   assert.equal(control.listPreparedActions({ dayUtc, profile: 'a', now, limit: 25 }).length, 2);
   assert.throws(() => control.listPreparedActions({ dayUtc, profile: 'a', now, limit: 26 }),
     /invalid-prepared-action-limit/u);
+});
+
+test('action claims require the exact active unexpired Durable Object heartbeat lease', () => {
+  const now = '2026-12-31T14:30:00.000Z';
+  const missing = machine();
+  seed(missing.control, []);
+  const missingAction = manifest('claim-without-do-lease');
+  missing.control.prepareAction({ manifest: missingAction, now });
+  assert.throws(() => missing.control.claimAction({
+    actionId: missingAction.actionId, profile: 'a', heartbeatId: 'missing-lease-run', now
+  }), /heartbeat-lease-not-owned-or-expired/u,
+  'a caller-supplied heartbeat ID is not proof of a DO-owned lease');
+
+  const wrongOwner = machine();
+  seed(wrongOwner.control, []);
+  const wrongOwnerAction = manifest('claim-with-wrong-do-lease-owner');
+  wrongOwner.control.prepareAction({ manifest: wrongOwnerAction, now });
+  wrongOwner.control.acquireHeartbeatLease('actual-owner-run', now, 30_000);
+  assert.throws(() => wrongOwner.control.claimAction({
+    actionId: wrongOwnerAction.actionId, profile: 'a', heartbeatId: 'different-caller-run', now
+  }), /heartbeat-lease-not-owned-or-expired/u,
+  'a different workflow cannot borrow another run\'s active DO lease');
+
+  const expired = machine();
+  seed(expired.control, []);
+  const expiredAction = manifest('claim-with-expired-do-lease');
+  expired.control.prepareAction({ manifest: expiredAction, now });
+  expired.control.acquireHeartbeatLease('expired-lease-run', now, 1_000);
+  assert.throws(() => expired.control.claimAction({
+    actionId: expiredAction.actionId,
+    profile: 'a',
+    heartbeatId: 'expired-lease-run',
+    now: '2026-12-31T14:30:01.001Z'
+  }), /heartbeat-lease-not-owned-or-expired/u,
+  'an expired DO lease cannot authorise a new public-action claim');
 });
 
 test('D1-independent action queue rejects conflicting, expired, wrong-day and already-claimed work', () => {
