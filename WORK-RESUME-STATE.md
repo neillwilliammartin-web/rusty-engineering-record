@@ -1,3 +1,19 @@
+## 2027-01-01T15:17:01.600Z UTC — exact authority-fence INSERT/UPDATE/DELETE billing probes complete
+
+- Exact fixture BEFORE INSERT abort: D1 Insights shows 1 execution, 0 rows read / 0 rows written.
+- Exact fixture BEFORE UPDATE permitted receipt/readback transitions: direct provider metadata is 2 reads / 2 writes for each; Insights corroborates 4/4 across 2 estimated executions.
+- Exact fixture BEFORE UPDATE blocked readback-saved→started: expected `SQLITE_CONSTRAINT_TRIGGER`; its individual fingerprint is not visible. The combined exact insert/update Insights window is 201 reads / 17 writes across 19 successful statements and reconciles to successful statement metadata, so the blocked update adds no rows to that aggregate.
+- Exact fixture BEFORE DELETE abort: D1 Insights shows 1 execution, 0 rows read / 0 rows written. Readback confirmed the prepared record survived; trigger/table and test row were then removed and final absence check passed.
+- Candidate bounds: `heartbeat-action-submission-state-update-write` is now **2 reads / 3 writes** (was 1/3); `heartbeat-runtime-record-replace` is **2/11**. Regression assertion added for the state-update bound. No other bound changed.
+- Exact-head validation on PR head `5a82fad9f68f23a1cdf6c8265ef51c2b244f859c`: first-pass writing and offline verification passed; Source CI, fast PR feedback and offline CPU profile were in progress at last check. Recheck after the final docs commit.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; `docs/evidence/2026-12-31-d1-query-cost-contract.md`; PR #1675 audit comments #8284078941, #8284084923 and #8284120712.
+- Before → after: exact fixture INSERT abort attribution 0%→100%; allowed evidence-update cost proof 0%→100%; exact fixture DELETE abort attribution 0%→100%; blocked-start aggregate attribution 0%→100% (individual fingerprint unavailable); candidate state-update cost correction 0%→90% pending final CI; production release 39%→39%.
+- All probes ran only on Rusty's retired candidate-test D1 database. No live Rusty D1, production Worker, public action, AI, Workflow, KV, Durable Object, migration, deployment or Barry Onions resource was touched. All probe objects and records were removed.
+- The tested provider-billing work is complete. Production fence migration/activation remains a separate gated operation and is not authorised by these tests. Remaining release blockers: full stale-D1 runtime, AI reservation authority, account-wide DO headroom, exhaustive action inventory and natural Workflow drain, stable inventory passes/clean seed, fresh migration-ledger verification, and npm advisory triage.
+- Keep PR #1675 draft/unmerged. Next: finish exact-head CI, then update PR body with the current validation and closed provider-evidence gate.
+
+---
+
 ## 2027-01-01T15:13:45.289Z UTC — exact authority-fence trigger measured; state-update cost bound corrected
 
 - Exact fixture-shaped BEFORE INSERT trigger was exercised in Rusty's retired candidate-test D1 database. Delayed D1 Insights now shows the blocked `action_submission` INSERT at 0 rows read / 0 rows written.

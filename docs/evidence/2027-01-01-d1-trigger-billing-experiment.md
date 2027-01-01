@@ -163,3 +163,30 @@ No other production query bound was changed. This is a candidate cost-policy cor
 - Exact fixture permitted evidence updates: direct provider metadata 2/2 per update; Insights corroborates one update at 2/2 per estimated execution.
 - Exact fixture blocked start update and BEFORE DELETE abort: no complete delayed per-query attribution yet.
 - Overall exact authority-fence trigger billing evidence is therefore **substantially improved but not fully closed**. Do not extrapolate the tested insert/update results to the unobserved delete or blocked-update fingerprints.
+
+
+## Exact BEFORE DELETE trigger result — 2027-01-01
+
+A third bounded probe used the exact fixture-shaped `BEFORE DELETE ON rusty_runtime_records` trigger in the same retired Rusty candidate-test database:
+
+- Seeded one uniquely identified prepared action_submission before fence activation.
+- Created the singleton fence table and exact evidence-preservation DELETE trigger, then activated the fence.
+- The DELETE was rejected with HTTP 400 / error 7500 / `SQLITE_CONSTRAINT_TRIGGER`, expected message `rusty-public-action-evidence-protected`.
+- Readback confirmed the row remained `prepared`.
+- Dropped the trigger and fence table, deleted the probe row after trigger removal, and verified no trigger, fence table or probe row remained.
+- Delayed D1 Insights at 15:16:11.731Z showed the exact failed DELETE fingerprint with **1 execution, 0 rows read and 0 rows written**.
+
+## Final experiment conclusion
+
+For the exact authority-fence fixture patterns tested in the retired candidate-test database:
+
+| Path | Provider observation |
+|---|---|
+| BEFORE INSERT blocks new action_submission | D1 Insights 0 reads / 0 writes |
+| BEFORE UPDATE allows receipt/readback evidence transitions | Direct metadata 2 reads / 2 writes per transition; Insights corroborates 4/4 across 2 estimated executions |
+| BEFORE UPDATE blocks transition to started | Expected trigger error; individual fingerprint not visible. Combined window aggregate was 201 reads / 17 writes across 19 successful statements and matches successful statement metadata, so the blocked update adds no rows to that aggregate |
+| BEFORE DELETE preserves submission evidence | D1 Insights 0 reads / 0 writes |
+
+The candidate cost contract now reserves 2 reads / 3 writes for `heartbeat-action-submission-state-update-write`; `heartbeat-runtime-record-replace` remains 2 reads / 11 writes. The additional read is charged on successful evidence updates, not on the tested aborted INSERT/DELETE statements. The exact blocked-start update's per-query fingerprint remains unavailable, so retain that limitation in audit notes even though aggregate reconciliation shows no extra rows.
+
+All probe tables, triggers and rows were removed and verified absent. No production D1 schema, live Rusty Worker, public action, AI, Workflow, KV, Durable Object, migration, deployment or Barry Onions resource was changed. The production fence remains uninstalled and inactive.

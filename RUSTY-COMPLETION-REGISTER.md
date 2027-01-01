@@ -1,3 +1,56 @@
+## 2027-01-01T15:17:01.600Z UTC — exact fixture trigger billing proof complete; candidate bound corrected
+
+**Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`. This checkpoint was prepared from PR head `5a82fad9f68f23a1cdf6c8265ef51c2b244f859c`; PR remains open, draft, mergeable, unmerged and undeployed. The source/test change is in commits `8aa17bb3159d44abd44ff4cf5226b9ff6bd318f8` and `468e1b6ff9de78b487b1315ad80253506a8ab33e`.
+
+### Provider evidence
+
+- Generic trigger-aborted INSERT: delayed D1 Insights 0 rows read / 0 rows written for the observed generic shape.
+- Exact fixture BEFORE INSERT abort: D1 Insights 1 execution, 0 reads / 0 writes.
+- Exact fixture permitted evidence updates: direct metadata 2 reads / 2 writes per transition; Insights corroborates 4/4 across 2 estimated executions.
+- Exact fixture blocked readback-saved→started UPDATE: expected trigger error; individual fingerprint not visible. Combined exact insert/update aggregate is 201 reads / 17 writes across 19 successful statements and reconciles to successful statement metadata, so the blocked update adds no rows to the aggregate.
+- Exact fixture BEFORE DELETE abort: D1 Insights 1 execution, 0 reads / 0 writes.
+- All probe objects and records were removed and verified absent. No live Rusty D1 or Worker, public action, AI, Workflow, KV, Durable Object, migration, deployment or Barry Onions resource was touched.
+
+### Candidate cost policy
+
+- `heartbeat-action-submission-state-update-write`: read bound **1 → 2**, write bound remains **3**. The extra read is the authority-fence lookup on successful evidence transitions.
+- `heartbeat-runtime-record-replace`: 2 reads / 11 writes, including the singleton fence lookup.
+- Exact state-update bound assertion is in `tests/persistence/d1-usage-meter.test.js`.
+- No other query bound changed. The production fence remains test-only and uninstalled.
+
+### Current release blockers
+
+1. Full stale-D1 runtime proof, including discovery, notifications, Gemma drafting, ordinary comments, thread participation and original posts.
+2. AI reservation ownership/settlement integrated into the D1-independent runtime.
+3. Current account-wide Durable Object headroom with a complete freshness/completeness watermark.
+4. Exhaustive all-state action_submission inventory, natural drain of old Workflows, stable repeated inventory and clean-state DO seed.
+5. Fresh production migration ledger verification before any schema operation.
+6. npm dependency advisory triage for three high-severity advisories.
+
+Provider trigger-billing evidence for the tested exact fixture paths is closed; it is no longer a release blocker. Production migration/activation remains separately gated. No merge or deployment.
+
+### Exact-head validation at this checkpoint
+
+On PR head `5a82fad9f68f23a1cdf6c8265ef51c2b244f859c`: first-pass writing and offline verification passed; Source CI, fast PR feedback and offline CPU profile were in progress at the last check. Offline CPU is not Cloudflare production CPU evidence. Recheck all five required workflows on the final documentation head.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Generic trigger-abort attribution (tested shape) | 0% | 100% |
+| Exact fixture blocked INSERT attribution | 0% | 100% |
+| Exact fixture permitted evidence-update measurement | 0% | 100% |
+| Exact fixture blocked UPDATE aggregate attribution | 0% | 100% |
+| Exact fixture DELETE-trigger attribution | 0% | 100% |
+| Candidate state-update bound correction + regression | 0% | 90% (final CI pending) |
+| Isolated experiment cleanup verification | 0% | 100% |
+| Exact fixture provider-billing evidence | 0% | 100% for tested paths |
+| Production release | 39% | 39% |
+
+These percentages measure named work items, not overall release readiness. The overall release estimate remains 39%.
+
+---
+
 ## 2027-01-01T15:15:17.355Z UTC — exact fixture trigger billing and current validation status
 
 **Single candidate:** PR #1675 remains open, draft, mergeable, unmerged and undeployed. Current observed head at checkpoint: `2d6534e6f9bf619dd9fc93703e96411970830ba2`.

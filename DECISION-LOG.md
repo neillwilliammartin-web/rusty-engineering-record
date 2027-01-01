@@ -1,3 +1,16 @@
+## 2027-01-01T15:17:01.600Z UTC — authority-fence trigger billing evidence complete for tested paths
+
+- Exact fixture BEFORE INSERT and BEFORE DELETE aborts each appeared in delayed D1 Insights with 0 rows read / 0 rows written.
+- Exact fixture BEFORE UPDATE permitted evidence transitions each returned 2 reads / 2 writes. The candidate bound for `heartbeat-action-submission-state-update-write` was corrected from 1/3 to 2/3; regression assertion added. `heartbeat-runtime-record-replace` remains 2/11.
+- Exact blocked readback-saved→started UPDATE returned the expected trigger error. Its individual fingerprint was not visible, but the combined exact insert/update window reconciled to 201 reads / 17 writes across 19 successful statements, matching successful statement metadata and excluding the blocked write from row totals.
+- Decision: provider billing proof for the tested exact fixture INSERT/UPDATE/DELETE paths is complete. Do not claim an individual per-query Insights fingerprint for the blocked-start UPDATE. Do not change any other cost bound.
+- Production schema still does not install the authority fence. No production migration, activation, live D1 write, Worker deployment, public action or other production operation occurred.
+- Exact-head CI on PR head `5a82fad9f68f23a1cdf6c8265ef51c2b244f859c`: first-pass writing and offline verification passed; Source CI, fast feedback and offline CPU profile were still running at last check.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; updated cost contract; audit comments #8284078941, #8284084923 and #8284120712.
+- Before → after: exact fixture provider billing proof 0%→100% for tested paths; state-update cost correction 0%→90% pending CI; production release 39%→39%.
+
+---
+
 ## 2027-01-01T15:13:45.289Z UTC — authority-fence trigger evidence and cost correction
 
 - The exact fixture BEFORE INSERT trigger was tested on the retired Rusty candidate-test database. Delayed D1 Insights reports the failed action_submission INSERT at 0 rows read / 0 rows written.
