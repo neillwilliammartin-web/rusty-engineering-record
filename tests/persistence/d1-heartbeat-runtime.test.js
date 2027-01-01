@@ -2004,47 +2004,61 @@ test('stale recovery resumes after a crash halfway through settling multiple AI 
     async batch(statements) { return baseDb.batch(statements); }
   };
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
-  const job = createJob({
-    id: 'stale-partial-ai-settlement', idempotencyKey: 'stale-partial-ai-settlement-key',
-    priority: 1, reason: 'interrupted during AI settlement', kind: 'ordinary-comment',
-    sourceId: 'thread-partial-settlement', payload: { text: 'Possibly sent comment' },
-    createdAt: clock.now(), scheduledAt: clock.now()
-  });
-  await runtime.repository.saveJob(job);
-  const first = await runtime.repository.reserveUsage('aiNeurons', 41.5, job.id, clock.now());
-  const second = await runtime.repository.reserveUsage('aiNeurons', 73.25, job.id, clock.now());
-  assert.equal(first.ok, true);
-  assert.equal(second.ok, true);
+  const jobs = [
+    createJob({
+      id: 'stale-partial-ai-settlement-a', idempotencyKey: 'stale-partial-ai-settlement-key-a',
+      priority: 1, reason: 'interrupted during first AI settlement', kind: 'ordinary-comment',
+      sourceId: 'thread-partial-settlement-a', payload: { text: 'Possibly sent comment A' },
+      createdAt: clock.now(), scheduledAt: clock.now()
+    }),
+    createJob({
+      id: 'stale-partial-ai-settlement-b', idempotencyKey: 'stale-partial-ai-settlement-key-b',
+      priority: 2, reason: 'interrupted during second AI settlement', kind: 'ordinary-comment',
+      sourceId: 'thread-partial-settlement-b', payload: { text: 'Possibly sent comment B' },
+      createdAt: clock.now(), scheduledAt: clock.now()
+    })
+  ];
+  const estimates = [41.5, 73.25];
+  for (const [index, job] of jobs.entries()) {
+    await runtime.repository.saveJob(job);
+    const reservation = await runtime.repository.reserveUsage('aiNeurons', estimates[index], job.id, clock.now());
+    assert.equal(reservation.ok, true);
+  }
   await runtime.repository.acquireHeartbeatLease('partial-ai-settlement-run', clock.now(), 60000);
-  await runtime.repository.savePublicActionIntent({
-    id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
-    sourceId: job.sourceId, payload: job.payload, createdAt: clock.now(), state: 'intent-saved'
-  }, job.id, 1);
-  await runtime.repository.updateJob({ ...job, state: 'running' });
+  for (const job of jobs) {
+    await runtime.repository.savePublicActionIntent({
+      id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
+      sourceId: job.sourceId, payload: job.payload, createdAt: clock.now(), state: 'intent-saved'
+    }, job.id, 1);
+    await runtime.repository.updateJob({ ...job, state: 'running' });
+  }
   clock.advanceBy(120000);
 
   await assert.rejects(runtime.recoverStaleRun(clock.now()), /simulated crash during second AI settlement/);
-  assert.equal((await runtime.repository.getJob(job.id)).state, 'running');
+  for (const job of jobs) {
+    assert.equal((await runtime.repository.getJob(job.id)).state, 'running');
+  }
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun.runId, 'partial-ai-settlement-run');
   const usageAfterCrash = await runtime.repository.getAiUsageReport(clock.now());
   assert.equal(usageAfterCrash.calls, 2);
   const settledAfterCrash = usageAfterCrash.measured + usageAfterCrash.estimated;
-  assert.ok([41.5, 73.25].includes(usageAfterCrash.pending));
-  assert.ok([41.5, 73.25].includes(settledAfterCrash));
+  assert.ok(estimates.includes(usageAfterCrash.pending));
+  assert.ok(estimates.includes(settledAfterCrash));
   assert.notEqual(usageAfterCrash.pending, settledAfterCrash);
   assert.equal(usageAfterCrash.committed, 114.75);
 
   failSecondSettlement = false;
   const recovered = await runtime.recoverStaleRun(clock.now());
   assert.equal(recovered.released, true);
-  assert.deepEqual(recovered.heldActions, [job.id]);
-  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
+  assert.deepEqual([...recovered.heldActions].sort(), jobs.map(job => job.id).sort());
+  for (const job of jobs) {
+    assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
+  }
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
   const finalUsage = await runtime.repository.getAiUsageReport(clock.now());
   assert.equal(finalUsage.calls, 2);
   assert.equal(finalUsage.measured + finalUsage.estimated, 114.75);
 });
-
 test('stale recovery resumes safely when the public outcome was saved before the job was completed', async () => {
   const clock = createFakeClock('2026-12-07T21:00:00.000Z');
   const platform = createFakePlatform();
