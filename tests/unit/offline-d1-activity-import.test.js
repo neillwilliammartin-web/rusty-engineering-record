@@ -150,8 +150,10 @@ test('every manifest and section crash point rolls back atomically and permits a
   for (const crashAt of checkpoints) {
     const storage = createStorage();
     const snapshot = await makeSnapshot();
-    await assert.rejects(stageD1ActivitySnapshotFixture(storage, snapshot, { crashAt }),
-      new RegExp('fixture-crash:' + crashAt.replace(/[.*+?^${}()|[\]\\]/gu, '\\test('replaying the exact same snapshot is idempotent after restart', async () => {'), 'u'));
+    await assert.rejects(
+      stageD1ActivitySnapshotFixture(storage, snapshot, { crashAt }),
+      error => error.message === 'fixture-crash:' + crashAt
+    );
     assert.equal(readD1ActivitySnapshotFixtureImport(storage, dayUtc), null, crashAt);
     const restarted = await stageD1ActivitySnapshotFixture(storage, snapshot);
     assert.equal(restarted.status, 'staged', crashAt);
