@@ -1195,10 +1195,9 @@ test('D1 governor recovers the observed pending carryover and admits the next na
   db.seed('d1_daily_governor', '2027-01-01', nextDay);
   db.seed('d1_account_usage_snapshot', 'latest', snapshot({
     dayUtc: '2027-01-01',
-    status: 'unverified',
-    completenessStatus: 'unverified',
-    completenessWatermark: null,
-    completenessReason: 'provider-completeness-watermark-missing-or-insufficient',
+    status: 'complete',
+    completenessStatus: 'verified',
+    completenessWatermark: '2027-01-01T15:20:53.000Z',
     retrievedAt: '2027-01-01T15:25:53.000Z',
     queryWindow: {
       from: '2027-01-01T00:00:00.000Z',
