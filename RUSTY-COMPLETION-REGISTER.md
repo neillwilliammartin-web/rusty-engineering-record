@@ -1,3 +1,17 @@
+## 2027-01-01T16:00:29.932Z UTC — Workflow retention reconciliation and public visibility test correction
+
+- Current retained Workflow inventory: 79 total, 52 complete / 27 errored, zero active. All 27 retained error IDs match exact immutable allowlist details. Resource aggregate remains 35 errored; eight are aggregate-only historical errors. One specific old instance aged out between read-only snapshots at the three-day Free retention boundary.
+- Retention-aware verifier now checks complete list pagination and exact details, then records aggregate-only historical count. Aggregate below retained list, incomplete list or unknown retained error still blocks. Regression test covers aggregate14/list12 and lower aggregate rejection.
+- Exact 31 Dec 10:15 `research-record-upsert` cost-bound incident added to allowlist with all three failed-step identities; candidate bound corrected to 2 reads / 7 writes; historical failure remains fully charged at 49 steps.
+- Public visibility is publication PASS; green Verified is separate challenge metadata. Six stale test expectations corrected in test-only commits; no resubmission or POST replay.
+- `npm audit --audit-level=high`: zero vulnerabilities; dependency triage 100%.
+- DO SQL storage measured at 47,702,016 bytes / 45.49 MiB (0.89% of 5 GiB); other three usage dimensions remain stale/missing. DO headroom 25%→35%.
+- Current CI: offline verification and first-pass writing passed; Source CI, fast feedback and offline CPU profile still running.
+- Before → after: Workflow drain 0%→100%; retained detail verification 27/28→27/27; dependency triage 0%→100%; DO headroom 25%→35%; public visibility test alignment 0%→100% source; production release 39%→39%.
+- Evidence: `docs/evidence/2027-01-01-workflow-ai-do-dependency-reconciliation.md`; PR audits #8284830326, #8284854624, #8284925161, #8284954165. No live production resource changed.
+
+---
+
 ## 2027-01-01T15:57:40.961Z UTC — live D1 migration and action_submission inventory
 
 - Live Rusty D1 identity: `rusty-balls-v1-live` (`7d3e71bd-77c5-4840-9e72-f38686a900b6`). Candidate-test DB was separately identified; no Barry Onions/AI commercial-factory database touched.
