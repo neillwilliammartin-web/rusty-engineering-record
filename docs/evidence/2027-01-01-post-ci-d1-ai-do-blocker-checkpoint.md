@@ -235,3 +235,29 @@ No live Cloudflare/D1/KV/AI/DO/Workflow operation, public Moltbook action, deplo
 - Next source work remains offline: reconcile imported D1 records against Activity-Control's durable record model and prove deterministic, complete mapping before any production integration. Do not add a production seed or bypass the current hard-closed AI grant.
 - AI reservation authority and account-wide DO headroom remain unproven. Request, duration/GB-second and SQLite read/write telemetry are still missing; the 25% provider reserve remains protected.
 - No production resource, migration, binding, deployment or public action was used or changed.
+
+
+## 2027-01-01T19:12:02Z UTC — offline AI and Durable Object evidence contracts
+
+### Before
+- AI reservation seeding remained hard-closed in `src/activity-control/index.js` with `account-wide-durable-object-budget-unverified`.
+- The repository had no pure evidence evaluator for a complete measured AI workload or account-wide Durable Object headroom. Missing provider/account telemetry could not safely be interpreted as zero usage.
+
+### Change
+- Added `src/activity-control/ai-workload-proof.js` and unit tests. It requires complete inference-path/profile/workflow coverage, complete provider usage export and durable reservation ledger, unique invocation/reservation/provider identities, measured settled usage, exact provider-to-reservation totals, per-bucket ceilings, and the 189 invocation / 6,748 working-Neuron / 10,000 daily-Neuron ceilings. Both reserved and measured Neurons are bounded.
+- Added `src/activity-control/durable-object-budget-proof.js` and unit tests. It requires fresh UTC-day account-wide coverage of all Workers, namespaces and other workloads, source provenance, and all four usage dimensions: requests, GB-seconds, SQLite rows read and SQLite rows written. Projected account usage must stay at or below 75% of each plan limit, preserving the 25% provider reserve.
+- Both evaluators return only `eligible-for-independent-review` and hard-code `productionGrantAllowed: false`. They do not grant allowance, access Cloudflare, change DO state or replace independently verified provider evidence.
+
+### Exact-head CI
+- Code head: `edad840a8986e25b726b17c3eb1a30caa21776e5`.
+- Offline verification regression: PASS.
+- First-pass writing regression: PASS.
+- Rusty source CI: queued.
+- Fast PR feedback and candidate offline CPU profile: running.
+- No complete green claim until all workflows finish on the exact current PR head.
+
+### After / remaining blockers
+- These are offline evidence contracts, not the missing production evidence itself.
+- Still required: source-backed D1 snapshot read evidence from an authorised production export; full cross-ledger mapping into Activity-Control durable state with deterministic parity; and a D1-free stale-D1 runtime proof.
+- Still required: real provider usage attribution covering every inference path and a real account-wide DO usage report covering the full UTC day and all namespaces/workloads. No evidence has been supplied to pass either evaluator.
+- Production AI seed remains closed. Account-wide DO headroom remains unverified. Preserve the 25% reserve. No production D1/KV/DO/AI/Workflow operation, live binding, migration, deployment, public Moltbook action, paid resource or Barry Onions resource was used or changed.
