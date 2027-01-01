@@ -1421,6 +1421,7 @@ export async function submitPublicActionWorkUnit({
   storage = null,
   reservation = null,
   sourcePostReadback = null,
+  heartbeatId = null,
   nowProvider = () => new Date().toISOString()
 } = {}) {
   if (!platform || typeof platform.submit !== 'function' ||
