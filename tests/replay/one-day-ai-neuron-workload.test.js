@@ -297,7 +297,7 @@ const variedComments = [
   };
   const createHeartbeatRuntime = () => createRustyWorkerRuntime(env, {
     fetchImpl: async () => { throw new Error('the workload replay must not access the network'); },
-    clock: { now: () => NOW }, enforceEditorialScore: true
+    clock: { now: () => NOW }, enforceEditorialScore: true, firstPassOnly: false
   });
   let runtime = createHeartbeatRuntime();
 
@@ -574,12 +574,17 @@ test('community work cannot consume the protected notification reserve and each 
   assert.ok(accepted > 0 && accepted < attempts.length, `large prompts must stop before exhausting the protected reserve (accepted=${accepted}, attempts=${attempts.length}, aiCalls=${calls.length})`);
   const heldWithoutInference = attempts
     .map((result, index) => ({ result, index }))
-    .filter(({ result }) => result.reservationDiagnostics?.providerInvoked === false);
+    .filter(({ result }) => result.providerInvoked === false ||
+      result.reservationDiagnostics?.providerInvoked === false ||
+      result.repairDiagnostics?.providerInvoked === false);
   assert.ok(heldWithoutInference.length > 0, 'the exhausted working allowance must hold later drafts before inference');
   assert.ok(heldWithoutInference.every(({ result }) =>
-    result.reservationDiagnostics?.stage === 'pre-inference-reservation' &&
-    result.reservationDiagnostics?.providerInvoked === false),
-    'held repair reservations must identify that no follow-up provider call was made');
+    (result.providerInvoked === false && result.stage === 'pre-inference-reservation') ||
+    (result.reservationDiagnostics?.providerInvoked === false &&
+      result.reservationDiagnostics?.stage === 'pre-inference-reservation') ||
+    (result.repairDiagnostics?.providerInvoked === false &&
+      result.repairDiagnostics?.failureStage === 'pre-inference-reservation')),
+    'held drafts and repairs must identify that no follow-up provider call was made');
   assert.ok(writerCalls < attempts.length, 'the protected reserve must stop additional writer calls');
   assert.ok(attempts.some(result => result.accepted === true),
     'some community drafts must pass the unchanged local quality gate before the protected reserve stops further work');
