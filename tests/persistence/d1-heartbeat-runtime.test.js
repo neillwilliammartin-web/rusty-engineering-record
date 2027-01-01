@@ -1305,7 +1305,8 @@ test('persistent thread replies use the shared ordinary-comment budget', async (
     async submit(intent) { calls.push(intent.kind); return { accepted: true }; },
     async readback(intent) { return {
       available: true, authoritative: true, visible: true, verified: true, remoteId: intent.id,
-      threadListed: true, renderedVerificationStatus: 'verified',
+      threadListed: true, readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      verificationStatus: 'verified', renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: { source: 'test-rendered-public-post-page', commentId: intent.id, found: true, verified: true }
     }; }
   };
@@ -2742,7 +2743,9 @@ test('uncertain community reply is rechecked after restart without a second publ
       return visible
         ? {
             available: true, authoritative: true, visible: true, verified: true, remoteId: 'confirmed-comment-1',
-            threadListed: true, renderedVerificationStatus: 'verified',
+            threadListed: true,
+            readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+            verificationStatus: 'verified', renderedVerificationStatus: 'verified',
             renderedBadgeEvidence: { source: 'test-rendered-public-post-page', commentId: 'confirmed-comment-1', found: true, verified: true }
           }
         : { available: false, authoritative: false, visible: false };
