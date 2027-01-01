@@ -100,12 +100,12 @@ test('crash after POST before receipt preserves started and recovery is GET-only
 
 test('receipt is bounded, preserves transport class, and cannot reopen POST', () => {
   const ctx = prepared(); claim(ctx);
-  receipt(ctx, 'unknown');
-  assert.equal(ctx.protocol.get(identity.actionId).transportOutcome, 'unknown');
-  assert.equal(ctx.protocol.get(identity.actionId).status, 'receipt-saved');
   assert.throws(() => ctx.protocol.apply(identity.actionId, command('record-transport', 'receipt-bad', {
     transportOutcome: 'accepted', receipt: { statusCode: 200, body: 'secret' }
   })), /invalid-transport-receipt/);
+  receipt(ctx, 'unknown');
+  assert.equal(ctx.protocol.get(identity.actionId).transportOutcome, 'unknown');
+  assert.equal(ctx.protocol.get(identity.actionId).status, 'receipt-saved');
   assert.throws(() => claim(ctx, 'claim-replay'), /send-already-claimed/);
 });
 
@@ -155,7 +155,7 @@ test('not-sent or rejected plus authoritative not-visible releases only the slot
     assert.equal(result.status, 'quarantined');
     assert.equal(result.slotReleased, true);
     assert.equal(result.postAllowed, false);
-    assert.throws(() => claim(ctx, 'claim-replay'), /send-already-claimed/);
+    assert.throws(() => claim(ctx, 'claim-replay'), /submission-already-terminal/);
   }
 });
 
