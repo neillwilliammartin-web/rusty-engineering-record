@@ -4397,3 +4397,14 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Code inspection found the fixture adapter's SELECT discriminator had a doubled backslash before `b`, so the intended regex word boundary was not active. Corrected it to a single regex word-boundary escape in `tests/unit/offline-d1-reservation-history-projection.test.js`.
 - Fix commit: `572c4f515632de61661500caa20016bb6dbf9920`. CI results for the prior head do not validate this fix. Recheck all workflows against the new exact PR head before claiming a pass.
 - Next: await full offline suite and affected-test selection; inspect any test failures. The importer remains fixture-only/inert, and PR #1675 remains draft and undeployed.
+
+
+## 2027-01-01T22:22:00Z UTC — full-suite failure diagnosis and fixture corrections
+
+- Exact head `5635eb8140dc3ca6875ccceac0daec6e226cd812`: offline verification, first-pass writing regression and isolated CPU profile passed; Rusty Source CI failed; fast PR feedback was still running.
+- Full Source CI failure was in the full offline test suite. The heartbeat report store's control-character regex was over-escaped and rejected valid identifiers; its SQLite test adapter's SELECT regex was also over-escaped, so read queries were dispatched through the write path.
+- Reservation-history fixture used a `research` job as owner of a `thread-participation` reservation. The snapshot verifier correctly rejected the kind mismatch. Updated the fixture helper to allow an explicit job kind, assigned the matching kind to the owner fixture, and made the owner-linked community history row released so the test does not fabricate the required live action-intent/submission lifecycle. The ownerless released-row case remains covered.
+- Corrections committed sequentially: `9f1706f4af7a917ff55cd302881a741d76628bd9` (production regex); `03add70a25504ef38fc9a67ffd5d3aa1a1c6a2d7` (report test adapter); `e59027a3b355f4e4a825e51d2c4031e0cc5b3530` (reservation fixture).
+- No verifier or acceptance rule was weakened. The old head's CI failure remains recorded; none of its green checks validate the new head. No new-head workflow runs had appeared at checkpoint.
+- Next: check workflow runs for exact head `e59027a3b355f4e4a825e51d2c4031e0cc5b3530`; inspect the fast-feedback result from the previous head only as diagnostic, not as current validation. If any new failure occurs, diagnose from logs before editing.
+- PR #1675 remains open/draft/unmerged/undeployed. No production resources, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was touched.
