@@ -353,7 +353,12 @@ test('runtime uses persistent jobs, public intents, usage reservations and heart
   await runtime.repository.saveJob(job);
 
   const result = await runtime.run({ runId: 'runtime-run-1', leaseMs: 60000 });
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'processed', JSON.stringify({
+    status: result.status,
+    notificationSync: result.notificationSync,
+    pendingWork: result.pendingWork,
+    problems: result.problems
+  }));
   assert.equal(result.publicWrites, 1);
   assert.equal((await runtime.repository.getJob('comment-job')).state, 'completed');
   assert.equal((await runtime.repository.getBudgetSnapshot('ordinaryComments', clock.now())).used, 1);
