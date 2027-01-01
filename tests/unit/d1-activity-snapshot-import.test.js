@@ -169,6 +169,15 @@ test('rejects an import above its byte ceiling before creating a staging manifes
   assert.equal(store.getStatus(dayUtc).status, 'not-started');
 });
 
+test('rejects a snapshot above its byte ceiling before creating an import manifest', async () => {
+  const storage = storageFixture();
+  const store = createD1ActivitySnapshotImportStore(storage, { maxSnapshotBytes: 1024 });
+  await assert.rejects(store.begin(await snapshotFixture()), /snapshot-byte-limit-exceeded/u);
+  assert.equal(storage.sql.exec(
+    'SELECT COUNT(*) AS count FROM rusty_d1_snapshot_imports'
+  )[0].count, 0);
+});
+
 test('requires explicitly marked fixture-only storage', () => {
   const storage = storageFixture();
   storage.fixtureOnly = false;
