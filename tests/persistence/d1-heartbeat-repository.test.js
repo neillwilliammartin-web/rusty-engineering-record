@@ -1944,6 +1944,50 @@ test('daily AI invocation counter is monotonic, concurrency-safe and independent
   assert.equal(Number(rows), 189);
 });
 
+test('AI usage reservation identity is stable across replay while public retries remain fresh', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const jobId = 'ai-writing:community-comment:r:rusty-online-20261207121500000:discussion:post-1:attempt-0';
+  const first = await f.repository.reserveUsage('aiVerificationChecks', 1, jobId, at);
+  assert.equal(first.ok, true);
+
+  const replay = await f.repository.reserveUsage('aiVerificationChecks', 1, jobId, at);
+  assert.equal(replay.ok, false);
+  assert.equal(replay.reason, 'ai-reservation-replay-held');
+  assert.equal(replay.reservation.id, first.reservation.id);
+  assert.equal(replay.reservation.status, 'pending');
+
+  const reservationCount = f.database.prepare(
+    'SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE job_id=?'
+  ).get(jobId).count;
+  assert.equal(Number(reservationCount), 1,
+    'a replay must not create a second AI reservation row');
+  const aiInvocationCount = f.database.prepare(
+    "SELECT amount FROM rusty_runtime_records WHERE record_type='ai_invocation_daily_count' AND record_id='2026-12-07'"
+  ).get().amount;
+  assert.equal(Number(aiInvocationCount), 1,
+    'a sequential replay must not consume another daily AI invocation');
+
+  const identityConflict = await f.repository.reserveUsage('aiVerificationChecks', 2, jobId, at);
+  assert.equal(identityConflict.ok, false);
+  assert.equal(identityConflict.reason, 'ai-reservation-identity-conflict',
+    'the same AI identity cannot be reused with a different estimate');
+
+  await f.repository.settleUsage(first.reservation.id, 0, { usageSource: 'measured' });
+  const settledReplay = await f.repository.reserveUsage('aiVerificationChecks', 1, jobId, at);
+  assert.equal(settledReplay.reason, 'ai-reservation-replay-held');
+  assert.equal(settledReplay.reservation.status, 'settled',
+    'settled AI reservations remain held on Workflow replay');
+
+  const publicFirst = await f.repository.reserveUsage('testUsage', 1, 'public-action-retry-job', at);
+  assert.equal(publicFirst.ok, true);
+  await f.repository.settleUsage(publicFirst.reservation.id, 0, { usageSource: 'measured' });
+  const publicRetry = await f.repository.reserveUsage('testUsage', 1, 'public-action-retry-job', at);
+  assert.equal(publicRetry.ok, true,
+    'non-AI public-action retries retain their existing fresh-reservation behaviour');
+  assert.notEqual(publicRetry.reservation.id, publicFirst.reservation.id);
+});
+
 test('daily usage reservation counter initialises above the cap and fails closed', async () => {
   const f = fixture();
   const at = '2026-12-07T12:00:00.000Z';
