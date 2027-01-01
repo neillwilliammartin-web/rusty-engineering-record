@@ -36,16 +36,16 @@ function durableObjectSqliteFixture() {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE kv (key TEXT PRIMARY KEY, value_json TEXT NOT NULL)');
   const storage = {
-    crashAfterCommit: false,
+    crashAfterCommit: false, crashBeforeCommit: false,
     sql: {
       exec(statement, ...bindings) {
         const trimmed = statement.trim().toUpperCase();
-        if (/^(CREATE|DROP|ALTER)\\b/u.test(trimmed)) {
+        if (/^(CREATE|DROP|ALTER)\b/u.test(trimmed)) {
           db.exec(statement);
           return [];
         }
         const stmt = db.prepare(statement);
-        if (/^(SELECT|PRAGMA|WITH)\\b/u.test(trimmed)) return stmt.all(...bindings);
+        if (/^(SELECT|PRAGMA|WITH)\b/u.test(trimmed)) return stmt.all(...bindings);
         stmt.run(...bindings);
         return [];
       }
@@ -65,6 +65,7 @@ function durableObjectSqliteFixture() {
           }
         };
         result = callback(tx);
+        if (storage.crashBeforeCommit) { storage.crashBeforeCommit = false; throw new Error('injected-crash-before-commit'); }
         db.exec('COMMIT');
       } catch (error) {
         try { db.exec('ROLLBACK'); } catch {}
