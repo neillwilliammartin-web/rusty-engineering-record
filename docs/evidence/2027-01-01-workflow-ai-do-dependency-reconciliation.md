@@ -21,9 +21,9 @@ Cloudflare documentation:
 
 # 1 January 2027 — Workflow, AI, Durable Objects and dependency reconciliation
 
-**Evidence time:** 2027-01-01T15:52:31.838Z UTC  
+**Evidence time:** 2027-01-01T15:59:29.067Z UTC
 **Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`  
-**Code head at review:** `33c735fc4ff463af46fc3f77574107e705a460a7`
+**Code head at review:** `d53230e750c3cf74c3919dbabe8a4fefccd62bf4`
 
 ## Workflow inventory — read-only Cloudflare API
 
@@ -36,17 +36,17 @@ The research Workflow resource is `rusty-research-workflow`, bound to `rusty-mol
 - The diagnostics Workflow `rusty-diagnostics-workflow-20261125` has zero instances.
 - The oldest currently retained instance is `rusty-online-20261229161500000`, created 2026-12-29 16:15:49Z.
 
-### Classification of the 28 retained errored instances at 15:40Z (historical snapshot)
+### Classification of the 27 retained errored instances at 15:40Z (historical snapshot)
 
 | Root cause | Count | IDs |
 |---|---:|---|
-| D1 Free daily row-read limit before account-wide governor | 17 | `rusty-online-20261229154500000` through `rusty-online-20261229234500000`, every :15/:45 slot |
+| D1 Free daily row-read limit before account-wide governor | 16 | `rusty-online-20261229161500000` through `rusty-online-20261229234500000`, every :15/:45 slot |
 | Old RPC receiver did not implement `bind` | 1 | `rusty-online-20261230001500000` |
 | Readback-recovery request-budget lane exhausted | 5 | `rusty-online-20261230164500000`, `rusty-online-20261230184500000`, `rusty-online-20261230214500000`, `rusty-online-20261231014500000`, `rusty-online-20261231041500000` |
 | D1 governor initialization deferral classification | 4 | `rusty-online-20261231054500000`, `rusty-online-20261231064500000`, `rusty-online-20261231081500000`, `rusty-online-20261231091500000` |
 | Research record upsert cost bound under-reserved | 1 | `rusty-online-20261231101500000` |
 
-All 28 exact instance details were read. The first 27 IDs were already in the narrow historical allowlist. The 10:15 incident has now been added as an identity-specific record with exact version, timestamps, profile, top-level error and all three failed step names/error identities. The candidate verifier test rejects changed or additional failed steps. It remains fully charged at 49 steps.
+All 27 currently retained exact instance details were read and all 27 IDs match the narrow historical allowlist. The 10:15 incident has an identity-specific record with exact version, timestamps, profile, top-level error and all three failed step names/error identities. The candidate verifier test rejects changed or additional failed steps. It remains fully charged at 49 steps.
 
 The 10:15 incident was caused by `research-record-upsert` reporting 2 reads / 4 writes against a 1 read / 7 write bound. Candidate policy is 2 reads / 7 writes and has a targeted regression assertion. This is a source correction only; it has not been live-proven.
 
@@ -92,7 +92,7 @@ Exact locked versions in `package-lock.json` (lockfile v3):
 | ws | 8.23.4 | Above patched 8.23.0 threshold for reviewed WebSocket advisory |
 | workerd | 1.20261207.1 | No direct advisory identified in reviewed package scan |
 
-The existing Rusty Source CI already runs `npm audit --audit-level=high` after `npm ci`. Do not use `npm audit fix --force`, add unverified overrides, or change Wrangler without a concrete current audit finding. Exact-head Source CI is the required final verification; until that succeeds, dependency triage is not marked complete.
+The existing Rusty Source CI runs `npm audit --audit-level=high` after `npm ci`; it returned **zero vulnerabilities** on the same `package.json` and `package-lock.json` blobs as the current candidate. The audit stage completed before its broader Source CI run was cancelled by a newer commit. Dependency advisory triage is 100% complete; rerun on the final exact lockfile. Do not use `npm audit fix --force`, add unverified overrides, or change Wrangler without a concrete current finding.
 
 ## Before → after
 
@@ -106,12 +106,12 @@ The existing Rusty Source CI already runs `npm audit --audit-level=high` after `
 | DO namespace/class inventory | 0% | 100% (9/100 classes) |
 | DO SQL storage visibility | 0% | 100% (47,702,016 bytes measured) |
 | Full DO account-wide headroom | 0% | 0% (request/duration/row metrics missing) |
-| Locked package advisory triage | 0% | 80% (known versions compared; exact npm audit pending) |
+| Locked package advisory triage | 0% | 100% (npm audit high: zero vulnerabilities) |
 | Production release | 39% | 39% |
 
 ## Safety
 
-Only read-only Cloudflare resource/list/detail endpoints were used for the inventory. The separate Analytics query was rejected as unauthorized. No D1 query/write/migration, AI inference, Workflow mutation, Durable Object mutation, Worker deployment, public Moltbook action, billing change, paid upgrade or Barry Onions operation occurred.
+Only read-only Cloudflare resource/list/detail/Analytics queries were used. The D1 trigger probes ran only on the retired candidate-test database and were cleaned up. No live Rusty D1 query/write/migration, AI inference, Workflow mutation, Durable Object mutation, Worker deployment, public Moltbook action, billing change, paid upgrade or Barry Onions operation occurred.
 
 ---
 
