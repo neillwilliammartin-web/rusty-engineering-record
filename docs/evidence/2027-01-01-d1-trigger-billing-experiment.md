@@ -296,3 +296,19 @@ Keep it distinct from the later 15:16 duplicate probe, whose exact SQL fingerpri
 - Exact fixture blocked DELETE: direct Insights 0/0 for one observed statement.
 - Exact fixture blocked readback-saved→started UPDATE: expected trigger error, but its delayed fingerprint remains absent; cost attribution remains unknown.
 - No inference from absent Insights rows. The remaining blocked UPDATE path is not proven zero.
+
+
+## Second blocked-start UPDATE probe — 2027-01-01T15:49Z UTC
+
+Retried the exact fixture-shaped `rusty_public_action_fence_block_submission_start` BEFORE UPDATE trigger on the retired Rusty candidate-test database.
+
+- Unique `action_submission` row `probe-authority-blocked-start-20270101-1549` was inserted in `readback-saved` state before fence activation.
+- The exact trigger was installed and the singleton fence activated.
+- The attempted `readback-saved → started` UPDATE returned HTTP 400 / D1 error 7500 / `SQLITE_CONSTRAINT_TRIGGER`, message `rusty-public-action-authority-fenced`.
+- Readback retained `readback-saved`.
+- Trigger and fence table were dropped; probe row was deleted after fence removal; final cleanup check returned no probe object or row (26 reads / 0 writes).
+- Failed UPDATE response contained no immediate `meta.rows_read` or `meta.rows_written`.
+
+Delayed Insights checked 15:48:30Z–15:52:58Z returned ten fingerprints for setup, seed INSERT, trigger, fence activation, readback, schema inspection and object cleanup. It contained no UPDATE fingerprint for the failed state transition, and the successful cleanup DELETE fingerprint had not yet appeared. This window is therefore not complete. Do not infer 0/0 from the missing UPDATE.
+
+**Conclusion:** exact trigger abort and row preservation are confirmed twice, but provider billing attribution for blocked readback-saved→started UPDATE remains unknown. Retain the conservative `heartbeat-action-submission-state-update-write` bound of **2 reads / 3 writes**; no further cost-bound change is justified. This is a provider telemetry limitation, not proof that the blocked statement is free.
