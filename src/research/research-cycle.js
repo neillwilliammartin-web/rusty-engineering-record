@@ -2029,7 +2029,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           try { drafted = await writing.draftComment({
             reservationScopeId: `r:${heartbeatId ?? 'unscoped'}:discussion:${item.id}`,
             maxRewriteAttempts: settings.firstPassOnly ? 0 : undefined,
-            purpose: ordinaryCommentCandidate ? 'community-comment' : 'initial-discussion-comment',
+            purpose: 'initial-discussion-comment',
+            reservationBucketOverride: ordinaryCommentCandidate ? 'aiCommunityComments' : undefined,
             maxOutputTokens: 384,
             maxInputChars: 2_500,
             compactPrompt: 'initial-discussion',
