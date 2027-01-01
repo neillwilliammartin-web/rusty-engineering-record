@@ -330,3 +330,40 @@ test('research snapshot import rolls back all records and generations after an i
     status: 'imported', fingerprint, recordCount: 1, generations
   });
 });
+
+
+test('research snapshot import refuses pre-existing target rows and detects replay extras', () => {
+  const fingerprint = 'c'.repeat(64);
+  const records = [{
+    id: 'exact-import', kind: 'joined-discussion', lane: 'moltbook',
+    subjectId: 'thread-1', createdAt: at, updatedAt: at, payload: { source: true }
+  }];
+  const generations = {
+    'joined-discussion': 3, 'joined-conversation': 0,
+    'muted-discussion': 0, 'discussion-candidate': 0
+  };
+
+  const occupiedStorage = createStorage();
+  const occupied = new RustyActivityControl({ storage: occupiedStorage });
+  occupied.saveIndependentResearchRecord({
+    id: 'pre-existing', kind: 'ordinary', lane: 'owner_other',
+    createdAt: at, updatedAt: at, payload: {}
+  });
+  assert.throws(
+    () => occupied.importIndependentResearchSnapshot({ records, generations, fingerprint }),
+    /research-record-import-target-not-empty/u
+  );
+
+  const cleanStorage = createStorage();
+  const clean = new RustyActivityControl({ storage: cleanStorage });
+  clean.importIndependentResearchSnapshot({ records, generations, fingerprint });
+  clean.researchRecords.sql.exec(
+    'INSERT INTO rusty_activity_research_records(id,kind,lane,subject_id,created_at,updated_at,payload_json) VALUES(?,?,?,?,?,?,?)',
+    'unexpected-extra', 'ordinary', 'owner_other', null, at, at,
+    JSON.stringify({ id: 'unexpected-extra', kind: 'ordinary', lane: 'owner_other', subjectId: null, createdAt: at, updatedAt: at })
+  );
+  assert.throws(
+    () => clean.importIndependentResearchSnapshot({ records, generations, fingerprint }),
+    /research-record-import-replay-row-count-mismatch/u
+  );
+});
