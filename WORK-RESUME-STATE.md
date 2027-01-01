@@ -1,3 +1,16 @@
+## 2027-01-01T21:10:20.709Z UTC — exact-once cross-ledger accounting added; CI pending
+
+- The previous exact candidate head a136c42a0a52f120938ccfdc7611237c8e10f8e6 passed all five workflows, including full offline suite, one-day AI replay, reproducible builds, isolated D1/KV runtime and isolated DO host dry-run.
+- Added cross-ledger source accounting in offline-d1-reservation-history.js: every verified usage/community source row maps to exactly one family-qualified history identity; duplicate identities fail; owner refs must be valid/unique; usage requires one owner; community allows at most one, zero only for released; owner action kind must match. Snapshot verification independently validates usage job existence and non-released community owner lifecycle.
+- Added regression for overlapping raw source IDs across usage and community ledgers; expected two family-qualified rows exactly once.
+- Code commits: 476babb231f474c8cd3d3f70204ccddebe97ff61, 59cc5b8832d7926e2ccf1775dd5b3ca68c1d9767.
+- Evidence commit: 54213f43597d45949a771f0d03d85ea201a95fad. Decision log commit: 205f35bdebe2c207ac774f21b35ab540d8d6c1ba. Resume-state is the next sequential docs write; recheck PR head after.
+- Exact-head CI for the new code commits and subsequent docs commits is pending. Do not transfer prior green status.
+- Next: recheck current PR head and exact workflows; inspect failures; if green, continue owner/chain cross-ledger parity tests and preserve blocked projection planner. PR #1675 remains draft, unmerged and undeployed.
+- No live D1/DO/KV/AI/Workflow/Worker, migration, deployment, heartbeat or public Moltbook action. No Barry Onions resources touched.
+
+---
+
 ## 2027-01-01T21:09:12.000Z UTC — reservation owner regressions added; exact-head CI pending
 
 - PR #1675 exact head before this slice: a136c42a0a52f120938ccfdc7611237c8e10f8e6. All five workflows passed on that head, including full offline suite, offline CPU profile, fast feedback, writing regression and offline verification.
