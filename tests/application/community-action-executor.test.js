@@ -272,7 +272,7 @@ test('community executor passes submission verification into readback and persis
       communityReservationKey: 'community-reservation-1',
       aiWriting: {
         provider: 'cloudflare-workers-ai',
-        model: '@cf/openai/gpt-oss-120b',
+        model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 12,
         reservationId: 'test-writing-reservation',
         usageVerified: true
@@ -343,7 +343,8 @@ test('community executor passes submission verification into readback and persis
     now,
     storage,
     communityActions,
-    jobs: [job]
+    jobs: [job],
+    workProfile: 'a'
   });
 
   assert.deepEqual(readbackSubmission, { ...submitResponse, submittedAt: now }, 'readback must receive the exact submission result plus its accepted timestamp');
