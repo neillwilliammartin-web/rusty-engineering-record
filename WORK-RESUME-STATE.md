@@ -1,3 +1,18 @@
+## 2027-01-01T01:31:20Z — source-read ordering and exact-head validation
+
+Resume from [CURRENT-HANDOVER-2027-01-01-0131.md](CURRENT-HANDOVER-2027-01-01-0131.md).
+
+- Sole open PR: #1675, draft/unmerged; branch `feat/d1-query-cost-observability-20261231`.
+- Exact PR head: `dbcfb72c435988d2067659f695aed40aa45645fd`; base release SHA `0321f9409484816a26a87e89d6c9eb95ece80007`.
+- Exact-head checks: 5/5 passed; full offline suite, reproducible build, exact-prebuilt upload dry-run and isolated Worker/D1/KV/Activity-Control dry-runs passed.
+- Normal-D1 global-feed ordinary-comment producer is implemented. Global posts need fresh source timestamps; community-feed items remain thread participation. AI proof, self-check and editorial review required. Candidate wake/replay reconciles saved job without a second draft.
+- D1 candidate history treats `comment-queued` as queued/terminal and preserves `commentDraftedAt`.
+- Ordinary-comment source GET now runs after shared daily cap and profile-pacing checks, before intent persistence and submission; full-cap regression proves zero GETs and zero public writes.
+- Work list percentages and department scorecard: see current handover. Every work-list update must show before %, after %, and pp change; investigation alone does not increase completion.
+- Continue on PR #1675 only. Do not create parallel candidates. Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / all caps and safety gates.
+- Remaining blockers: full stale-D1 activity, live DO integration/capacity proof, stale-D1 AI reservation authority and full AI workload proof.
+
+---
 ## 2027-01-01T01:25:00Z — ordinary-comment producer and exact-head validation
 
 Resume from [CURRENT-HANDOVER-2027-01-01-0125.md](CURRENT-HANDOVER-2027-01-01-0125.md).
