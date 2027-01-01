@@ -1,3 +1,15 @@
+## 2027-01-01T21:38Z UTC — AI reservation purpose map corrected against actual repair call path
+
+Source review found model assignment labels are not always reservation purposes. Community comment repair explicitly changes purpose to community-comment-repair; scheduled-post, conversation-follow-up and initial-discussion-comment repairs retain their original purpose; notification-reply repair retains notification-reply but uses aiNotificationReplyRepairs as a bucket override. The target state machine derives purpose from reservationId, not model assignment.
+
+The pure mapper now allows notification-reply with either aiNotificationReplies or aiNotificationReplyRepairs and removes repair model labels that are not actual reservation purposes. Regression covers every supported purpose/bucket pair.
+
+Exact code head 6a2e4a98076edc474002440110fe317b345375c3 passed all five workflows: fast feedback 3,232/3,232; Full Source CI 3,232/3,232; offline verification, writing regression and CPU profile passed.
+
+Decision: accept this purpose/bucket mapping as source-verified for the inspected call paths. Keep provider attribution dependent on an exact target ledger row, keep mapper read-only, and keep planner blocked. No allowance, reservation, claim, production resource or public action was created.
+ 
+---
+
 ## 2027-01-01T21:30:01Z UTC — read-only AI reservation parity evaluator passes exact-head CI
 
 Added src/activity-control/d1-ai-reservation-mapping.js and tests/unit/d1-ai-reservation-mapping.test.js. This pure function verifies the D1 snapshot and compares settled D1 AI rows to existing Activity-Control AI ledger records; it performs no writes and has no storage/RPC dependency.
