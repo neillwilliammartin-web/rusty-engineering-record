@@ -12,7 +12,7 @@ function required(value, name, max = 256) {
 function validIdentity(identity) {
   if (!identity || typeof identity !== 'object' || Array.isArray(identity)) throw new Error('invalid-owner-identity');
   const dayUtc = required(identity.dayUtc, 'day-utc', 10);
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/u.test(dayUtc) ||
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(dayUtc) ||
       new Date(dayUtc + 'T00:00:00.000Z').toISOString().slice(0, 10) !== dayUtc) {
     throw new Error('invalid-day-utc');
   }
