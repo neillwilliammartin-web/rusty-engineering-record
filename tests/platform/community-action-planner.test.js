@@ -88,12 +88,14 @@ test('ordinary comment jobs are created only from fresh global-feed candidates w
     ordinaryCommentCandidate: true,
     communitySource: false,
     communityPrompt: false,
+    alreadyJoined: false,
+    muted: false,
     sourceCreatedAt: '2026-12-07T11:30:00Z',
     title: 'A global discussion',
     url: 'https://www.moltbook.com/post/global-post-1'
   };
   const job = createOrdinaryCommentJob({
-    discussion: source, ownAgentId: 'my-agent',
+    discussion: source, ownAgentId: 'my-agent', ownerProfile: 'a',
     commentDraft: 'A precise and useful reply.',
     commentDraftEditorialReview: validCommentEditorialReview,
     draftSelfChecked: true, aiWriting, now
@@ -110,32 +112,32 @@ test('ordinary comment jobs are created only from fresh global-feed candidates w
   assert.equal(job.payload.commentDraftEditorialReview.passed, true);
 
   assert.throws(() => createOrdinaryCommentJob({
-    discussion: { ...source, communitySource: true },
+    discussion: { ...source, communitySource: true }, ownerProfile: 'a',
     commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
     draftSelfChecked: true, aiWriting, now
   }), /global-feed candidate/u);
   assert.throws(() => createOrdinaryCommentJob({
-    discussion: { ...source, communityPrompt: true },
+    discussion: { ...source, communityPrompt: true }, ownerProfile: 'a',
     commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
     draftSelfChecked: true, aiWriting, now
   }), /global-feed candidate/u);
   assert.throws(() => createOrdinaryCommentJob({
-    discussion: { ...source, authorId: 'my-agent' }, ownAgentId: 'my-agent',
+    discussion: { ...source, authorId: 'my-agent' }, ownAgentId: 'my-agent', ownerProfile: 'a',
     commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
     draftSelfChecked: true, aiWriting, now
   }), /own post/u);
   assert.throws(() => createOrdinaryCommentJob({
-    discussion: { ...source, alreadyJoined: true },
+    discussion: { ...source, alreadyJoined: true }, ownerProfile: 'a',
     commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
     draftSelfChecked: true, aiWriting, now
   }), /joined or muted/u);
   assert.throws(() => createOrdinaryCommentJob({
-    discussion: { ...source, sourceCreatedAt: '2026-12-03T00:00:00Z' },
+    discussion: { ...source, sourceCreatedAt: '2026-12-03T00:00:00Z' }, ownerProfile: 'a',
     commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
     draftSelfChecked: true, aiWriting, now
   }), /fresh source post timestamp/u);
   assert.throws(() => createOrdinaryCommentJob({
-    discussion: source, commentDraft: 'A useful reply.',
+    discussion: source, ownerProfile: 'a', commentDraft: 'A useful reply.',
     commentDraftEditorialReview: validCommentEditorialReview,
     draftSelfChecked: false, aiWriting, now
   }), /self-checks/u);
