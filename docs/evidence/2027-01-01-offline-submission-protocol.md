@@ -52,3 +52,14 @@ The tests use a deterministic transactional key/value fixture implementing the D
 | Account-wide DO headroom | 35% | 35% (still unproven) |
 | Production release | 39% | 39% |
 
+
+
+## Exact-head CI follow-up — 2027-01-01T17:49:41Z
+
+- The first full fast-feedback run on source head `c3c369d1b6bf268bff16fbcd5e547acb66e76e57` executed 3,093 tests: **3,091 passed / 2 failed**. Both failures were test assertion ordering/expectation errors, not protocol transition or fixture persistence failures:
+  1. The malformed-receipt assertion was attempted after the record had already advanced to `receipt-saved`, so the state guard correctly rejected it before receipt-shape validation. The test now submits the malformed receipt while still `started`, then saves the valid receipt.
+  2. The no-resend assertion was made after settlement had moved the record to terminal `quarantined`; the test now expects the terminal-state guard (`submission-already-terminal`).
+- Corrected test file committed as `0d33ce74647e06b156e5e43d3007a8d546eaadec`. PR remains draft/open/unmerged/undeployed.
+- The connector-created file commit did not produce a new Actions run for that exact SHA. Therefore the corrected suite is **not yet green by exact-head CI**; do not claim validation complete. Re-run fast feedback and full Source CI on the corrected head when Actions can be triggered.
+- SQLite fixture coverage remains offline and deterministic. It is not a live Cloudflare DO persistence/concurrency proof and does not establish D1 import parity.
+- No live Rusty resource or production activity was changed.
