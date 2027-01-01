@@ -65,6 +65,9 @@ export function evaluateAiWorkloadEvidence(evidence, {
         typeof invocation.invocationId !== 'string' || !invocation.invocationId.trim() ||
         typeof invocation.reservationId !== 'string' || !invocation.reservationId.trim() ||
         typeof invocation.providerRequestId !== 'string' || !invocation.providerRequestId.trim() ||
+        invocation.provider !== 'cloudflare-workers-ai' ||
+        typeof invocation.providerModel !== 'string' ||
+        !/^@[a-z0-9][a-z0-9/_-]{2,119}$/iu.test(invocation.providerModel) ||
         typeof invocation.bucket !== 'string' || !invocation.bucket.trim() ||
         !Number.isSafeInteger(invocation.reservedNeurons) || invocation.reservedNeurons < 1 ||
         !Number.isSafeInteger(invocation.actualNeurons) || invocation.actualNeurons < 0 ||
@@ -101,6 +104,9 @@ export function evaluateAiWorkloadEvidence(evidence, {
         typeof record.reservationId !== 'string' || !record.reservationId.trim() ||
         typeof record.invocationId !== 'string' || !record.invocationId.trim() ||
         typeof record.bucket !== 'string' || !record.bucket.trim() ||
+        record.provider !== 'cloudflare-workers-ai' ||
+        typeof record.providerModel !== 'string' ||
+        !/^@[a-z0-9][a-z0-9/_-]{2,119}$/iu.test(record.providerModel) ||
         !Number.isSafeInteger(record.reservedNeurons) || record.reservedNeurons < 1 ||
         record.status !== 'settled' || reservationById.has(record.reservationId)) {
       fail('reservation-ledger-reconciliation-failed');
@@ -111,6 +117,8 @@ export function evaluateAiWorkloadEvidence(evidence, {
     const record = reservationById.get(invocation.reservationId);
     if (!record || record.invocationId !== invocation.invocationId ||
         record.bucket !== invocation.bucket ||
+        record.provider !== invocation.provider ||
+        record.providerModel !== invocation.providerModel ||
         record.reservedNeurons !== invocation.reservedNeurons) {
       fail('reservation-ledger-reconciliation-failed');
     }
@@ -130,6 +138,9 @@ export function evaluateAiWorkloadEvidence(evidence, {
   for (const record of providerRecords) {
     if (!record || typeof record !== 'object' || Array.isArray(record) ||
         typeof record.providerRequestId !== 'string' || !record.providerRequestId.trim() ||
+        record.provider !== 'cloudflare-workers-ai' ||
+        typeof record.providerModel !== 'string' ||
+        !/^@[a-z0-9][a-z0-9/_-]{2,119}$/iu.test(record.providerModel) ||
         !Number.isSafeInteger(record.actualNeurons) || record.actualNeurons < 0 ||
         providerById.has(record.providerRequestId)) {
       fail('provider-ledger-reconciliation-failed');
@@ -139,8 +150,12 @@ export function evaluateAiWorkloadEvidence(evidence, {
     if (!Number.isSafeInteger(providerMeasuredNeurons)) fail('neuron-total-overflow');
   }
   for (const invocation of evidence.invocations) {
+    const providerRecord = providerRecords.find(record =>
+      record.providerRequestId === invocation.providerRequestId);
     if (!providerById.has(invocation.providerRequestId) ||
-        providerById.get(invocation.providerRequestId) !== invocation.actualNeurons) {
+        providerById.get(invocation.providerRequestId) !== invocation.actualNeurons ||
+        providerRecord.provider !== invocation.provider ||
+        providerRecord.providerModel !== invocation.providerModel) {
       fail('provider-ledger-reconciliation-failed');
     }
   }
