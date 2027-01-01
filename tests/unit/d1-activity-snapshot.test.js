@@ -349,6 +349,42 @@ test('accepts only a completed legacy thread with positive visible readback when
   assert.equal((await verifyD1ActivitySnapshot(await seal(snapshot))).status, 'verified');
 });
 
+test('rejects legacy thread outcomes without completed ownership and positive readback', async () => {
+  const baseRows = [
+    runtimeRecord('job', 'legacy-thread', {
+      id: 'legacy-thread', kind: 'thread-participation', idempotencyKey: 'legacy-thread-key',
+      sourceId: 'legacy-thread-source', payload: {}
+    }, { state: 'completed' }),
+    runtimeRecord('action_intent', 'legacy-thread', {
+      intent: {
+        id: 'legacy-thread', idempotencyKey: 'legacy-thread-key',
+        kind: 'thread-participation', sourceId: 'legacy-thread-source'
+      },
+      jobId: 'legacy-thread'
+    }, { idempotency_key: 'legacy-thread-key', parent_id: 'legacy-thread' }),
+    runtimeRecord('action_outcome', 'legacy-thread', {
+      actionId: 'legacy-thread', idempotencyKey: 'legacy-thread-key',
+      resolution: { state: 'visible' }, publicReadbackEvidence: { visible: true }
+    }, { parent_id: 'legacy-thread' })
+  ];
+
+  for (const [label, mutate] of [
+    ['non-completed owner', rows => { rows[0].state = 'held'; }],
+    ['missing positive visibility', rows => {
+      const outcome = JSON.parse(rows[2].payload_json);
+      outcome.publicReadbackEvidence.visible = false;
+      rows[2].payload_json = JSON.stringify(outcome);
+    }]
+  ]) {
+    const rows = baseRows.map(row => ({ ...row }));
+    mutate(rows);
+    const snapshot = addRuntime(baseSnapshot(), rows);
+    await seal(snapshot);
+    await assert.rejects(verifyD1ActivitySnapshot(snapshot),
+      /action-outcome-submission-orphan/u, label);
+  }
+});
+
 test('rejects an action outcome without its durable submission record', async () => {
   const rows = [
     runtimeRecord('job', 'job-outcome', {
