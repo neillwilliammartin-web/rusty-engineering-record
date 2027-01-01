@@ -491,12 +491,12 @@ test('legacy public submission persists preparation before the atomic start mark
     payload: { postId: 'post-legacy', text: 'A safely prepared public comment.' }
   };
   const storage = {
-    async savePublicActionPreparation(actionId, preparedAt, reservationId) {
-      events.push(['prepare', actionId, preparedAt, reservationId]);
+    async savePublicActionPreparation(actionId, preparedAt, reservationId, heartbeatId) {
+      events.push(['prepare', actionId, preparedAt, reservationId, heartbeatId]);
       return { status: 'prepared' };
     },
-    async beginPublicActionSubmission(actionId, startedAt, reservationId) {
-      events.push(['begin', actionId, startedAt, reservationId]);
+    async beginPublicActionSubmission(actionId, startedAt, reservationId, heartbeatId) {
+      events.push(['begin', actionId, startedAt, reservationId, heartbeatId]);
       return { status: 'started', submission: { actionId, state: 'started', startedAt } };
     },
     async savePublicActionSubmissionReceipt(actionId, receipt, receivedAt) {
@@ -518,11 +518,14 @@ test('legacy public submission persists preparation before the atomic start mark
     intent,
     storage,
     reservation: { id: 'legacy-comment-reservation' },
+    heartbeatId: 'synthetic-test-run',
     nowProvider: () => '2026-12-22T23:30:00.000Z'
   });
   assert.deepEqual(events.map(item => item[0]), ['prepare', 'begin', 'transport', 'receipt']);
   assert.equal(events[0][3], 'legacy-comment-reservation');
   assert.equal(events[1][3], 'legacy-comment-reservation');
+  assert.equal(events[0][4], null, 'noncanonical test/run IDs are not persisted as heartbeat attribution');
+  assert.equal(events[1][4], null, 'noncanonical test/run IDs do not block the start marker');
   assert.equal(result.submissionMarkerStatus, 'started');
   assert.equal(result.receiptSaved, true);
   assert.equal(result.submissionResult.remoteId, 'legacy-remote-comment');
@@ -6788,5 +6791,42 @@ test('legacy public submission cannot reach transport when the D1 handoff fence 
   assert.equal(events.includes('begin'), false);
   assert.equal(events.includes('transport'), false);
   assert.equal(events.includes('receipt'), false);
+});
+
+test('canonical Rusty heartbeat IDs are persisted on both preparation and start markers', async () => {
+  const events = [];
+  const heartbeatId = 'rusty-online-20261222233000000';
+  const intent = {
+    id: 'canonical-heartbeat-public-action',
+    idempotencyKey: 'moltbook:canonical-heartbeat-public-action',
+    kind: 'ordinary-comment',
+    sourceId: 'post-canonical',
+    payload: { postId: 'post-canonical', text: 'A canonical heartbeat-attributed comment.' }
+  };
+  const storage = {
+    async savePublicActionPreparation(actionId, preparedAt, reservationId, attemptHeartbeatId) {
+      events.push(['prepare', actionId, reservationId, attemptHeartbeatId]);
+      return { status: 'prepared' };
+    },
+    async beginPublicActionSubmission(actionId, startedAt, reservationId, attemptHeartbeatId) {
+      events.push(['begin', actionId, reservationId, attemptHeartbeatId]);
+      return { status: 'started', submission: { actionId, state: 'started', startedAt } };
+    },
+    async savePublicActionSubmissionReceipt() { return true; }
+  };
+  const platform = {
+    async readSourcePost(postId) { return { available: true, postId, contentLength: 20 }; },
+    async submit() { return { accepted: true, status: 201, remoteId: 'canonical-remote-comment' }; }
+  };
+
+  await engine.submitPublicActionWorkUnit({
+    platform, intent, storage, reservation: { id: 'canonical-comment-reservation' },
+    heartbeatId, nowProvider: () => '2026-12-22T23:30:00.000Z'
+  });
+
+  assert.deepEqual(events, [
+    ['prepare', intent.id, 'canonical-comment-reservation', heartbeatId],
+    ['begin', intent.id, 'canonical-comment-reservation', heartbeatId]
+  ]);
 });
 
