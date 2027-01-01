@@ -6408,3 +6408,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 
 - Replaced the double-escaped digit tokens in `validDay()` with the standard four-digit year/two-digit month/two-digit day regex. The eight new shard tests were previously blocked at this shared validator before reaching their individual assertions.
 - The correction is confined to the offline shard simulator. Exact-head CI will now exercise event mapping, buffering, handoff and rollover logic.
+
+
+## 2027-01-01T02:34:00Z UTC — heartbeat report badge-proof regressions aligned
+
+- Exact offline CPU-profile test run on the prior candidate exposed stale reporting assertions after the green-badge confirmation rule was tightened. The runtime now distinguishes public visibility from confirmed/verified actions; visible-without-badge remains held and cannot contribute to PASS.
+- Updated tests/unit/heartbeat-reporting.test.js only: visible-but-unverified comment/post/reply/history cases now expect zero confirmed actions; readback expansion counts only the one fully verified action; the green-badge exact-card fixture now includes exact thread listing and the accepted rendered-comment readback source; fully green comment and post remain confirmed; an unverified post is no longer confirmed.
+- No production code was changed by this test-alignment pass. The test run is still not accepted until the new exact-head CI completes. No live Worker/Workflow, D1/KV, DO, AI inference, Moltbook request, public action, merge or deployment occurred.
