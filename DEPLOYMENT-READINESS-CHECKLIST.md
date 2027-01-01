@@ -80,10 +80,10 @@ No live production D1 SQL, Worker/Workflow mutation, AI inference, public Moltbo
 
 # Rusty production deployment readiness checklist
 
-**Recorded:** 2027-01-01T15:42:25Z UTC  
+**Recorded:** 2027-01-01T16:27:00Z UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Reviewed head:** `19146e620a784e7ae3625377173ba4597ce79a4f`  
+**Reviewed head:** `6a6a4daf6659a25e614b162666661098f41489d8`  
 **Release status:** 39% — blocked; no merge or deployment approved.
 
 This file restores the deployment checklist that was absent from the current candidate tree. Not every item is a reason to delay deployment: post-deploy natural CPU and heartbeat validation must remain post-deploy checks, not pre-deploy gates.
@@ -102,7 +102,7 @@ This file restores the deployment checklist that was absent from the current can
 | Durable Object account-wide headroom | 0% | 25% | Free limit is 100 classes, leaving 91 class slots. 129 listed objects are not a usage metric. Storage, request, compute and SQL usage remain unproven. |
 | Old Workflow inventory / drain | 0% | 100% | Latest list: 79 instances (52 complete, 27 errored); Workflow summary: 52 complete, 35 errored, with eight summary-only terminal errors. Zero queued/running; diagnostics Workflow has zero instances. No restart/termination required or performed. |
 | Dependency advisory triage | 0% | 100% triage | Exact lockfile has `undici@7.30.5` and `ws@8.23.4` overrides. Source CI `npm audit --audit-level=high` reported zero vulnerabilities on the same package/lockfile blobs; repeat on current head pending. |
-| Production migration ledger | 0% | 0% current proof | Freshly verify production ledger for 0012/0013 before any migration-dependent deployment. No migration run in this work. |
+| Production migration ledger | 0% | 100% | Read-only live Rusty D1 `d1_migrations` ledger confirms migrations 0012 and 0013 are applied. No migration was run in this work. |
 | Account-wide production resource headroom | 0% | 20% | D1 usage snapshots and DO class count are known; remaining D1/DO/AI/Worker headroom is not fully demonstrated. |
 | Exact-head required CI | 0% | 60% | First-pass, offline verification and CPU profile passed on earlier code head; current Source CI and fast feedback are pending after latest changes. |
 | Production release | 39% | 39% | Blocked by the evidence gates above. |
@@ -116,7 +116,7 @@ This file restores the deployment checklist that was absent from the current can
 5. **Durable Objects:** obtain authoritative current account usage for the Free 5 GB storage, 100,000 requests/day, 13,000 GB-s/day, 5 million rows-read/day and 100,000 rows-written/day limits. Namespace/object counts alone do not prove headroom. Do not delete any of the nine Rusty-related namespaces.
 6. **Workflows:** no old active Workflow needs draining. Latest list is 52 complete / 27 errored; the summary is 52 complete / 35 errored, with eight terminal errors not returned by the current list. Both report zero queued/running. Preserve terminal history; do not restart, terminate or delete instances.
 7. **D1 trigger cost:** retain direct observed evidence for blocked INSERT/DELETE and permitted evidence transitions; resolve the blocked readback-saved→started UPDATE provider attribution before claiming every trigger path has measured billing.
-8. **Migrations:** read back the live production migration ledger for 0012/0013 and compare it to the candidate migration requirements. No migration is authorized by this checklist.
+8. **Migrations:** live ledger verification for 0012/0013 is complete. Compare any future migration requirement separately; no migration is authorised by this checklist.
 9. **Dependency check:** repeat `npm audit --audit-level=high` on the final exact lockfile and keep the patched overrides.
 10. **Owner approval:** merge, schema migration, fence activation, Durable Object seed and Worker deployment are separate production actions; each requires the appropriate explicit approval and exact-source audit.
 
