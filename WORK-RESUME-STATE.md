@@ -4018,3 +4018,14 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 **Code commits:** `4d5bbf8da3b760e8b22c942fc45ac7d4b7723eb3`, `2367d7cb8ea976aa1857706b35cc4a53f8bb71d4`, `36271049361758b1f988044de20937c17810c645`, `b173b48156fb74539dd09c0e506bda842d6ea3c6`.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:52:25.580Z — conflict-safe research schedule seed
+
+- Added separate insert-if-absent schedule seed API, exposed through offline Activity-Control.
+- Identical snapshot seed replay succeeds; a conflicting existing next_at fails without overwriting the target.
+- Regression coverage added to tests/worker/activity-control-research-ledger.test.js.
+- Exact code head 89efd1a9dfb206f44d07a6001bd814033844f48f: offline verification and first-pass writing passed; Source CI, fast feedback and CPU profile were still running when checked.
+- Next: finish the atomic D1 research projection contract. The five research source sections must be reconciled together, especially research_records and generation increments. Do not project the four new ledgers alone while their generation source is not present in the target.
+- AI reservation authority, shared public-action authority, full stale-D1 runtime and account-wide DO headroom remain release blockers. AI seed and production budget grant stay closed; preserve the 25% reserve.
+- PR #1675 remains draft/open/unmerged/undeployed. No production resources or public activity changed.
