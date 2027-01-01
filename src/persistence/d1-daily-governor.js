@@ -321,7 +321,7 @@ export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Dat
   const snapshotWindowAgeMs = nowMs - to;
   const normallyFresh = snapshotAgeMs <= D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs &&
     snapshotWindowAgeMs <= D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs;
-  const fallbackWithinLimit = allowStaleFallback && verified &&
+  const fallbackWithinLimit = allowStaleFallback && (verified || explicitlyEstimated) &&
     snapshotAgeMs <= D1_DAILY_GOVERNOR_LIMITS.snapshotFallbackMaxAgeMs &&
     snapshotWindowAgeMs <= D1_DAILY_GOVERNOR_LIMITS.snapshotFallbackMaxAgeMs +
       D1_DAILY_GOVERNOR_ESTIMATION.insightsWindowEndOffsetMs;
