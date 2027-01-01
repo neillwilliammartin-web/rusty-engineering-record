@@ -115,11 +115,10 @@ test('scan cursor claims use version and lease CAS and completion checks the gen
     generationKind: 'joined-conversation', expectedGeneration: 4
   }), null);
 
-  control.seedResearchHistoryGeneration('joined-conversation', 4);
   const completed = control.completeResearchScanCursor({
     cursorId: 'cursor-1', expectedVersion: 3, claimToken: 'claim-b',
     now: '2027-01-01T10:02:30.000Z', stateJson: state,
-    generationKind: 'joined-conversation', expectedGeneration: 4
+    generationKind: 'joined-conversation', expectedGeneration: 0
   });
   assert.equal(completed.status, 'complete');
   assert.equal(completed.version, 4);
@@ -129,14 +128,13 @@ test('scan cursor claims use version and lease CAS and completion checks the gen
 test('history generations are seeded idempotently and advance monotonically with CAS', () => {
   const storage = createStorage();
   const control = new RustyActivityControl({ storage });
-  assert.equal(control.getResearchHistoryGeneration('discussion-candidate'), null);
-  assert.equal(control.seedResearchHistoryGeneration('discussion-candidate', 7), 7);
-  assert.equal(control.seedResearchHistoryGeneration('discussion-candidate', 7), 7);
-  assert.throws(() => control.seedResearchHistoryGeneration('discussion-candidate', 6),
+  assert.equal(control.getResearchHistoryGeneration('discussion-candidate'), 0);
+  assert.equal(control.seedResearchHistoryGeneration('discussion-candidate', 0), 0);
+  assert.throws(() => control.seedResearchHistoryGeneration('discussion-candidate', 7),
     /research-ledger-generation-conflict/u);
-  assert.equal(control.advanceResearchHistoryGeneration('discussion-candidate', 6), null);
-  assert.equal(control.advanceResearchHistoryGeneration('discussion-candidate', 7), 8);
-  assert.equal(control.getResearchHistoryGeneration('discussion-candidate'), 8);
+  assert.equal(control.advanceResearchHistoryGeneration('discussion-candidate', 7), null);
+  assert.equal(control.advanceResearchHistoryGeneration('discussion-candidate', 0), 1);
+  assert.equal(control.getResearchHistoryGeneration('discussion-candidate'), 1);
 });
 
 
@@ -289,14 +287,15 @@ test('research snapshot import rejects duplicate record identities before openin
   const control = new RustyActivityControl({ storage });
   const record = {
     id: 'duplicate-import', kind: 'joined-conversation', lane: 'moltbook',
-    subjectId: 'post-duplicate', createdAt: at, updatedAt: at, payload: { source: 'fixture' }
+    subject_id: 'post-duplicate', created_at: at, updated_at: at,
+    payload_json: JSON.stringify({ id: 'duplicate-import', kind: 'joined-conversation', createdAt: at, updatedAt: at, source: 'fixture' })
   };
   const generations = {
     'joined-discussion': 0, 'joined-conversation': 0,
     'muted-discussion': 0, 'discussion-candidate': 0
   };
   assert.throws(() => control.importIndependentResearchSnapshot({
-    records: [record, { ...record, payload: { source: 'conflict' } }],
+    records: [record, { ...record, payload_json: JSON.stringify({ id: 'duplicate-import', kind: 'joined-conversation', createdAt: at, updatedAt: at, source: 'conflict' }) }],
     generations, fingerprint: 'c'.repeat(64)
   }), /duplicate-research-record-import-id/u);
   assert.equal(control.getIndependentResearchRecord(record.id), null);
