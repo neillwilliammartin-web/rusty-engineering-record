@@ -409,6 +409,7 @@ test('discussion-candidate work units resume one saved candidate without repeati
     }
   });
   const freshReads = [];
+  let draftInput = null;
   let discoveryReads = 0;
   let feedReads = 0;
   const result = await runAutonomousResearchCycle({
@@ -480,6 +481,9 @@ test('discussion-candidate work units resume one saved candidate without repeati
   assert.equal(voteWrites, 0, 'candidate work units must not create public vote actions');
   assert.equal(result.initialThreadsChecked, 1, JSON.stringify(result));
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
+  assert.equal(draftInput.purpose, 'initial-discussion-comment');
+  assert.equal(draftInput.reservationBucketOverride, undefined,
+    'community-source thread participation remains in the initial-discussion AI bucket');
   assert.deepEqual(result.workUnit, {
     kind: 'discussion-candidate',
     recordId: 'discussion-candidate:resumable-thread',
@@ -564,7 +568,8 @@ test('fresh global-feed candidates create ordinary-comment jobs while retaining 
       }
     },
     writing: {
-      async draftComment() {
+      async draftComment(input) {
+        draftInput = input;
         return {
           accepted: true,
           text: draftedText,
