@@ -563,6 +563,14 @@ export class RustyActivityControlStateMachine {
       const day = one(this.sql, 'SELECT * FROM rusty_activity_day WHERE singleton=1');
       if (!day || day.day_utc !== now.slice(0, 10)) throw new Error('activity-day-not-seeded');
       if (Date.parse(day.budget_grant_expires_at) <= nowMs) throw new Error('account-wide-durable-object-budget-grant-expired');
+      const activeRun = this._getNotificationState('heartbeat_state', 'singleton')?.activeRun ?? null;
+      const activeStartedAtMs = Date.parse(activeRun?.startedAt ?? '');
+      const activeLeaseExpiryMs = Date.parse(activeRun?.leaseExpiresAt ?? '');
+      if (activeRun?.runId !== heartbeatId ||
+          !Number.isFinite(activeStartedAtMs) || activeStartedAtMs > nowMs ||
+          !Number.isFinite(activeLeaseExpiryMs) || activeLeaseExpiryMs <= nowMs) {
+        throw new Error('heartbeat-lease-not-owned-or-expired');
+      }
       const action = one(this.sql, 'SELECT * FROM rusty_activity_actions WHERE action_id=?', actionId);
       if (!action || action.status !== 'prepared') throw new Error('action-not-prepared');
       if (action.day_utc !== day.day_utc || action.profile !== profile) throw new Error('action-ownership-mismatch');
