@@ -292,7 +292,7 @@ function reconcileRuntimeRecords(rows, dayUtc) {
     const replyJobId = payload.replyJobId ?? null;
     if (replyJobId !== null) {
       const owner = jobs.get(replyJobId);
-      if (!owner || (owner.payload?.kind && owner.payload.kind !== 'notification-reply')) {
+      if (!owner || (owner.record?.kind && owner.record.kind !== 'notification-reply')) {
         fail('notification-reply-job-orphan');
       }
     }
