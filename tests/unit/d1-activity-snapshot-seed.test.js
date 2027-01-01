@@ -581,6 +581,17 @@ test('marks the D1 source ready only when every D1-owned counter and action is r
   assert.equal(result.dailyCounts.postsCommitted, 2);
   assert.equal(result.seedArguments.pendingPublicActions, 0);
   assert.equal(result.seedArguments.unknownPublicActions, 0);
+  assert.equal(result.seedArguments.snapshotImport.fingerprint, snapshot.fingerprint);
+  assert.equal(result.seedArguments.snapshotImport.snapshotAt, snapshot.snapshotAt);
+  assert.deepEqual(result.seedArguments.snapshotImport.sectionCounts, result.snapshotCounts);
+  assert.equal(
+    result.seedArguments.snapshotImport.sourceRowCount,
+    Object.values(result.snapshotCounts).reduce((sum, count) => sum + count, 0)
+  );
+  assert.deepEqual(
+    result.seedArguments.snapshotImport.publicPostCountReadback,
+    result.publicPostCountReadback
+  );
 });
 
 test('counts a durable started post marker as a lower bound when the public readback is not visible', async () => {
@@ -641,6 +652,21 @@ test('counts a durable started post marker as a lower bound when the public read
   });
   assert.equal(result.lastPostAttemptAt, startedAt);
   assert.equal(result.sourceReady, true);
+});
+
+test('requires the public profile readback to be observed after the verified D1 snapshot', async () => {
+  const snapshot = await snapshotFixture();
+  const staleReadback = {
+    ...verifiedPublicPostCountReadback(2),
+    observedAt: '2027-01-01T11:59:00.000Z'
+  };
+
+  await assert.rejects(
+    buildD1ActivitySeedFromVerifiedSnapshot({
+      snapshot, seededAt, publicPostCountReadback: staleReadback
+    }),
+    /public-post-count-readback-time-invalid/u
+  );
 });
 
 test('blocks an old D1 snapshot even when its fingerprint and rows are internally consistent', async () => {
