@@ -1703,7 +1703,7 @@ export async function readPublicActionWorkUnit({
       'authenticated-thread-comments+rendered-public-post-page',
       'public-thread-comments-fallback+rendered-public-post-page'
     ];
-    const commentVerificationSourceConfirmed = !commentAction || (
+    const commentVerificationSourceConfirmed = !commentAction || exactRenderedCommentVisible || (
       commentListingConfirmed && commentVerificationSources.includes(result?.readbackSource)
     );
     const verifiedPublicResult = result?.visible === true &&
