@@ -1,3 +1,13 @@
+## 2027-01-01T15:48:30Z UTC — Durable Object SQL storage measured; overall headroom remains blocked
+
+- Current 1 January `durableObjectsSqlStorageGroups` returned one maximum stored-byte record for each of the nine Rusty namespaces. Total: **47,702,016 bytes (45.49 MiB)**, approximately **0.89%** of the 5 GiB Free SQLite storage limit.
+- The same 2 December–1 January query returned invocation and periodic records only for 2–8 December (94 records each). Current requests, duration/GB-seconds, SQLite rows read and rows written remain unavailable after 8 December.
+- Analytics is not a billing completeness watermark; absent records are not proof of zero usage. No overall account-wide Durable Object headroom pass is claimed. Keep the 25% reserve and production binding closed.
+- Before → after: current storage measurement 0% → 100%; overall DO headroom 25% → 35%; production release 39% → 39%.
+- Evidence: `docs/evidence/2027-01-01-workflow-ai-do-dependency-reconciliation.md`; audit #8284600733/#8284750972. No namespace or object was changed/deleted.
+
+---
+
 ## 2027-01-01T15:47:39.040Z UTC — current completion and release-gate status
 
 **Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; observed source head before this documentation commit `f52fdebe55783db05285b743af41c15860cfd9ba`. Draft, unmerged, undeployed. **Production release: 39%.**
