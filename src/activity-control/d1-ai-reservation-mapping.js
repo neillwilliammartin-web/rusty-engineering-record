@@ -176,9 +176,14 @@ export async function reconcileD1AiReservationLedger(snapshot, targetReservation
         if (target.actualNeurons !== row.actual) add('target-ai-actual-mismatch');
         if (target.purpose !== purpose) add('target-ai-purpose-mismatch');
         if (target.reservedAt !== row.created_at) add('target-ai-reserved-at-mismatch');
-        // D1 settleUsage writes the settlement timestamp to updated_at and does
-        // not mutate a settled row afterward. The target has an explicit settled_at.
-        if (target.settledAt !== row.updated_at) add('target-ai-settled-at-mismatch');
+        // These are independently committed stores: each settlement method
+        // stamps its own wall-clock time. Compare ordering, not byte equality.
+        if (Date.parse(target.settledAt) < Date.parse(target.reservedAt)) {
+          add('target-ai-settled-before-reserved');
+        }
+        if (Date.parse(row.updated_at) < Date.parse(row.created_at)) {
+          add('source-ai-settled-before-reserved');
+        }
         if (target.usageSource !== row.usage_source) add('target-ai-usage-source-mismatch');
       }
     }
