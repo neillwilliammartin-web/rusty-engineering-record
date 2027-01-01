@@ -3904,6 +3904,42 @@ test('D1 community reservation seed adapter imports only settled rows and expose
     'reservation-public-action-outcome-mismatch',
     'a readback-saved submission must have its matching durable outcome');
 
+  const invalidHistoryState = actionState(uncertainJob, 'receipt-saved');
+  invalidHistoryState.outcomeHistory[0].sequence = 2;
+  const invalidHistory = await readD1CommunityReservationSeed({
+    repository: {
+      async listCommunityActionReservations() { return [uncertain]; },
+      async listUnresolvedCommunityActionReservationOwnerCandidates() {
+        return [ownerCandidate(uncertain, uncertainJob)];
+      },
+      async listJobsByIds() { return [uncertainJob]; },
+      async listPublicActionStatesForJobs() { return [invalidHistoryState]; }
+    },
+    dayUtc, seededAt
+  });
+  assert.equal(invalidHistory.communityReservationOwnerInventoryStatus, 'blocked');
+  assert.equal(invalidHistory.communityReservationOwnerInventoryIssues[0].reason,
+    'reservation-public-action-outcome-mismatch',
+    'outcome history with a missing or reordered sequence must not be imported');
+
+  const missingHistoryState = actionState(uncertainJob, 'receipt-saved');
+  missingHistoryState.outcomeHistory = [];
+  const missingHistory = await readD1CommunityReservationSeed({
+    repository: {
+      async listCommunityActionReservations() { return [uncertain]; },
+      async listUnresolvedCommunityActionReservationOwnerCandidates() {
+        return [ownerCandidate(uncertain, uncertainJob)];
+      },
+      async listJobsByIds() { return [uncertainJob]; },
+      async listPublicActionStatesForJobs() { return [missingHistoryState]; }
+    },
+    dayUtc, seededAt
+  });
+  assert.equal(missingHistory.communityReservationOwnerInventoryStatus, 'blocked');
+  assert.equal(missingHistory.communityReservationOwnerInventoryIssues[0].reason,
+    'reservation-public-action-outcome-mismatch',
+    'an outcome without its ordered history must remain blocked');
+
   const { control } = machine();
   assert.throws(() => seed(control, [], {
     dailyCounts: { joinedCommentCommitted: result.joinedCommentCommitted },
