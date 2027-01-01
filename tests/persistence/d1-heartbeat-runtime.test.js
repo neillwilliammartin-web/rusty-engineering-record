@@ -3990,9 +3990,10 @@ test('a disabled public action is saved as a hold, not a public attempt, in the 
     scheduledAt: clock.now()
   }));
 
-  const result = await runtime.run({ runId: 'disabled-post-report-run', logicalHeartbeatId: 'rusty-online-20261210200500000', leaseMs: 60_000 });
-  const report = await runtime.repository.getHeartbeatReport('disabled-post-report-run');
-  const events = await runtime.repository.listHeartbeatEvents('disabled-post-report-run');
+  const logicalHeartbeatId = 'rusty-online-20261210200500000';
+  const result = await runtime.run({ runId: 'disabled-post-report-run', logicalHeartbeatId, leaseMs: 60_000 });
+  const report = await runtime.repository.getHeartbeatReport(logicalHeartbeatId);
+  const events = await runtime.repository.listHeartbeatEvents(logicalHeartbeatId);
 
   assert.equal(result.transportOutcome, 'disabled');
   assert.equal(result.publicWrites, 0);
