@@ -92,6 +92,13 @@ function verifiedSnapshotImport({ sectionCounts: sectionCountOverrides = {}, pub
       observedAt: '2026-12-31T14:19:00.000Z',
       count: 0,
       postIds: []
+    },
+    d1SubmittedPostAttempts: {
+      status: 'available',
+      count: 0,
+      persistedCount: 0,
+      submissionMarkerCount: 0,
+      source: 'd1-started-public-submission-markers'
     }
   };
 }
@@ -1002,6 +1009,7 @@ test('snapshot import acknowledgement is immutable, replay-safe and survives DO 
     sectionCounts: snapshotImport.sectionCounts,
     sourceRowCount: snapshotImport.sourceRowCount,
     publicPostCountReadback: snapshotImport.publicPostCountReadback,
+    d1SubmittedPostAttempts: snapshotImport.d1SubmittedPostAttempts,
     acknowledgedAt: seededAt
   };
   assert.deepEqual(control.getSnapshotImportAcknowledgement(), expectedAck);
