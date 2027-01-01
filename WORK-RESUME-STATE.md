@@ -4408,3 +4408,12 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - No verifier or acceptance rule was weakened. The old head's CI failure remains recorded; none of its green checks validate the new head. No new-head workflow runs had appeared at checkpoint.
 - Next: check workflow runs for exact head `e59027a3b355f4e4a825e51d2c4031e0cc5b3530`; inspect the fast-feedback result from the previous head only as diagnostic, not as current validation. If any new failure occurs, diagnose from logs before editing.
 - PR #1675 remains open/draft/unmerged/undeployed. No production resources, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was touched.
+
+
+## 2027-01-01T22:23:00Z UTC — align reservation fixture readback expectation
+
+- Follow-up inspection of the corrected reservation fixture found its expected readback still labelled the owner-linked community row `pending`, while the fixture input had deliberately been changed to `released` to avoid inventing an active action lifecycle.
+- Corrected the expected state to `released`; no production logic or verifier contract changed.
+- Commit: `79610da68d462cc18c643dc948b9ffe8f51d1608`.
+- Exact-head workflows for this commit had not appeared at checkpoint. Workflows running on prior docs head `3952ef3450d27ec39f42351bfceb32ab12311119` do not validate this assertion fix.
+- Next: inspect exact-head workflows for `79610da68d462cc18c643dc948b9ffe8f51d1608`; do not claim the previous head's results as current.
