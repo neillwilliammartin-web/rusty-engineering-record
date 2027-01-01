@@ -2039,7 +2039,7 @@ test('AI reservations durably bind provider and exact model attribution', () => 
     'SELECT provider,provider_model FROM rusty_activity_ai_reservations WHERE reservation_id=?',
     reservationId
   )[0];
-  assert.deepEqual(saved, attribution);
+  assert.deepEqual({ provider: saved.provider, providerModel: saved.provider_model }, attribution);
   assert.throws(() => control.reserveUsage(
     'aiCommunityWriting', 151, reservationId, seededAt, {
       provider: 'cloudflare-workers-ai', providerModel: '@cf/google/other-model'
@@ -2122,7 +2122,9 @@ test('Durable Object AI adapter rejects malformed successful reservation receipt
   };
   const adapter = createActivityControlAiRepository(stub);
   await assert.rejects(() => adapter.reserveUsage(
-    'aiCommunityWriting', 151, 'expected-reservation', seededAt
+    'aiCommunityWriting', 151, 'expected-reservation', seededAt, {
+      provider: 'cloudflare-workers-ai', providerModel: '@cf/google/gemma-4-26b-a4b-it'
+    }
   ), /not durably confirmed/u);
 });
 
