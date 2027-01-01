@@ -1,3 +1,14 @@
+## 2027-01-01T15:10:50.166Z UTC — delayed D1 Insights narrows trigger billing uncertainty
+
+- Generic test trigger: the aborted INSERT fingerprint is present in D1 Insights (2 executions, 0 rows_read, 0 rows_written); database aggregate reconciles to successful statement metadata. Treat this as provider evidence only for that generic trigger shape.
+- Exact authority-fence fixture-shape trigger: a separate exact-shape probe was executed and cleaned up on the retired Rusty candidate-test database. Its failed action_submission INSERT fingerprint is not yet present in Insights. Attribution remains unknown.
+- Do not extrapolate the generic probe to the exact fixture trigger or alter production query bounds.
+- No live Rusty D1, Worker, public action, AI, Workflow, KV, Durable Object, migration, deployment or Barry Onions resource was touched.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; PR #1675 comments #8283983133, #8283990569, #8284000841.
+- Before → after: generic trigger billing attribution 0% → 100% for tested shape; exact fixture trigger billing attribution 0% → 0% pending; production release 39% → 39%.
+
+---
+
 ## 2027-01-01T15:08:36.102Z UTC — isolated D1 trigger-abort experiment and delayed-billing evidence gate
 
 - **Authorisation:** the user explicitly authorised a production experiment if it would help obtain missing deployment data.
