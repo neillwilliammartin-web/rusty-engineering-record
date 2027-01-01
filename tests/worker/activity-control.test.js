@@ -1042,7 +1042,15 @@ test('snapshot import acknowledgement is immutable, replay-safe and survives DO 
 
 test('snapshot acknowledgement preserves public feed count separately from conservative post cap', () => {
   const { control } = machine();
-  const snapshotImport = verifiedSnapshotImport();
+  const snapshotImport = verifiedSnapshotImport({
+    d1SubmittedPostAttempts: {
+      status: 'available',
+      count: 1,
+      persistedCount: 1,
+      submissionMarkerCount: 0,
+      source: 'd1-started-public-submission-markers'
+    }
+  });
   const seeded = seed(control, [], {
     snapshotImport,
     dailyCounts: { postsCommitted: 1 }
