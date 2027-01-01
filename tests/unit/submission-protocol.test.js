@@ -155,7 +155,8 @@ test('transport receipt is allowlisted and crash-after-commit preserves it', () 
   assert.throws(() => receipt(store), /injected-crash-after-commit/);
   const restarted = createSubmissionProtocolStore(storage);
   assert.equal(restarted.get(identity.actionId).status, 'receipt-saved');
-  assert.equal(restarted.get(identity.actionId).receipt.statusCode, 202);
+  assert.equal(restarted.get(identity.actionId).receipt.transportOutcome, 'accepted');
+  assert.equal(restarted.get(identity.actionId).receipt.submissionResult.status, 202);
   assert.equal(getSubmissionRecoveryMode(restarted.get(identity.actionId)), 'authoritative-get-only');
   const preparedState = createPreparedSubmission(identity, { commandId: 'bad-receipt-prepare', at });
   const startedState = transitionSubmission(preparedState, command('claim-send', 'bad-receipt-claim', {
