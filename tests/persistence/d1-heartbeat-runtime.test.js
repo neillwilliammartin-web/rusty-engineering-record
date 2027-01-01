@@ -2282,8 +2282,8 @@ test('heartbeat events and plain-English reports survive a runtime restart and c
   const clock = createFakeClock('2026-12-07T14:15:00.000Z');
   const firstRuntime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform: createFakePlatform() });
   const event = {
-    id: 'obs-hb-1-worker-1-finished',
-    heartbeatId: 'obs-hb-1',
+    id: 'rusty-online-20261207120000000-worker-1-finished',
+    heartbeatId: 'rusty-online-20261207120000000',
     at: clock.now(),
     type: 'worker-step-finished',
     description: 'Rusty checked his public profile and saved the result.',
@@ -2297,7 +2297,7 @@ test('heartbeat events and plain-English reports survive a runtime restart and c
     }
   };
   const saved = await saveHeartbeatProgress(firstRuntime.repository, {
-    heartbeatId: 'obs-hb-1',
+    heartbeatId: 'rusty-online-20261207120000000',
     startedAt: clock.now(),
     at: clock.now(),
     status: 'in-progress',
@@ -2317,7 +2317,7 @@ test('heartbeat events and plain-English reports survive a runtime restart and c
   assert.match(saved.text, /One comment is still waiting/);
 
   const restartedRuntime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform: createFakePlatform() });
-  const readback = await readHeartbeatReport(restartedRuntime.repository, 'obs-hb-1');
+  const readback = await readHeartbeatReport(restartedRuntime.repository, 'rusty-online-20261207120000000');
   assert.ok(readback);
   assert.equal(readback.events.length, 1);
   assert.equal(readback.events[0].id, event.id);
@@ -2328,7 +2328,7 @@ test('heartbeat events and plain-English reports survive a runtime restart and c
   assert.deepEqual(readback.report.counts.scheduledPostEditorialScores, {
     originality: 2, specificity: 2, personality: 0, readerValue: 1, witAndEdge: 1
   });
-  assert.equal(readback.report.heartbeatId, 'obs-hb-1');
+  assert.equal(readback.report.heartbeatId, 'rusty-online-20261207120000000');
   assert.match(readback.text, /worker-1/);
   assert.match(readback.text, /AI neurons: used 100; left 8900/);
   assert.match(readback.text, /AI USE BY JOB/);
@@ -2338,7 +2338,7 @@ test('heartbeat events and plain-English reports survive a runtime restart and c
   const replay = await restartedRuntime.repository.recordHeartbeatEvent(event);
   assert.equal(replay.saved, true);
   assert.equal(replay.duplicate, true);
-  assert.equal((await restartedRuntime.repository.listHeartbeatEvents('obs-hb-1')).length, 1);
+  assert.equal((await restartedRuntime.repository.listHeartbeatEvents('rusty-online-20261207120000000')).length, 1);
 });
 
 test('operation mode is saved with version checks and survives a runtime restart', async () => {
@@ -2531,7 +2531,7 @@ test('runtime automatically records each step in one logical heartbeat report ac
   }
 
   const first = await runtime.run({
-    runId: 'worker-run-one', logicalHeartbeatId: 'logical-heartbeat-15-15',
+    runId: 'worker-run-one', logicalHeartbeatId: 'rusty-online-20261207151500000',
     scheduledSlot: '2026-12-07T15:15:00.000Z'
   });
   assert.equal(first.status, 'processed');
@@ -2540,7 +2540,7 @@ test('runtime automatically records each step in one logical heartbeat report ac
 
   clock.advanceBy(60_000);
   const second = await runtime.run({
-    runId: 'worker-run-two', logicalHeartbeatId: 'logical-heartbeat-15-15',
+    runId: 'worker-run-two', logicalHeartbeatId: 'rusty-online-20261207151500000',
     scheduledSlot: '2026-12-07T15:15:00.000Z'
   });
   assert.equal(second.status, 'processed');
@@ -2550,8 +2550,8 @@ test('runtime automatically records each step in one logical heartbeat report ac
   assert.match(second.heartbeatReport.text, /worker-run-one/);
   assert.match(second.heartbeatReport.text, /worker-run-two/);
 
-  const stored = await runtime.repository.getHeartbeatReport('logical-heartbeat-15-15');
-  const events = await runtime.repository.listHeartbeatEvents('logical-heartbeat-15-15');
+  const stored = await runtime.repository.getHeartbeatReport('rusty-online-20261207151500000');
+  const events = await runtime.repository.listHeartbeatEvents('rusty-online-20261207151500000');
   assert.equal(stored.status, 'completed');
   const actionEvents = events.filter((event) => event.type === 'public-action-confirmed');
   assert.equal(actionEvents.length, 2);
@@ -2621,7 +2621,7 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   runtime.ports.notifications = notificationSync;
   const result = await runtime.run({
     runId: 'notification-live-shaped-run',
-    logicalHeartbeatId: 'logical-notification-16-15',
+    logicalHeartbeatId: 'rusty-online-20261207161500000',
     scheduledSlot: '2026-12-07T16:15:00.000Z'
   });
   assert.equal(result.status, 'processed', JSON.stringify({
@@ -2641,7 +2641,7 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   assert.equal(notification.replyJobId, 'notification-reply:comment-99');
   assert.equal((await runtime.repository.listPendingNotifications(10)).length, 0);
 
-  const events = await runtime.repository.listHeartbeatEvents('logical-notification-16-15');
+  const events = await runtime.repository.listHeartbeatEvents('rusty-online-20261207161500000');
   const seenEvent = events.find((event) => event.type === 'notification-seen');
   assert.ok(seenEvent);
   assert.equal(seenEvent.details.authorName, 'MatesRates');
@@ -2687,14 +2687,14 @@ test('unconfirmed notification types remain held in the runtime without a public
 
   await runtime.run({
     runId: 'notification-unclassified-runtime-run',
-    logicalHeartbeatId: 'logical-notification-unclassified',
+    logicalHeartbeatId: 'rusty-online-20261219161500000',
     scheduledSlot: '2026-12-19T16:15:00.000Z'
   });
 
   const saved = await runtime.repository.getNotification(
     'moltbook-inbox-notification:unconfirmed-reaction-event-runtime'
   );
-  const events = await runtime.repository.listHeartbeatEvents('logical-notification-unclassified');
+  const events = await runtime.repository.listHeartbeatEvents('rusty-online-20261219161500000');
   assert.equal(saved, null);
   assert.equal(platform.writes.length, 0);
   const inboxEvent = events.find(event => event.type === 'notification-inbox-checked');
@@ -2737,7 +2737,7 @@ test('a notification reply without exact public thread listing stays held and is
   runtime.ports.notifications = notificationSync;
   const result = await runtime.run({
     runId: 'notification-uncertain-run',
-    logicalHeartbeatId: 'logical-notification-17-15',
+    logicalHeartbeatId: 'rusty-online-20261207171500000',
     scheduledSlot: '2026-12-07T17:15:00.000Z'
   });
   assert.equal(result.job.state, 'deferred');
@@ -2746,7 +2746,7 @@ test('a notification reply without exact public thread listing stays held and is
   assert.ok(notification);
   assert.equal(notification.acknowledgedAt, null);
   assert.equal(notification.replyJobId, 'notification-reply:comment-77');
-  const events = await runtime.repository.listHeartbeatEvents('logical-notification-17-15');
+  const events = await runtime.repository.listHeartbeatEvents('rusty-online-20261207171500000');
   assert.equal(events.some((event) => event.type === 'notification-acknowledged'), false);
   assert.equal(events.some((event) => event.type === 'notification-reply-confirmed'), false);
   const actionEvent = events.find((event) => event.type === 'public-action-held');
@@ -3896,14 +3896,14 @@ test('safe-work-pending closes the heartbeat report with holds instead of leavin
 
   const result = await runtime.run({
     runId: 'worker-safe-work-pending-report',
-    logicalHeartbeatId: 'logical-safe-work-pending-report',
+    logicalHeartbeatId: 'rusty-online-20261209171500000',
     scheduledSlot: '2026-12-09T17:15:00.000Z'
   });
 
   assert.equal(result.status, 'safe-work-pending');
   assert.equal(result.heartbeatReport.status, 'completed-with-holds');
   assert.equal(result.heartbeatReport.finishedAt, clock.now());
-  const stored = await runtime.repository.getHeartbeatReport('logical-safe-work-pending-report');
+  const stored = await runtime.repository.getHeartbeatReport('rusty-online-20261209171500000');
   assert.equal(stored.status, 'completed-with-holds');
   assert.equal(stored.finishedAt, clock.now());
 });
@@ -4471,10 +4471,10 @@ test('unexpected heartbeat failures persist safe classified evidence without raw
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
   await assert.rejects(runtime.run({
     runId: 'error-redaction-run',
-    logicalHeartbeatId: 'hb-error-redaction',
+    logicalHeartbeatId: 'rusty-online-20261207141500000',
     leaseMs: 60000
   }));
-  const readback = await readHeartbeatReport(runtime.repository, 'hb-error-redaction');
+  const readback = await readHeartbeatReport(runtime.repository, 'rusty-online-20261207141500000');
   assert.ok(readback);
   const errorEvent = readback.events.find(event => event.type === 'error-detected');
   assert.ok(errorEvent);
@@ -4573,7 +4573,7 @@ test('heartbeat queue loads completed uncertain joined-discussion jobs for publi
 
   const result = await runtime.run({
     runId: 'completed-uncertain-thread-d1-readback',
-    logicalHeartbeatId: 'completed-uncertain-thread-d1-readback-hb',
+    logicalHeartbeatId: 'rusty-online-20261220223000000',
     leaseMs: 60_000
   });
 
