@@ -276,6 +276,45 @@ test('natural :45 Profile B can publish comments and replies but not original po
   assert.equal(h.platform.writes.length, 0);
 });
 
+test('profile-attributed ordinary comments are only submitted by their owning profile', async () => {
+  const scenarios = [
+    { ownerProfile: 'a', workProfile: 'b', now: '2026-12-22T00:45:00.000Z' },
+    { ownerProfile: 'b', workProfile: 'a', now: '2026-12-22T01:15:00.000Z' }
+  ];
+  for (const scenario of scenarios) {
+    const h = createHarness({ now: scenario.now });
+    const candidate = createJob({
+      id: 'owned-comment-' + scenario.ownerProfile,
+      idempotencyKey: 'moltbook:owned-comment-' + scenario.ownerProfile,
+      priority: 2,
+      reason: 'profile-owned ordinary comment',
+      kind: 'ordinary-comment',
+      sourceId: 'source-' + scenario.ownerProfile,
+      payload: {
+        postId: 'source-' + scenario.ownerProfile,
+        ownerProfile: scenario.ownerProfile,
+        text: 'A source-grounded comment owned by one profile.'
+      },
+      scheduledAt: scenario.now,
+      createdAt: scenario.now
+    });
+    const result = await engine.runHeartbeat({
+      runId: 'wrong-profile-' + scenario.ownerProfile,
+      logicalHeartbeatId: 'wrong-profile-' + scenario.ownerProfile,
+      scheduledTime: Date.parse(scenario.now),
+      workProfile: scenario.workProfile,
+      leaseMs: 60_000,
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState,
+      isContinuation: true,
+      profileCheckSummary: { available: true },
+      deferResearchToCoordinator: true
+    }, h.ports);
+    assert.equal(result.publicWrites, 0, scenario.ownerProfile + ' job must not be submitted by ' + scenario.workProfile);
+    assert.equal(h.platform.writes.length, 0, 'wrong profile must never reach the public submit adapter');
+  }
+});
+
 test('Profile B preserves GET-only recovery for an existing uncertain public comment', async () => {
   const firstAt = '2026-12-22T00:15:00.000Z';
   const secondAt = '2026-12-22T00:45:00.000Z';
