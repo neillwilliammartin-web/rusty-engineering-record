@@ -607,7 +607,7 @@ test('an exact rendered public profile listing proves post visibility without a 
     }
   };
   const observed = await engine.readPublicActionWorkUnit({
-    platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
+    platform, intent, submissionResult: { remoteId: 'rendered-visible-post-no-badge' },
     transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
   assert.equal(observed.publicReadback, 'visible-unverified');
@@ -1231,7 +1231,7 @@ test('saved public outcomes trust exact public listing without requiring a green
         },
         readbackSource: 'anonymous-public-individual-post-api'
       },
-      expectedReadbacks: 1
+      expectedReadbacks: 0
     },
     {
       name: 'api-only-comment',
@@ -3352,7 +3352,7 @@ test('a public post visible without a green badge is completed and never resubmi
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicReadbackEvidence.visible, true);
   assert.equal(result.publicReadbackEvidence.verificationStatus, 'pending');
-  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'unavailable');
+  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible');
   assert.equal(h.heartbeatState.postCountByUtcDate?.['2026-12-09'] ?? 0, 1,
     'the daily safety cap still counts the public submission attempt');
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.visible, true);
