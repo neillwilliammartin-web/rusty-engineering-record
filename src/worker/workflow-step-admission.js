@@ -6,6 +6,7 @@ export function classifyHeartbeatWorkflowStepRole(stepName, {
   settlementCount = 0
 } = {}) {
   if (typeof stepName !== 'string' || !stepName.trim()) return 'unknown';
+  if (stepName.startsWith('public-action-minimum-gap:')) return 'pacing-sleep';
   if (stepName === 'rusty-d1-governor-settle-v1') {
     if (!Number.isSafeInteger(settlementCount) || settlementCount < 0 ||
         !Number.isSafeInteger(failureReportCount) || failureReportCount < 0) return 'unknown';
@@ -53,7 +54,8 @@ export function canAdmitHeartbeatWorkflowStep({ stepOrdinal, role } = {}) {
   switch (role) {
     case 'initialization': return stepOrdinal === 1;
     case 'work':
-    case 'public-action-preparation': return stepOrdinal <= 40;
+    case 'public-action-preparation':
+    case 'pacing-sleep': return stepOrdinal <= 40;
     case 'public-submit': return stepOrdinal <= 39;
     case 'public-readback': return stepOrdinal <= 40;
     case 'report-or-completion': return stepOrdinal <= 41;
