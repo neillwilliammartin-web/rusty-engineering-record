@@ -14,6 +14,8 @@ function evidence(overrides = {}) {
     invocationId: 'invoke-001',
     reservationId: 'ai-writing:comment:001',
     providerRequestId: 'provider-001',
+    provider: 'cloudflare-workers-ai',
+    providerModel: '@cf/meta/llama-3.3-70b-instruct',
     bucket: 'writing',
     reservedNeurons: 120,
     actualNeurons: 96,
@@ -38,13 +40,20 @@ function evidence(overrides = {}) {
         reservationId: 'ai-writing:comment:001',
         invocationId: 'invoke-001',
         bucket: 'writing',
+        provider: 'cloudflare-workers-ai',
+        providerModel: '@cf/meta/llama-3.3-70b-instruct',
         reservedNeurons: 120,
         status: 'settled'
       }]
     },
     providerUsage: {
       complete: true, invocationCount: 1, measuredNeurons: 96,
-      records: [{ providerRequestId: 'provider-001', actualNeurons: 96 }]
+      records: [{
+        providerRequestId: 'provider-001',
+        provider: 'cloudflare-workers-ai',
+        providerModel: '@cf/meta/llama-3.3-70b-instruct',
+        actualNeurons: 96
+      }]
     },
     ...overrides
   };
@@ -163,6 +172,26 @@ test('rejects provider request IDs or per-request measured Neurons that do not r
   }), /provider-ledger-reconciliation-failed/u);
 });
 
+
+test('requires exact Workers AI provider and model attribution across invocation, reservation and provider usage', () => {
+  const wrongInvocation = evidence();
+  wrongInvocation.invocations[0].providerModel = '@cf/meta/another-model';
+  assert.throws(() => evaluateAiWorkloadEvidence(wrongInvocation, {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  }), /reservation-ledger-reconciliation-failed/u);
+
+  const wrongProvider = evidence();
+  wrongProvider.providerUsage.records[0].provider = 'unknown-provider';
+  assert.throws(() => evaluateAiWorkloadEvidence(wrongProvider, {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  }), /provider-ledger-reconciliation-failed/u);
+
+  const missingModel = evidence();
+  delete missingModel.invocations[0].providerModel;
+  assert.throws(() => evaluateAiWorkloadEvidence(missingModel, {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  }), /invocation-record-invalid/u);
+});
 
 test('requires every durable reservation to reconcile by reservation, invocation, bucket and reserved amount', () => {
   const missing = evidence();
