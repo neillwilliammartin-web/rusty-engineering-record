@@ -85,7 +85,14 @@ function seedFixture(overrides = {}) {
     fingerprint,
     sectionCounts: snapshotCounts,
     sourceRowCount: 5,
-    publicPostCountReadback
+    publicPostCountReadback,
+    d1SubmittedPostAttempts: {
+      status: 'available',
+      count: 0,
+      persistedCount: 0,
+      submissionMarkerCount: 0,
+      source: 'd1-started-public-submission-markers'
+    }
   };
   const seedArguments = {
     dayUtc,
