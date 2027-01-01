@@ -347,6 +347,7 @@ function reconcileRuntimeRecords(rows, dayUtc) {
   for (const [id, outcomeRecord] of outcomes) {
     const intentRecord = intents.get(id);
     if (!intentRecord) fail('action-outcome-intent-orphan');
+    if (!submissions.has(id)) fail('action-outcome-submission-orphan');
     if (outcomeRecord.record.actionId !== id ||
         outcomeRecord.record.idempotencyKey !== intentRecord.intent.idempotencyKey) {
       fail('action-outcome-owner-mismatch');
