@@ -6,6 +6,7 @@ import {
   fingerprintD1ActivitySnapshot
 } from '../../src/activity-control/d1-activity-snapshot.js';
 import {
+  buildD1ActivitySeedFromVerifiedSnapshot,
   buildD1CommunitySeedFromVerifiedSnapshot
 } from '../../src/activity-control/d1-activity-snapshot-seed.js';
 
@@ -336,5 +337,113 @@ test('rejects invalid heartbeat cap evidence and submissions later than seed tim
     buildD1CommunitySeedFromVerifiedSnapshot({ snapshot: futureSubmission, seededAt }),
     /action-submission-start-time-invalid/u
   );
+});
+
+function refreshSnapshot(snapshot) {
+  const runtimeRows = snapshot.runtimeRecords.pages.flatMap(page => page.rows);
+  snapshot.runtimeRecords.rowCount = runtimeRows.length;
+  snapshot.runtimeRecords.sourceCount = runtimeRows.length;
+  snapshot.runtimeRecords.pages[0].rowCount = runtimeRows.length;
+  snapshot.recordTypeInventory = Object.fromEntries(
+    D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES.map(type => [
+      type, runtimeRows.filter(row => row.record_type === type).length
+    ])
+  );
+}
+
+test('composes the full D1-owned seed counts from one snapshot generation', async () => {
+  const snapshot = await snapshotFixture();
+  const runtimeRows = snapshot.runtimeRecords.pages[0].rows;
+  runtimeRows.push(runtimeRecord('heartbeat_state', 'singleton', {
+    postCountReadbackStatusByUtcDate: { [dayUtc]: 'available' },
+    postCountByUtcDate: { [dayUtc]: 2 }
+  }));
+  const usageRows = [
+    { id: 'usage-settled', bucket: 'other', job_id: jobId, day_utc: dayUtc,
+      status: 'settled', estimate: 2, actual: 2,
+      chain_json: JSON.stringify(['other', 'commentReplyAttempts']),
+      created_at: preparedAt, updated_at: completedAt },
+    { id: 'usage-pending', bucket: 'other', job_id: jobId, day_utc: dayUtc,
+      status: 'pending', estimate: 3, actual: null,
+      chain_json: JSON.stringify(['other', 'commentReplyAttempts']),
+      created_at: preparedAt, updated_at: completedAt },
+    { id: 'usage-unknown', bucket: 'other', job_id: jobId, day_utc: dayUtc,
+      status: 'unknown', estimate: 4, actual: null,
+      chain_json: JSON.stringify(['other', 'commentReplyAttempts']),
+      created_at: preparedAt, updated_at: completedAt },
+    { id: 'usage-released', bucket: 'other', job_id: jobId, day_utc: dayUtc,
+      status: 'released', estimate: 9, actual: null,
+      chain_json: JSON.stringify(['other', 'commentReplyAttempts']),
+      created_at: preparedAt, updated_at: completedAt }
+  ];
+  snapshot.usageReservations.pages[0].rows.push(...usageRows);
+  snapshot.usageReservations.rowCount = usageRows.length;
+  snapshot.usageReservations.sourceCount = usageRows.length;
+  snapshot.usageReservations.pages[0].rowCount = usageRows.length;
+  refreshSnapshot(snapshot);
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+
+  const result = await buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seededAt });
+
+  assert.equal(result.fingerprint, snapshot.fingerprint);
+  assert.equal(result.publicActionUsageCounts.sharedCommitted, 9);
+  assert.equal(result.publicActionUsageCounts.sharedUsed, 2);
+  assert.equal(result.publicActionUsageCounts.sharedPending, 3);
+  assert.equal(result.publicActionUsageCounts.sharedUncertain, 4);
+  assert.equal(result.dailyCounts.verified, true);
+  assert.equal(result.dailyCounts.postCountReadbackVerified, true);
+  assert.equal(result.dailyCounts.postsCommitted, 2);
+  assert.equal(result.dailyCounts.commentReplyCommitted, 9);
+  assert.equal(result.dailyCounts.joinedCommentCommitted, 0);
+  assert.equal(result.dailyCounts.followCommitted, 1);
+  assert.equal(result.publicActionInventory.pending, 0);
+  assert.equal(result.publicActionInventory.unknown, 0);
+  assert.equal(result.seedArguments.fingerprint, snapshot.fingerprint);
+  assert.deepEqual(result.seedArguments.manifests, []);
+  assert.equal(result.sourceReady, true);
+  assert.deepEqual(result.requiredExternalInputs, [
+    'independent-account-wide-durable-object-budget-grant'
+  ]);
+});
+
+test('does not mark D1 seed source ready when post readback is unavailable', async () => {
+  const snapshot = await snapshotFixture();
+  const runtimeRows = snapshot.runtimeRecords.pages[0].rows;
+  runtimeRows.push(runtimeRecord('heartbeat_state', 'singleton', {
+    postCountReadbackStatusByUtcDate: { [dayUtc]: 'unavailable' },
+    postCountByUtcDate: {}
+  }));
+  refreshSnapshot(snapshot);
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+
+  const result = await buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seededAt });
+
+  assert.equal(result.dailyCounts.postCountReadbackVerified, false);
+  assert.equal(result.dailyCounts.postsCommitted, 0);
+  assert.equal(result.sourceReady, false);
+});
+
+test('counts a started public submission as unknown and blocks seed readiness', async () => {
+  const snapshot = await snapshotFixture();
+  const runtimeRows = snapshot.runtimeRecords.pages[0].rows;
+  const submission = runtimeRows.find(row => row.record_type === 'action_submission');
+  const payload = JSON.parse(submission.payload_json);
+  payload.state = 'started';
+  payload.startedAt = startedAt;
+  submission.payload_json = JSON.stringify(payload);
+  submission.state = 'started';
+  runtimeRows.push(runtimeRecord('heartbeat_state', 'singleton', {
+    postCountReadbackStatusByUtcDate: { [dayUtc]: 'available' },
+    postCountByUtcDate: { [dayUtc]: 1 }
+  }));
+  refreshSnapshot(snapshot);
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+
+  const result = await buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seededAt });
+
+  assert.equal(result.publicActionInventory.pending, 0);
+  assert.equal(result.publicActionInventory.unknown, 1);
+  assert.equal(result.seedArguments.unknownPublicActions, 1);
+  assert.equal(result.sourceReady, false);
 });
 
