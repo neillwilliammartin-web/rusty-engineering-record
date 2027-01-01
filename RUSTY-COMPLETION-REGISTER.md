@@ -2897,3 +2897,16 @@ No live mutation, deploy, public POST, namespace deletion, billing change or Bar
 - D1 pre-submit no-send evidence is checked against exact action ID, idempotency key, transport outcome, no-readback evidence, reservation ID and timestamp. Only an allowlisted summary is persisted; reason codes are constrained. It cannot be used after a POST claim. A not-sent post never releases the post-attempt slot.
 - This closes the **offline submission protocol + SQLite fixture** work item only. D1→DO import completeness/parity and shared atomic claim remain open. Stale-D1 independent activity runtime and natural status-only proof remain open. Production AI reservation authority/provider attribution remains 0%. Account-wide DO headroom remains unproven (storage 47,702,016 bytes, ~0.95% of 5 GB; current requests, GB-seconds and SQLite rows-read/written unavailable after 8 Dec). Release remains 39%.
 - Next: implement and validate the offline D1→DO import/completeness fence and full all-state action_submission parity. No production integration, binding, seed, D1 mutation, AI inference, public action, namespace operation or deployment.
+
+
+## 2027-01-01T19:47:50Z — durable research ledger storage slice added (offline validation pending)
+
+**Before:** The Activity-Control SQLite store had no dedicated equivalents for D1 research schedules, learning records, scan cursors or history generations. Existing research-record notification storage could not preserve the separate D1 schemas, and there was no version/lease CAS API for imported scan cursors.
+
+**Change:** Added `src/activity-control/research-ledger-store.js` with separate durable SQLite tables matching the D1 field sets for schedules, learning records, scan cursors and history generations. Added the corresponding Activity-Control RPC wrappers and `tests/worker/activity-control-research-ledger.test.js`. The store validates exact timestamps and JSON state, makes learning-record replay immutable/idempotent, uses version + lease compare-and-swap for cursor claims/checkpoints/completion, and requires an unchanged history generation before completing a scan. Research state is not tied to the UTC activity-day seed.
+
+**Safety boundary:** This is storage/API groundwork only. No D1 snapshot projection, production binding, scan dispatch, public-action authority, AI reservation authority or live resource operation was added. Existing production budget-grant rejection remains unchanged. Exact-head CI is running; no pass is claimed yet.
+
+**Code commits:** `4d5bbf8da3b760e8b22c942fc45ac7d4b7723eb3`, `2367d7cb8ea976aa1857706b35cc4a53f8bb71d4`, `36271049361758b1f988044de20937c17810c645`, `b173b48156fb74539dd09c0e506bda842d6ea3c6`.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
