@@ -183,3 +183,7 @@ Added further regression coverage for same-command-ID payload substitution after
 - The originally persisted receipt/readback identity remains unchanged after rejected substitutions.
 
 This extends the initial send-permit replay test. Exact-head CI for the combined protocol and test changes remains pending; no pass is claimed.
+
+### Pre-submit no-send replay coverage — 2027-01-01T20:38:51Z UTC
+
+Added a further command-ID replay regression for the pre-submit no-send path. An exact no-send command replay is idempotent; changing its reason under the same command ID fails with `command-id-conflict`. The persisted readback reason remains the original value after rejection. This exercises the no-send signature's reason and evidence identity fields. Exact-head CI for this new test is pending; no pass is claimed.
