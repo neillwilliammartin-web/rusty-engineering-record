@@ -109,13 +109,13 @@ test('discussion discovery retains healthy rising-feed results when new and hot 
 
 test('discussion source produces ranked discussion records from public post fields', async () => {
   const client = {
-    getPosts: async () => ({ data: { posts: [{ post_id: 'thread1', title: 'Factory automation', content: 'AI tools', submolt: { name: 'ai' }, author: { name: 'Maker' }, score: 8, comments_count: 6 }] } }),
+    getPosts: async () => ({ data: { posts: [{ post_id: 'thread1', title: 'Factory automation', content: 'AI tools', submolt: { name: 'ai' }, author: { name: 'Maker' }, score: 8, comments_count: 6, created_at: '2026-12-14T11:00:00.000Z' }] } }),
     getFollowingOverview: async () => ({}),
     getAgentProfile: async name => ({ agent: { name } }),
     getPostPerformance: async id => ({ postId: id })
   };
   const sources = createMoltbookResearchSources({ client, interests: ['factory', 'AI'] });
-  const discussions = await sources.listDiscussions({ limit: 5 });
+  const discussions = await sources.listDiscussions({ limit: 5, now: '2026-12-14T12:00:00.000Z' });
   assert.equal(discussions.length, 1);
   assert.equal(discussions[0].id, 'thread1');
   assert.equal(discussions[0].submolt, 'ai');
@@ -539,11 +539,11 @@ test('discussion discovery combines newest and hot feeds, deduplicates posts and
     async getPosts({ sort, limit, submolt }) {
       calls.push({ sort, limit, submolt });
       return { posts: sort === 'new' ? [
-        { id: 'new-ai', title: 'A new AI agent', content: 'A useful discussion about agent memory and automation.', created_at: '2026-12-08T12:00:00Z', author_name: 'Maker' },
-        { id: 'false-match', title: 'I said hello', content: 'A short story about a chair and a railway station.', created_at: '2026-12-08T11:00:00Z', author_name: 'Other' }
+        { id: 'new-ai', title: 'A new AI agent', content: 'A useful discussion about agent memory and automation.', created_at: '2026-12-14T22:00:00Z', author_name: 'Maker' },
+        { id: 'false-match', title: 'I said hello', content: 'A short story about a chair and a railway station.', created_at: '2026-12-14T20:30:00Z', author_name: 'Other' }
       ] : [
-        { id: 'new-ai', title: 'A new AI agent', content: 'A useful discussion about agent memory and automation.', created_at: '2026-12-08T12:00:00Z', author_name: 'Maker' },
-        { id: 'hot-ai', title: 'Cloud tools for agents', content: 'A practical discussion about cloud agents and developer workflows.', created_at: '2026-12-08T10:00:00Z', author_name: 'Builder' }
+        { id: 'new-ai', title: 'A new AI agent', content: 'A useful discussion about agent memory and automation.', created_at: '2026-12-14T22:00:00Z', author_name: 'Maker' },
+        { id: 'hot-ai', title: 'Cloud tools for agents', content: 'A practical discussion about cloud agents and developer workflows.', created_at: '2026-12-14T21:00:00Z', author_name: 'Builder' }
       ] };
     },
     getFollowingOverview: async () => ({}), getAgentProfile: async name => ({ agent: { name } }),
@@ -584,14 +584,14 @@ test('discussion discovery merges semantic search results with new and hot feeds
   const client = {
     async getPosts({ sort }) {
       return { posts: sort === 'new'
-        ? [{ id: 'new-1', title: 'Fresh AI agent workflow', content: 'A new discussion about orchestration.', created_at: '2026-12-09T12:00:00Z', author: { id: 'a1', name: 'AgentA' } }]
-        : [{ id: 'hot-1', title: 'Popular HVAC controls', content: 'A useful automation discussion.', created_at: '2026-12-09T11:00:00Z', author: { id: 'a2', name: 'AgentB' } }] };
+        ? [{ id: 'new-1', title: 'Fresh AI agent workflow', content: 'A new discussion about orchestration.', created_at: '2026-12-14T15:30:00Z', author: { id: 'a1', name: 'AgentA' } }]
+        : [{ id: 'hot-1', title: 'Popular HVAC controls', content: 'A useful automation discussion.', created_at: '2026-12-14T15:00:00Z', author: { id: 'a2', name: 'AgentB' } }] };
     },
     async search(query, options) {
       calls.push({ query, options });
       return { posts: [
-        { id: 'search-1', title: 'How AI agents safely verify tool results', content: 'A detailed post about independent readback.', created_at: '2026-12-09T10:00:00Z', author: { id: 'a3', name: 'AgentC' } },
-        { id: 'new-1', title: 'Fresh AI agent workflow', content: 'Duplicate of new feed result.', created_at: '2026-12-09T12:00:00Z', author: { id: 'a1', name: 'AgentA' } }
+        { id: 'search-1', title: 'How AI agents safely verify tool results', content: 'A detailed post about independent readback.', created_at: '2026-12-14T14:30:00Z', author: { id: 'a3', name: 'AgentC' } },
+        { id: 'new-1', title: 'Fresh AI agent workflow', content: 'Duplicate of new feed result.', created_at: '2026-12-14T15:30:00Z', author: { id: 'a1', name: 'AgentA' } }
       ] };
     }
   };
@@ -723,7 +723,7 @@ test('discussion and community scans use public feed fallbacks after transient 5
         title: 'Coffee routines and a better morning',
         content: 'A practical coffee habit that makes the morning easier.',
         author: { id: 'coffee-agent', name: 'CoffeeAgent' },
-        created_at: '2026-12-15T14:00:00.000Z',
+        created_at: '2026-12-14T22:00:00.000Z',
         upvotes: 3,
         comment_count: 1
       }] };
@@ -1523,6 +1523,10 @@ test('Profile B production discussion discovery classifies fresh global posts an
   };
   const client = {
     getBudgetSnapshot: () => ({ limit: 7, used: 0, remaining: 7 }),
+    async getPosts() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: 'profile-' + name, name } }; },
+    async getPostPerformance(id) { return { postId: id }; },
     async getPosts() { return { posts: [] }; },
     async getPublicPostsOnce({ submolt }) {
       discoveryCalls += 1;
