@@ -337,3 +337,11 @@ Cloudflare account Analytics reports 100 Workers AI invocations on 31 Dec: 60 Ge
 **Code commits:** `4d5bbf8da3b760e8b22c942fc45ac7d4b7723eb3`, `2367d7cb8ea976aa1857706b35cc4a53f8bb71d4`, `36271049361758b1f988044de20937c17810c645`, `b173b48156fb74539dd09c0e506bda842d6ea3c6`.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+## 2027-01-01T22:47:00Z UTC — snapshot-bound reservation seed builder checkpoint
+
+- Job 7 remains **20%**: the first offline implementation slice now exists in src/activity-control/d1-activity-snapshot-seed.js. It re-verifies one complete fingerprinted D1 snapshot, then derives the community reservation seed and unresolved community/public-usage owner inventories from that snapshot only. It performs no second D1 repository reads.
+- Added tests/unit/d1-activity-snapshot-seed.test.js for exact fingerprint binding, settled reservation derivation, tamper rejection and UTC-day validation.
+- This does not yet build every seedDay input or perform DO import/acknowledgement. Authoritative post-count readback, heartbeat counts, action manifests, independent account-wide budget grant, atomic target import, fingerprint-bound acknowledgement, both-side readback and crash/restart proof remain open. The helper returns only reservation-derived seed evidence.
+- Exact candidate code head: 4c36b99ecd7ac7a4307b4eb87221c5f8c281f593. Exact-head Source CI 53211522500, fast feedback 53211522535, offline verification 53211522565, offline CPU profile 53211522644 and first-pass writing 53211522654 were pending/in progress at checkpoint. Do not transfer prior-head results.
+- The earlier lease-acquire cost bound is now 2 reads / 1 write, based on local Wrangler metadata. The two usage-meter fixtures now reserve the 2-read bound; the prepared→started fence assertion accepts either of the two observed fail-closed trigger messages because SQLite trigger ordering differs between adapters. No acceptance protection is weakened.
+- No production integration, D1/KV/DO/AI/Workflow operation, migration, fence activation, Worker deployment, heartbeat or public action. No paid resource or Barry Onions resource used.
