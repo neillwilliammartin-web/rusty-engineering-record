@@ -196,38 +196,65 @@ export function createPreparedSubmission(identity, { commandId, at } = {}) {
   };
 }
 
+function queryRows(storage, statement, ...bindings) {
+  return Array.from(storage.sql.exec(statement, ...bindings));
+}
+
+function queryOne(storage, statement, ...bindings) {
+  return queryRows(storage, statement, ...bindings)[0] ?? null;
+}
+
 export function createSubmissionProtocolStore(storage) {
-  if (!storage || typeof storage.transactionSync !== 'function') {
-    throw new TypeError('transactional-key-value-storage-required');
+  if (!storage || typeof storage.transactionSync !== 'function' ||
+      typeof storage.sql?.exec !== 'function') {
+    throw new TypeError('durable-object-sqlite-storage-required');
   }
+  storage.sql.exec(
+    'CREATE TABLE IF NOT EXISTS rusty_activity_submissions (' +
+    'action_id TEXT PRIMARY KEY, owner_json TEXT NOT NULL, status TEXT NOT NULL, record_json TEXT NOT NULL)'
+  );
   return Object.freeze({
     prepare(identity, options) {
       const state = createPreparedSubmission(identity, options);
-      const key = STORAGE_PREFIX + state.identity.actionId;
-      return storage.transactionSync(tx => {
-        const existing = tx.get(key);
+      return storage.transactionSync(() => {
+        const existing = queryOne(storage,
+          'SELECT owner_json, status, record_json FROM rusty_activity_submissions WHERE action_id=?',
+          state.identity.actionId);
         if (existing) {
-          if (!sameIdentity(existing.identity, state.identity)) throw new Error('conflicting-submission-owner');
+          const existingState = JSON.parse(existing.record_json);
+          if (!sameIdentity(existingState.identity, state.identity)) throw new Error('conflicting-submission-owner');
           return {
-            status: existing.status === 'prepared' ? 'already-prepared' : 'already-exists',
-            state: clone(existing)
+            status: existingState.status === 'prepared' ? 'already-prepared' : 'already-exists',
+            state: clone(existingState)
           };
         }
-        tx.put(key, state);
+        storage.sql.exec(
+          'INSERT INTO rusty_activity_submissions(action_id,owner_json,status,record_json) VALUES(?,?,?,?)',
+          state.identity.actionId, JSON.stringify(state.identity), state.status, JSON.stringify(state)
+        );
         return { status: 'prepared', state: clone(state) };
       });
     },
     get(actionId) {
-      const key = STORAGE_PREFIX + required(actionId, 'action-id', 128);
-      return storage.transactionSync(tx => clone(tx.get(key) ?? null));
+      const id = required(actionId, 'action-id', 128);
+      return storage.transactionSync(() => {
+        const row = queryOne(storage, 'SELECT record_json FROM rusty_activity_submissions WHERE action_id=?', id);
+        return row ? clone(JSON.parse(row.record_json)) : null;
+      });
     },
     apply(actionId, command) {
-      const key = STORAGE_PREFIX + required(actionId, 'action-id', 128);
-      return storage.transactionSync(tx => {
-        const current = tx.get(key);
-        if (!current) throw new Error('submission-not-found');
+      const id = required(actionId, 'action-id', 128);
+      return storage.transactionSync(() => {
+        const row = queryOne(storage, 'SELECT record_json FROM rusty_activity_submissions WHERE action_id=?', id);
+        if (!row) throw new Error('submission-not-found');
+        const current = JSON.parse(row.record_json);
         const transitioned = transitionSubmission(current, command);
-        if (transitioned.state !== current) tx.put(key, transitioned.state);
+        if (transitioned.state !== current) {
+          storage.sql.exec(
+            'UPDATE rusty_activity_submissions SET status=?,record_json=? WHERE action_id=?',
+            transitioned.state.status, JSON.stringify(transitioned.state), id
+          );
+        }
         return { ...transitioned.result, state: clone(transitioned.state) };
       });
     }
