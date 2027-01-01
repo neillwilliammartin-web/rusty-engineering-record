@@ -1152,7 +1152,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // Revisit discussions Rusty has already joined. These checks are read-only:
   // they preserve the thread's progress and flag new activity for the reply
   // planner without ever posting from a summary or stale snapshot.
-  if ((workUnit === null || workUnit.kind === 'conversation') && workProfile !== 'a' && typeof sources.getDiscussionThread === 'function') {
+  if ((workUnit === null || workUnit.kind === 'conversation') && workProfile === 'b' && typeof sources.getDiscussionThread === 'function') {
     try {
       let conversations;
       if (workUnit?.kind === 'conversation' && typeof repository.getResearchRecord === 'function') {
@@ -1411,6 +1411,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                   scheduledAt: observedAt,
                   payload: {
                     threadId,
+                    ownerProfile: workProfile,
                     commentText: drafted.text.trim().slice(0, 2000),
                     aiWriting: drafted.aiWriting,
                     commentDraftEditorialReview: sanitiseCommentDraftEditorialReview(drafted),
