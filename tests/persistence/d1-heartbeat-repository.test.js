@@ -6079,7 +6079,7 @@ test('repository preparation and prepared-to-started APIs obey the one-way autho
     f.repository.beginPublicActionSubmission(
       intent.id, '2026-12-07T12:00:02.000Z', reservation.reservation.id
     ),
-    /rusty-public-action-submission-transition-protected/u
+    /rusty-public-action-authority-fenced/u
   );
 
   const afterFenceOwner = job('fenced-new-preparation-owner', 'notification-reply', 1);
