@@ -3888,3 +3888,16 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 - **Not complete:** this is a bounded D1 snapshot exporter, not a full D1→DO import. Cross-ledger import reconciliation, notifications/page state/job joins, schedules/candidate queues, atomic shared authority, and natural stale-D1 D1-free runtime proof remain open. AI production seed remains hard-closed; account-wide DO request/duration/SQLite read-write telemetry remains unavailable. Preserve 25% provider reserve.
 - No production D1/KV/DO/AI/Workflow operation, deployment, migration, heartbeat or public Moltbook write; no paid resource or Barry Onions resource touched.
 
+
+
+## 2027-01-01T18:57:54Z — D1 fixture import crash matrix expanded
+
+**Before:** The offline importer staged the complete verified snapshot in fixture-only SQLite tables inside one transaction. Its tests injected a crash after a runtime-record section, but did not explicitly exercise the manifest-only boundary, every individual required section boundary, or the pre-commit boundary.
+
+**Change:** Added a crash-injection matrix covering the manifest, each required snapshot section, and the pre-commit point. Every injected failure must roll back the manifest and rows completely; a subsequent clean retry must stage all five fixture rows successfully. Corrected the assertion to compare the exact injected error message, avoiding dynamic regular-expression construction.
+
+**After:** The import staging path has fixture assertions for atomic rollback and restart recovery across all defined transaction checkpoints, in addition to fingerprint tamper, duplicate identity, missing/modified staged row, and idempotent replay checks. This remains fixture-only staging: it does not project data into claimable activity, notification, AI, heartbeat, or pacing state and does not establish production D1 import completeness.
+
+**Exact PR head checked:** `7e58b0aef8d3dcec49332728027532a3f32145fb`.
+
+**Release blockers unchanged:** production D1 activity import and stale-D1 D1-free runtime proof remain open; AI reservation authority remains hard-closed; account-wide Durable Object headroom and provider reserve evidence remain unverified. No production resource, deployment, migration, heartbeat, public Moltbook write, paid resource, or Barry Onions resource was used or changed.
