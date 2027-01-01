@@ -133,7 +133,7 @@ export function transitionSubmission(current, command) {
       const transport = required(command.transportOutcome, 'transport-outcome', 40);
       if (!TRANSPORTS.has(transport)) throw new Error('invalid-transport-outcome');
       const receipt = validateReceipt(command.receipt, transport);
-      if (transport === 'accepted' && !receipt) throw new Error('accepted-transport-requires-receipt');
+      if (transport === 'accepted' && !receipt?.submissionResult) throw new Error('accepted-transport-requires-receipt');
       next = append({ ...current, status: 'receipt-saved', transportOutcome: transport, receipt, receiptAt: at }, { ...base, transportOutcome: transport, receipt });
       result = { status: 'receipt-saved', postAllowed: false };
       break;
