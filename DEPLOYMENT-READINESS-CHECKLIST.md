@@ -1,3 +1,16 @@
+## 2027-01-01T16:00:29.932Z UTC — current Workflow retention and CI addendum
+
+- Retained research Workflow list: **79 total = 52 complete + 27 errored**, zero active/queued. All 27 retained errored IDs have exact allowlist details.
+- Resource aggregate remains 35 errored. The retained list decreased 28→27 as `rusty-online-20261229154500000` crossed the three-day Free retention boundary; aggregate remained 35. Eight errors are aggregate-only historical counts. This is now handled by the retention-aware verifier; no retained error is ignored.
+- Verifier changes validate complete pagination and exact identity/error details; aggregate below retained list, unknown retained errors or incomplete pagination still fail closed.
+- Six public-write/readback Workflow cases remain quarantined. Public visibility is publication PASS without a green Verified badge; recovery stays GET-only and never repeats POST.
+- The 15:54 CPU-profile failure exposed six outdated badge expectations. Tests are corrected; current-head CPU profile and Source CI are still running.
+- Dependency advisory triage: `npm audit --audit-level=high` reported zero vulnerabilities on the current lockfile; 100% triage.
+- Durable Object storage: 47,702,016 bytes / 45.49 MiB (0.89% of 5 GiB); requests, GB-seconds and SQLite rows remain unmeasured for 9 Dec–1 Jan. DO headroom 35%, not a pass.
+- Production release remains **39%**, blocked by natural status-only proof, full D1-independent public runtime, production AI reservation integration/provider proof, DO usage headroom, durable action_submission inventory/reconciliation, blocked-start trigger billing attribution and live migration ledger 0012/0013.
+
+---
+
 ## Live Rusty D1 migration and action inventory — 2027-01-01T15:57:18.042Z UTC
 
 Fresh read-only production evidence from only `rusty-balls-v1-live` (`7d3e71bd-77c5-4840-9e72-f38686a900b6`):
