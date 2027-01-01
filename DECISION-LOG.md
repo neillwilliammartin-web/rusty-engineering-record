@@ -1,3 +1,20 @@
+## 2027-01-01T21:09Z UTC — reservation history fixture passes exact-head CI
+
+**Exact code head:** a136c42a0a52f120938ccfdc7611237c8e10f8e6.
+
+All five required PR workflows passed on that exact head:
+- Fast PR feedback: 3,213 tests passed, zero failed.
+- Full Source CI: 3,213 tests passed, zero failed; offline one-day AI Neuron replay, exact-SHA offline proof, reproducible build/archive and isolated runtime/Activity-Control DO host dry-runs passed.
+- Offline verification, first-pass writing and offline CPU profile passed.
+
+**Failure corrected:** the earlier fast-feedback run on f4236dec20ff11fa04644f73619f42def52f01eb exposed a second-day fixture that changed snapshot.dayUtc without updating the source reservation rows' day_utc fields. The fixture now updates all affected source row day fields before recomputing the fingerprint. The snapshot validator was not weakened.
+
+**Reservation history result:** fixture-only atomic import and readback preserve both reservation families, every lifecycle state including released, fractional estimates, owner references and optional fields. Ambiguous owners are rejected even for released rows; zero owner is permitted only for released community history; non-released community rows require one exact owner and matching action kind. Post-commit replay is tested through a new storage adapter wrapper over the same committed SQLite database.
+
+**Boundary:** these are offline tests and isolated build dry-runs. No live D1/DO/KV/AI/Workflow/Worker operation, migration, deployment, public Moltbook action or Barry Onions resource. PR #1675 remains draft. Production projection, AI authority, stale-D1 runtime and account-wide DO headroom remain blocked.
+ 
+---
+
 ## 2027-01-01T21:06:23.607Z UTC — reservation history importer owner ambiguity and restart hardening
 
 **Finding:** the fixture importer initially persisted all matching community owner candidates for a released row. The snapshot verifier intentionally permits a released reservation with no owner, but its released-row path also permits multiple owner candidates. Persisting ambiguous references would weaken the historical reconciliation contract.
