@@ -1,5 +1,5 @@
 const STORAGE_PREFIX = 'rusty:submission:v1:';
-const TERMINAL_STATES = new Set(['published', 'quarantined']);
+const TERMINAL_STATES = new Set(['published']);
 const TRANSPORTS = new Set(['not-sent', 'rejected', 'accepted', 'timeout', 'unknown']);
 
 function required(value, name, max = 256) {
@@ -67,7 +67,7 @@ function validateReceipt(receipt) {
 
 function validateReadback(identity, proof, recordedAt) {
   if (!proof || typeof proof !== 'object' || Array.isArray(proof)) throw new Error('invalid-readback-proof');
-  if (proof.readbackStatusCode !== 200 || proof.profile !== identity.profile ||
+  if (proof.source !== 'authoritative-rendered-get' || proof.readbackStatusCode !== 200 || proof.profile !== identity.profile ||
       proof.kind !== identity.kind || (proof.targetId ?? null) !== identity.targetId ||
       proof.contentHash !== identity.contentHash ||
       typeof proof.readbackAt !== 'string' || !Number.isFinite(Date.parse(proof.readbackAt)) ||
@@ -80,6 +80,7 @@ function validateReadback(identity, proof, recordedAt) {
   }
   if (proof.visible !== true && proof.visible !== false) throw new Error('readback-visibility-unknown');
   return {
+    source: proof.source,
     visible: proof.visible,
     readbackAt: proof.readbackAt,
     readbackStatusCode: 200,
@@ -135,7 +136,7 @@ export function transitionSubmission(current, command) {
       break;
     }
     case 'record-readback': {
-      if (!['started', 'receipt-saved'].includes(current.status)) throw new Error('readback-requires-started-or-receipt');
+      if (!['started', 'receipt-saved', 'quarantined'].includes(current.status)) throw new Error('readback-requires-started-or-receipt');
       const proof = validateReadback(current.identity, command.proof, at);
       if (Date.parse(proof.readbackAt) < Date.parse(current.startedAt)) throw new Error('readback-before-send-claim');
       const transportOutcome = current.transportOutcome ?? 'unknown';
