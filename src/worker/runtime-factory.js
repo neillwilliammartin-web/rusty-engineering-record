@@ -1583,6 +1583,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     repository: runtime.repository,
     agentName,
     agentId,
+    ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : null,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter, { firstPassOnly }),
     clock,
     // Ten calls cover one inbox page and nine post-comment pages. Do not
