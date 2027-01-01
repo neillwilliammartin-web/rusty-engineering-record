@@ -3,13 +3,6 @@ import {
   verifyD1ActivitySnapshot
 } from './d1-activity-snapshot.js';
 
-const RUNTIME_RECORD_TYPES = Object.freeze([
-  'action_intent', 'action_outcome', 'action_submission', 'ai_quota_lock',
-  'heartbeat_event', 'heartbeat_report', 'heartbeat_state', 'job', 'notification',
-  'notification_comment_page_cursor', 'notification_draft_pacing',
-  'notification_page_cursor', 'notification_scan_cursor', 'operation_mode',
-  'post_draft', 'post_slot'
-]);
 
 const RUNTIME_MAPPING_GAPS = Object.freeze({
   action_intent: 'public-action-owner-attempt-and-identity-mapping-not-proven',
