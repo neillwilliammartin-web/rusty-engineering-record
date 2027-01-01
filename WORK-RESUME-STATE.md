@@ -1,3 +1,16 @@
+## 2027-01-01T15:17:45.621Z UTC — exact authority-fence DELETE probe executed; delayed billing pending
+
+- Exact fixture BEFORE DELETE trigger was tested only on Rusty's retired candidate-test D1 database. DELETE of a uniquely identified prepared action_submission aborted with `SQLITE_CONSTRAINT_TRIGGER` / `rusty-public-action-evidence-protected`; readback confirmed the row remained prepared.
+- Trigger and fence table were dropped; probe row was deleted after fence removal; final cleanup query returned no probe object or record (26 reads / 0 writes).
+- The failed DELETE response had no immediate row metadata. Delayed D1 Insights fingerprint remains pending; no zero-cost conclusion.
+- The blocked readback-saved→started UPDATE also returned the expected trigger error, but its delayed fingerprint remains unavailable.
+- Existing measured paths remain: exact blocked INSERT 0/0 in Insights; permitted evidence UPDATEs 2/2 each. Candidate state-update bound remains 2 reads / 3 writes with an exact test.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; pre/post DELETE probe audit #8284112718/#8284117477; checkpoint audit #8284142270.
+- Before → after: DELETE trigger execution/cleanup 0% → 100%; DELETE provider billing attribution 0% → 0% pending; blocked UPDATE billing attribution 0% → 0% pending; production release 39% → 39%.
+- No live Rusty D1, Worker, public action, AI, Workflow, KV, Durable Object, migration, deployment or Barry Onions resource was touched.
+
+---
+
 ## 2027-01-01T15:17:32.087Z UTC — final D1 authority-fence trigger evidence; current exact-head CI
 
 - Retired Rusty candidate-test D1 only. Delayed Insights: exact fixture blocked INSERT 1 execution 0/0; exact fixture blocked DELETE 1 execution 0/0. Both temporary probe sets cleaned; final object/row check empty.
