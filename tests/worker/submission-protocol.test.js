@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { createPreparedSubmission, createSubmissionProtocolStore, transitionSubmission } from '../../src/activity-control/submission-protocol.js';
+import { RustyActivityControl } from '../../src/activity-control/index.js';
 
 function fixture() {
   const db = new DatabaseSync(':memory:');
@@ -31,6 +32,54 @@ function fixture() {
     }
   };
 }
+function durableObjectSqliteFixture() {
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE kv (key TEXT PRIMARY KEY, value_json TEXT NOT NULL)');
+  const storage = {
+    crashAfterCommit: false,
+    sql: {
+      exec(statement, ...bindings) {
+        const trimmed = statement.trim().toUpperCase();
+        if (/^(CREATE|DROP|ALTER)\\b/u.test(trimmed)) {
+          db.exec(statement);
+          return [];
+        }
+        const stmt = db.prepare(statement);
+        if (/^(SELECT|PRAGMA|WITH)\\b/u.test(trimmed)) return stmt.all(...bindings);
+        stmt.run(...bindings);
+        return [];
+      }
+    },
+    transactionSync(callback) {
+      db.exec('BEGIN IMMEDIATE');
+      let result;
+      try {
+        const tx = {
+          get(key) {
+            const row = db.prepare('SELECT value_json FROM kv WHERE key=?').get(key);
+            return row ? JSON.parse(row.value_json) : null;
+          },
+          put(key, value) {
+            db.prepare('INSERT INTO kv(key,value_json) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json')
+              .run(key, JSON.stringify(value));
+          }
+        };
+        result = callback(tx);
+        db.exec('COMMIT');
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch {}
+        throw error;
+      }
+      if (storage.crashAfterCommit) {
+        storage.crashAfterCommit = false;
+        throw new Error('injected-crash-after-commit');
+      }
+      return result;
+    }
+  };
+  return { storage, db };
+}
+
 const identity = Object.freeze({
   dayUtc: '2027-01-01', profile: 'a', actionId: 'action-1', jobId: 'job-1',
   idempotencyKey: 'idem-1', kind: 'comment', targetId: 'post-1',
@@ -62,6 +111,41 @@ function readback(ctx, visible = true, badge = false, id = 'readback-1') {
       verifiedBadge: badge, readbackAt: at }
   }));
 }
+
+test('isolated RustyActivityControl wrapper persists protocol through SQLite DO storage across restart', () => {
+  const { storage, db } = durableObjectSqliteFixture();
+  const control = new RustyActivityControl({ storage });
+  const prepared = control.prepareSubmission(identity, { commandId: 'do-prepare', at });
+  assert.equal(prepared.status, 'prepared');
+  const claimResult = control.applySubmission(identity.actionId, command('claim-send', 'do-claim', {
+    sendPermit: 'do-permit'
+  }));
+  assert.equal(claimResult.postAllowed, true);
+  assert.equal(control.getSubmission(identity.actionId).status, 'started');
+
+  storage.crashAfterCommit = true;
+  assert.throws(() => control.applySubmission(identity.actionId, command('record-transport', 'do-receipt', {
+    transportOutcome: 'accepted',
+    receipt: { statusCode: 202, remoteId: 'remote-do', requestId: 'request-do' }
+  })), /injected-crash-after-commit/);
+
+  const restarted = new RustyActivityControl({ storage });
+  assert.equal(restarted.getSubmission(identity.actionId).status, 'receipt-saved');
+  assert.throws(() => restarted.applySubmission(identity.actionId, command('claim-send', 'do-claim-replay', {
+    sendPermit: 'second-permit'
+  })), /send-already-claimed/);
+  restarted.applySubmission(identity.actionId, command('record-readback', 'do-readback', {
+    proof: { readbackStatusCode: 200, profile: identity.profile, kind: identity.kind,
+      targetId: identity.targetId, contentHash: identity.contentHash, visible: true,
+      remoteId: 'remote-do', outcomeRef: 'public-action-do', verifiedBadge: false,
+      readbackAt: at }
+  }));
+  const settled = restarted.applySubmission(identity.actionId, command('settle', 'do-settle'));
+  assert.equal(settled.status, 'published');
+  assert.equal(settled.challengeVerified, false);
+  assert.equal(restarted.getSubmission(identity.actionId).status, 'published');
+  assert.ok(db.prepare('SELECT COUNT(*) AS count FROM kv').get().count === 1);
+});
 
 test('SQLite fixture: duplicate prepare is idempotent and immutable owner conflicts fail closed', () => {
   const ctx = prepared();
