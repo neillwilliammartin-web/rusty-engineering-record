@@ -153,4 +153,5 @@ test('requires a source snapshot contract with revision validation and cleanup',
   await assert.rejects(exportD1ActivitySnapshot(fixture.source, {
     dayUtc, snapshotAt: at
   }), /source-snapshot-token-invalid/u);
+  assert.equal(fixture.isClosed(), true);
 });
