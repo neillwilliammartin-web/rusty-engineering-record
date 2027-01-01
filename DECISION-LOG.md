@@ -1,3 +1,15 @@
+## 2027-01-01T15:17:53.679Z UTC — exact authority-fence DELETE probe and remaining attribution gap
+
+- Exact fixture BEFORE DELETE trigger aborted the probe action_submission delete with `SQLITE_CONSTRAINT_TRIGGER` / `rusty-public-action-evidence-protected`; readback retained the prepared row.
+- Trigger/fence removed, probe row deleted after fence removal, final cleanup check empty (26 reads / 0 writes).
+- Immediate failed DELETE response had no row metadata; delayed Insights fingerprint pending. The blocked readback-saved→started UPDATE also has no delayed fingerprint. No zero-cost conclusion for either.
+- Exact fixture blocked INSERT remains observed at 0/0; allowed evidence UPDATEs remain measured at 2/2 each; candidate state-update bound 2/3.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; PR #1675 audit #8284112718/#8284117477/#8284142270.
+- Before → after: DELETE trigger execution/cleanup 0% → 100%; DELETE provider attribution 0% → 0% pending; blocked UPDATE attribution 0% → 0% pending; production release 39% → 39%.
+- No live Rusty resources, production migration, deployment, public activity or Barry Onions resource touched.
+
+---
+
 ## 2027-01-01T15:17:32.087Z UTC — final authority-fence trigger billing decision
 
 Delayed D1 Insights on the retired Rusty candidate-test database now reports the exact fixture-shaped blocked INSERT and blocked DELETE at 0 rows read / 0 rows written (one execution each). The two permitted evidence UPDATEs measured 2 reads / 2 writes each. The blocked readback-saved→started UPDATE returned the expected trigger abort, but its individual fingerprint is absent; the 201/17 aggregate across 19 successful statements matches successful statement metadata, so no additional rows are attributed to that blocked update in the measured window. Preserve the individual-fingerprint limitation.
