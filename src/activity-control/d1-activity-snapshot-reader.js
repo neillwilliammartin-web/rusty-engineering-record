@@ -38,6 +38,24 @@ function resultRows(result, index) {
   return result.results;
 }
 
+export function createD1ActivitySnapshotQueryCatalogueEntries() {
+  return SOURCES.flatMap(source => {
+    const limit = D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS[source.name] + 1;
+    return [
+      {
+        id: 'activity-snapshot-' + source.name + '-count-read',
+        sql: 'SELECT COUNT(*) AS count FROM (SELECT 1 FROM ' + source.table + ' LIMIT ?)',
+        validateBindings: values => values.length === 1 && values[0] === limit
+      },
+      {
+        id: 'activity-snapshot-' + source.name + '-rows-read',
+        sql: 'SELECT * FROM ' + source.table + ' ORDER BY ' + source.order + ' LIMIT ?',
+        validateBindings: values => values.length === 1 && values[0] === limit
+      }
+    ];
+  });
+}
+
 function makePages(source, rows, pageSize) {
   const pages = [];
   let cursor = null;
@@ -75,8 +93,8 @@ export async function readD1ActivitySnapshot(db, {
   pageSize = 200,
   maxSnapshotBytes = 64 * 1024 * 1024
 } = {}) {
-  if (!db || typeof db.prepare !== 'function' || typeof db.batch !== 'function') {
-    fail('transactional-batch-required');
+  if (!db || typeof db.batchAdmitted !== 'function') {
+    fail('admitted-transactional-batch-required');
   }
   if (!validDay(dayUtc) || !validIso(snapshotAt) || snapshotAt.slice(0, 10) !== dayUtc) {
     fail('snapshot-time-invalid');
@@ -89,24 +107,28 @@ export async function readD1ActivitySnapshot(db, {
     fail('byte-limit-out-of-range');
   }
 
-  const statements = [];
+  const specifications = [];
   for (const source of SOURCES) {
-    const limit = D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS[source.name];
-    statements.push(db.prepare('SELECT COUNT(*) AS count FROM ' + source.table));
-    statements.push(db.prepare('SELECT * FROM ' + source.table + ' ORDER BY ' +
-      source.order + ' LIMIT ?').bind(limit + 1));
+    const limit = D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS[source.name] + 1;
+    specifications.push({
+      queryId: 'activity-snapshot-' + source.name + '-count-read',
+      values: [limit]
+    });
+    specifications.push({
+      queryId: 'activity-snapshot-' + source.name + '-rows-read',
+      values: [limit]
+    });
   }
-  statements.push(db.prepare(
-    'SELECT record_type, COUNT(*) AS count FROM rusty_runtime_records GROUP BY record_type ORDER BY record_type'
-  ));
 
   let batch;
   try {
-    batch = await db.batch(statements);
+    batch = await db.batchAdmitted(specifications);
   } catch {
     fail('transactional-read-failed');
   }
-  if (!Array.isArray(batch) || batch.length !== statements.length) fail('batch-result-count-mismatch');
+  if (!Array.isArray(batch) || batch.length !== specifications.length) {
+    fail('batch-result-count-mismatch');
+  }
 
   const snapshot = {
     version: 1,
@@ -131,14 +153,13 @@ export async function readD1ActivitySnapshot(db, {
     snapshot[source.name] = makePages(source, dataRows, pageSize);
   }
 
-  const inventoryRows = resultRows(batch[batch.length - 1], batch.length - 1);
-  for (const row of inventoryRows) {
-    if (typeof row.record_type !== 'string' || !row.record_type ||
-        !Number.isSafeInteger(row.count) || row.count < 0 ||
-        Object.hasOwn(snapshot.recordTypeInventory, row.record_type)) {
+  const runtimeRows = snapshot.runtimeRecords.pages.flatMap(page => page.rows);
+  for (const row of runtimeRows) {
+    if (typeof row.record_type !== 'string' || !row.record_type) {
       fail('record-type-inventory-invalid');
     }
-    snapshot.recordTypeInventory[row.record_type] = row.count;
+    snapshot.recordTypeInventory[row.record_type] =
+      (snapshot.recordTypeInventory[row.record_type] ?? 0) + 1;
   }
 
   const encodedBytes = new TextEncoder().encode(JSON.stringify(snapshot)).byteLength;
