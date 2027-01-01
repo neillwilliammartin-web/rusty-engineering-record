@@ -253,7 +253,11 @@ test('same-day fingerprint conflict and post-commit field tampering are rejected
   conflicting.fingerprint = 'b'.repeat(64);
   conflicting.seedArguments = {
     ...conflicting.seedArguments,
-    fingerprint: conflicting.fingerprint
+    fingerprint: conflicting.fingerprint,
+    snapshotImport: {
+      ...conflicting.seedArguments.snapshotImport,
+      fingerprint: conflicting.fingerprint
+    }
   };
   assert.throws(() => importSeed(storage, conflicting), /conflicting-or-previous-day-seed/u);
 
