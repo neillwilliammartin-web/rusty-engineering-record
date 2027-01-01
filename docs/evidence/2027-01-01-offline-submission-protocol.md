@@ -96,3 +96,46 @@ Exact-head checks on `e6a34eadaae9b61bf2dbb908ef58a09a6fbc0bce`:
 - First-pass writing regression `53178519389`: passed.
 
 The pure protocol and SQLite fixture-validation gate is complete offline. This does not authorize integration: the reducer is still not atomic with `claimAction` caps/lease/pacing/community reservation; no D1→DO import fence or complete action_submission parity exists; no D1-independent stale activity runtime exists; production AI allowance remains hard-closed; and account-wide DO request/GB-second/SQLite-row headroom and the 25% reserve remain unproven. No live production resources, Worker binding, namespace, D1/KV/DO write, Workflow, AI inference, public action or deployment was changed.
+
+
+## D1 compatibility and exact-head validation — 2027-01-01T18:12:00Z UTC
+
+**Exact tested source head:** `e6a34eadaae9b61bf2dbb908ef58a09a6fbc0bce`.  
+**PR:** #1675 remains draft, open, unmerged and undeployed.
+
+### Offline submission protocol
+
+- Pure transition reducer persisted through the isolated `RustyActivityControl` host and the SQLite-backed Durable Object storage API (`storage.sql.exec` + `storage.transactionSync`).
+- Crash injection covers before-commit rollback, after-commit recovery, process/store reopen, receipt persistence, authoritative rendered GET recovery, settlement replay, and one-time POST permit.
+- D1 action-kind parity: `ordinary-comment`, `notification-reply`, `thread-participation`, `post`.
+- Reservation parity: original posts require null usage reservation; the other three action kinds require an exact reservation ID.
+- Receipt parity uses `createPublicActionSubmissionReceipt` and the D1 transport vocabulary: accepted, not-sent, rejected, timeout, disabled, unknown-before-recovery.
+- Prepared no-send completion now requires an exact D1 outcome identity, matching idempotency key, transport, not-visible resolution, unavailable readback evidence, and matching reservation ownership. It never authorises POST; only a proven pre-submit non-post reservation can be released.
+- Visible exact public readback remains publication PASS independent of challenge badge metadata. Uncertain or unavailable readback remains GET-only.
+
+### Exact-head CI — all passed
+
+| Workflow | Result |
+|---|---|
+| Rusty Source CI | PASS — run `53178519394` |
+| Rusty fast PR feedback | PASS — run `53178519382` |
+| Offline verification regression | PASS — run `53178519385` |
+| First-pass writing regression | PASS — run `53178519389` |
+| Offline CPU profile | PASS — run `53178519367` |
+
+Source CI full offline suite: **3,109 passed, 0 failed, 0 cancelled, 0 skipped**. One-day AI Neuron replay, exact-SHA acceptance proof, reproducible production build, deployable archive/hash, exact prebuilt upload dry-run, isolated D1/KV runtime build and isolated Activity-Control DO host build passed. No deployment or live resources.
+
+### Account-wide Durable Object analytics
+
+Read-only GraphQL query across all 9 namespaces returned current SQLite storage of **47,702,016 bytes** (about 45.49 MiB), largest namespace **22,933,504 bytes**, approximately **0.89%** of the Free 5 GB total storage allowance. Invocation and periodic datasets (requests, wall time/duration, CPU time, rows read/written) returned records only through **2026-12-08**; no newer records were returned for 2026-12-09 through 2027-01-01. Missing analytics are not treated as zero. Storage headroom is evidenced; daily request/duration/row headroom remains unproven.
+
+### Remaining deployment blockers
+
+1. Complete D1→DO submission import, outcome reconciliation, completeness and conflict/generation handling. The protocol is not yet the shared production owner.
+2. One atomic authority for heartbeat lease, action claim, reservation and submission start; current reducer/SQLite fixture does not yet prove this integrated boundary.
+3. Full D1-independent stale activity runtime, including notification/discovery, drafting, public-action submission and natural heartbeat continuation.
+4. Production AI reservation authority remains closed. Offline ledger tests cover 10,000 Neurons/day, 6,748 working Neurons, 189 invocations, bucket/parent limits and measured settlement, but production seed remains rejected until account-wide DO headroom is proven.
+5. Account-wide DO requests, duration/GB-seconds and SQLite rows read/written need fresh complete evidence. Storage-only evidence does not establish daily capacity.
+6. Fresh production migration ledger, D1 authority fence, Workflow terminal-error reconciliation, and dependency install-script advisory follow-up remain separate release checks.
+
+**Before → after:** pure submission protocol and SQLite crash fixture: 0% → implemented and validated offline; D1 field/receipt compatibility: partial; D1 import and shared claim authority: still open; D1-independent runtime: 20%; production AI authority: 0%; account-wide DO headroom: storage 0.89%, daily usage unproven; production release remains **39%**. No production integration, binding, seed, deployment or public action.
