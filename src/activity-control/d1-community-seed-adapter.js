@@ -61,6 +61,130 @@ function validateReservation(record, dayUtc, seededAtMs) {
   });
 }
 
+async function readOwnerInventory(repository, unresolved, dayUtc) {
+  const empty = {
+    status: 'complete',
+    pending: [],
+    uncertain: [],
+    issues: []
+  };
+  if (unresolved.length === 0) return empty;
+  if (typeof repository.listUnresolvedCommunityActionReservationOwnerCandidates !== 'function' ||
+      typeof repository.listJobsByIds !== 'function') {
+    return {
+      ...empty,
+      status: 'unavailable',
+      issues: [{ reason: 'owner-lookup-unavailable' }]
+    };
+  }
+  const candidates = await repository.listUnresolvedCommunityActionReservationOwnerCandidates();
+  if (!Array.isArray(candidates) || candidates.length > 2_000) {
+    return {
+      ...empty,
+      status: 'overflow',
+      issues: [{ reason: 'owner-candidate-window-overflow' }]
+    };
+  }
+  const unresolvedKeys = new Set(unresolved.map(item => item.idempotencyKey));
+  const byKey = new Map();
+  for (const candidate of candidates) {
+    if (candidate?.day_utc !== dayUtc || !unresolvedKeys.has(candidate?.idempotency_key)) continue;
+    const rows = byKey.get(candidate.idempotency_key) ?? [];
+    rows.push(candidate);
+    byKey.set(candidate.idempotency_key, rows);
+  }
+  const issues = [];
+  const matched = [];
+  for (const reservation of unresolved) {
+    const rows = byKey.get(reservation.idempotencyKey) ?? [];
+    if (rows.length !== 1) {
+      issues.push({
+        idempotencyKey: reservation.idempotencyKey,
+        reason: rows.length === 0 ? 'reservation-owner-not-found' : 'reservation-owner-duplicate'
+      });
+      continue;
+    }
+    const candidate = rows[0];
+    if (candidate.bucket !== reservation.bucket ||
+        candidate.action_type !== reservation.actionType ||
+        candidate.status !== reservation.status ||
+        candidate.created_at !== reservation.createdAt ||
+        candidate.updated_at !== reservation.updatedAt) {
+      issues.push({ idempotencyKey: reservation.idempotencyKey, reason: 'reservation-owner-candidate-mismatch' });
+      continue;
+    }
+    if (typeof candidate.owner_job_id !== 'string' || !candidate.owner_job_id.trim() ||
+        typeof candidate.owner_job_state !== 'string' || !candidate.owner_job_state.trim()) {
+      issues.push({ idempotencyKey: reservation.idempotencyKey, reason: 'reservation-owner-orphaned' });
+      continue;
+    }
+    matched.push({ reservation, candidate });
+  }
+  const ownerJobIds = [...new Set(matched.map(item => item.candidate.owner_job_id))];
+  const jobs = ownerJobIds.length ? await repository.listJobsByIds(ownerJobIds) : [];
+  if (!Array.isArray(jobs)) {
+    return {
+      ...empty,
+      status: 'blocked',
+      issues: [...issues, { reason: 'owner-job-read-unavailable' }]
+    };
+  }
+  const jobsById = new Map(jobs.map(job => [job?.id, job]));
+  if (jobsById.size !== ownerJobIds.length) {
+    issues.push({ reason: 'owner-job-read-incomplete' });
+  }
+  const pending = [];
+  const uncertain = [];
+  for (const { reservation, candidate } of matched) {
+    const job = jobsById.get(candidate.owner_job_id);
+    if (!job) {
+      issues.push({ idempotencyKey: reservation.idempotencyKey, reason: 'reservation-owner-job-missing' });
+      continue;
+    }
+    const ownerProfile = job.payload?.ownerProfile ?? null;
+    const expectedBudgetClass = reservation.bucket === 'ordinary_comment'
+      ? 'ordinary-comment' : 'follow-action';
+    const expectedKeyPrefix = typeof job.idempotencyKey === 'string'
+      ? job.idempotencyKey + ':community:' + dayUtc + ':' : null;
+    const ownerMatches = job.id === candidate.owner_job_id &&
+      job.state === candidate.owner_job_state &&
+      job.createdAt === candidate.owner_created_at &&
+      job.updatedAt === candidate.owner_updated_at &&
+      typeof expectedKeyPrefix === 'string' &&
+      reservation.idempotencyKey.startsWith(expectedKeyPrefix) &&
+      job.idempotencyKey === job.kind + ':' + job.sourceId &&
+      job.kind === reservation.actionType &&
+      ['a', 'b'].includes(ownerProfile) &&
+      job.payload?.budgetClass === expectedBudgetClass;
+    if (!ownerMatches) {
+      issues.push({ idempotencyKey: reservation.idempotencyKey, reason: 'reservation-owner-job-mismatch' });
+      continue;
+    }
+    const owner = Object.freeze({
+      reservationIdempotencyKey: reservation.idempotencyKey,
+      status: reservation.status,
+      bucket: reservation.bucket,
+      actionType: reservation.actionType,
+      ownerJob: Object.freeze({
+        id: job.id,
+        idempotencyKey: job.idempotencyKey,
+        kind: job.kind,
+        sourceId: job.sourceId,
+        state: job.state,
+        ownerProfile,
+        budgetClass: job.payload.budgetClass
+      })
+    });
+    (reservation.status === 'pending' ? pending : uncertain).push(owner);
+  }
+  return {
+    status: issues.length ? 'blocked' : 'complete',
+    pending,
+    uncertain,
+    issues
+  };
+}
+
 /**
  * Read the bounded D1 community reservation ledger into the exact seed shape
  * accepted by the offline Activity-Control state machine. This is read-only:
@@ -95,12 +219,21 @@ export async function readD1CommunityReservationSeed({ repository, dayUtc, seede
     pendingCommunityReservations: validated.filter(item => item.status === 'pending').length,
     uncertainCommunityReservations: validated.filter(item => item.status === 'uncertain').length
   };
+  const ownerInventory = await readOwnerInventory(
+    repository,
+    validated.filter(item => item.status === 'pending' || item.status === 'uncertain'),
+    dayUtc
+  );
   if (counts.joinedCommentCommitted > COMMUNITY_ACTION_LIMITS.ordinary_comment ||
       counts.followCommitted > COMMUNITY_ACTION_LIMITS.follow) {
     throw new Error('community-seed-bucket-overflow');
   }
   return Object.freeze({
     communityReservations: Object.freeze(validated.filter(item => item.status === 'settled')),
+    pendingCommunityReservationOwners: Object.freeze(ownerInventory.pending),
+    uncertainCommunityReservationOwners: Object.freeze(ownerInventory.uncertain),
+    communityReservationOwnerInventoryStatus: ownerInventory.status,
+    communityReservationOwnerInventoryIssues: Object.freeze(ownerInventory.issues),
     ...counts,
     totalReservations: validated.length
   });
