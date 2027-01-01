@@ -1,3 +1,13 @@
+## 2027-01-01T20:22:31.618Z UTC — atomic research projection fixture is not production integration
+
+**Decision:** add a fixture-only, single-transaction projection of the five D1 research sections into tables matching the Activity-Control research-store schemas. Preserve source fields without defaults or lifecycle conversion, record the source fingerprint, and verify every field on target readback. Inject crashes after the manifest, after each section, and before commit; recover a post-commit crash by exact replay.
+
+**Boundary:** this implementation requires storage explicitly marked fixtureOnly. It is an offline mapping/transaction proof only. It does not alter runtime wiring, import D1 runtime/action/reservation rows, grant AI allowance, create public-action authority or create claimable work. Reservation history remains unpreserved and blocks projection readiness.
+
+**Validation:** exact-head CI at prior head b1900452d1c36085d464c51390a785a3ea94cfa8 passed all five workflows. New code/test head 3fac6bb2446fdf9c061bb0701a7152428968cae7 is awaiting its own CI; no pass is claimed yet.
+
+---
+
 ## 2027-01-01T20:19:38.364Z UTC — historical reservation rows cannot be silently omitted
 
 **Decision:** A D1 projection plan is not ready while any reservation row is classified `historical-only` and has no durable target. Historical classification is not equivalent to preservation. The planner now returns `blocked-unpreserved-historical-records` when there are no unsupported runtime mappings but historical-only rows remain, and the readiness assertion rejects non-zero historical-only counts.
