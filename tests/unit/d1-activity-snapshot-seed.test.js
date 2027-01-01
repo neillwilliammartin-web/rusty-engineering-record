@@ -124,6 +124,9 @@ async function snapshotFixture() {
       pages: [{ cursor: null, nextCursor: null, rowCount: rows.length, rows }]
     };
   }
+  for (const row of snapshot.runtimeRecords.pages.flatMap(page => page.rows)) {
+    snapshot.recordTypeInventory[row.record_type] += 1;
+  }
   snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
   return snapshot;
 }
