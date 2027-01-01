@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
 import {
   createPreparedSubmission,
   createSubmissionProtocolStore,
@@ -16,26 +17,30 @@ const identity = Object.freeze({
 const command = (type, commandId, extra = {}) => ({ type, commandId, at, ...extra });
 
 function fixtureStorage() {
-  let rows = new Map();
+  const db = new DatabaseSync(':memory:');
   let crash = null;
   return {
+    db,
     injectCrash(point) { crash = point; },
+    sql: {
+      exec(statement, ...bindings) {
+        const trimmed = statement.trim().toUpperCase();
+        if (/^(CREATE|DROP|ALTER)\\b/u.test(trimmed)) { db.exec(statement); return []; }
+        const stmt = db.prepare(statement);
+        if (/^(SELECT|PRAGMA|WITH)\\b/u.test(trimmed)) return stmt.all(...bindings);
+        stmt.run(...bindings);
+        return [];
+      }
+    },
     transactionSync(callback) {
-      const working = new Map([...rows].map(([key, value]) => [key, structuredClone(value)]));
-      const tx = {
-        get(key) { return structuredClone(working.get(key) ?? null); },
-        put(key, value) { working.set(key, structuredClone(value)); }
-      };
-      const result = callback(tx);
-      if (crash === 'before-commit') {
-        crash = null;
-        throw new Error('injected-crash-before-commit');
-      }
-      rows = working;
-      if (crash === 'after-commit') {
-        crash = null;
-        throw new Error('injected-crash-after-commit');
-      }
+      db.exec('BEGIN IMMEDIATE');
+      let result;
+      try {
+        result = callback();
+        if (crash === 'before-commit') { crash = null; throw new Error('injected-crash-before-commit'); }
+        db.exec('COMMIT');
+      } catch (error) { try { db.exec('ROLLBACK'); } catch {} throw error; }
+      if (crash === 'after-commit') { crash = null; throw new Error('injected-crash-after-commit'); }
       return result;
     }
   };
