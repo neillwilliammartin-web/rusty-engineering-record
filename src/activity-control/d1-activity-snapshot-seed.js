@@ -178,7 +178,23 @@ function deriveSharedCommentReplyBudgetCounts(snapshot, dayUtc) {
   let sharedPending = 0;
   let sharedUncertain = 0;
   for (const row of sectionRows(snapshot, 'usageReservations')) {
-    if (row.day_utc !== dayUtc || !readReservationChain(row).includes('commentReplyAttempts')) continue;
+    if (row.day_utc !== dayUtc) continue;
+    const chain = readReservationChain(row);
+    const publicLeaf = ['ordinaryComments', 'notificationReplies'].includes(row.bucket);
+    const sharedRoot = row.bucket === 'commentReplyAttempts';
+    if (publicLeaf) {
+      if (JSON.stringify(chain) !== JSON.stringify([row.bucket, 'commentReplyAttempts'])) {
+        fail('public-usage-reservation-chain-invalid');
+      }
+    } else if (sharedRoot) {
+      if (JSON.stringify(chain) !== JSON.stringify(['commentReplyAttempts'])) {
+        fail('public-usage-reservation-chain-invalid');
+      }
+    } else if (chain.includes('commentReplyAttempts')) {
+      fail('public-usage-reservation-bucket-unrecognised');
+    } else {
+      continue;
+    }
     let committed = 0;
     let used = 0;
     let pending = 0;
@@ -557,7 +573,7 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
   const postCountStatus = heartbeatState?.postCountReadbackStatusByUtcDate?.[source.dayUtc] ?? 'unavailable';
   const rawSubmittedPostAttempts = heartbeatState?.postCountByUtcDate?.[source.dayUtc] ?? null;
   if (rawSubmittedPostAttempts !== null &&
-      (!Number.isSafeInteger(rawSubmittedPostAttempts) || rawSubmittedPostAttempts < 0)) {
+      (!Number.isSafeInteger(rawSubmittedPostAttempts) || rawSubmittedPostAttempts < 0 || rawSubmittedPostAttempts > 5)) {
     fail('d1-submitted-post-attempt-count-invalid');
   }
   if (!['available', 'unavailable'].includes(postCountStatus)) {
@@ -625,6 +641,7 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     manifestImportStatus: 'withheld-until-d1-fence-and-runtime-parity',
     requiredExternalInputs: Object.freeze([
       ...(!postCountReadbackVerified ? ['authoritative-moltbook-public-profile-post-count-readback'] : []),
+      'reviewed-activity-manifest-batch-or-explicit-empty-inventory',
       'independent-account-wide-durable-object-budget-grant'
     ])
   });
