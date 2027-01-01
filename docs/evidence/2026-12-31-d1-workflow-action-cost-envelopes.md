@@ -317,3 +317,12 @@ A real stale-D1 activity path needs a D1-independent activity runtime/control pl
 Normal and stale paths must converge on the same DO-backed claim and counters before any public POST, so concurrent heartbeats cannot double-publish. D1 should be a downstream reporting/research mirror when its snapshot is fresh; stale D1 must not block the independently funded public path. If the DO or its local Free allowance is unavailable, hold without sending.
 
 This is a substantial source/runtime change. No code, class, binding, namespace, production resource or public action was changed by this source trace. PR #1675 remains draft and unmerged.
+
+
+## Exact-head test-clock correction — 2027-01-01T00:07:00Z
+
+The first exact-head Source CI and offline CPU-profile runs on `4723bfa7b585d3dd1d68e0bb61ac98f459bc4367` exposed the same failing status-report test. Its fixture was pinned to 2026-12-31 and its report-pool expiry to 2027-01-01T00:00:00Z, while the test executed after that UTC boundary. The production expiry guard correctly rejected the expired pool; the fixture incorrectly expected a report write.
+
+Candidate-only correction: pass the existing Workflow `nowProvider` into the status-only report path and use it consistently for expiry validation and the report-pool claim timestamp. The regression fixture pins that clock to its scheduled 2026-12-31 slot. This makes the test deterministic without weakening expiry enforcement or changing production clock behaviour (the default remains `Date.now`). No D1 provider, Worker, Workflow, AI, Moltbook, namespace or production configuration was touched.
+
+**Validation:** correction commits are `4c1d0a8ea11ab2fc922797b8bab8160bdae98017` (clock injection) and `33a164c2baf1f9073727b063d770d9d076c1d718` (fixture). Exact-head CI must pass on the resulting head before this is considered resolved.
