@@ -70,6 +70,8 @@ test('thread participation needs a self-checked relevant draft and avoids own, j
   assert.equal(job.payload.budgetClass, 'ordinary-comment');
   assert.equal(job.payload.ownerProfile, 'a');
   assert.equal(job.payload.sourceAuthorId, source.authorId);
+  assert.equal(job.payload.ownerProfile, 'a');
+  assert.equal(job.payload.sourceAuthorId, source.authorId);
   assert.equal(job.payload.commentText, 'A useful reply.');
   assert.equal(job.payload.submolt, 'technology');
   assert.throws(() => createThreadParticipationJob({ discussion: discussion(), commentDraft: 'Reply', draftSelfChecked: false, now }), /self-checks/u);
@@ -148,6 +150,11 @@ test('ordinary comment jobs are created only from fresh global-feed candidates w
     commentDraftEditorialReview: validCommentEditorialReview,
     draftSelfChecked: true, aiWriting: null, now
   }), /AI-writing proof/u);
+  assert.throws(() => createOrdinaryCommentJob({
+    discussion: source, ownerProfile: 'a',
+    commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
+    draftSelfChecked: true, aiWriting, now
+  }), /ownAgentId/u);
   assert.throws(() => createOrdinaryCommentJob({
     discussion: source, ownAgentId: 'my-agent', ownerProfile: null,
     commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
