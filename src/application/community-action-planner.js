@@ -74,9 +74,12 @@ export function createFollowAgentJob({ candidate, profile, now, jobId }) {
   });
 }
 
-export function createThreadParticipationJob({ discussion, ownAgentId, commentDraft, commentDraftEditorialReview, draftSelfChecked, aiWriting, now, jobId }) {
+export function createThreadParticipationJob({ discussion, ownAgentId, ownerProfile, commentDraft, commentDraftEditorialReview, draftSelfChecked, aiWriting, now, jobId }) {
   const observedAt = nowIso(now);
   const threadId = cleanText(discussion?.id, 'discussion.id', 128);
+  if (!['a', 'b'].includes(ownerProfile)) {
+    throw new Error('thread participation requires an explicit owning profile');
+  }
   if (discussion.authorId && ownAgentId && discussion.authorId === ownAgentId) {
     throw new Error('Rusty cannot create a participation job for his own thread');
   }
@@ -111,6 +114,7 @@ export function createThreadParticipationJob({ discussion, ownAgentId, commentDr
     scheduledAt: observedAt,
     payload: {
       threadId,
+      ownerProfile,
       commentText: content,
       commentDraftEditorialReview: editorialReview,
       aiWriting,
