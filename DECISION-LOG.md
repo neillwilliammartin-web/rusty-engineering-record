@@ -7132,3 +7132,15 @@ The Activity-Control host is explicitly marked offline-only. These checks do not
 **After:** The research ledger/record storage slice is validated offline on this exact candidate head. The eight-section projection, lossless AI/source reservation reconciliation, shared atomic public-action authority, D1-free stale runtime, live AI provider usage proof and fresh five-dimensional account-wide DO headroom remain open. PR #1675 remains draft, open, unmerged and undeployed.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T20:31:56Z UTC — runtime projection gap catalogue hardened
+
+**Before:** The planner exposed generic runtime mapping blockers. A first fixture-test draft attempted to place all 16 known record types into one snapshot, but the snapshot verifier correctly requires type-specific owner/lifecycle relationships for action records. That fixture shape was invalid and could not prove planner classification.
+
+**Change:** Replaced the invalid all-types snapshot fixture with a pure, storage-free lookup for each known runtime type. Added assertions for all 16 explicit parity-gap reasons and the conservative unknown-type fallback. Removed the now-unused runtime type list and corrected the evidence document so it accurately describes the test.
+
+**After:** The planner still verifies the full D1 snapshot before classifying any source row. All runtime records remain unsupported/conflicting with null targets and no authority. The gap catalogue is directly testable without manufacturing invalid source records. Exact-head CI has not yet appeared for the new commit; no test pass is claimed.
+
+**Code commits:** `14ba2a30464285f7a4c569ebf89229f4ee6f4392`, `e0a42201da7b63d1093349682780818d8382bd25`, `39babf050226acade15b03e341067cb7a1756bc6`; evidence correction `228f47212d6269972661a7bbbe308cca8adbc38b`.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
