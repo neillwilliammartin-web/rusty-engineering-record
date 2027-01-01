@@ -1510,7 +1510,7 @@ test('stale public action without positive readback holds only its job and lets 
 });
 
 
-test('stale publicly listed comments complete without a green badge or a second write', async () => {
+test('stale publicly listed comments without a green badge remain quarantined without a second write', async () => {
   const clock = createFakeClock('2026-12-07T18:30:00.000Z');
   const platform = createFakePlatform();
   platform.readPublic = async actionId => ({
@@ -1547,12 +1547,12 @@ test('stale publicly listed comments complete without a green badge or a second 
 
   const recovered = await runtime.recoverStaleRun(clock.now());
   assert.equal(recovered.released, true);
-  assert.deepEqual(recovered.reconciledActions, [job.id]);
-  assert.deepEqual(recovered.heldActions, []);
-  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
+  assert.deepEqual(recovered.reconciledActions, []);
+  assert.deepEqual(recovered.heldActions, [job.id]);
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
   const outcome = await runtime.repository.getPublicOutcome(job.id);
-  assert.equal(outcome.resolution.state, 'visible');
-  assert.equal(outcome.publicReadback, 'visible');
+  assert.equal(outcome.resolution.state, 'uncertain');
+  assert.equal(outcome.publicReadback, 'unavailable');
   assert.equal(outcome.publicReadbackEvidence.visible, true);
   assert.equal(outcome.publicReadbackEvidence.threadListed, true);
   assert.equal(outcome.publicReadbackEvidence.verified, false);
@@ -3068,15 +3068,16 @@ test('stale notification reply is acknowledged after GET-only recovery without a
       available: true,
       authoritative: true,
       visible: true,
-      verified: false,
-      verificationStatus: 'pending',
+      verified: true,
+      verificationStatus: 'verified',
+      renderedVerificationStatus: 'verified',
       threadListed: true,
       readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       renderedBadgeEvidence: {
         source: 'public-post-page-html',
         found: true,
         commentId: remoteId,
-        verified: false
+        verified: true
       },
       remoteId
     };
@@ -3545,7 +3546,7 @@ test('stale recovery accepts an exact rendered public comment card with its gree
     transportOutcome: 'unknown-before-recovery',
     publicReadback: 'visible',
     publicReadbackEvidence: {
-      available: true, visible: true, verificationStatus: 'verified',
+      available: true, visible: true, verified: true, verificationStatus: 'verified',
       renderedVerificationStatus: 'verified',
       remoteId: 'exact-page-only-comment-123',
       renderedBadgeEvidence: {
