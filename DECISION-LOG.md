@@ -1,3 +1,13 @@
+## 2027-01-01T00:20:57Z UTC — pre-change audit: integrate thread claim with the community executor
+
+- Re-read the Activity-Control architecture and integration audit, the exact `executeCommunityActionJob` flow, `RustyActivityControlStateMachine.prepareAction/claimAction/recordActionResult`, the Moltbook community readback client, and the existing executor regression tests at PR head aa992575f0889fec0d6c42c2fc55db878bd163d2.
+- The executor currently has an explicit guard: when `storage.claimAction` exists, it returns `atomic-community-action-claim-not-integrated` before reservation or POST. This prevents the offline DO authority from being used. The D1-only path has no `claimAction` and remains unchanged.
+- The offline DO already supports exact thread reservation ownership, content-hashed `thread` manifest preparation, atomic claim, persisted claim-token recovery, original transport outcome history and strict result proof. The heartbeat engine has `input.logicalHeartbeatId`, but does not pass it into the community executor. The readback client currently omits the rendered-page HTTP status and readback timestamp needed by the DO proof.
+- Decision: implement a thread-only offline handoff in the shared executor when the injected storage exposes the full Activity-Control contract. Pass the deterministic heartbeat ID, prepare the immutable manifest from the saved intent and exact reservation, atomically claim before any POST, persist original transport/submission evidence, and record the strict rendered-page result. Keep follow-agent blocked until its own reservation/action lifecycle is proven. Keep the existing D1-only path unchanged.
+- Do not claim this completes stale-D1 runtime integration: no live DO binding or runtime factory wiring exists; ordinary-comment/notification-reply resource reservation chains, full notification lane, AI reservation and complete stale-D1 runtime remain separate blockers. No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or public action.
+
+---
+
 ## 2027-01-01T00:17:01Z UTC — after-change audit: guard the raw public-outcome RPC
 
 - Moved saved-intent enforcement into the exposed Durable Object recordPublicOutcome method. It now requires the saved intent, derives the exact idempotency key and kind, rejects mismatched action ID/key/kind, and refuses caller-supplied communityReservationReleased or reservationId fields.
