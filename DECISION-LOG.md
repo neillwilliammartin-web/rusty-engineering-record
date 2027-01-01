@@ -7412,3 +7412,16 @@ No production resource, D1, KV, DO namespace, AI, Workflow, deployment or public
 **After:** Lookup work is linear in jobs plus reservations rather than repeatedly scanning the full job set. This is still a read-only/offline evidence path; both reservation families remain historical-only with no operational claim/settlement authority. Exact-head CI for the follow-on commit has not yet appeared; prior CI results are not transferred.
 
 No production resource, D1, KV, DO namespace, AI, Workflow, deployment or public action was touched.
+
+
+## 2027-01-01T22:09:03Z UTC — do not infer provider completeness from account aggregates
+
+**Before:** The offline AI workload evaluator requires one-to-one invocation, durable reservation and provider usage records, but the retained provider analytics are account-level aggregates. Historical evidence records `requestSource=unknown` and no calling Worker dimension. The 31 Dec retained group records 100 invocations and 607.20038557 Neurons but no Worker, heartbeat or reservation attribution.
+
+**Review:** The proof evaluator validates consistency of supplied records. Its booleans for complete inference paths, profile/workflow coverage, provider export and durable ledger, plus a non-empty source reference, are producer assertions; the evaluator does not independently retrieve/authenticate an upstream export or completeness watermark. Aggregate model/count/Neuron data cannot be expanded into stable per-request IDs or exact reservation joins.
+
+**Decision:** Treat provider usage export completeness as unproven. Require a complete independently verifiable export with stable request IDs, exact model, measured Neurons, pagination/completeness semantics and one-to-one joins to invocation and durable reservation records. Do not synthesize IDs, apportion aggregate totals or assume unknown-source usage belongs to Rusty. Keep production AI grant/seed closed and the D1/Activity-Control reconciliation read-only.
+
+**After:** Added `docs/evidence/2027-01-01-provider-usage-export-completeness-review.md`; resume checkpoint records the exact code-head CI result and later docs-only commits. Five workflows passed on code head `3f908468389cdee8c88690680b8ac305953efe59`. Docs-only commit chain now continues through `9a88a3ed0b94a59d75de7e4f2b90e3f2031beaa0`; exact-head CI for this latest documentation head must be checked separately.
+
+PR #1675 remains draft/open/unmerged/undeployed. No production resource, D1, KV, DO, AI, Workflow, deployment, public action, paid resource or Barry Onions resource was touched.
