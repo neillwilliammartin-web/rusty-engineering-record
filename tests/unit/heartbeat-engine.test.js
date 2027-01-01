@@ -1155,7 +1155,7 @@ test('readback recovery counts an exact rendered comment card as published witho
     'exact public visibility settles the reservation without requiring challenge metadata');
 });
 
-test('public visibility without a green badge remains non-retryable and uncertain', () => {
+test('public visibility without a green badge is publication success and non-retryable', () => {
   for (const kind of ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']) {
     const intent = createPublicActionIntent({
       id: 'action-' + kind, idempotencyKey: 'key-' + kind,
@@ -1163,9 +1163,9 @@ test('public visibility without a green badge remains non-retryable and uncertai
       createdAt: '2026-12-15T19:00:00.000Z'
     });
     const result = resolvePublicAction(intent, 'accepted', 'visible-unverified');
-    assert.equal(result.state, 'uncertain', kind);
+    assert.equal(result.state, 'visible', kind);
     assert.equal(result.retryable, false, kind);
-    assert.equal(result.reason, 'public-readback-visible-without-green-badge', kind);
+    assert.equal(result.reason, 'public-readback-confirmed', kind);
   }
 });
 
