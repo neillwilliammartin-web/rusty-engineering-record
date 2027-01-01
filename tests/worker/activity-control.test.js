@@ -3925,6 +3925,30 @@ test('D1 community reservation owner inventory blocks orphaned, mismatched and o
   assert.equal(mismatch.communityReservationOwnerInventoryStatus, 'blocked');
   assert.equal(mismatch.communityReservationOwnerInventoryIssues[0].reason, 'reservation-owner-job-mismatch');
 
+  const validJob = {
+    id: 'job-owner',
+    idempotencyKey: 'thread-participation:thread-owner',
+    kind: 'thread-participation',
+    sourceId: 'thread-owner',
+    state: 'queued',
+    createdAt: reservation.createdAt,
+    updatedAt: reservation.updatedAt,
+    payload: { ownerProfile: 'a', budgetClass: 'ordinary-comment' }
+  };
+  const missingLifecycle = await readD1CommunityReservationSeed({
+    repository: {
+      async listCommunityActionReservations() { return [reservation]; },
+      async listUnresolvedCommunityActionReservationOwnerCandidates() { return [candidate(validJob.id)]; },
+      async listJobsByIds() { return [validJob]; },
+      async listPublicActionStatesForJobs() { return []; }
+    },
+    dayUtc, seededAt
+  });
+  assert.equal(missingLifecycle.communityReservationOwnerInventoryStatus, 'blocked');
+  assert.equal(missingLifecycle.communityReservationOwnerInventoryIssues[0].reason,
+    'reservation-public-action-state-not-found',
+    'a reservation without a linked intent/submission/outcome must not be imported');
+
   const overflow = await readD1CommunityReservationSeed({
     repository: {
       async listCommunityActionReservations() { return [reservation]; },
