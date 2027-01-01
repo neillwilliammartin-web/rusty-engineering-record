@@ -8,7 +8,8 @@ const PRE_EXECUTION_HOLD_REASONS = new Set([
   'd1-governor-heartbeat-read-budget-exhausted',
   'd1-governor-heartbeat-write-budget-exhausted',
   'd1-governor-step-read-budget-exhausted',
-  'd1-governor-step-write-budget-exhausted'
+  'd1-governor-step-write-budget-exhausted',
+  'workflow-step-budget-exhausted'
 ]);
 
 function validMeter(meter) {
@@ -58,8 +59,9 @@ function validPreExecutionHold(value) {
 }
 
 function createPreExecutionHoldSignal(hold) {
-  const error = new Error('D1 budget held before the durable Workflow step callback started.');
-  error.name = 'D1WorkflowStepBudgetHoldError';
+  const error = new Error('A protected budget or Workflow step limit held this durable step before its business callback started.');
+  error.name = hold.reason === 'workflow-step-budget-exhausted'
+    ? 'WorkflowStepBudgetHoldError' : 'D1WorkflowStepBudgetHoldError';
   error.code = hold.reason;
   Object.defineProperty(error, 'd1PreExecutionHold', {
     value: hold,
