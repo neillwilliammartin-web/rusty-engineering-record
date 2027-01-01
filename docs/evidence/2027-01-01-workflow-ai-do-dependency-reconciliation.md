@@ -152,3 +152,48 @@ The live Worker has AI, D1 and Workflow bindings but no Activity Control Durable
 | Production release | 39% | 39% |
 
 Safety: this follow-up used read-only Cloudflare Worker settings, Workflow list and D1 Insights endpoints, plus read-only Analytics GraphQL. No D1 SQL/batch, AI inference, Workflow mutation, Durable Object mutation, Worker deploy, public Moltbook action, billing change, paid upgrade or Barry Onions operation occurred.
+
+## Live Rusty D1 migration ledger and complete action_submission inventory — 2027-01-01T15:56:07.819Z
+
+**Database identity:** only `rusty-balls-v1-live`, UUID `7d3e71bd-77c5-4840-9e72-f38686a900b6`. Candidate-test DB `a36759d9-e4ec-4fd2-b564-a40ee51e6dcb` is a separate resource; the initial candidate-test index finding was corrected in PR audit #8284826594. No Barry Onions or AI commercial-factory database was queried.
+
+### Migration ledger
+
+Fresh read-only `d1_migrations` query confirms:
+- ID 12 `0012_research_scan_cursors_and_generations.sql` applied **2026-12-31 02:58:44**.
+- ID 13 `0013_rusty_terminal_job_updated_index.sql` applied **2026-12-31 03:43:57**.
+- Ledger contains IDs 1–13.
+- `PRAGMA index_list('rusty_runtime_records')` confirms `idx_rusty_runtime_type_created_id`, `idx_rusty_runtime_pending_action_submissions`, `idx_rusty_runtime_terminal_jobs_updated` and the related runtime indexes exist.
+- EXPLAIN confirms the all-state submission listing uses `idx_rusty_runtime_type_created_id` and the intent/job/outcome joins use primary-key lookups.
+
+This closes the live 0012/0013 ledger-readback gate. No migration was run.
+
+### Full all-state action_submission inventory
+
+The all-state indexed keyset scan completed in two pages:
+
+| State | Rows |
+|---|---:|
+| receipt-saved | 70 |
+| prepared | 10 |
+| readback-saved | 1 |
+| **Total** | **81** |
+
+All 81 submission rows have a linked action_intent, owning job and action_outcome. No missing links were found. The inventory included every state, not only the pending-state partial-index subset.
+
+Action kinds and readback:
+- **Posts:** 27 total; 21 visible, 6 not visible.
+- **Notification replies:** 54 total; 39 receipt-saved and visible, 4 receipt-saved and not visible, 10 prepared with no receipt but an uncertain stale-outcome record, 1 readback-saved with platform-rejected/not-visible outcome.
+- Across the 70 receipt-saved rows, **60 have positive public visibility and 10 do not**. The 60 visible items are publication PASS under the user's policy; their green Verified badge is separate and none has a confirmed green badge in this inventory. Do not resubmit.
+- The 10 prepared replies have no receipt and remain uncertain; do not infer that no external submission occurred and do not retry.
+- The single readback-saved row is a terminal not-visible/platform-rejected outcome; do not retry.
+
+### Three legacy thread actions from errored Workflows
+
+Three thread-participation action IDs are absent from `action_submission`, but each has a linked `action_intent`, `action_outcome` and job. Each outcome is `visible`, reason `stale-action-recovered-by-positive-public-readback`, and each job is completed. These are legacy positive readbacks, not missing orphans. Visibility is PASS; badge state remains pending/unknown. Do not replay.
+
+Across the six retained errored Workflows with public-write steps, eight of ten unique actions are positively visible; the two remaining scheduled posts are not visible and remain uncertain/held. This supersedes the earlier description of the three thread actions as unresolved/not visible; later durable positive readback completed them.
+
+### Query cost and safety
+
+Live D1 provider metadata for the complete inventory and targeted joins: **1,174 rows read / 0 rows written**. EXPLAIN and PRAGMA metadata statements reported 0/0. This is an explicitly recorded one-off read cost, not a continuing workload. No D1 mutation, migration, fence activation, Workflow/DO mutation, AI inference, Worker deployment or public POST was performed.
