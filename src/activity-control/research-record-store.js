@@ -60,10 +60,10 @@ export class ResearchRecordStore {
     let payload;
     try { payload = JSON.parse(row.payload_json); } catch { throw new Error('research-record-payload-corrupt'); }
     if (!payload || Array.isArray(payload) || typeof payload !== 'object' ||
-        payload.id !== row.id || payload.kind !== row.kind ||
-        (payload.lane ?? 'owner_other') !== row.lane ||
-        (payload.subjectId ?? null) !== row.subject_id ||
-        payload.createdAt !== row.created_at || payload.updatedAt !== row.updated_at) {
+        (payload.id !== undefined && payload.id !== row.id) ||
+        (payload.kind !== undefined && payload.kind !== row.kind) ||
+        (payload.createdAt !== undefined && payload.createdAt !== row.created_at) ||
+        (payload.updatedAt !== undefined && payload.updatedAt !== row.updated_at)) {
       throw new Error('research-record-row-payload-mismatch');
     }
     return payload;
@@ -91,7 +91,7 @@ export class ResearchRecordStore {
     const subjectId=record.subjectId == null ? null : required(record.subjectId,'subject-id',200);
     const createdAt=timestamp(record.createdAt,'created-at');
     const changedAt=timestamp(updatedAt ?? record.updatedAt ?? createdAt,'updated-at');
-    const payload={...record,lane,subjectId,updatedAt:changedAt};
+    const payload={...record,updatedAt:changedAt};
     const payloadJson=JSON.stringify(payload);
     if (payloadJson.length>65_536) throw new Error('research-record-too-large');
     this.storage.transactionSync(()=>{
@@ -108,7 +108,7 @@ export class ResearchRecordStore {
     const subjectId=record.subjectId == null ? null : required(record.subjectId,'subject-id',200);
     const createdAt=timestamp(record.createdAt,'created-at');
     const updatedAt=timestamp(record.updatedAt ?? record.createdAt,'updated-at');
-    const payload={...record,lane,subjectId,updatedAt};
+    const payload={...record};
     const payloadJson=JSON.stringify(payload);
     const expected={id,kind,lane,subject_id:subjectId,created_at:createdAt,updated_at:updatedAt,payload_json:payloadJson};
     return this.storage.transactionSync(()=>{
@@ -144,19 +144,17 @@ export class ResearchRecordStore {
     const normalized=records.map(record=>{
       if (!record || typeof record!=='object' || Array.isArray(record)) throw new Error('invalid-research-record-import-row');
       const id=required(record.id,'id',200),kind=required(record.kind,'kind',80);
-      const lane=required(record.lane ?? 'owner_other','lane',80);
-      const subjectId=record.subjectId==null?null:required(record.subjectId,'subject-id',200);
-      const createdAt=timestamp(record.createdAt,'created-at');
-      const updatedAt=timestamp(record.updatedAt ?? record.createdAt,'updated-at');
-      const payload={...record,lane,subjectId,updatedAt};
-      return {id,kind,lane,subjectId,createdAt,updatedAt,payloadJson:JSON.stringify(payload)};
+      const lane=required(record.lane,'lane',80);
+      const subjectId=record.subject_id==null?null:required(record.subject_id,'subject-id',200);
+      const createdAt=timestamp(record.created_at,'created-at');
+      const updatedAt=timestamp(record.updated_at,'updated-at');
+      if (typeof record.payload_json!=='string' || record.payload_json.length>65_536) throw new Error('invalid-research-record-import-payload');
+      let payload;
+      try { payload=JSON.parse(record.payload_json); } catch { throw new Error('invalid-research-record-import-payload'); }
+      if (!payload || typeof payload!=='object' || Array.isArray(payload)) throw new Error('invalid-research-record-import-payload');
+      return {id,kind,lane,subjectId,createdAt,updatedAt,payloadJson:record.payload_json};
     });
-    const ids = new Set();
-    for (const row of normalized) {
-      if (ids.has(row.id)) throw new Error('duplicate-research-record-import-id');
-      ids.add(row.id);
-    }
-    for (const kind of HISTORY_KINDS) if (!Number.isSafeInteger(generations[kind]) || generations[kind]<0) {
+        for (const kind of HISTORY_KINDS) if (!Number.isSafeInteger(generations[kind]) || generations[kind]<0) {
       throw new Error('invalid-research-record-import-generation');
     }
     if (Object.keys(generations).some(kind=>!HISTORY_KINDS.includes(kind))) throw new Error('unknown-research-record-import-generation');
