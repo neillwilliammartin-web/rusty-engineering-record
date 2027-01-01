@@ -1,3 +1,55 @@
+## 2027-01-01T15:18:53.575Z UTC — delayed DELETE billing result closes tested trigger evidence
+
+**Single candidate:** PR #1675, current observed head `44c0f2cb602dc88494f397f5a0445a183bcd7f95`; open, draft, mergeable, unmerged and undeployed.
+
+### Final provider evidence
+
+- Exact fixture BEFORE INSERT abort: D1 Insights 1 execution, **0 reads / 0 writes**.
+- Exact fixture BEFORE DELETE abort: D1 Insights 1 execution, **0 reads / 0 writes**.
+- Exact fixture permitted evidence updates: direct metadata **2 reads / 2 writes per transition**; Insights corroborates 4/4 across 2 estimated executions.
+- Exact blocked readback-saved→started UPDATE: expected trigger abort. Individual fingerprint remains unavailable; combined exact insert/update window was **201 reads / 17 writes across 19 successful statements**, matching successful statement metadata and excluding additional rows for the blocked update.
+- All probe tables, triggers and test records were removed and verified absent. No live Rusty D1/Worker, production migration, public action, AI, Workflow, KV, Durable Object, deployment or Barry Onions resource was touched.
+
+### Cost policy
+
+- `heartbeat-action-submission-state-update-write`: **2 reads / 3 writes** (corrected from 1/3; exact regression assertion added).
+- `heartbeat-runtime-record-replace`: **2 reads / 11 writes** (existing fence lookup allowance).
+- No other query bound changed. The production fence remains uninstalled and inactive.
+
+Provider billing evidence for the tested exact fixture INSERT/UPDATE/DELETE paths is now complete. This is not a production migration or activation approval.
+
+### Exact-head checks
+
+At head `44c0f2cb602dc88494f397f5a0445a183bcd7f95`, first-pass writing and offline verification passed; Source CI, fast PR feedback and offline CPU profile were in progress at the last check. Recheck all five required workflows on the final head. Offline CPU is not production Worker CPU evidence.
+
+### Remaining release blockers
+
+1. Full stale-D1 runtime proof: discovery, notifications, Gemma drafting, ordinary comments, thread participation and original posts.
+2. D1-independent AI reservation ownership and settlement.
+3. Current account-wide Durable Object headroom with a complete freshness/completeness watermark.
+4. Exhaustive all-state action_submission inventory, natural Workflow drain, stable repeated inventory and clean-state DO seed.
+5. Fresh production migration ledger verification before any schema operation.
+6. npm dependency advisory triage for three high-severity advisories.
+
+No merge, deployment, production migration or fence activation. Overall release remains **39%**.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Exact fixture blocked INSERT attribution | 0% | 100% |
+| Exact fixture permitted evidence-update cost proof | 0% | 100% |
+| Exact fixture blocked UPDATE aggregate attribution | 0% | 100% |
+| Exact fixture blocked DELETE attribution | 0% | 100% |
+| Candidate state-update bound correction + regression | 0% | 90% (CI pending) |
+| Isolated experiment cleanup verification | 0% | 100% |
+| Exact fixture provider-billing evidence | 0% | 100% for tested paths |
+| Production release | 39% | 39% |
+
+Percentages measure the named work item, not overall release readiness. The overall estimate remains 39%.
+
+---
+
 ## 2027-01-01T15:18:02.480Z UTC — DELETE-trigger execution complete; provider billing still pending
 
 Exact fixture BEFORE DELETE probe on Rusty's retired candidate-test D1:
