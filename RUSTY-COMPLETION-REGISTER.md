@@ -1,3 +1,18 @@
+## 2027-01-01T15:18:02.480Z UTC — DELETE-trigger execution complete; provider billing still pending
+
+Exact fixture BEFORE DELETE probe on Rusty's retired candidate-test D1:
+- DELETE aborted with `SQLITE_CONSTRAINT_TRIGGER` / `rusty-public-action-evidence-protected`; the prepared probe row remained.
+- Trigger/fence dropped, probe row deleted after fence removal, final cleanup query empty (26 reads / 0 writes).
+- Failed DELETE had no immediate row metadata; delayed Insights attribution pending. The blocked readback-saved→started UPDATE fingerprint is also pending.
+- Exact fixture blocked INSERT remains 0/0 in Insights; permitted evidence updates remain 2/2 each. Candidate state-update bound 2/3 is in source with exact regression assertion.
+- No production database, Worker, migration, public action, AI, Workflow, KV, DO or Barry Onions resource touched.
+
+**Before → after:** DELETE trigger execution/cleanup 0% → 100%; DELETE billing attribution 0% → 0% pending; blocked UPDATE attribution 0% → 0% pending; production release 39% → 39%.
+
+The overall release remains 39%; all existing stale-D1 runtime, AI reservation, account-wide DO headroom, inventory/drain, migration and dependency gates remain open.
+
+---
+
 ## 2027-01-01T15:17:32.087Z UTC — final trigger-billing evidence and exact-head validation
 
 **PR #1675** remains the sole consolidated candidate, draft/unmerged/undeployed. Current observed head: `5a82fad9f68f23a1cdf6c8265ef51c2b244f859c`.
