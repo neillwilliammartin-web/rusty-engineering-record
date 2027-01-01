@@ -11,12 +11,12 @@ function fixture() {
     sql: {
       exec(statement, ...bindings) {
         const trimmed = statement.trim().toUpperCase();
-        if (/^(CREATE|DROP|ALTER)\\b/u.test(trimmed)) {
+        if (/^(CREATE|DROP|ALTER)\b/u.test(trimmed)) {
           db.exec(statement);
           return [];
         }
         const stmt = db.prepare(statement);
-        if (/^(SELECT|PRAGMA|WITH)\\b/u.test(trimmed)) return stmt.all(...bindings);
+        if (/^(SELECT|PRAGMA|WITH)\b/u.test(trimmed)) return stmt.all(...bindings);
         stmt.run(...bindings);
         return [];
       }
@@ -85,6 +85,12 @@ test('isolated RustyActivityControl wrapper persists protocol through SQLite DO 
   const control = new RustyActivityControl({ storage });
   const prepared = control.prepareSubmission(identity, { commandId: 'do-prepare', at });
   assert.equal(prepared.status, 'prepared');
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM rusty_activity_submissions').get().count, 1);
+  storage.crashBeforeCommit = true;
+  assert.throws(() => control.applySubmission(identity.actionId, command('claim-send', 'do-claim-rollback', {
+    sendPermit: 'rolled-back-permit'
+  })), /injected-crash-before-commit/);
+  assert.equal(control.getSubmission(identity.actionId).status, 'prepared');
   const claimResult = control.applySubmission(identity.actionId, command('claim-send', 'do-claim', {
     sendPermit: 'do-permit'
   }));
