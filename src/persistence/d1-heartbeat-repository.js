@@ -2178,10 +2178,6 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const id = text(actionId, 'actionId');
       const at = iso(preparedAt, 'preparedAt');
       const reservationId = usageReservationId === null ? null : text(usageReservationId, 'usageReservationId');
-      const attemptHeartbeatId = heartbeatId === null ? null : text(heartbeatId, 'heartbeatId');
-      if (attemptHeartbeatId !== null && !/^rusty-online-\\d{17}$/u.test(attemptHeartbeatId)) {
-        return { status: 'invalid-heartbeat-id', submission: null };
-      }
       const intentRecord = await get('action_intent', id);
       if (!intentRecord?.intent || intentRecord.intent.id !== id) return { status: 'not-found', submission: null };
       const job = await get('job', intentRecord.jobId);
@@ -2246,6 +2242,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const id = text(actionId, 'actionId');
       const at = iso(startedAt, 'startedAt');
       const reservationId = usageReservationId === null ? null : text(usageReservationId, 'usageReservationId');
+      const attemptHeartbeatId = heartbeatId === null ? null : text(heartbeatId, 'heartbeatId');
+      if (attemptHeartbeatId !== null) {
+        const digits = attemptHeartbeatId.slice('rusty-online-'.length);
+        if (!attemptHeartbeatId.startsWith('rusty-online-') || digits.length !== 17 ||
+            ![...digits].every(character => character >= '0' && character <= '9')) {
+          return { status: 'invalid-heartbeat-id', submission: null };
+        }
+      }
       const intentRecord = await get('action_intent', id);
       if (!intentRecord?.intent || intentRecord.intent.id !== id) return { status: 'not-found', submission: null };
       const job = await get('job', intentRecord.jobId);
