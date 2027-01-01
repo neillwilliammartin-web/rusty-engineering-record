@@ -2616,7 +2616,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         sources,
         repository,
         summary,
-        ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : 'a',
+        ownerProfile: workProfile,
         observedFollowingNames: observedFollowingNamesForCycle
       });
       const followRetryDelay = summary.followPlanningRetryAt
