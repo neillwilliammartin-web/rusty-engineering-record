@@ -1429,7 +1429,7 @@ test('fresh global-feed discussion creates and reconciles one ordinary-comment j
   };
   const settings = { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' };
   const first = await runAutonomousResearchCycle({
-    now: '2026-12-08T04:00:00Z', settings, sources, writing,
+    now: '2026-12-08T04:00:00Z', workProfile: 'a', settings, sources, writing,
     ownAgentName: 'Rusty', repository: repositoryWithJobs
   });
   assert.equal(first.initialCommentsQueued, 1, JSON.stringify(first));
@@ -1447,7 +1447,7 @@ test('fresh global-feed discussion creates and reconciles one ordinary-comment j
   assert.equal(saved.commentJobId, queued[0].id);
 
   const resumed = await runAutonomousResearchCycle({
-    now: '2026-12-08T04:30:00Z', settings, sources, writing,
+    now: '2026-12-08T04:30:00Z', workProfile: 'a', settings, sources, writing,
     ownAgentName: 'Rusty', repository: repositoryWithJobs,
     workUnit: { kind: 'discussion-candidate', recordId: saved.id }
   });
