@@ -1,3 +1,5 @@
+import { classifyHeartbeatWorkflowStepRole } from './workflow-step-admission.js';
+
 const ENVELOPE_KIND = 'rusty-d1-usage-step-result';
 const ENVELOPE_VERSION = 1;
 const PRE_EXECUTION_HOLD_KIND = 'rusty-d1-pre-execution-hold';
@@ -101,10 +103,15 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
   // calls that return a previously stored result or a durable pre-execution hold.
   // This ordinal is local to one Workflow execution and requires no D1 write.
   let stepOrdinal = 0;
+  let reportPhaseCount = 0;
   const meteredDo = async (...args) => {
     stepOrdinal += 1;
     const currentStepOrdinal = stepOrdinal;
     const stepName = args[0];
+    const stepRole = classifyHeartbeatWorkflowStepRole(stepName, { reportPhaseCount });
+    if (stepRole === 'report-or-completion' || stepRole === 'final-report') {
+      reportPhaseCount += 1;
+    }
     const callbackIndex = args.length - 1;
     const callback = args[callbackIndex];
     if (typeof callback !== 'function') {
@@ -122,7 +129,7 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
       // A denied guard throws before any business callback or public action.
       if (beforeStep) {
         try {
-          await beforeStep({ stepName, stepOrdinal: currentStepOrdinal, stepMeter, aggregateMeter });
+          await beforeStep({ stepName, stepOrdinal: currentStepOrdinal, stepRole, stepMeter, aggregateMeter });
         } catch (error) {
           const hold = error?.d1PreExecutionHold;
           if (hold?.version === 1 && hold.reason === error.code &&
