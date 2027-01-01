@@ -40,6 +40,24 @@ function resultRows(result, index) {
   return result.results;
 }
 
+function normalizeD1Row(row, section) {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) {
+    fail('row-invalid:' + section);
+  }
+  const normalized = {};
+  for (const [key, value] of Object.entries(row)) {
+    if (value === undefined || (value !== null &&
+        !['string', 'number', 'boolean'].includes(typeof value))) {
+      fail('row-value-not-scalar:' + section);
+    }
+    if (typeof value === 'number' && !Number.isFinite(value)) {
+      fail('row-number-invalid:' + section);
+    }
+    normalized[key] = value;
+  }
+  return normalized;
+}
+
 export function createD1ActivitySnapshotQueryCatalogueEntries() {
   return SOURCES.map(source => {
     const limit = D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS[source.name] + 1;
@@ -98,11 +116,11 @@ export async function readD1ActivitySnapshot(db, {
   pageSize = 200,
   maxSnapshotBytes = 64 * 1024 * 1024
 } = {}) {
-  if (!db || typeof db.batchAdmitted !== 'function') {
-    fail('admitted-transactional-batch-required');
-  }
   if (!validDay(dayUtc) || !validIso(snapshotAt) || snapshotAt.slice(0, 10) !== dayUtc) {
     fail('snapshot-time-invalid');
+  }
+  if (!db || typeof db.batchAdmitted !== 'function') {
+    fail('admitted-transactional-batch-required');
   }
   if (!Number.isSafeInteger(pageSize) || pageSize < 80 || pageSize > 500) {
     fail('page-size-out-of-range');
@@ -141,7 +159,8 @@ export async function readD1ActivitySnapshot(db, {
   for (let index = 0; index < SOURCES.length; index += 1) {
     const source = SOURCES[index];
     const limit = D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS[source.name];
-    const dataRows = resultRows(batch[index], index);
+    const dataRows = resultRows(batch[index], index)
+      .map(row => normalizeD1Row(row, source.name));
     // LIMIT cap+1 is an overflow sentinel: <= cap means the query returned
     // the entire table; cap+1 proves the source is too large to export safely.
     if (dataRows.length > limit) fail('section-limit-exceeded:' + source.name);
