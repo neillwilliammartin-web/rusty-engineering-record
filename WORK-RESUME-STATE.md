@@ -1,3 +1,16 @@
+## 2027-01-01T01:05:27Z — current candidate checkpoint
+
+Resume from [CURRENT-HANDOVER-2027-01-01-0105.md](CURRENT-HANDOVER-2027-01-01-0105.md).
+
+- Sole open PR: #1675, draft/unmerged; branch `feat/d1-query-cost-observability-20261231`.
+- Exact PR head: `786fc07ebc9c221760aee174c8f568378184301a`; base release SHA: `0321f9409484816a26a87e89d6c9eb95ece80007`.
+- Exact-head checks: 5/5 passed. No merge, deployment, production D1/KV write, migration or public Moltbook action.
+- Latest source change narrows report-persistence checkpointing to exact report-step phases. Full-instance late-completion-failure regression remains outstanding.
+- The user requires every work-list update to show before %, after %, and percentage-point change. Investigation alone does not increase completion.
+- Continue on PR #1675 only. Do not create a parallel runtime candidate. Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / all caps and safety gates.
+- Next: add full-instance report-persisted-then-late-failure regression; preserve the pre-report failure test; then prove actual 48-slot entrypoint/PostHog accounting and settlement identity.
+
+---
 ## 2026-12-31T09:36:00Z UTC — resume checkpoint after workspace cleanup
 
 Resume from [CURRENT-HANDOVER-2026-12-31-0936.md](CURRENT-HANDOVER-2026-12-31-0936.md).
