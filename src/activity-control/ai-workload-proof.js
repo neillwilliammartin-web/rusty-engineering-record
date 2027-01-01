@@ -145,15 +145,14 @@ export function evaluateAiWorkloadEvidence(evidence, {
         providerById.has(record.providerRequestId)) {
       fail('provider-ledger-reconciliation-failed');
     }
-    providerById.set(record.providerRequestId, record.actualNeurons);
+    providerById.set(record.providerRequestId, record);
     providerMeasuredNeurons += record.actualNeurons;
     if (!Number.isSafeInteger(providerMeasuredNeurons)) fail('neuron-total-overflow');
   }
   for (const invocation of evidence.invocations) {
-    const providerRecord = providerRecords.find(record =>
-      record.providerRequestId === invocation.providerRequestId);
-    if (!providerById.has(invocation.providerRequestId) ||
-        providerById.get(invocation.providerRequestId) !== invocation.actualNeurons ||
+    const providerRecord = providerById.get(invocation.providerRequestId);
+    if (!providerRecord ||
+        providerRecord.actualNeurons !== invocation.actualNeurons ||
         providerRecord.provider !== invocation.provider ||
         providerRecord.providerModel !== invocation.providerModel) {
       fail('provider-ledger-reconciliation-failed');
