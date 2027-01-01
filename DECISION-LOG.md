@@ -6422,3 +6422,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The fresh offline CPU profile passed all badge/visibility regression cases except the exact rendered comment-card fixture. That fixture now included the complete accepted proof (matching remote/comment ID, exact thread listing, green badge and allowed rendered-comment readback source), but its final assertions still expected zero verified and one not-verified.
 - Corrected the test-only expectations to `commentsVerified=1` and `commentActionsNotVerified=0`. The API-only post remains unconfirmed and the mixed report remains FAIL. No runtime code changed.
 - Exact-head CPU profile and full offline Source CI are rerunning. No live Worker/Workflow, D1/KV, DO, AI, Moltbook request, public action, merge or deployment occurred.
+
+
+## 2027-01-01T02:40:00Z UTC — community planner ownership and local Workflow timestamp proof repaired
+
+- The full offline suite showed the community planner test fixtures did not pass the explicit `ownerProfile` required by thread participation. The planner now accepts and forwards its explicit `ownerProfile` to `createThreadParticipationJob`; test fixtures pass `a` where intended and continue to test invalid/missing profile rejection. The proof fixtures use the configured Gemma 4 26B model, not GPT-OSS.
+- The local offline Workflow proof adapter omitted `now` when calling `readDiscussionDiscoverySourceWorkUnit`, although the source reader requires it. The adapter now passes the already validated `observedAt` timestamp. Production research-cycle already passes this field; this change repairs the local restart proof harness only.
+- No safety checks were weakened. Exact ownership, source freshness, green-badge public verification, fail-closed budget behaviour and no-live-action restrictions remain intact. Exact-head CI must pass before acceptance. No live Worker/Workflow, D1/KV, DO, AI inference, Moltbook request, public action, merge or deployment occurred.
