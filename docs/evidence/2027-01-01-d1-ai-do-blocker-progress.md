@@ -86,3 +86,15 @@ No production D1/KV/DO/AI/Workflow operation, migration, binding, deployment, he
 - Account-wide DO request, duration/GB-second and SQLite row-read/write evidence remains unavailable. Preserve the 25% provider reserve.
 - D1 operational state projection, production sender fence/drain proof and D1-free stale-snapshot runtime proof remain open.
 - No production resource, deployment, migration, live binding, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:44:11.516Z — provider-attributed AI reservations pass exact-head offline CI
+
+- Exact candidate code head: `64f79f9bd9621b6fc5fa8857c1756bbd8b20c5ca`.
+- All five required workflows passed on this exact head: full Rusty source CI, fast PR feedback, offline verification regression, first-pass writing regression and offline CPU profile.
+- Full source CI included the complete offline test suite and isolated Activity-Control Durable Object host dry-run. No production host or Cloudflare resource was touched.
+- The suite now verifies provider/model persistence on AI reservation records, adapter rejection of unattributed reservations, exact selected model propagation for first drafts/repairs/critique/verification, and additive migration of existing AI reservation tables.
+- This validates the code path offline only. Complete measured provider request reconciliation and current-day provider export evidence remain required before AI authority can be opened.
+- D1 operational import projection, production authority fence and Workflow drain proof, and D1-free stale-snapshot runtime proof remain open.
+- Account-wide DO request, duration/GB-second and SQLite row read/write telemetry is still unavailable. Preserve the 25% provider reserve; no production AI seed or DO budget grant.
+- PR #1675 remains draft/open/unmerged/undeployed. No production resource, deployment, migration, live binding, public Moltbook action, paid resource or Barry Onions resource was used or changed.
