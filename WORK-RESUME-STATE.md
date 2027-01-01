@@ -1,3 +1,11 @@
+## 2027-01-01T20:19:38.364Z UTC — projection readiness tightened for unpreserved reservation history
+
+- Exact-head CI on the prior head `3cb62aa8c4b3decd098cc203b42ae9fb08dc4dab`: all five required workflows passed.
+- Code change: projection plans now block readiness when any source reservation is classified historical-only but has no durable target. This prevents a future “ready” plan from silently omitting reservation history.
+- Regression added: a valid released community reservation is classified historical-only, the plan remains blocked, and authority/AI allowance/claimable-action invariants remain false.
+- Current PR head after code and test changes: `a7a4410dacc4600e5eb1ace458dc37cc6c6b3369`. Exact-head CI has not yet appeared; do not claim the new changes are validated until it completes.
+- No production integration, deployment, live Cloudflare operation, public action or resource-consuming test.
+
 ## 2027-01-01T16:00:29.932Z UTC — retention-aware Workflow reconciliation and current CI checkpoint
 
 **Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; latest reviewed code head before this checkpoint: `df83645bd3aec3470a03e10ab5cd540baedfdef8`. Draft, unmerged, undeployed. **Production release remains 39%.**
