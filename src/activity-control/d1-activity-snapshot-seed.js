@@ -57,6 +57,19 @@ function laterTimestamp(current, candidate) {
  * the same complete snapshot. Submission start markers are used as a durable
  * lower bound if a Worker crashed before completeHeartbeat saved its summary.
  */
+
+function heartbeatIdMatchesDay(heartbeatId, dayUtc) {
+  if (typeof heartbeatId !== 'string' || !heartbeatId.startsWith('rusty-online-')) return false;
+  const digits = heartbeatId.slice('rusty-online-'.length);
+  if (digits.length !== 17 ||
+      [...digits].some(character => character < '0' || character > '9')) return false;
+  const heartbeatDay = digits.slice(0, 4) + '-' + digits.slice(4, 6) + '-' + digits.slice(6, 8);
+  const parsed = Date.parse(heartbeatDay + 'T00:00:00.000Z');
+  return Number.isFinite(parsed) &&
+    new Date(parsed).toISOString().slice(0, 10) === heartbeatDay &&
+    heartbeatDay === dayUtc;
+}
+
 function deriveHeartbeatSeedState(snapshot, seededAt) {
   const seededAtMs = Date.parse(seededAt);
   const runtimeRows = sectionRows(snapshot, 'runtimeRecords');
@@ -66,7 +79,7 @@ function deriveHeartbeatSeedState(snapshot, seededAt) {
     fail('heartbeat-state-identity-conflict');
   }
 
-  let heartbeatCounts = [];
+  let stateHeartbeatCounts = [];
   let lastPublicActionAt = null;
   let lastPostAttemptAt = null;
   let submittedPostAttempts = 0;
@@ -111,22 +124,49 @@ function deriveHeartbeatSeedState(snapshot, seededAt) {
         let count = currentLane.count;
         if (otherLane?.heartbeatId === currentLane.heartbeatId) count += otherLane.count;
         if (count < 1 || count > 3) fail('heartbeat-state-comment-count-out-of-range');
-        heartbeatCounts = [{ heartbeatId: currentLane.heartbeatId, commentReplyCount: count }];
+        if (!heartbeatIdMatchesDay(currentLane.heartbeatId, lane.dayUtc)) {
+          fail('heartbeat-state-comment-counter-day-mismatch');
+        }
+        stateHeartbeatCounts = [{ heartbeatId: currentLane.heartbeatId, commentReplyCount: count }];
       }
     }
   }
 
   const intents = new Map();
+  const jobs = new Map();
+  const submissions = new Map();
   for (const row of runtimeRows) {
-    if (row.record_type !== 'action_intent') continue;
-    const payload = parsePayload(row, 'action-intent-payload-invalid');
-    if (intents.has(row.record_id) || !payload.intent ||
-        typeof payload.intent.kind !== 'string' ||
-        !PUBLIC_ACTION_KINDS.has(payload.intent.kind)) {
-      fail('action-intent-identity-or-kind-invalid');
+    if (row.record_type === 'job') {
+      const payload = parsePayload(row, 'heartbeat-count-job-payload-invalid');
+      jobs.set(row.record_id, payload);
+    } else if (row.record_type === 'action_intent') {
+      const payload = parsePayload(row, 'action-intent-payload-invalid');
+      if (intents.has(row.record_id) || !payload.intent ||
+          typeof payload.intent.kind !== 'string' ||
+          !PUBLIC_ACTION_KINDS.has(payload.intent.kind)) {
+        fail('action-intent-identity-or-kind-invalid');
+      }
+      intents.set(row.record_id, payload.intent);
     }
-    intents.set(row.record_id, payload.intent);
   }
+
+  const heartbeatCountMap = new Map();
+  const heartbeatCountIssues = [];
+  const submissionActionIds = new Set();
+  const addAttempt = (heartbeatId, actionId, jobId, source) => {
+    if (!heartbeatIdMatchesDay(heartbeatId, snapshot.dayUtc)) {
+      heartbeatCountIssues.push(Object.freeze({
+        reason: 'public-comment-attempt-heartbeat-id-missing-or-invalid',
+        ...(actionId ? { actionId } : {}),
+        ...(jobId ? { jobId } : {}),
+        source
+      }));
+      return;
+    }
+    const count = (heartbeatCountMap.get(heartbeatId) ?? 0) + 1;
+    if (count > 3) fail('heartbeat-comment-count-out-of-range');
+    heartbeatCountMap.set(heartbeatId, count);
+  };
 
   for (const row of runtimeRows) {
     if (row.record_type !== 'action_submission') continue;
@@ -137,6 +177,7 @@ function deriveHeartbeatSeedState(snapshot, seededAt) {
         !['prepared', 'started', 'receipt-saved', 'readback-saved'].includes(submission.state)) {
       fail('action-submission-owner-or-state-invalid');
     }
+    submissions.set(row.record_id, submission);
     if (submission.state === 'prepared') {
       if (submission.startedAt != null) fail('prepared-action-has-start-time');
       continue;
@@ -153,10 +194,85 @@ function deriveHeartbeatSeedState(snapshot, seededAt) {
       lastPostAttemptAt = laterTimestamp(lastPostAttemptAt, startedAt);
       if (startedAt.slice(0, 10) === snapshot.dayUtc) submittedPostAttempts += 1;
     }
+    if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind) &&
+        startedAt.slice(0, 10) === snapshot.dayUtc) {
+      addAttempt(submission.heartbeatId, row.record_id, null, 'action-submission');
+      submissionActionIds.add(row.record_id);
+    }
   }
 
+  const communityReservationRows = sectionRows(snapshot, 'communityActionReservations');
+  const threadReservationJobIds = new Set();
+  const activeThreadReservationsByJob = new Map();
+  for (const row of communityReservationRows) {
+    if (row.day_utc !== snapshot.dayUtc || row.action_type !== 'ordinary_comment') continue;
+    if (typeof row.job_id === 'string') threadReservationJobIds.add(row.job_id);
+    if (row.status === 'released') continue;
+    const jobId = row.job_id;
+    if (typeof jobId !== 'string' || !jobId.trim()) {
+      heartbeatCountIssues.push(Object.freeze({
+        reason: 'thread-reservation-owner-job-missing',
+        source: 'community-reservation'
+      }));
+      continue;
+    }
+    if (submissionActionIds.has(jobId)) continue;
+    const activeCount = (activeThreadReservationsByJob.get(jobId) ?? 0) + 1;
+    activeThreadReservationsByJob.set(jobId, activeCount);
+    if (activeCount > 1) {
+      heartbeatCountIssues.push(Object.freeze({
+        reason: 'multiple-live-thread-reservations-for-job',
+        jobId,
+        source: 'community-reservation'
+      }));
+      continue;
+    }
+    const ownerJob = jobs.get(jobId);
+    if (!ownerJob || ownerJob.kind !== 'thread-participation') {
+      heartbeatCountIssues.push(Object.freeze({
+        reason: 'thread-reservation-owner-kind-mismatch',
+        jobId,
+        source: 'community-reservation'
+      }));
+      continue;
+    }
+    addAttempt(ownerJob.payload?.lastAttemptHeartbeatId, null, jobId, 'community-reservation');
+  }
+
+  for (const [actionId, intent] of intents) {
+    if (intent.kind !== 'thread-participation' || submissions.has(actionId) ||
+        threadReservationJobIds.has(actionId) || typeof intent.createdAt !== 'string') continue;
+    const createdAt = Date.parse(intent.createdAt);
+    if (!Number.isFinite(createdAt) || new Date(createdAt).toISOString().slice(0, 10) !== snapshot.dayUtc) continue;
+    const ownerJob = jobs.get(actionId);
+    addAttempt(ownerJob?.payload?.lastAttemptHeartbeatId, actionId, actionId, 'legacy-thread-action');
+  }
+
+  for (const stateCount of stateHeartbeatCounts) {
+    const markerCount = heartbeatCountMap.get(stateCount.heartbeatId) ?? 0;
+    if (markerCount < stateCount.commentReplyCount) {
+      heartbeatCountIssues.push(Object.freeze({
+        reason: 'heartbeat-state-count-exceeds-durable-action-markers',
+        heartbeatId: stateCount.heartbeatId,
+        stateCount: stateCount.commentReplyCount,
+        markerCount
+      }));
+    }
+    heartbeatCountMap.set(
+      stateCount.heartbeatId,
+      Math.max(markerCount, stateCount.commentReplyCount)
+    );
+  }
+
+  if (heartbeatCountMap.size > 48) fail('heartbeat-comment-count-window-overflow');
+  const heartbeatCounts = [...heartbeatCountMap]
+    .map(([heartbeatId, commentReplyCount]) => Object.freeze({ heartbeatId, commentReplyCount }))
+    .sort((a, b) => a.heartbeatId.localeCompare(b.heartbeatId));
+  const heartbeatCountInventoryIssues = Object.freeze(heartbeatCountIssues);
   return Object.freeze({
-    heartbeatCounts: Object.freeze(heartbeatCounts.map(item => Object.freeze(item))),
+    heartbeatCounts: Object.freeze(heartbeatCounts),
+    heartbeatCountInventoryStatus: heartbeatCountInventoryIssues.length === 0 ? 'complete' : 'incomplete',
+    heartbeatCountInventoryIssues,
     lastPublicActionAt,
     lastPostAttemptAt,
     submittedPostAttempts
