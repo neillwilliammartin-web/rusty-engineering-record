@@ -1969,6 +1969,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           const ordinaryCommentCandidate = item.ordinaryCommentCandidate === true;
           if (ordinaryCommentCandidate && (
             !['a', 'b'].includes(workProfile) ||
+            !discussionHistoryComplete ||
             typeof settings.ownAgentId !== 'string' || !settings.ownAgentId.trim() ||
             typeof authorId !== 'string' || !authorId.trim()
           )) {
