@@ -6963,3 +6963,14 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 **Validation at audit time:** Targeted research-ledger regression step passed; offline verification regression, first-pass writing regression and offline CPU profile passed. Full Source CI and fast PR feedback remained in progress; no full-suite pass is claimed.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:57:00Z UTC — full-suite RPC fixture regression corrected
+
+**Before:** Full Source CI on research-ledger candidate `eb5e97e7` completed 3,176/3,180 tests. Four existing AI adapter tests failed before exercising their assertions because their RPC stubs did not implement the newly required `listAiReservations` method. This was a test-fixture contract mismatch, not a production fallback or a research-ledger assertion failure.
+
+**Change:** Updated the three complete AI adapter RPC stubs to return an empty reservation ledger, and added the real `control.listAiReservations` method to the accounted-writer test RPC bridge. The deliberately incomplete stub remains incomplete to preserve its negative test.
+
+**After:** The fixture now matches the adapter's declared RPC contract. A fresh Source CI run is in progress on the newer branch head; no rerun pass is claimed yet.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
