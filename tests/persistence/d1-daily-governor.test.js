@@ -1155,6 +1155,104 @@ test('D1 governor reconciles a terminal pre-midnight reservation after midnight 
   assert.equal(nextDay.unknown, false);
 });
 
+test('D1 governor recovers the observed pending carryover and admits the next natural slot from a bounded estimate', async () => {
+  const db = createMockD1();
+  const heartbeatId = 'rusty-online-20261231101500000';
+  const previousDay = createInitialD1DailyGovernorState(
+    '2026-12-31', '2026-12-31T00:00:00.000Z'
+  );
+  previousDay.primaryRowsRead = 476;
+  previousDay.primaryRowsWritten = 36;
+  previousDay.statusReportPool = {};
+  previousDay.reservations.push({
+    version: 1,
+    heartbeatId,
+    dayUtc: '2026-12-31',
+    slotIndex: 20,
+    status: 'pending',
+    reservedRowsRead: 200_000,
+    reservedRowsWritten: 18_440,
+    reserveNextDayCarryover: true,
+    createdAt: '2026-12-31T10:15:50.000Z'
+  });
+  const nextDay = createInitialD1DailyGovernorState(
+    '2027-01-01', '2027-01-01T00:00:00.000Z'
+  );
+  nextDay.statusReportPool = {};
+  nextDay.carryoverReservations.push({
+    heartbeatId,
+    status: 'pending',
+    reservedRowsRead: 200_000,
+    reservedRowsWritten: 18_440,
+    createdAt: '2026-12-31T10:15:50.000Z'
+  });
+  nextDay.externalOtherRowsRead = 6_432;
+  nextDay.externalOtherRowsWritten = 43;
+  nextDay.lastSnapshotPrimaryRowsRead = 123;
+  nextDay.lastSnapshotPrimaryRowsWritten = 15;
+  nextDay.lastPollerCallsToday = 16;
+  db.seed('d1_daily_governor', '2026-12-31', previousDay);
+  db.seed('d1_daily_governor', '2027-01-01', nextDay);
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    dayUtc: '2027-01-01',
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient',
+    retrievedAt: '2027-01-01T15:25:53.000Z',
+    queryWindow: {
+      from: '2027-01-01T00:00:00.000Z',
+      to: '2027-01-01T15:20:53.000Z'
+    },
+    accountWideRowsRead: 6_555,
+    accountWideRowsWritten: 58,
+    primaryRowsRead: 123,
+    primaryRowsWritten: 15,
+    otherDbRowsRead: 6_432,
+    otherDbRowsWritten: 43,
+    databaseCountWithUsage: 4,
+    pollerCallsToday: 16
+  }));
+
+  const governor = createD1DailyGovernor(db);
+  const settled = await governor.settleHeartbeat({
+    reservation: {
+      version: 1,
+      heartbeatId,
+      dayUtc: '2026-12-31',
+      reservedRowsRead: 200_000,
+      reservedRowsWritten: 18_440,
+      reserveNextDayCarryover: true
+    },
+    usageSnapshot: {
+      status: 'complete',
+      rowsRead: 3_609,
+      rowsWritten: 81,
+      queryCount: 126,
+      unknownMetadataCount: 0,
+      overBoundCount: 1
+    },
+    settledAt: '2026-12-31T10:16:10.000Z',
+    reconciledAt: '2027-01-01T15:50:00.000Z'
+  });
+  assert.equal(settled.status, 'settled');
+  assert.equal(db.get('d1_daily_governor', '2027-01-01').carryoverReservations[0].status, 'released');
+
+  const next = await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20270101161500000',
+    scheduledAt: '2027-01-01T16:15:00.000Z',
+    now: '2027-01-01T16:15:00.000Z'
+  });
+  assert.equal(next.status, 'reserved');
+  assert.equal(next.reservation.snapshotFreshness, 'stale-fallback');
+  assert.equal(next.reservation.reservedRowsRead, D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat);
+  assert.equal(next.reservation.reservedRowsWritten, D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat);
+  const saved = db.get('d1_daily_governor', '2027-01-01');
+  assert.equal(saved.statusReportPool.status, 'active');
+  assert.equal(saved.statusReportPool.reservedRowsRead, D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead);
+  assert.equal(saved.statusReportPool.reservedRowsWritten, D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsWritten);
+});
+
 test('D1 governor keeps an unknown settlement fail-closed for later natural slots', async () => {
   const db = createMockD1();
   db.seed('d1_account_usage_snapshot', 'latest', snapshot({
