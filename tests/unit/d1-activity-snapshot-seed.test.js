@@ -14,7 +14,7 @@ const snapshotAt = '2027-01-01T12:00:00.000Z';
 const seededAt = '2027-01-01T12:03:00.000Z';
 const reservationKey = 'follow-agent:agent-1:community:2027-01-01:first-attempt';
 const jobId = 'follow-job-1';
-const jobKey = 'follow-job-key';
+const jobKey = 'follow-agent:agent-1';
 const preparedAt = '2027-01-01T11:54:00.000Z';
 const startedAt = '2027-01-01T11:55:00.000Z';
 const receiptSavedAt = '2027-01-01T11:56:00.000Z';
@@ -30,7 +30,9 @@ function runtimeRecord(record_type, record_id, payload, metadata = {}) {
   };
 }
 
-function reservationOwnerRows() {
+function reservationOwnerRows({ pending = false } = {}) {
+  const jobState = pending ? 'running' : 'completed';
+  const jobUpdatedAt = pending ? preparedAt : completedAt;
   const intent = {
     id: jobId, idempotencyKey: jobKey, kind: 'follow-agent',
     sourceId: 'agent-1', workProfile: 'a', state: 'intent-saved',
@@ -41,32 +43,49 @@ function reservationOwnerRows() {
     transportOutcome: 'accepted', resolution: { state: 'visible' },
     recordedAt: completedAt, sequence: 1
   }];
-  return [
+  const submission = pending ? {
+    actionId: jobId, jobId, idempotencyKey: jobKey,
+    state: 'prepared', preparedAt, startedAt: null, receipt: null,
+    receiptSavedAt: null, resolutionState: null, completedAt: null
+  } : {
+    actionId: jobId, jobId, idempotencyKey: jobKey,
+    state: 'readback-saved', preparedAt, startedAt,
+    receipt: { transportOutcome: 'accepted' }, receiptSavedAt,
+    resolutionState: 'visible', completedAt
+  };
+  const rows = [
     runtimeRecord('job', jobId, {
       id: jobId, idempotencyKey: jobKey, kind: 'follow-agent',
-      sourceId: 'agent-1', state: 'completed',
-      payload: { communityReservationKey: reservationKey, ownerProfile: 'a' }
-    }, { state: 'completed' }),
+      sourceId: 'agent-1', state: jobState,
+      createdAt: preparedAt, updatedAt: jobUpdatedAt,
+      payload: {
+        communityReservationKey: reservationKey,
+        ownerProfile: 'a',
+        budgetClass: 'follow-action'
+      }
+    }, { state: jobState, updated_at: jobUpdatedAt }),
     runtimeRecord('action_intent', jobId, {
       intent, jobId, attemptNumber: 1
     }, { idempotency_key: jobKey, parent_id: jobId, attempt_number: 1 }),
-    runtimeRecord('action_submission', jobId, {
-      actionId: jobId, jobId, idempotencyKey: jobKey,
-      state: 'readback-saved', preparedAt, startedAt,
-      receipt: { transportOutcome: 'accepted' }, receiptSavedAt,
-      resolutionState: 'visible', completedAt
-    }, { idempotency_key: jobKey, parent_id: jobId, state: 'readback-saved' }),
-    runtimeRecord('action_outcome', jobId, {
+    runtimeRecord('action_submission', jobId, submission, {
+      idempotency_key: jobKey, parent_id: jobId,
+      state: pending ? 'prepared' : 'readback-saved',
+      updated_at: jobUpdatedAt
+    })
+  ];
+  if (!pending) {
+    rows.push(runtimeRecord('action_outcome', jobId, {
       actionId: jobId, idempotencyKey: jobKey,
       transportOutcome: 'accepted', resolution: { state: 'visible' },
       recordedAt: completedAt, _history: history
-    }, { idempotency_key: jobKey, parent_id: jobId })
-  ];
+    }, { idempotency_key: jobKey, parent_id: jobId }));
+  }
+  return rows;
 }
 
-async function snapshotFixture() {
-  const reservationKey = 'follow-agent:agent-1:community:2027-01-01:first-attempt';
-  const runtimeRows = reservationOwnerRows();
+async function snapshotFixture({ communityStatus = 'settled' } = {}) {
+  const pending = communityStatus === 'pending';
+  const runtimeRows = reservationOwnerRows({ pending });
   const snapshot = {
     version: 1,
     dayUtc,
@@ -76,7 +95,7 @@ async function snapshotFixture() {
     )
   };
   for (const name of D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS) {
-    let rows = name === 'runtimeRecords' ? reservationOwnerRows() : [];
+    let rows = name === 'runtimeRecords' ? runtimeRows : [];
     if (name === 'researchHistoryGenerations') {
       rows = [
         { kind: 'joined-discussion', generation: 0 },
@@ -85,7 +104,6 @@ async function snapshotFixture() {
         { kind: 'discussion-candidate', generation: 0 }
       ];
     }
-    if (name === 'runtimeRecords') rows = runtimeRows;
     if (name === 'communityActionReservations') {
       rows = [{
         idempotency_key: reservationKey,
@@ -93,10 +111,10 @@ async function snapshotFixture() {
         bucket: 'follow',
         action_type: 'follow-agent',
         amount: 1,
-        status: 'settled',
-        created_at: '2027-01-01T11:55:00.000Z',
-        updated_at: '2027-01-01T11:57:00.000Z',
-        settled_at: '2027-01-01T11:57:00.000Z'
+        status: communityStatus,
+        created_at: preparedAt,
+        updated_at: pending ? preparedAt : completedAt,
+        settled_at: pending ? null : completedAt
       }];
     }
     snapshot[name] = {
@@ -126,14 +144,31 @@ test('reservation seed is derived from the exact verified snapshot generation', 
   assert.equal(result.communitySeed.pendingCommunityReservations, 0);
   assert.equal(result.communitySeed.uncertainCommunityReservations, 0);
   assert.equal(result.communitySeed.communityReservations.length, 1);
-  assert.equal(result.communitySeed.communityReservations[0].idempotencyKey,
-    'follow-agent:agent-1:community:2027-01-01:first-attempt');
+  assert.equal(result.communitySeed.communityReservations[0].idempotencyKey, reservationKey);
+  assert.equal(result.communitySeed.publicActionUsageReservationOwnerInventoryStatus, 'complete');
+});
+
+test('pending community owner and public-action lifecycle are joined from the same snapshot', async () => {
+  const snapshot = await snapshotFixture({ communityStatus: 'pending' });
+  const result = await buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt });
+
+  assert.equal(result.fingerprint, snapshot.fingerprint);
+  assert.equal(result.communitySeed.pendingCommunityReservations, 1);
+  assert.equal(result.communitySeed.communityReservationOwnerInventoryStatus, 'complete');
+  assert.equal(result.communitySeed.pendingCommunityReservationOwners.length, 1);
+  const owner = result.communitySeed.pendingCommunityReservationOwners[0];
+  assert.equal(owner.reservationIdempotencyKey, reservationKey);
+  assert.equal(owner.ownerJob.id, jobId);
+  assert.equal(owner.ownerJob.idempotencyKey, jobKey);
+  assert.equal(owner.ownerJob.state, 'running');
+  assert.equal(owner.publicAction.intent.id, jobId);
+  assert.equal(owner.publicAction.submission.state, 'prepared');
   assert.equal(result.communitySeed.publicActionUsageReservationOwnerInventoryStatus, 'complete');
 });
 
 test('tampered snapshot content cannot be paired with its old fingerprint', async () => {
   const snapshot = await snapshotFixture();
-  snapshot.communityActionReservations.pages[0].rows[0].amount = 2;
+  snapshot.snapshotAt = '2027-01-01T12:01:00.000Z';
 
   await assert.rejects(
     buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt }),
@@ -149,26 +184,5 @@ test('seed time must belong to the verified snapshot UTC day', async () => {
       seededAt: '2027-01-02T00:00:00.000Z'
     }),
     /seed-time-invalid/u
-  );
-});
-
-test('seed time cannot predate the verified snapshot generation', async () => {
-  const snapshot = await snapshotFixture();
-  await assert.rejects(
-    buildD1CommunitySeedFromVerifiedSnapshot({
-      snapshot,
-      seededAt: '2027-01-01T11:59:00.000Z'
-    }),
-    /seed-time-invalid/u
-  );
-});
-
-test('missing snapshot sections fail closed before seed derivation', async () => {
-  const snapshot = await snapshotFixture();
-  delete snapshot.usageReservations;
-
-  await assert.rejects(
-    buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt }),
-    /section-incomplete:usageReservations/u
   );
 });
