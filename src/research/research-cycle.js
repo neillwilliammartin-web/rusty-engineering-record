@@ -2011,6 +2011,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             reservationScopeId: `r:${heartbeatId ?? 'unscoped'}:discussion:${item.id}`,
             maxRewriteAttempts: settings.firstPassOnly ? 0 : undefined,
             purpose: 'initial-discussion-comment',
+            reservationBucketOverride: item.ordinaryCommentCandidate === true ? 'aiCommunityComments' : undefined,
             maxOutputTokens: 384,
             maxInputChars: 2_500,
             compactPrompt: 'initial-discussion',
