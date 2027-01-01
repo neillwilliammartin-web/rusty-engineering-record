@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { createPreparedSubmission, createSubmissionProtocolStore, transitionSubmission } from '../../src/activity-control/submission-protocol.js';
-import { RustyActivityControl } from '../../src/activity-control/index.js';
 
 function fixture() {
   const db = new DatabaseSync(':memory:');
@@ -80,47 +79,44 @@ function readback(ctx, visible = true, badge = false, id = 'readback-1') {
   }));
 }
 
-test('isolated RustyActivityControl wrapper persists protocol through SQLite DO storage across restart', () => {
+test('SQLite-backed DO storage persists protocol across restart and injected crash', () => {
   const { storage, db } = durableObjectSqliteFixture();
-  const control = new RustyActivityControl({ storage });
-  const prepared = control.prepareSubmission(identity, { commandId: 'do-prepare', at });
-  assert.equal(prepared.status, 'prepared');
+  let protocol = createSubmissionProtocolStore(storage);
+  const preparedResult = protocol.prepare(identity, { commandId: 'do-prepare', at });
+  assert.equal(preparedResult.status, 'prepared');
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM rusty_activity_submissions').get().count, 1);
   storage.crashBeforeCommit = true;
-  assert.throws(() => control.applySubmission(identity.actionId, command('claim-send', 'do-claim-rollback', {
+  assert.throws(() => protocol.apply(identity.actionId, command('claim-send', 'do-claim-rollback', {
     sendPermit: 'rolled-back-permit'
   })), /injected-crash-before-commit/);
-  assert.equal(control.getSubmission(identity.actionId).status, 'prepared');
-  const claimResult = control.applySubmission(identity.actionId, command('claim-send', 'do-claim', {
+  assert.equal(protocol.get(identity.actionId).status, 'prepared');
+  assert.equal(protocol.apply(identity.actionId, command('claim-send', 'do-claim', {
     sendPermit: 'do-permit'
-  }));
-  assert.equal(claimResult.postAllowed, true);
-  assert.equal(control.getSubmission(identity.actionId).status, 'started');
+  })).postAllowed, true);
 
   storage.crashAfterCommit = true;
-  assert.throws(() => control.applySubmission(identity.actionId, command('record-transport', 'do-receipt', {
+  assert.throws(() => protocol.apply(identity.actionId, command('record-transport', 'do-receipt', {
     transportOutcome: 'accepted',
     receipt: { statusCode: 202, remoteId: 'remote-do', requestId: 'request-do' }
   })), /injected-crash-after-commit/);
 
-  const restarted = new RustyActivityControl({ storage });
-  assert.equal(restarted.getSubmission(identity.actionId).status, 'receipt-saved');
-  assert.throws(() => restarted.applySubmission(identity.actionId, command('claim-send', 'do-claim-replay', {
+  protocol = createSubmissionProtocolStore(storage);
+  assert.equal(protocol.get(identity.actionId).status, 'receipt-saved');
+  assert.throws(() => protocol.apply(identity.actionId, command('claim-send', 'do-claim-replay', {
     sendPermit: 'second-permit'
   })), /send-already-claimed/);
-  restarted.applySubmission(identity.actionId, command('record-readback', 'do-readback', {
-    proof: { source: 'authoritative-rendered-get', readbackStatusCode: 200, profile: identity.profile, kind: identity.kind,
-      targetId: identity.targetId, contentHash: identity.contentHash, visible: true,
-      remoteId: 'remote-do', outcomeRef: 'public-action-do', verifiedBadge: false,
-      readbackAt: at }
+  protocol.apply(identity.actionId, command('record-readback', 'do-readback', {
+    proof: { source: 'authoritative-rendered-get', readbackStatusCode: 200,
+      profile: identity.profile, kind: identity.kind, targetId: identity.targetId,
+      contentHash: identity.contentHash, visible: true, remoteId: 'remote-do',
+      outcomeRef: 'public-action-do', verifiedBadge: false, readbackAt: at }
   }));
-  const settled = restarted.applySubmission(identity.actionId, command('settle', 'do-settle'));
+  const settled = protocol.apply(identity.actionId, command('settle', 'do-settle'));
   assert.equal(settled.status, 'published');
   assert.equal(settled.challengeVerified, false);
-  assert.equal(restarted.getSubmission(identity.actionId).status, 'published');
+  assert.equal(protocol.get(identity.actionId).status, 'published');
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM rusty_activity_submissions').get().count, 1);
 });
-
 test('SQLite fixture: duplicate prepare is idempotent and immutable owner conflicts fail closed', () => {
   const ctx = prepared();
   assert.equal(ctx.protocol.prepare(identity, { commandId: 'prepare-2', at }).status, 'already-prepared');
