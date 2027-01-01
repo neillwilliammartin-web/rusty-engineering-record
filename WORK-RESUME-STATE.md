@@ -3794,3 +3794,12 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 - Stale-D1 activity remains blocked: full D1-independent discovery, notification, drafting, comments, thread participation and posts are not implemented. AI reservation authority remains hard-closed/offline. Account-wide DO requests, GB-seconds and SQLite rows read/written still lack a current complete watermark; 25% provider reserve remains unproven.
 - Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
 - Before → after: pure protocol 0%→implemented/CI pending; crash injection 0%→implemented/CI pending; SQLite fixture validation 0%→0%; D1 import parity 0%→0%; D1-independent runtime 20%→20%; production AI authority 0%→0%; account-wide DO headroom 35%→35% (unproven); release 39%→39%.
+
+
+## 2027-01-01T18:02:27Z UTC — SQLite submission protocol validation update
+
+- Exact tested code head: `63056b5684585989a2a6e812811cecad7c637b2b`. Fast PR feedback on that head passed **3,106/3,106** tests, zero failures, zero skips (run `53176962891`, job `164671701295`). The suite includes the pure reducer and SQLite-backed DO storage tests.
+- The storage adapter now uses the actual repository DO pattern: `storage.sql.exec` plus synchronous `storage.transactionSync(() => ...)`, with a persisted `rusty_activity_submissions` table. It no longer assumes a transaction callback argument or Map-backed storage.
+- The first Source CI attempt was cancelled; its job was restarted and remains in progress. Do not claim full Source CI/build proof until the restarted job completes on the current head.
+- Protocol and SQLite fixture slice: implemented and exact-head fast suite passed. D1→DO import parity, shared atomic caps/lease claim, stale-D1 public runtime, production AI authority and account-wide DO headroom remain open. Production release remains 39%.
+- No live Rusty resources, production binding, D1, AI, Workflow, KV, DO namespace, public Moltbook action or deployment were changed.
