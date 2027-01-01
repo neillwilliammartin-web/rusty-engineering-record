@@ -6,7 +6,7 @@ import { RustyActivityControlStateMachine } from '../../src/activity-control/sta
 import { createActivityControlAiRepository } from '../../src/activity-control/ai-accounting-adapter.js';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
 import { createDailyPublicActionRecoveryAdapter, createPublicActionRecoveryAdapter } from '../../src/activity-control/public-action-recovery.js';
-import { commitNotificationInboxPageWorkUnit, persistNotificationInboxItemWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+import { commitNotificationInboxPageWorkUnit, createMoltbookNotificationSynchronizer, persistNotificationInboxItemWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createAccountedAiRunner, createAccountedAiWritingService } from '../../src/content/ai-writing-service.js';
 import { calculateDailyWorkflowStepEnvelope, canStartPublicAction, DAILY_WORKFLOW_STEP_LIMITS } from '../../src/activity-control/daily-workflow-budget.js';
 import {
@@ -3872,3 +3872,100 @@ test('existing notification synchronizer runs its bounded inbox flow against the
   assert.equal(inboxReads, 1);
 });
 
+
+
+test('notification reply drafting queues one job using the Durable Object AI reservation ledger', async () => {
+  const { control, database } = machine();
+  seed(control, []);
+  control.seedAiAllowance({
+    dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
+    invocationLimit: 189,
+    bucketLimits: {
+      aiCommunityWriting: 3_000,
+      aiNotificationReplies: 1_500,
+      aiVerificationChecks: 2_248
+    }
+  });
+  const notificationId = 'do-public-comment-notification-1';
+  control.saveNotification({
+    id: notificationId,
+    source: 'moltbook-post-comment',
+    eventType: 'comment_reply',
+    category: 'reply',
+    postId: 'do-notification-post-1',
+    commentId: 'do-notification-comment-1',
+    authorName: 'Ada',
+    authorId: 'human-agent',
+    content: 'The important detail is how the system avoids repeating a public action after a timeout.',
+    receivedAt: '2026-12-31T14:10:00.000Z'
+  });
+
+  const draftCalls = [];
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository: control,
+    agentName: 'Rusty',
+    agentId: 'rusty-agent-id',
+    maxDraftsPerSync: 1,
+    firstPassOnly: true,
+    clock: { now: () => '2026-12-31T14:30:00.000Z' },
+    async draftReply({ reservationScopeId, checkedAt }) {
+      const reservationId = 'ai-writing:notification-reply:' + reservationScopeId + ':pass-1:repair-0';
+      const reserved = control.reserveUsage('aiNotificationReplies', 128, reservationId, checkedAt);
+      assert.equal(reserved.ok, true, JSON.stringify(reserved));
+      assert.equal(control.settleUsage(reservationId, 96, { usageSource: 'measured' }), true);
+      draftCalls.push({ reservationScopeId, reservationId });
+      return {
+        accepted: true,
+        text: 'The useful safeguard is to verify the original action before allowing any new attempt.',
+        aiWriting: {
+          provider: 'cloudflare-workers-ai',
+          model: '@cf/google/gemma-4-26b-a4b-it',
+          neurons: 96,
+          reservationId,
+          usageVerified: true
+        }
+      };
+    }
+  });
+
+  const result = await synchronizer.draftReplyWorkUnit({
+    notificationId,
+    checkedAt: '2026-12-31T14:30:00.000Z'
+  });
+  assert.equal(result.status, 'queued');
+  assert.equal(result.draftAttempts, 1);
+  assert.equal(result.draftAccepted, 1);
+  assert.equal(draftCalls.length, 1);
+
+  const job = control.getJob(result.jobId);
+  assert.equal(job.kind, 'notification-reply');
+  assert.equal(job.state, 'queued');
+  assert.equal(job.sourceId, 'do-notification-post-1');
+  assert.equal(job.payload.notificationId, notificationId);
+  assert.equal(job.payload.postId, 'do-notification-post-1');
+  assert.equal(job.payload.parentCommentId, 'do-notification-comment-1');
+  assert.equal(job.payload.text, 'The useful safeguard is to verify the original action before allowing any new attempt.');
+  assert.equal(job.payload.aiWriting.reservationId, draftCalls[0].reservationId);
+  assert.equal(control.getNotification(notificationId).replyJobId, job.id);
+
+  const reservation = database.prepare(
+    'SELECT bucket,estimated_neurons,actual_neurons,usage_source,status FROM rusty_activity_ai_reservations WHERE reservation_id=?'
+  ).get(draftCalls[0].reservationId);
+  assert.deepEqual({
+    bucket: reservation.bucket,
+    estimatedNeurons: reservation.estimated_neurons,
+    actualNeurons: reservation.actual_neurons,
+    usageSource: reservation.usage_source,
+    status: reservation.status
+  }, {
+    bucket: 'aiNotificationReplies',
+    estimatedNeurons: 128,
+    actualNeurons: 96,
+    usageSource: 'measured',
+    status: 'settled'
+  });
+});
