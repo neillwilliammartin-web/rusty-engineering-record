@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { RustyActivityControlStateMachine } from '../../src/activity-control/state-machine.js';
 import {
   D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES,
   D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS,
@@ -28,6 +30,34 @@ function runtimeRecord(record_type, record_id, payload, metadata = {}) {
     created_at: preparedAt, updated_at: completedAt,
     payload_json: JSON.stringify(payload),
     ...metadata
+  };
+}
+
+function durableObjectFixtureStorage() {
+  const db = new DatabaseSync(':memory:');
+  return {
+    db,
+    sql: {
+      exec(statement, ...bindings) {
+        const prepared = db.prepare(statement);
+        if (/^(SELECT|PRAGMA|WITH)\\b/iu.test(statement.trim())) {
+          return prepared.all(...bindings);
+        }
+        prepared.run(...bindings);
+        return [];
+      }
+    },
+    transactionSync(callback) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const result = callback();
+        db.exec('COMMIT');
+        return result;
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch {}
+        throw error;
+      }
+    }
   };
 }
 
@@ -680,5 +710,54 @@ test('blocks an old D1 snapshot even when its fingerprint and rows are internall
     }),
     /d1-activity-snapshot-stale/u
   );
+});
+test('verified D1 seed arguments atomically acknowledge the same snapshot fingerprint in the DO fixture', async () => {
+  const snapshot = await snapshotFixture();
+  const built = await buildD1ActivitySeedFromVerifiedSnapshot({
+    snapshot, seededAt, publicPostCountReadback: verifiedPublicPostCountReadback(2)
+  });
+  assert.equal(built.sourceReady, true);
+  assert.ok(built.seedArguments.snapshotImport);
+
+  const storage = durableObjectFixtureStorage();
+  const budgetGrant = {
+    grantId: 'offline-fixture-account-wide-budget',
+    expiresAt: '2027-01-02T00:00:00.000Z'
+  };
+  const seedArguments = { ...built.seedArguments, budgetGrant };
+  const control = new RustyActivityControlStateMachine(storage, {
+    verifyBudgetGrant: () => true
+  });
+
+  const seeded = control.seedDay(seedArguments);
+  assert.deepEqual(seeded, {
+    status: 'seeded',
+    dayUtc,
+    actionCount: 0,
+    snapshotImportAcknowledged: true
+  });
+  assert.equal(control.getDayStatus().seedFingerprint, snapshot.fingerprint);
+  assert.equal(control.getDayStatus().postsCommitted, built.dailyCounts.postsCommitted);
+
+  const expectedAck = {
+    status: 'acknowledged',
+    dayUtc,
+    snapshotAt: snapshot.snapshotAt,
+    fingerprint: snapshot.fingerprint,
+    sectionCounts: built.snapshotCounts,
+    sourceRowCount: Object.values(built.snapshotCounts).reduce((sum, count) => sum + count, 0),
+    publicPostCountReadback: built.publicPostCountReadback,
+    acknowledgedAt: seededAt
+  };
+  assert.deepEqual(control.getSnapshotImportAcknowledgement(), expectedAck);
+
+  const restarted = new RustyActivityControlStateMachine(storage, {
+    verifyBudgetGrant: () => true
+  });
+  assert.deepEqual(restarted.getSnapshotImportAcknowledgement(), expectedAck);
+  const replay = restarted.seedDay(seedArguments);
+  assert.equal(replay.status, 'already-seeded');
+  assert.equal(replay.snapshotImportAcknowledged, true);
+  assert.equal(restarted.getDayStatus().seedFingerprint, snapshot.fingerprint);
 });
 
