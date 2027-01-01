@@ -95,7 +95,7 @@ const writeOverrides = Object.freeze({
   'heartbeat-notification-comment-page-state-delete-write': bound(1, 6, 'cursor-row-delete-plus-primary-shared-and-retry-indexes'),
   'heartbeat-retire-notification-write': bound(1, 3, 'notification-row-state-index-and-pending-index-removal'),
   'heartbeat-acknowledge-notification-write': bound(1, 3, 'notification-row-state-index-and-pending-index-removal'),
-  'heartbeat-action-submission-state-update-write': bound(1, 3, 'submission-row-state-index-and-pending-index-change'),
+  'heartbeat-action-submission-state-update-write': bound(2, 3, 'submission-row-state-index-pending-index-and-authority-fence-trigger-lookup'),
   'heartbeat-notification-page-checkpoint': bound(1, 5, 'runtime-cursor-upsert-plus-primary-and-three-shared-indexes'),
   'heartbeat-notification-scan-checkpoint': bound(1, 5, 'runtime-cursor-upsert-plus-primary-and-three-shared-indexes'),
   'heartbeat-notification-expiry-job': bound(2, 10, 'job-row-plus-primary-unique-parent-and-four-job-index-writes'),
