@@ -30,6 +30,11 @@ test('D1 query cost policy explicitly covers all reservation insert variants and
     rowsWritten: 3,
     basis: 'submission-row-state-index-pending-index-and-authority-fence-trigger-lookup'
   });
+  assert.deepEqual(getD1QueryCostBound('heartbeat-lease-acquire-write'), {
+    rowsRead: 2,
+    rowsWritten: 1,
+    basis: 'local-wrangler-d1-update-measured-two-rows-read-one-written'
+  });
   assert.deepEqual(getD1QueryCostBound('heartbeat-lease-complete-write'), {
     rowsRead: 2,
     rowsWritten: 1,
