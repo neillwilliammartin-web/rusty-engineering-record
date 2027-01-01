@@ -2039,6 +2039,58 @@ test('return visit prioritises a direct reply to Rusty over a newer unrelated co
   assert.equal(JSON.parse(writerInput.context).replyTarget.directReplyToRusty, true);
 });
 
+test('follow planning defers when the research cycle has no explicit owner profile', async t => {
+  const { repository: baseRepository } = await temporaryRepository(t);
+  const jobs = [];
+  let profileReads = 0;
+  const now = '2026-12-14T12:00:00.000Z';
+  const evidencePosts = [
+    { id: 'profileless-1', createdAt: '2026-12-13T09:00:00.000Z', authorId: 'agent-a', authorName: 'Alpha' },
+    { id: 'profileless-2', createdAt: '2026-12-13T11:00:00.000Z', authorId: 'agent-a', authorName: 'Alpha' },
+    { id: 'profileless-3', createdAt: '2026-12-14T09:00:00.000Z', authorId: 'agent-a', authorName: 'Alpha' }
+  ];
+  const repository = {
+    ...baseRepository,
+    async saveJob(job) { jobs.push(job); return job; },
+    async listOpenJobs() { return jobs; },
+    async getBudgetSnapshot(bucket, at) {
+      assert.equal(bucket, 'commentReplyAttempts');
+      return { dayUtc: at.slice(0, 10), status: 'available', committed: 0, remaining: 45 };
+    },
+    async getCommunityActionBudgetSnapshot(at) {
+      return { dayUtc: at.slice(0, 10), buckets: {
+        follow: { bucket: 'follow', dailyLimit: 3, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 3 },
+        ordinary_comment: { bucket: 'ordinary_comment', dailyLimit: 45, used: 0, pending: 0, uncertain: 0, committed: 0, remaining: 45 }
+      } };
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxFollowsPerDay: 3 },
+    sources: {
+      async listAgents() {
+        return [{
+          id: 'agent-a', name: 'Alpha', interests: ['AI'], activityScore: 8, qualityScore: 8,
+          evidencePosts, evidencePostIds: evidencePosts.map(post => post.id),
+          evidenceDays: ['2026-12-13', '2026-12-14']
+        }];
+      },
+      async getFollowingOverview() { return { complete: false, observedAgentNames: [] }; },
+      async getAgentProfile(name) {
+        profileReads += 1;
+        return { agent: { id: 'agent-a', name, is_claimed: true, is_active: true } };
+      }
+    },
+    repository,
+    ownAgentName: 'Rusty'
+  });
+  assert.equal(result.followJobsQueued, 0);
+  assert.equal(result.followPlanning.status, 'deferred');
+  assert.equal(result.followPlanning.reason, 'owner-profile-not-explicit');
+  assert.equal(profileReads, 0);
+  assert.equal(jobs.length, 0);
+});
+
 test('agent discovery keeps more candidates than the daily follow limit and skips positively observed follows', async t => {
   const { repository: researchRepository } = await temporaryRepository(t);
   const jobs = [];
