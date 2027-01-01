@@ -6521,3 +6521,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Exact code head `e7c5744310e7c7785782486b989957771cd1b7d1` passed all five PR workflows: full Source CI (including full offline suite and dry-run build stages), offline CPU profile, offline verification regressions, fast PR feedback and first-pass writing.
 - The inventory now distinguishes prepared, started, receipt-saved and readback-saved submissions, and checks matching durable outcome evidence. A started or receipt-saved action with uncertain outcome remains inventory-only; no DO import, claim, public POST, settlement or release is permitted by this change.
 - PR #1675 remains draft, open and unmerged. No production Worker, D1/KV, Durable Object, AI provider or Moltbook activity occurred; no merge or deployment.
+
+
+## 2027-01-01T04:36:00Z UTC — compact append-only outcome history preserved for offline recovery inventory (accepted 04:41Z)
+
+- The existing bounded `heartbeat-public-action-states-for-jobs-read` mapper now returns a compact projection of the action outcome's `_history` alongside the latest outcome. It retains action ID, idempotency key, optional kind, transport result, resolution, community-reservation release marker, timestamp and sequence. Projection is capped at 21 entries so the adapter can accept up to 20 and fail closed on overflow without copying unbounded payloads.
+- The owner inventory validates that history is present when an outcome exists, absent when no outcome exists, ordered from sequence 1, identity-matched to the exact intent, transport-consistent, and consistent with the latest outcome. Release markers are accepted only for a non-retryable not-visible result after `not-sent` or `rejected` transport. Missing, reordered, oversized or contradictory history blocks inventory.
+- DO compatibility is preserved: records with no `kind` keep that property absent in the projection, matching `_getThreadTransportEvidence()`'s optional-kind contract.
+- Added offline repository and adapter regressions for retained history, missing history and reordered history. Exact head `bf85b7ab793c35addde2a1d43fa3929f59389372` passed all five workflows, including the full offline suite and CPU profile. The source-CI attempt was rerun after cancellation and completed successfully.
+- This remains read-only inventory. No outcome history is imported into the DO, no action is claimed, and the seed/claim and account-wide budget gates remain closed. No live D1/KV/DO/Worker/AI/Moltbook activity, public action, merge or deployment.
