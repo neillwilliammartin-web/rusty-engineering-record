@@ -1029,7 +1029,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       limit: settings.discussionScanLimit ?? 50,
       workProfile: sourceWorkProfile,
       allowSearches,
-      allowBudgetFallback: allowOptionalBudgetFallback
+      allowBudgetFallback: allowOptionalBudgetFallback,
+      now: observedAt
     });
     const projectedPosts = (Array.isArray(sourceResult.posts) ? sourceResult.posts : [])
       .slice(0, source.type === 'submolt' ? 12 : source.type === 'search' ? 10 : 50)
