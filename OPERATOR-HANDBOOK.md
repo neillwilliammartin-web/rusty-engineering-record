@@ -1,3 +1,8 @@
+## 2027-01-01T01:25:00Z — current candidate checkpoint
+
+See [CURRENT-HANDOVER-2027-01-01-0125.md](CURRENT-HANDOVER-2027-01-01-0125.md). PR #1675 is the sole open draft candidate at exact head `002a4038f0c58ed3c285d8bb8fb0ceb9ee3adfc8`; all five exact-head checks pass, including 3,050/3,050 Source CI. The ordinary-comment producer now handles fresh global-feed posts only, preserving community thread participation and all shared action safeguards. Report preservation, full-instance regression, 48-slot accounting and settlement identity replay are tested. Full stale-D1 public activity, live DO/AI integration/capacity, complete AI workload proof and rendered public acceptance remain blockers. No merge/deployment. Preserve £0 / Cloudflare Free, Gemma 4 26B, public-only, natural :15/:45 schedule, action caps, rendered green Verified requirement, no synthetic activity, no blind retry and manual-only emergency rollback.
+
+---
 ## 2027-01-01T01:12:01Z — current candidate checkpoint
 
 See [CURRENT-HANDOVER-2027-01-01-0112.md](CURRENT-HANDOVER-2027-01-01-0112.md). PR #1675 is the sole open draft candidate at exact head `cdeae3a1454f1e8977044695873165c4fbc9ecc4`; all five exact-head checks pass, including 3,046/3,046 Source CI. Full-instance report preservation, 48-slot entrypoint/PostHog accounting, 2,208-step worst-case accounting and settlement identity replay are tested. Full stale-D1 public activity, production DO integration/capacity, AI reservation authority and complete AI workload proof remain blockers. No merge/deployment. Preserve £0 / Cloudflare Free, Gemma 4 26B, public-only, natural :15/:45 schedule, action caps, rendered green Verified requirement, no synthetic activity, no blind retry and manual-only emergency rollback.
