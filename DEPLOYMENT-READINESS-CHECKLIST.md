@@ -9,12 +9,13 @@
 | Natural status-only proof | 0% | 0% | 1 Jan natural Cron activity has no Workflow instances; Worker Logs show no explicit status-only/D1 event. Generic D1 upserts cannot identify their record type. |
 | D1 trigger cost evidence | 50% | 85% | Blocked fixture INSERT and DELETE each have direct 0/0 evidence; permitted evidence updates measured at 2 reads / 2 writes each. Blocked readback-saved→started UPDATE attribution remains unknown. |
 | AI invocation hard ceiling | 0% | 100% source | Current workload sum and monotonic atomic invocation counter are both 189/day; shared reservation attempt ceiling remains 1,000/day. |
+| Production AI reservation integration | 0% | 0% | DO adapter and reservation primitives are offline-only; production allowance seed deliberately rejects until account-wide DO headroom is proven. Live runtime factory still uses the D1-backed AI repository. |
 | Full AI workload / provider proof | 0% | 70% | Full 189-call workload and replay regressions exist; exact-head Source CI is pending. Account analytics lacks Worker attribution, so historical model totals are not Rusty-only proof. |
 | DO namespace/object inventory | 0% | 100% | Nine Rusty-related namespaces and 129 objects enumerated. No namespace is demonstrably unrelated; none deleted. |
 | Account-wide DO headroom | 0% | 25% | Historical GraphQL activity/storage is known, but not a current complete usage watermark for requests, GB-seconds, SQLite rows or storage. 129 objects are not a headroom metric. |
-| Active Workflow drain | 0% | 100% | Zero queued/running instances. Retained list: 52 complete / 28 errored. Summary includes seven additional expired terminal errors outside the three-day detail retention. |
+| Active Workflow drain | 0% | 100% | Latest list: 52 complete / 27 errored; summary: 52 complete / 35 errored. Eight summary-counted terminal errors are outside the current list. Both report zero queued/running. No restart/termination required or performed. |
 | Terminal public-action reconciliation | 0% | 70% | Six retained errored Workflows contain public write/readback cases; accepted-but-unverified posts, not-visible thread actions and unavailable reply recovery remain held/quarantined. Durable D1 action_submission inventory is still required. |
-| Dependency advisory triage | 0% | 100% triage | Locked Wrangler toolchain uses patched `undici@7.30.5` and `ws@8.23.4`; blocking `npm audit --audit-level=high` returned zero vulnerabilities on the same lockfile. Repeat on final head. |
+| Dependency advisory triage | 0% | 100% triage | `npm audit --audit-level=high` returned zero vulnerabilities. Current candidate and audited commit `db4c03d` have identical `package.json` and `package-lock.json` blobs; the Source CI run was cancelled only after the audit stage. Repeat after any dependency change. |
 | Production migration ledger | 0% | 0% | Live 0012/0013 ledger readback remains outstanding. No migration run. |
 | Exact-head CI | 0% | 60% | Fast feedback passed 3,072/3,072 on an earlier source head; later stale-estimate changes are running through fresh checks. Source CI on the final head is pending. |
 | Production release | 39% | 39% | Still blocked by the evidence gates above. |
@@ -43,7 +44,7 @@ No live production D1 SQL, Worker/Workflow mutation, AI inference, public Moltbo
 **Recorded:** 2027-01-01T15:42:25Z UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Reviewed head:** `92b6ed6ce0021ec403eacdae7db5328ffd61f28d`  
+**Reviewed head:** `19146e620a784e7ae3625377173ba4597ce79a4f`  
 **Release status:** 39% — blocked; no merge or deployment approved.
 
 This file restores the deployment checklist that was absent from the current candidate tree. Not every item is a reason to delay deployment: post-deploy natural CPU and heartbeat validation must remain post-deploy checks, not pre-deploy gates.
@@ -60,7 +61,7 @@ This file restores the deployment checklist that was absent from the current can
 | AI full one-day workload proof | 0% | 70% | Dedicated replay exists; Source CI now runs it. Exact-head result pending. Live provider Neuron usage remains separate. |
 | Durable Object namespace/class inventory | 0% | 100% | Nine namespaces/classes inventoried; all are Rusty-related. No deletion is justified. |
 | Durable Object account-wide headroom | 0% | 25% | Free limit is 100 classes, leaving 91 class slots. 129 listed objects are not a usage metric. Storage, request, compute and SQL usage remain unproven. |
-| Old Workflow inventory / drain | 0% | 100% | 80 instances reconcile: 52 complete, 28 errored, zero queued/running. Separate diagnostics Workflow has zero instances. No restart/termination required or performed. |
+| Old Workflow inventory / drain | 0% | 100% | Latest list: 79 instances (52 complete, 27 errored); Workflow summary: 52 complete, 35 errored, with eight summary-only terminal errors. Zero queued/running; diagnostics Workflow has zero instances. No restart/termination required or performed. |
 | Dependency advisory triage | 0% | 100% triage | Exact lockfile has `undici@7.30.5` and `ws@8.23.4` overrides. Source CI `npm audit --audit-level=high` reported zero vulnerabilities on the same package/lockfile blobs; repeat on current head pending. |
 | Production migration ledger | 0% | 0% current proof | Freshly verify production ledger for 0012/0013 before any migration-dependent deployment. No migration run in this work. |
 | Account-wide production resource headroom | 0% | 20% | D1 usage snapshots and DO class count are known; remaining D1/DO/AI/Worker headroom is not fully demonstrated. |
@@ -72,9 +73,9 @@ This file restores the deployment checklist that was absent from the current can
 1. **Exact-head CI:** Source CI, fast PR feedback, offline verification regression, first-pass writing regression and offline CPU profile must finish on the final PR head. The new one-day AI replay must pass inside Source CI.
 2. **Stale-D1 path:** prove exact 90-minute provider-verified fallback admission/denial through offline integration tests; keep unverified, regressed, malformed and over-age snapshots held. The candidate must retain status-only reporting when D1 work is denied.
 3. **Production D1 activity lane:** obtain a complete current read-only account-wide usage snapshot and reconcile all Rusty databases, local metering, in-flight/unknown reservations and the 25% reserve. A provider watermark is not available, so any live estimate must remain explicitly estimated and conservatively bounded.
-4. **AI:** prove the complete 189-call workload replay and all provider call sites are behind durable reservation. Obtain a current account-level Workers AI Neuron usage view without making test inference calls.
+4. **AI:** prove the complete 189-call workload replay; wire every live provider call site to a durable reservation authority (currently not complete); obtain a current Rusty-attributable Workers AI Neuron usage view without making test inference calls.
 5. **Durable Objects:** obtain authoritative current account usage for the Free 5 GB storage, 100,000 requests/day, 13,000 GB-s/day, 5 million rows-read/day and 100,000 rows-written/day limits. Namespace/object counts alone do not prove headroom. Do not delete any of the nine Rusty-related namespaces.
-6. **Workflows:** no old active Workflow needs draining: API inventory is 52 complete, 28 errored, zero queued and zero running. Preserve terminal history; do not restart, terminate or delete instances.
+6. **Workflows:** no old active Workflow needs draining. Latest list is 52 complete / 27 errored; the summary is 52 complete / 35 errored, with eight terminal errors not returned by the current list. Both report zero queued/running. Preserve terminal history; do not restart, terminate or delete instances.
 7. **D1 trigger cost:** retain direct observed evidence for blocked INSERT/DELETE and permitted evidence transitions; resolve the blocked readback-saved→started UPDATE provider attribution before claiming every trigger path has measured billing.
 8. **Migrations:** read back the live production migration ledger for 0012/0013 and compare it to the candidate migration requirements. No migration is authorized by this checklist.
 9. **Dependency check:** repeat `npm audit --audit-level=high` on the final exact lockfile and keep the patched overrides.
