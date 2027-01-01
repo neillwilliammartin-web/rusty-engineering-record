@@ -422,8 +422,15 @@ export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Dat
   });
 }
 
+function isLegacyEmptyStatusReportPool(pool) {
+  return Boolean(pool && typeof pool === 'object' && !Array.isArray(pool) &&
+    Object.keys(pool).length === 0);
+}
+
 function isValidStatusReportPool(pool, dayUtc) {
-  if (pool === undefined || pool === null) return true; // Legacy state: no funded pool.
+  if (pool === undefined || pool === null || isLegacyEmptyStatusReportPool(pool)) {
+    return true; // Legacy state: no funded pool.
+  }
   const validIso = value => typeof value === 'string' &&
     Number.isFinite(Date.parse(value)) && new Date(Date.parse(value)).toISOString() === value;
   if (!pool || typeof pool !== 'object' || Array.isArray(pool) ||
@@ -994,7 +1001,8 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
       let reservationState = currentState;
       let poolAllocated = false;
       const existingPool = currentState.statusReportPool;
-      if (!existingPool || existingPool.status === 'unfunded') {
+      if (!existingPool || existingPool.status === 'unfunded' ||
+          isLegacyEmptyStatusReportPool(existingPool)) {
         const unpooledDecision = calculateD1DailyReservation(currentState, snapshotPayload, {
           slotIndex, now: nowIso, allowStaleFallback: true
         });
