@@ -1,3 +1,17 @@
+## 2027-01-01T21:48Z UTC — AI reservation multi-day and timestamp audit checkpoint
+
+- Latest fully validated code head: fb31f0cc8e1d1bda5ba4e435080bc801f4ee4ab0. All five workflows passed; fast feedback 3,233/3,233; Full Source CI 3,233/3,233; offline verification, first-pass writing and offline CPU profile passed.
+- The latest code change raises only the mapper's multi-day target input ceiling to 10,000 and adds a regression reconciling 190 settled reservations across two UTC days. It does not change the DO daily API.
+- Production target ledger contract confirmed: listAiReservations(dayUtc) reads one UTC day, orders by reserved_at/reservation_id, detects >189 using LIMIT 190, and adapter validates exact day + <=189. Caller must fetch every distinct day from the verified D1 snapshot and combine those per-day lists. Mapper alone cannot establish the union is complete; future production wrapper must enumerate source days and reject missing/duplicate day reads.
+- D1 settlement timestamp semantics source-verified: D1 settlement SQL writes status, actual, usage_source and updated_at together; exact settled replay does not mutate the row. Target DO writes settled_at with actual, usage source and status. Exact updated_at == settledAt is valid for settled rows.
+- Target rows may be pending and have null actual/settledAt/usageSource; mapper intentionally requires settled target parity for a settled source row and blocks pending/unknown/released source rows.
+- Evidence update commit 5d9eec595104c4e4bcba476c570154d0d543f171; decision log commit 3e3c22f9fec7ce5cfe5cd911781530d0cde4c873.
+- Next: implement a pure multi-day collection wrapper over an injected day-scoped listAiReservations function, deriving distinct source days from the verified D1 snapshot, validating exact returned day membership and completeness, rejecting missing/duplicate/overflow day lists, then pass the full union into the existing mapper. Add fixture tests for missing day, duplicate day response, invalid records and a successful multi-day union. Do not connect it to production DO.
+- Then audit AI provider usage export completeness against source/target reservations. Keep planner blocked pending complete D1 runtime/action mapping, production AI authority and account-wide DO headroom.
+- PR #1675 remains draft/open/unmerged/undeployed. No production resources, migrations, binding changes, deployment, heartbeat or public Moltbook action used or changed.
+
+---
+
 ## 2027-01-01T21:38Z UTC — AI purpose/bucket repair mapping verified
 
 - Exact code head 6a2e4a98076edc474002440110fe317b345375c3 passed all five workflows: fast feedback 3,232/3,232; Full Source CI 3,232/3,232; offline verification, writing regression and offline CPU profile passed.
