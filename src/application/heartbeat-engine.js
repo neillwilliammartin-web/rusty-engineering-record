@@ -2312,13 +2312,9 @@ export async function runHeartbeat(input, ports) {
     // Existing uncertain submissions remain GET-only. Fresh Profile B work
     // is restricted to the three comment kinds by the public-action allowlist.
     if (isReadbackRecoveryJob(candidate)) return true;
-    if (candidate.kind === 'ordinary-comment') {
-      const ownerProfile = candidate.payload?.ownerProfile;
-      if (!['a', 'b'].includes(ownerProfile) || ownerProfile !== effectiveWorkProfile) return false;
-    } else if (candidate.payload?.ownerProfile !== undefined &&
-        candidate.payload.ownerProfile !== effectiveWorkProfile) {
-      return false;
-    }
+    const ownerProfile = candidate.payload?.ownerProfile;
+    if (ownerProfile !== undefined &&
+        (!['a', 'b'].includes(ownerProfile) || ownerProfile !== effectiveWorkProfile)) return false;
     if (effectiveWorkProfile === 'b' && !['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind)) return false;
     return !postDailyLimitReached(candidate) &&
       !commentLimitReached(candidate) &&
