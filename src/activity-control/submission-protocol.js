@@ -207,8 +207,10 @@ export function createSubmissionProtocolStore(storage) {
         const existing = tx.get(key);
         if (existing) {
           if (!sameIdentity(existing.identity, state.identity)) throw new Error('conflicting-submission-owner');
-          if (existing.status !== 'prepared') throw new Error('submission-already-advanced');
-          return { status: 'already-prepared', state: clone(existing) };
+          return {
+            status: existing.status === 'prepared' ? 'already-prepared' : 'already-exists',
+            state: clone(existing)
+          };
         }
         tx.put(key, state);
         return { status: 'prepared', state: clone(state) };
