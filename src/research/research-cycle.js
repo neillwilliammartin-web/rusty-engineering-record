@@ -2197,13 +2197,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           const baseJob = ordinaryCommentJob
             ? createOrdinaryCommentJob({
                 discussion, ownAgentId: settings.ownAgentId ?? null, ownAgentName,
-                ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : null,
+                ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : 'a',
                 commentDraft: commentText, commentDraftEditorialReview: drafted,
                 draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
               })
             : createThreadParticipationJob({
                 discussion, ownAgentId: settings.ownAgentId ?? null,
-                ownerProfile: workProfile,
+                ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : 'a',
                 commentDraft: commentText, commentDraftEditorialReview: drafted,
                 draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
               });
@@ -2615,7 +2615,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         sources,
         repository,
         summary,
-        ownerProfile: workProfile,
+        ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : 'a',
         observedFollowingNames: observedFollowingNamesForCycle
       });
       const followRetryDelay = summary.followPlanningRetryAt
