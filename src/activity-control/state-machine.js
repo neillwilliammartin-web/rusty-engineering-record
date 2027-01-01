@@ -590,6 +590,29 @@ export class RustyActivityControlStateMachine {
       payloadJson: row.payload_json,
       status: row.status
     }));
+    const snapshotAckRow = one(this.sql,
+      'SELECT day_utc,snapshot_at,fingerprint,section_counts_json,source_row_count,public_post_count_readback_json,acknowledged_at FROM rusty_activity_snapshot_import_ack WHERE singleton=1');
+    let snapshotImport = null;
+    if (snapshotAckRow) {
+      if (snapshotAckRow.day_utc !== day.day_utc ||
+          snapshotAckRow.fingerprint !== day.fingerprint) {
+        throw new Error('seed-acknowledgement-snapshot-import-conflict');
+      }
+      try {
+        snapshotImport = Object.freeze({
+          snapshotAt: snapshotAckRow.snapshot_at,
+          fingerprint: snapshotAckRow.fingerprint,
+          sectionCounts: Object.freeze(JSON.parse(snapshotAckRow.section_counts_json)),
+          sourceRowCount: Number(snapshotAckRow.source_row_count),
+          publicPostCountReadback: Object.freeze(JSON.parse(
+            snapshotAckRow.public_post_count_readback_json
+          )),
+          acknowledgedAt: snapshotAckRow.acknowledged_at
+        });
+      } catch {
+        throw new Error('seed-acknowledgement-snapshot-import-corrupt');
+      }
+    }
     const communityReservations = rows(this.sql,
       'SELECT idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at FROM rusty_activity_community_reservation_seed WHERE day_utc=? ORDER BY idempotency_key',
       day.day_utc).map(row => Object.freeze({
@@ -624,7 +647,8 @@ export class RustyActivityControlStateMachine {
       budgetGrant: Object.freeze({
         grantId: day.budget_grant_id,
         expiresAt: day.budget_grant_expires_at
-      })
+      }),
+      snapshotImport
     });
   }
 
