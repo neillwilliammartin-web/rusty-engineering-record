@@ -1,3 +1,18 @@
+## 2027-01-01T21:18:09Z UTC — usage chain and purpose map reviewed
+
+- Exact code head 8715997c18237fc53c4f5eda92e54c58b2b301a4 passed all five workflows: fast feedback 3,216/3,216; Full Source CI 3,216/3,216; offline verification, writing regression and offline CPU profile all passed. Full Source CI also passed offline AI Neuron replay, exact-SHA acceptance proof, reproducible build/archive and isolated D1/KV/DO host dry-runs.
+- Inspected D1 limit hierarchy, resource ledger, D1 reserveUsage, AI writer and AI runner purpose-to-bucket mapping, target AI reservation ID/purpose derivation and public-action usage seed adapter.
+- Chain map: AI community child lanes -> aiCommunityWriting -> aiNeurons; other AI lanes -> aiNeurons; ordinaryComments and notificationReplies -> commentReplyAttempts; aiCalls has no direct caller identified in inspected runtime paths.
+- AI purpose map is documented for scheduled posts, community comments/repairs, conversation follow-ups/repairs, initial discussion comments/repairs, notification replies/repairs, research lanes, writing critic and verification runner.
+- D1 AI row id is SHA-256-derived from job_id; original caller identity remains in job_id and is needed to derive target purpose. Do not conflate D1 row id and caller identity.
+- Public-action usage rows are not AI Neuron reservations. Their source owner must match job, action intent, submission and usage reservation linkage; unresolved pending/unknown owner inventories block seedDay. Keep these rows separate from AI authority.
+- Remaining mapping gaps: D1 rows lack provider/model attribution; D1 REAL estimates/actuals and four states (pending/unknown/settled/released) do not match target AI integer values and pending/settled-only states; target AI store lacks source job_id and chain_json. Generic non-public chains are not checked against a canonical per-bucket hierarchy; public-action check currently only requires bucket membership, not exact full-chain equality.
+- Evidence: docs/evidence/2027-01-01-usage-reservation-chain-purpose-map.md (commit 9e247adcd7a6fe799a3958f9b6c06a47ed591606); decision log commit dfbc23553dd4c7cd273312f78ddbc185a67b8d0f.
+- Next offline slice: strengthen exact chain validation for public-action lanes with valid/extra/reordered chain tests; implement a pure AI per-bucket mapping evaluator that rejects missing provider/model, fractional Neuron values, unknown/released states, missing job lineage and unsupported buckets. It must not write operational AI/community stores, seed allowance or create claimable actions.
+- Keep projection planner blocked. PR #1675 remains draft/unmerged/undeployed. No live production resources or public Moltbook actions.
+ 
+---
+
 ## 2027-01-01T21:18:00Z UTC — exact public usage chain parity fix; CI pending
 
 - Prior exact head `8715997c18237fc53c4f5eda92e54c58b2b301a4` passed all five workflows.
