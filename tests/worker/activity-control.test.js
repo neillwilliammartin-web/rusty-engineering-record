@@ -2020,6 +2020,36 @@ test('Durable Object AI adapter exposes the writer contract without a D1 fallbac
   await assert.rejects(() => adapter.listRecentPublicComments(11), /public comment history limit/u);
 });
 
+test('AI reservation schema upgrade adds attribution columns without rebuilding existing ledger', () => {
+  const storage = createStorage();
+  storage.sql.exec(
+    "CREATE TABLE rusty_activity_ai_reservations (" +
+    "reservation_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL, " +
+    "estimated_neurons INTEGER NOT NULL, actual_neurons INTEGER, purpose TEXT NOT NULL, " +
+    "reserved_at TEXT NOT NULL, settled_at TEXT, usage_source TEXT, " +
+    "status TEXT NOT NULL CHECK(status IN ('pending','settled')))"
+  );
+  storage.sql.exec(
+    "INSERT INTO rusty_activity_ai_reservations(" +
+    "reservation_id,day_utc,bucket,estimated_neurons,purpose,reserved_at,status) " +
+    "VALUES('legacy-ai','2027-01-01','aiCommunityWriting',100,'community-comment'," +
+    "'2027-01-01T00:00:00.000Z','pending')"
+  );
+  machine(storage);
+  const columns = storage.sql.exec(
+    'PRAGMA table_info(rusty_activity_ai_reservations)'
+  ).map(column => column.name);
+  assert.ok(columns.includes('provider'));
+  assert.ok(columns.includes('provider_model'));
+  const legacy = storage.sql.exec(
+    'SELECT reservation_id,provider,provider_model FROM rusty_activity_ai_reservations WHERE reservation_id=?',
+    'legacy-ai'
+  )[0];
+  assert.deepEqual(legacy, {
+    reservation_id: 'legacy-ai', provider: null, provider_model: null
+  });
+});
+
 test('AI reservations durably bind provider and exact model attribution', () => {
   const { control } = machine();
   seed(control, []);
