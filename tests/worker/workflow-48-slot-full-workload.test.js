@@ -738,11 +738,11 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   assert.ok(ordinaryCommentWrites.every(event => event.postId === null || event.postId === event.sourceId),
     'an explicit postId must never conflict with the durable source-post ID');
   assert.equal(fetchPaths.some(path => path.includes('/agents/dm')), false);
-  assert.ok(perSlotSteps.every(slot => slot.envelopeSteps <= 48),
-    'the full workload must stay within the existing 48-work-step envelope: ' +
+  assert.ok(perSlotSteps.every(slot => slot.envelopeSteps <= 42),
+    'the full workload must stay within the enforced 42-step heartbeat envelope: ' +
       JSON.stringify({ maximumHeartbeatSteps, perSlotSteps }));
-  assert.ok(dailyWorkflowSteps <= 2_250,
-    '48 heartbeat envelopes plus one PostHog summary each must preserve the 25% Free-plan reserve: ' +
+  assert.ok(dailyWorkflowSteps <= 2_064,
+    '48 heartbeat envelopes capped at 42 steps plus one PostHog summary each must stay within the successful-path daily bound: ' +
       JSON.stringify({ dailyWorkflowSteps, maximumHeartbeatSteps, perSlotSteps }));
   assert.ok(writeTimes.every((time, index) =>
     index === 0 || Date.parse(time) - Date.parse(writeTimes[index - 1]) >= 21_000),
