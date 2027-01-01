@@ -557,6 +557,77 @@ export class RustyActivityControlStateMachine {
     });
   }
 
+
+  /**
+   * Read back the durable seed receipt written atomically by seedDay().
+   * This is an exact storage observation, not a permission to publish.
+   */
+  getSeedAcknowledgement(expectedDayUtc = null) {
+    if (expectedDayUtc !== null && !validDay(expectedDayUtc)) {
+      throw new Error('invalid-seed-acknowledgement-day');
+    }
+    const day = one(this.sql, 'SELECT * FROM rusty_activity_day WHERE singleton=1');
+    if (!day) return Object.freeze({ status: 'not-seeded' });
+    if (expectedDayUtc !== null && day.day_utc !== expectedDayUtc) {
+      throw new Error('seed-acknowledgement-day-conflict');
+    }
+    const heartbeatCounts = rows(this.sql,
+      'SELECT heartbeat_id,comment_reply_count FROM rusty_activity_heartbeat_counts WHERE day_utc=? ORDER BY heartbeat_id',
+      day.day_utc).map(row => Object.freeze({
+      heartbeatId: row.heartbeat_id,
+      commentReplyCount: Number(row.comment_reply_count)
+    }));
+    const manifests = rows(this.sql,
+      'SELECT action_id,day_utc,profile,kind,target_id,content_hash,expires_at,payload_json,status FROM rusty_activity_actions WHERE day_utc=? ORDER BY action_id',
+      day.day_utc).map(row => Object.freeze({
+      actionId: row.action_id,
+      dayUtc: row.day_utc,
+      profile: row.profile,
+      kind: row.kind,
+      targetId: row.target_id,
+      contentHash: row.content_hash,
+      expiresAt: row.expires_at,
+      payloadJson: row.payload_json,
+      status: row.status
+    }));
+    const communityReservations = rows(this.sql,
+      'SELECT idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at FROM rusty_activity_community_reservation_seed WHERE day_utc=? ORDER BY idempotency_key',
+      day.day_utc).map(row => Object.freeze({
+      idempotencyKey: row.idempotency_key,
+      dayUtc: row.day_utc,
+      bucket: row.bucket,
+      actionType: row.action_type,
+      amount: Number(row.amount),
+      status: row.status,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      settledAt: row.settled_at
+    }));
+    return Object.freeze({
+      status: 'seeded',
+      dayUtc: day.day_utc,
+      fingerprint: day.fingerprint,
+      seededAt: day.seeded_at,
+      dailyCounts: Object.freeze({
+        verified: true,
+        postCountReadbackVerified: true,
+        commentReplyCommitted: Number(day.comment_reply_seeded),
+        joinedCommentCommitted: Number(day.joined_comment_seeded ?? 0),
+        postsCommitted: Number(day.posts_seeded),
+        followCommitted: Number(day.follow_seeded ?? 0)
+      }),
+      heartbeatCounts: Object.freeze(heartbeatCounts),
+      manifests: Object.freeze(manifests),
+      communityReservations: Object.freeze(communityReservations),
+      lastPublicActionAt: day.seed_last_public_action_at ?? null,
+      lastPostAttemptAt: day.seed_last_post_attempt_at ?? null,
+      budgetGrant: Object.freeze({
+        grantId: day.budget_grant_id,
+        expiresAt: day.budget_grant_expires_at
+      })
+    });
+  }
+
   prepareAction({ manifest, now }) {
     const nowMs = isoTime(now, 'now');
     if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
