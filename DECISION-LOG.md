@@ -6530,3 +6530,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - DO compatibility is preserved: records with no `kind` keep that property absent in the projection, matching `_getThreadTransportEvidence()`'s optional-kind contract.
 - Added offline repository and adapter regressions for retained history, missing history and reordered history. Exact head `bf85b7ab793c35addde2a1d43fa3929f59389372` passed all five workflows, including the full offline suite and CPU profile. The source-CI attempt was rerun after cancellation and completed successfully.
 - This remains read-only inventory. No outcome history is imported into the DO, no action is claimed, and the seed/claim and account-wide budget gates remain closed. No live D1/KV/DO/Worker/AI/Moltbook activity, public action, merge or deployment.
+
+
+## 2027-01-01T04:38:30Z UTC — bounded public-outcome history added to the read-only reservation inventory
+
+- The bounded `listPublicActionStatesForJobs` result now includes a field-whitelisted projection of up to 21 saved outcome-history entries for the exact latest intent. The projection retains action ID, idempotency key, optional kind, transport outcome, resolution, reservation-release marker, recorded time and sequence; it does not expose arbitrary payloads or provider response content.
+- The seed adapter validates that history is present when an outcome exists, absent when no outcome exists, bounded, sequential, tied to the exact intent/idempotency key, and internally consistent with the latest outcome. A release marker is accepted only for confirmed non-visible `not-sent`/`rejected` outcomes. An absent historical `kind` is omitted in the frozen projection, not emitted as `null`.
+- This history is evidence only. It does not import a submission, create a DO action, grant a claim, release/settle a D1 reservation or authorise a POST. Started/accepted/timeout/unknown and uncertain actions remain GET-only/quarantined.
+- Exact head `bf85b7ab793c35addde2a1d43fa3929f59389372` passed all five PR workflows: full Source CI (offline suite, reproducible build, isolated D1/KV runtime and DO host dry-runs), CPU profile, fast PR feedback, offline verification and first-pass writing. PR #1675 remains draft/open/unmerged. No production deployment or public Moltbook activity.
