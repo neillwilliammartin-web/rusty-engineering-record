@@ -6574,3 +6574,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The offline D1 repository regression exercises both usage buckets and the cross-midnight unknown state. The adapter regression exercises a Profile B notification-reply owner and rejects a submission that names a different reservation ID.
 - Exact code head `6fe0d94085cf045e44e1111d0efe34c58b3f9371` passed all five PR workflows; full Source CI passed 3,069/3,069 tests, build/reproducibility and isolated Wrangler dry-runs. CPU profile, fast feedback, offline verification and first-pass writing passed.
 - **This is inventory evidence only.** No reservation is imported into DO, made claimable, settled or released. It does not authorise a POST. The seed path remains unable to activate unresolved public work; production still lacks DO binding/coordinator claim enforcement, the atomic permanent D1 fence and Workflow send-drain proof, Workers AI reservation authority and account-wide DO capacity evidence. No live D1/DO/KV/Worker/AI/Moltbook activity, public action, merge or deployment.
+
+
+## 2027-01-01T09:12:30Z UTC — DO day seeding now requires a complete empty public usage inventory
+
+- `seedDay()` now requires `publicActionUsageReservationOwnerInventoryStatus === 'complete'` and both `pendingPublicActionUsageReservationOwners` and `unknownPublicActionUsageReservationOwners` to be explicitly present and empty.
+- Missing inventory, unavailable/blocked/overflow status, pending owners or unknown owners fails with `unresolved-public-action-usage-reservations-at-seed` before the budget-grant check and before any seed transaction. The seed caller can no longer silently omit the new D1 usage inventory while passing zero community reservation counts.
+- Offline tests cover omitted inventory, blocked inventory, pending owner, unknown owner and the valid complete-empty case. All existing seed fixtures now pass explicit empty inventory evidence.
+- Exact head `fc69e7012f6233dcfd4bc9fca27b0907b440b815` passed all five PR workflows. Source CI passed 3,070/3,070 tests, reproducible production build, artifact checks and isolated Wrangler dry-runs; CPU profile, fast feedback, offline verification and first-pass writing passed.
+- This remains an offline seed contract. Production budget-grant verification still rejects all grants; no live D1/DO state, binding, reservation import, public action, merge or deployment.
