@@ -250,3 +250,20 @@ test('rejects community owner kind mismatches before importing history', async (
     /community-reservation-owner-kind-mismatch/u
   );
 });
+
+test('accounts for each family once when source IDs overlap across ledgers', async () => {
+  const snapshot = await snapshotFixture();
+  snapshot.communityActionReservations.pages[0].rows[0].idempotency_key = 'usage-pending';
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+  const storage = storageFixture();
+  const result = await importD1ReservationHistoryFixture(storage, snapshot);
+  assert.equal(result.recordCount, 5);
+  const usage = storage.sql.exec(
+    "SELECT COUNT(*) AS count FROM rusty_activity_reservation_history WHERE family='usage' AND source_identity='usage:usage-pending'"
+  )[0].count;
+  const community = storage.sql.exec(
+    "SELECT COUNT(*) AS count FROM rusty_activity_reservation_history WHERE family='community' AND source_identity='community:usage-pending'"
+  )[0].count;
+  assert.equal(usage, 1);
+  assert.equal(community, 1);
+});
