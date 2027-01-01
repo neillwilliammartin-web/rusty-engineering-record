@@ -199,3 +199,18 @@ No live Cloudflare/D1/KV/AI/DO/Workflow operation, public Moltbook action, deplo
 **Exact head at audit:** `dc52486f4b16571514446cb9e79c9fefb572d401`.
 
 **Release blockers unchanged:** complete production D1→DO import and D1-free stale-snapshot runtime path remain unproven; AI reservation authority remains closed pending a durable account-wide grant; account-wide DO usage/headroom evidence remains incomplete. No production calls, deployment, migration, heartbeat, public Moltbook write, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:06:18Z — D1 fixture readback tamper coverage
+
+**Before:** Fixture staging readback already verified the reconstructed snapshot fingerprint and every expected row, with a row-content tamper test. Explicit regression coverage for a modified stored manifest snapshot and an extra staged row was absent.
+
+**Change:** Added fixture tests that mutate the stored manifest snapshot JSON and insert an unexpected staged row. Both must cause readback verification to fail closed. The tests use isolated in-memory SQLite only.
+
+**After:** Fixture readback now has direct regression coverage for row-content tampering, manifest tampering and unexpected extra rows, in addition to the resumable importer’s page digest, inventory, crash and replay checks. This proves staging integrity only; it does not project D1 records into the live activity-control schema or establish production import completeness.
+
+**Exact PR head:** `a03764709303d8ff422397b7b77c06755f29cebc`.
+
+**CI at this head:** offline verification and first-pass writing regression passed; fast PR feedback, offline CPU profile and full source CI were running when recorded.
+
+**Release gates unchanged:** D1-to-DO state projection/reconciliation and stale-D1 runtime proof remain incomplete; AI reservation authority remains closed; account-wide DO headroom and provider reserve remain unverified. No production resources, deployment, migration, heartbeat, public Moltbook write, paid resource, or Barry Onions resource was used or changed.
