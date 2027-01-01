@@ -755,7 +755,8 @@ test('candidate work units persist a retry checkpoint when a fresh read succeeds
     deferred: true,
     deferredReason: 'draft-capacity-unavailable'
   });
-  const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
+    .find(record => record.subjectId === discussion.id);
   assert.equal(saved.status, 'read-deferred');
   assert.equal(saved.lastReadFailureCategory, 'draft-capacity-unavailable');
   assert.equal(Date.parse(saved.nextAttemptAt), Date.parse('2026-12-21T20:45:00.000Z'),
@@ -1394,8 +1395,17 @@ test('fresh global-feed discussion creates and reconciles one ordinary-comment j
     ordinaryCommentCandidate: true, communitySource: false, communityPrompt: false,
     broadDiscovery: false
   };
+  const notificationOwnedDiscussion = {
+    ...discussion,
+    id: 'notification-owned-global-source',
+    title: 'A second global post already handled by notifications',
+    url: 'https://www.moltbook.com/post/notification-owned-global-source',
+    activityScore: 7,
+    authorId: 'another-human-agent',
+    authorName: 'AnotherHuman'
+  };
   const sources = {
-    async listDiscussions() { return [discussion]; },
+    async listDiscussions() { return [discussion, notificationOwnedDiscussion]; },
     async getDiscussionThread(id) {
       assert.equal(id, discussion.id);
       return {
@@ -1424,8 +1434,15 @@ test('fresh global-feed discussion creates and reconciles one ordinary-comment j
     }
   };
   const jobs = new Map();
+  let notificationHistoryReads = 0;
   const repositoryWithJobs = {
     ...repository,
+    async getNotificationCommentPageStates(ids) {
+      notificationHistoryReads += 1;
+      assert.ok(ids.includes(discussion.id));
+      assert.ok(ids.includes(notificationOwnedDiscussion.id));
+      return [{ postId: notificationOwnedDiscussion.id, processedCommentIds: ['notification-comment-1'] }];
+    },
     async saveJob(job) {
       queued.push(job);
       jobs.set(job.id, job);
@@ -1448,8 +1465,8 @@ test('fresh global-feed discussion creates and reconciles one ordinary-comment j
   assert.equal(queued[0].payload.budgetClass, 'ordinary-comment');
   assert.equal(queued[0].payload.ownerProfile, 'a');
   assert.equal(queued[0].payload.sourceAuthorId, 'human-agent');
-  assert.equal(draftInputs[0].purpose, 'initial-discussion-comment');
-  assert.equal(draftInputs[0].reservationBucketOverride, 'aiCommunityComments');
+  assert.equal(draftInputs[0].purpose, 'community-comment');
+  assert.equal(draftInputs[0].reservationBucketOverride, undefined);
   const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(saved.evidence.ordinaryCommentCandidate, true);
   assert.equal(saved.evidence.communitySource, false);
@@ -1464,6 +1481,7 @@ test('fresh global-feed discussion creates and reconciles one ordinary-comment j
   assert.equal(resumed.initialCommentsQueued, 0);
   assert.equal(writerCalls, 1, 'a saved ordinary-comment job must be reconciled, not drafted again');
   assert.equal(queued.length, 1, 'resume must not create a duplicate public-action job');
+  assert.equal(notificationHistoryReads, 2, 'notification ownership is checked on each research-cycle pass');
   const reconciled = await repository.getResearchRecord(saved.id);
   assert.equal(reconciled.status, 'comment-queued');
   assert.equal(reconciled.commentJobId, queued[0].id);
