@@ -95,7 +95,7 @@ async function snapshotFixture() {
         amount: 1,
         status: 'settled',
         created_at: '2027-01-01T11:55:00.000Z',
-        updated_at: '2027-01-01T11:56:00.000Z',
+        updated_at: '2027-01-01T11:57:00.000Z',
         settled_at: '2027-01-01T11:57:00.000Z'
       }];
     }
