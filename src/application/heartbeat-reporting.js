@@ -858,7 +858,7 @@ export function buildHeartbeatReport({
         : event.type === 'public-action-held' || visible ? 'public-action-held' : 'public-action-attempted',
       description: visible
         ? 'Public ' + event.details.actionKind + ' action ' + event.details.actionId +
-          ' is publicly visible; green-badge metadata is not confirmed.'
+          ' is publicly visible but not verified; it remains held.'
         : 'Public ' + event.details.actionKind + ' action ' + event.details.actionId +
           ' has no exact public listing; publication is not confirmed.',
       details: {
