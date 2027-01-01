@@ -1,3 +1,8 @@
+## 2027-01-01T01:05:27Z — current candidate checkpoint
+
+See [CURRENT-HANDOVER-2027-01-01-0105.md](CURRENT-HANDOVER-2027-01-01-0105.md). GitHub readback shows PR #1675 is the sole open candidate, draft/unmerged at exact head `786fc07ebc9c221760aee174c8f568378184301a`; all five exact-head checks pass. The report-persistence guard was narrowed to exact final-report step phases. Full-instance late-failure regression remains outstanding. Do not merge/deploy until the full stale-D1 public activity, DO integration/capacity, AI reservation and Workflow workload gates are proven. Preserve £0 / Cloudflare Free, Gemma 4 26B, public-only, natural :15/:45 schedule, action caps, rendered green Verified requirement, no synthetic activity, no blind retry and manual-only emergency rollback.
+
+---
 ## 2026-12-31T09:36:00Z UTC — current production and branch-hygiene checkpoint
 
 Production Worker `rusty-moltbook-live` is deployed at 100% traffic on version `ed286880-b8d2-4d7a-8f2b-93a936b0f16a`, deployment `1368d8ed-5b5f-4397-81c9-4e6cde0c67ff`; deployment creation time 09:31:05.784909Z. Controlled release run 52939753299 succeeded. Cron remains `15,45 * * * *`. This confirms deployment only; natural heartbeat and public-action acceptance require separate evidence.
