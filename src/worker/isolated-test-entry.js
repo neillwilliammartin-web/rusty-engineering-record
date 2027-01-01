@@ -211,6 +211,133 @@ export default {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       return new Response(null, { status: 204 });
     }
+
+    // Test-only proof of the one-way D1 public-action authority fence. This
+    // entrypoint is referenced only by local Wrangler integration configs.
+    if (url.pathname === '/authority-fence-check') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      if (!env.DB || typeof env.DB.prepare !== 'function') {
+        return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
+      }
+      const prefix = 'authority-fence-' + crypto.randomUUID();
+      const at = new Date().toISOString();
+      const metrics = [];
+      const run = async (label, statement) => {
+        const result = await statement.run();
+        metrics.push({
+          label,
+          rowsRead: result.meta?.rows_read ?? null,
+          rowsWritten: result.meta?.rows_written ?? null,
+          changes: result.meta?.changes ?? result.changes ?? null
+        });
+        return result;
+      };
+      const expectBlocked = async (label, operation) => {
+        try {
+          await operation();
+          return { label, blocked: false };
+        } catch (error) {
+          return {
+            label,
+            blocked: true,
+            error: String(error?.message ?? error).slice(0, 240)
+          };
+        }
+      };
+      try {
+        // Write-before-fence ordering: this prepared row is durable inventory.
+        await run('pre-fence-prepared-insert', env.DB.prepare(`INSERT INTO rusty_runtime_records
+          (record_type,record_id,state,created_at,updated_at,payload_json)
+          VALUES ('action_submission',?,'prepared',?,?,?)`)
+          .bind(prefix + ':prepared', at, at, JSON.stringify({ proof: 'pre-fence' })));
+        await run('pre-fence-started-insert', env.DB.prepare(`INSERT INTO rusty_runtime_records
+          (record_type,record_id,state,created_at,updated_at,payload_json)
+          VALUES ('action_submission',?,'started',?,?,?)`)
+          .bind(prefix + ':started', at, at, JSON.stringify({ proof: 'pre-fence' })));
+
+        await run('activate-fence-once', env.DB.prepare(`INSERT INTO rusty_public_action_authority_fence
+          (fence_id,generation,activated_at) VALUES (1,?,?)`)
+          .bind(prefix + ':generation', at));
+
+        const blockedPrepared = await expectBlocked('post-fence-prepared-insert', () =>
+          run('post-fence-prepared-insert', env.DB.prepare(`INSERT INTO rusty_runtime_records
+            (record_type,record_id,state,created_at,updated_at,payload_json)
+            VALUES ('action_submission',?,'prepared',?,?,?)`)
+            .bind(prefix + ':new-prepared', at, at, '{}')));
+        const blockedStarted = await expectBlocked('post-fence-started-insert', () =>
+          run('post-fence-started-insert', env.DB.prepare(`INSERT INTO rusty_runtime_records
+            (record_type,record_id,state,created_at,updated_at,payload_json)
+            VALUES ('action_submission',?,'started',?,?,?)`)
+            .bind(prefix + ':new-started', at, at, '{}')));
+        const blockedReceiptInsert = await expectBlocked('post-fence-receipt-saved-insert', () =>
+          run('post-fence-receipt-saved-insert', env.DB.prepare(`INSERT INTO rusty_runtime_records
+            (record_type,record_id,state,created_at,updated_at,payload_json)
+            VALUES ('action_submission',?,'receipt-saved',?,?,?)`)
+            .bind(prefix + ':new-receipt', at, at, '{}')));
+        const blockedPreparedStart = await expectBlocked('pre-fence-prepared-start-after-fence', () =>
+          run('pre-fence-prepared-start-after-fence', env.DB.prepare(`UPDATE rusty_runtime_records
+            SET state='started',updated_at=?
+            WHERE record_type='action_submission' AND record_id=? AND state='prepared'`)
+            .bind(at, prefix + ':prepared')));
+        const blockedFenceUpdate = await expectBlocked('fence-generation-update', () =>
+          run('fence-generation-update', env.DB.prepare(`UPDATE rusty_public_action_authority_fence
+            SET generation=? WHERE fence_id=1`).bind(prefix + ':replacement')));
+        const blockedFenceDelete = await expectBlocked('fence-delete', () =>
+          run('fence-delete', env.DB.prepare('DELETE FROM rusty_public_action_authority_fence WHERE fence_id=1')));
+        const blockedFenceReplay = await expectBlocked('fence-replay', () =>
+          run('fence-replay', env.DB.prepare(`INSERT INTO rusty_public_action_authority_fence
+            (fence_id,generation,activated_at) VALUES (1,?,?)`).bind(prefix + ':replay', at)));
+
+        // Evidence-only transitions for a pre-fence started action stay writable.
+        await run('started-to-receipt-saved', env.DB.prepare(`UPDATE rusty_runtime_records
+          SET state='receipt-saved',updated_at=?
+          WHERE record_type='action_submission' AND record_id=? AND state='started'`)
+          .bind(at, prefix + ':started'));
+        await run('receipt-saved-to-readback-saved', env.DB.prepare(`UPDATE rusty_runtime_records
+          SET state='readback-saved',updated_at=?
+          WHERE record_type='action_submission' AND record_id=? AND state='receipt-saved'`)
+          .bind(at, prefix + ':started'));
+
+        const rows = await env.DB.prepare(`SELECT record_id,state FROM rusty_runtime_records
+          WHERE record_type='action_submission' AND record_id IN (?,?)
+          ORDER BY record_id`).bind(prefix + ':prepared', prefix + ':started').all();
+        const states = Object.fromEntries((rows.results ?? []).map(row => [row.record_id, row.state]));
+        const fence = await env.DB.prepare(`SELECT generation FROM rusty_public_action_authority_fence
+          WHERE fence_id=1`).first();
+        const checks = {
+          preFencePreparedPreserved: states[prefix + ':prepared'] === 'prepared',
+          preFenceStartedEvidenceAdvanced: states[prefix + ':started'] === 'readback-saved',
+          newPreparedBlocked: blockedPrepared.blocked,
+          newStartedBlocked: blockedStarted.blocked,
+          newReceiptSavedBlocked: blockedReceiptInsert.blocked,
+          oldPreparedCannotStart: blockedPreparedStart.blocked,
+          fenceGenerationImmutable: blockedFenceUpdate.blocked,
+          fenceCannotBeDeleted: blockedFenceDelete.blocked,
+          fenceReplayBlocked: blockedFenceReplay.blocked,
+          generationPreserved: fence?.generation === prefix + ':generation'
+        };
+        return Response.json({
+          ok: Object.values(checks).every(Boolean),
+          checks,
+          blockedOperations: [
+            blockedPrepared, blockedStarted, blockedReceiptInsert, blockedPreparedStart,
+            blockedFenceUpdate, blockedFenceDelete, blockedFenceReplay
+          ],
+          d1Metadata: metrics,
+          localOnly: true,
+          publicWritesEnabled: false,
+          note: 'Local workerd D1 trigger semantics only; not production billing or concurrency evidence.'
+        });
+      } catch (error) {
+        return Response.json({
+          ok: false,
+          error: String(error?.message ?? error).slice(0, 500),
+          d1Metadata: metrics,
+          localOnly: true,
+          publicWritesEnabled: false
+        }, { status: 500 });
+      }
+    }
     // POST-only diagnostic: writes and deletes isolated D1 proof rows; never exposes this as a read-only GET.
     if (url.pathname === '/d1-replay') {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
