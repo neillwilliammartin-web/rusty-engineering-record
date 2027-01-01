@@ -95,7 +95,7 @@ const writeOverrides = Object.freeze({
   'heartbeat-ai-invocation-increment': bound(1, 1, 'single-counter-row-update'),
   'heartbeat-public-action-submission-start-write': bound(4, 2, 'submission-row-and-state-index'),
   'heartbeat-lease-acquire-write': bound(1, 1, 'single-heartbeat-state-row-update'),
-  'heartbeat-lease-complete-write': bound(1, 1, 'single-heartbeat-state-row-update'),
+  'heartbeat-lease-complete-write': bound(2, 1, 'local-wrangler-d1-update-measured-two-rows-read-one-written'),
   'heartbeat-usage-reservation-settle-write': bound(1, 4, 'reservation-row-two-status-indexes-and-pending-index-removal'),
   'heartbeat-usage-reservation-mark-unknown-write': bound(1, 3, 'reservation-row-and-two-status-indexes'),
   'heartbeat-notification-draft-pacing-release-write': bound(1, 5, 'runtime-record-delete-plus-primary-and-three-shared-indexes'),
