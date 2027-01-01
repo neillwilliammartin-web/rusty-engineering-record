@@ -326,7 +326,7 @@ test('community executor passes submission verification into readback and persis
         remoteId: 'comment-123',
         commentId: 'comment-123',
         threadListed: true,
-        verificationStatus: submission?.verificationStatus ?? 'unknown',
+        verificationStatus: 'verified',
         renderedVerificationStatus: 'verified',
         renderedBadgeEvidence: {
           source: 'public-post-page-html', commentId: 'comment-123',
@@ -439,18 +439,20 @@ test('readback-only recovery completes an exact thread-listed reply without a gr
   const result = await executeCommunityActionJob({
     job, now, storage, communityActions, jobs: [job], readbackOnly: true
   });
-  assert.equal(result.status, 'processed');
-  assert.equal(result.job.state, 'completed');
-  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.status, 'held');
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.reason, 'public-readback-visible-without-green-badge');
   assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicVerificationStatus, 'unverified');
   assert.equal(result.publicWrites, 0);
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(submitCalls, 0);
   assert.equal(readbackCalls, 1);
-  assert.equal(uncertainCalls, 0);
-  assert.equal(settleCalls, 1, 'public visibility settles the allowance while verification remains pending');
+  assert.equal(uncertainCalls, 1);
+  assert.equal(settleCalls, 0, 'visible without badge is quarantined, not marked verified');
   assert.equal(outcomes.length, 1);
-  assert.equal(updatedJobs.at(-1).state, 'completed');
+  assert.equal(updatedJobs.at(-1).state, 'held');
 });
 
 test('readback-only recovery completes an exact rendered comment card without a green badge', async () => {
@@ -513,17 +515,19 @@ test('readback-only recovery completes an exact rendered comment card without a 
   const result = await executeCommunityActionJob({
     job, now, storage, communityActions, jobs: [job], readbackOnly: true
   });
-  assert.equal(result.status, 'processed');
-  assert.equal(result.job.state, 'completed');
-  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.status, 'held');
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.reason, 'public-readback-visible-without-green-badge');
   assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicVerificationStatus, 'unverified');
   assert.equal(result.publicWrites, 0);
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(submitCalls, 0);
   assert.equal(readbackCalls, 1);
-  assert.equal(settleCalls, 1);
+  assert.equal(settleCalls, 0);
   assert.equal(outcomes.length, 1);
-  assert.equal(updatedJobs.at(-1).state, 'completed');
+  assert.equal(updatedJobs.at(-1).state, 'held');
 });
 
 test('community executor propagates nested D1 exhaustion before any public action', async () => {
