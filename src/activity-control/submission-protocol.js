@@ -138,11 +138,22 @@ export function transitionSubmission(current, command) {
       result = { status: 'receipt-saved', postAllowed: false };
       break;
     }
+    case 'record-no-send': {
+      if (current.status !== 'prepared') throw new Error('pre-submit-no-send-requires-prepared');
+      const transport = required(command.transportOutcome, 'transport-outcome', 40);
+      if (!['not-sent', 'disabled'].includes(transport)) throw new Error('pre-submit-no-send-outcome-invalid');
+      const reason = required(command.reason, 'no-send-reason', 160);
+      const proof = Object.freeze({ source: 'pre-submit-gate', visible: false, readbackStatusCode: null, reason, readbackAt: at });
+      next = append({ ...current, status: 'readback-saved', transportOutcome: transport, receipt: null, receiptAt: null, readback: proof, readbackAt: at },
+        { ...base, transportOutcome: transport, readback: proof });
+      result = { status: 'readback-saved', publication: 'not-visible', postAllowed: false };
+      break;
+    }
     case 'record-readback': {
       if (!['started', 'receipt-saved', 'quarantined'].includes(current.status)) throw new Error('readback-requires-started-or-receipt');
       const proof = validateReadback(current.identity, command.proof, at);
       if (Date.parse(proof.readbackAt) < Date.parse(current.startedAt)) throw new Error('readback-before-send-claim');
-      const transportOutcome = current.transportOutcome ?? 'unknown';
+      const transportOutcome = current.transportOutcome ?? 'unknown-before-recovery';
       next = append({ ...current, status: 'readback-saved', transportOutcome, readback: proof, readbackAt: at }, { ...base, transportOutcome, readback: proof });
       result = { status: 'readback-saved', postAllowed: false };
       break;
