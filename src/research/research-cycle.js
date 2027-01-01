@@ -1411,7 +1411,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                   scheduledAt: observedAt,
                   payload: {
                     threadId,
-                    ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : 'a',
+                    ownerProfile: workProfile,
                     commentText: drafted.text.trim().slice(0, 2000),
                     aiWriting: drafted.aiWriting,
                     commentDraftEditorialReview: sanitiseCommentDraftEditorialReview(drafted),
