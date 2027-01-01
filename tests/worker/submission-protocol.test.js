@@ -72,6 +72,9 @@ test('submission identity requires an exact reservation ID', () => {\n  assert.t
   const ctx = prepared();
   assert.equal(claim(ctx).postAllowed, true);
   assert.equal(ctx.protocol.get(identity.actionId).status, 'started');
+  const repeatedPrepare = ctx.protocol.prepare(identity, { commandId: 'prepare-retry', at });
+  assert.equal(repeatedPrepare.status, 'already-exists');
+  assert.equal(repeatedPrepare.state.status, 'started');
   assert.throws(() => claim(ctx, 'claim-replay'), /send-already-claimed/);
 });
 
