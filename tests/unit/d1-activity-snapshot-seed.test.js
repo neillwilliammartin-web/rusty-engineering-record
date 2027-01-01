@@ -133,7 +133,7 @@ test('reservation seed is derived from the exact verified snapshot generation', 
 
 test('tampered snapshot content cannot be paired with its old fingerprint', async () => {
   const snapshot = await snapshotFixture();
-  snapshot.snapshotAt = '2027-01-01T12:01:00.000Z';
+  snapshot.communityActionReservations.pages[0].rows[0].amount = 2;
 
   await assert.rejects(
     buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt }),
@@ -149,5 +149,26 @@ test('seed time must belong to the verified snapshot UTC day', async () => {
       seededAt: '2027-01-02T00:00:00.000Z'
     }),
     /seed-time-invalid/u
+  );
+});
+
+test('seed time cannot predate the verified snapshot generation', async () => {
+  const snapshot = await snapshotFixture();
+  await assert.rejects(
+    buildD1CommunitySeedFromVerifiedSnapshot({
+      snapshot,
+      seededAt: '2027-01-01T11:59:00.000Z'
+    }),
+    /seed-time-invalid/u
+  );
+});
+
+test('missing snapshot sections fail closed before seed derivation', async () => {
+  const snapshot = await snapshotFixture();
+  delete snapshot.usageReservations;
+
+  await assert.rejects(
+    buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt }),
+    /section-incomplete:usageReservations/u
   );
 });
