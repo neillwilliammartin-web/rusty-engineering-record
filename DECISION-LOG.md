@@ -1,3 +1,13 @@
+## 2027-01-01T00:13:12Z UTC — pre-change audit: close raw outcome RPC bypass
+
+- Re-read the Activity-Control architecture contract, DO RPC delegates, state-machine outcome methods, D1 repository contract and all direct test call sites at PR head a409efa24bc79d315e27e07334599d3979b94dd8.
+- The guarded recordOutcome method validates the saved intent and rejects caller-supplied kind/key mismatches and forged community-release marker fields. However, the exposed RustyActivityControl.recordPublicOutcome RPC delegates to a lower-level state-machine method that currently appends the supplied body without those checks. A caller with the private DO binding can bypass the guarded wrapper.
+- Decision: centralise saved-intent lookup, idempotency-key/kind derivation, action-ID consistency and reserved release-marker rejection in the exposed recordPublicOutcome method; make recordOutcome delegate to that guarded method. Preserve the internal transactional append path used only by the genuine release transition.
+- Add direct-RPC positive/negative regressions. Where a selector test needs intentionally corrupt history, inject the malformed row directly into the offline SQLite fixture rather than bypassing the public RPC guard.
+- D1 repository behavior, production bindings, namespace state and public activity remain unchanged. No live D1, Worker/Workflow, AI inference, Moltbook request, deployment or public action.
+
+---
+
 ## 2027-01-01T00:12:28Z UTC — after-fix audit: refresh PR scope and exact validation
 
 - Updated PR #1675's description to match the validated offline thread-reservation implementation and latest exact-head evidence. Removed the stale statement that thread participation is categorically rejected; the description now distinguishes the offline reservation-backed state machine from the still-missing live D1-to-DO reservation port and stale-D1 runtime.
