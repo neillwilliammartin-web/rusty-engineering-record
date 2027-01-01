@@ -628,6 +628,12 @@ test('community-filtered feeds preserve forum provenance when Moltbook omits com
     created_at: now,
     author: { id: 'global-author', name: 'GlobalAuthor' }
   };
+  const staleGlobalPost = {
+    id: 'stale-global-post',
+    title: 'An AI agent question without a timestamp',
+    content: 'This AI agent discussion has no verifiable source timestamp and must not become a public comment.',
+    author: { id: 'stale-author', name: 'StaleAuthor' }
+  };
   const client = {
     async getPosts({ sort, submolt }) {
       if (submolt) {
@@ -643,7 +649,7 @@ test('community-filtered feeds preserve forum provenance when Moltbook omits com
           }
         ] };
       }
-      return { posts: sort === 'new' ? [sharedPost, globalOnlyPost] : [] };
+      return { posts: sort === 'new' ? [sharedPost, globalOnlyPost, staleGlobalPost] : [] };
     },
     async search() { return { posts: [] }; },
     async getFollowingOverview() { return {}; },
@@ -660,6 +666,12 @@ test('community-filtered feeds preserve forum provenance when Moltbook omits com
   assert.equal(byId.get('community-only-' + communityCalls[0])?.submolt, communityCalls[0]);
   assert.equal(byId.get(globalOnlyPost.id)?.submolt, null,
     'global/search-only results must remain unlabelled rather than guessed');
+  assert.equal(byId.get(globalOnlyPost.id)?.ordinaryCommentCandidate, true,
+    'fresh global-only posts must be flagged for the standalone ordinary-comment lane');
+  assert.equal(byId.get(sharedPost.id)?.ordinaryCommentCandidate, false,
+    'a post also seen in a filtered community feed must remain in the joined-thread lane');
+  assert.equal(byId.has(staleGlobalPost.id), false,
+    'global posts without a verifiable fresh timestamp must not enter either public-comment lane');
 });
 
 test('feed discovery falls back to unauthenticated public posts after transient upstream 5xx responses', async () => {
