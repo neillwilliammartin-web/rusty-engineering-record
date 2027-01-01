@@ -388,8 +388,6 @@ function isVerifiedCommentOutcome(job, outcome) {
     (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
   const validRemoteId = typeof evidence.remoteId === 'string' &&
     /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
-  const exactRenderedCard = validRemoteId && badge.found === true &&
-    badge.verified === true && badge.commentId === evidence.remoteId;
   const renderedReadbackSources = [
     'anonymous-public-thread-comments+rendered-public-post-page',
     'anonymous-public-thread-comments-retry+rendered-public-post-page',
@@ -401,8 +399,8 @@ function isVerifiedCommentOutcome(job, outcome) {
   return outcome?.publicReadback === 'visible' &&
     evidence.available === true &&
     evidence.visible === true &&
-    (listedInThread || exactRenderedCard) &&
-    (exactRenderedCard || renderedReadbackSources.includes(evidence.readbackSource)) &&
+    listedInThread &&
+    renderedReadbackSources.includes(evidence.readbackSource) &&
     evidence.verificationStatus === 'verified' &&
     evidence.renderedVerificationStatus === 'verified' &&
     validRemoteId &&
@@ -543,9 +541,8 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   );
   const commentListingConfirmed = !commentAction || readback?.threadListed === true ||
     (readback?.profileListed === true && readback?.parentRelationConfirmed === true);
-  // A rendered public comment card with the exact returned comment ID proves
-  // visibility even when the green Verified badge is absent. Keep this separate
-  // from renderedBadgeConfirmed below, which is challenge metadata only.
+  // A comment is verifiable only when its exact thread/parent relationship
+  // and its rendered green Verified badge are both confirmed.
   const exactRenderedCommentVisible = commentAction && commentListingConfirmed &&
     readback?.renderedVerificationStatus === 'verified' &&
     readback?.renderedBadgeEvidence?.found === true &&
