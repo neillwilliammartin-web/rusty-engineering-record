@@ -57,6 +57,7 @@ export function evaluateAiWorkloadEvidence(evidence, {
   const reservations = new Set();
   const providerIds = new Set();
   const bucketTotals = Object.create(null);
+  const bucketReservedTotals = Object.create(null);
   let actualNeurons = 0;
   let reservedNeurons = 0;
   for (const invocation of evidence.invocations) {
@@ -81,12 +82,43 @@ export function evaluateAiWorkloadEvidence(evidence, {
       fail('bucket-limit-missing:' + invocation.bucket);
     }
     bucketTotals[invocation.bucket] = (bucketTotals[invocation.bucket] ?? 0) + invocation.actualNeurons;
+    bucketReservedTotals[invocation.bucket] =
+      (bucketReservedTotals[invocation.bucket] ?? 0) + invocation.reservedNeurons;
     actualNeurons += invocation.actualNeurons;
     reservedNeurons += invocation.reservedNeurons;
     if (!Number.isSafeInteger(actualNeurons) || !Number.isSafeInteger(reservedNeurons)) {
       fail('neuron-total-overflow');
     }
   }
+  const reservationRecords = evidence.reservationLedger?.records;
+  if (!evidence.reservationLedger || evidence.reservationLedger.complete !== true ||
+      !Array.isArray(reservationRecords) || reservationRecords.length !== evidence.invocations.length) {
+    fail('reservation-ledger-reconciliation-failed');
+  }
+  const reservationById = new Map();
+  for (const record of reservationRecords) {
+    if (!record || typeof record !== 'object' || Array.isArray(record) ||
+        typeof record.reservationId !== 'string' || !record.reservationId.trim() ||
+        typeof record.invocationId !== 'string' || !record.invocationId.trim() ||
+        typeof record.bucket !== 'string' || !record.bucket.trim() ||
+        !Number.isSafeInteger(record.reservedNeurons) || record.reservedNeurons < 1 ||
+        record.status !== 'settled' || reservationById.has(record.reservationId)) {
+      fail('reservation-ledger-reconciliation-failed');
+    }
+    reservationById.set(record.reservationId, record);
+  }
+  for (const invocation of evidence.invocations) {
+    const record = reservationById.get(invocation.reservationId);
+    if (!record || record.invocationId !== invocation.invocationId ||
+        record.bucket !== invocation.bucket ||
+        record.reservedNeurons !== invocation.reservedNeurons) {
+      fail('reservation-ledger-reconciliation-failed');
+    }
+  }
+  if (reservationById.size !== reservations.size) {
+    fail('reservation-ledger-reconciliation-failed');
+  }
+
   const providerRecords = evidence.providerUsage?.records;
   if (!evidence.providerUsage || evidence.providerUsage.complete !== true ||
       !Array.isArray(providerRecords) || providerRecords.length !== evidence.invocations.length ||
@@ -121,8 +153,13 @@ export function evaluateAiWorkloadEvidence(evidence, {
       reservedNeurons > WORKING_NEURON_LIMIT || reservedNeurons > DAILY_NEURON_LIMIT) {
     fail('daily-neuron-limit-exceeded');
   }
-  for (const [bucket, total] of Object.entries(bucketTotals)) {
-    if (total > bucketLimits[bucket]) fail('bucket-neuron-limit-exceeded:' + bucket);
+  for (const bucket of new Set([
+    ...Object.keys(bucketTotals), ...Object.keys(bucketReservedTotals)
+  ])) {
+    if (bucketTotals[bucket] > bucketLimits[bucket] ||
+        bucketReservedTotals[bucket] > bucketLimits[bucket]) {
+      fail('bucket-neuron-limit-exceeded:' + bucket);
+    }
   }
   return Object.freeze({
     status: 'eligible-for-independent-review',
@@ -134,6 +171,7 @@ export function evaluateAiWorkloadEvidence(evidence, {
     workingNeuronLimit: WORKING_NEURON_LIMIT,
     invocationLimit: INVOCATION_LIMIT,
     bucketTotals: Object.freeze(bucketTotals),
+    bucketReservedTotals: Object.freeze(bucketReservedTotals),
     productionGrantAllowed: false
   });
 }
