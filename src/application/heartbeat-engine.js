@@ -1447,7 +1447,8 @@ export async function submitPublicActionWorkUnit({
     const preparation = await storage.savePublicActionPreparation(
       intent.id,
       startedAt,
-      reservation?.id ?? null
+      reservation?.id ?? null,
+      heartbeatId
     );
     if (!preparation || ![
       'prepared', 'already-prepared', 'receipt-saved', 'readback-saved', 'already-started'
@@ -3950,6 +3951,7 @@ export async function runHeartbeat(input, ports) {
     storage: ports.storage,
     reservation,
     sourcePostReadback,
+    heartbeatId: logicalHeartbeatId,
     nowProvider: refreshClock
   });
   const transportOutcome = submission.transportOutcome;
