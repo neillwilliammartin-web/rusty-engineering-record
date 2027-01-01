@@ -642,6 +642,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
     },
 
     async listDiscussions({ limit = 50, now = Date.now(), workProfile = 'all' } = {}) {
+      const observedAtMs = typeof now === 'number' ? now : Date.parse(now);
       // Profile B gets seven protected discovery sources on every wake: three
       // global post feeds, two searches and two verified community feeds.
       // Profile A retains its rotating four-source pattern. Fresh-thread reads
