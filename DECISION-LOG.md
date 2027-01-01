@@ -7039,3 +7039,16 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 **Code commits:** `25286f37f557124ea1c712a546218683efdc3c27`, `e256069d3bb99b8169c62490d029f3bfa8973b77`, `d1f0a8da6904ea0f0fc359587be1e2a009b79295`. Exact-head full Source CI must pass before this revision is considered validated.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T20:10:18Z UTC — fast regression failures diagnosed and fixture contract corrected
+
+**Before:** Fast PR feedback on candidate `bbfc268d` reported 3 failures out of 3,187 tests (3,184 passed). Two research-generation tests assumed the generation table started empty, but the independent research-record store correctly initializes the four D1 generation kinds to zero. The duplicate-import test used the earlier camelCase object fixture after the import contract had been tightened to raw D1 rows, so timestamp validation failed before the intended duplicate-identity assertion.
+
+**Change:** Updated the cursor completion test to use the actual initial generation value of zero, and changed the generation test to assert idempotent zero seeding plus compare-and-swap advancement. Converted the duplicate-import fixture to the exact D1 row shape and added duplicate-ID detection before opening the import transaction.
+
+**After:** The three reported test failures have been addressed in code and fixtures. A fresh exact-head full Source CI and fast PR feedback run is required; no pass is claimed until those checks finish. The underlying research-record import remains fail-closed and no production runtime path was changed.
+
+**Correction commits:** `810ec6ffaa3d2e88428a3f90b7ce840267006bad`, `c2732bb62b92197fcdee7ff7fe88027612449b1c`.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
