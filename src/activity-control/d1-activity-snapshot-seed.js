@@ -160,7 +160,8 @@ export async function buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seede
   const verification = await verifyD1ActivitySnapshot(snapshot);
   if (typeof seededAt !== 'string' || !Number.isFinite(Date.parse(seededAt)) ||
       new Date(Date.parse(seededAt)).toISOString() !== seededAt ||
-      seededAt.slice(0, 10) !== verification.dayUtc) {
+      seededAt.slice(0, 10) !== verification.dayUtc ||
+      Date.parse(seededAt) < Date.parse(verification.snapshotAt)) {
     fail('seed-time-invalid');
   }
 
