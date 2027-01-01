@@ -47,6 +47,7 @@ export class RustyActivityControl {
 
   getResearchSchedule(name) { return this.researchLedger.getSchedule(name); }
   setResearchSchedule(name, nextAt) { return this.researchLedger.setSchedule(name, nextAt); }
+  seedResearchSchedule(name, nextAt) { return this.researchLedger.seedSchedule(name, nextAt); }
   getLearningRecord(id) { return this.researchLedger.getLearningRecord(id); }
   saveLearningRecord(record) { return this.researchLedger.saveLearningRecord(record); }
   listLearningRecords(limit) { return this.researchLedger.listLearningRecords(limit); }
