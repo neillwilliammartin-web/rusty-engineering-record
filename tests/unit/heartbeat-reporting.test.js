@@ -1917,7 +1917,7 @@ test('green public Verified badge is required and counted as the successful outc
   assert.equal(report.counts.commentsConfirmed, 1);
   assert.equal(report.counts.commentsVerified, 1);
   assert.equal(report.counts.postsVisible, 1);
-  assert.equal(report.counts.postsConfirmed, 1);
+  assert.equal(report.counts.postsConfirmed, 0);
 });
 
 
@@ -2082,9 +2082,9 @@ test('Workflow-nested visible reply remains held until its green badge is confir
   });
   assert.equal(report.counts.publicActionsAttempted, 1);
   assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
   assert.equal(report.counts.notificationsReplied, 1);
-  assert.equal(report.counts.notificationRepliesConfirmed, 1, 'public visibility confirms publication');
+  assert.equal(report.counts.notificationRepliesConfirmed, 0, 'badge-unverified visibility is not confirmation');
   assert.equal(report.counts.notificationRepliesVerified, 0, 'missing rendered green badge is not verified');
   assert.equal(report.counts.heldItems, 1);
   assert.equal(report.heldPublicActions.length, 1);
@@ -2092,11 +2092,11 @@ test('Workflow-nested visible reply remains held until its green badge is confir
   assert.equal(report.scheduledWakes.length, 1);
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 1);
   assert.equal(report.scheduledWakes[0].publicActionsVisible, 1);
-  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 0);
   assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
   const formatted = formatHeartbeatReport(report);
   assert.match(formatted, /Notification replies publicly visible \(including unverified\): 1; Verified: 0/u);
-  assert.match(formatted, /notification replies confirmed: 1/u);
+  assert.match(formatted, /notification replies confirmed: 0/u);
 });
 
 
@@ -2334,7 +2334,7 @@ test('a public POST followed by GET remains held until the green badge is confir
   const wake = report.scheduledWakes[0];
   assert.equal(wake.publicActionsAttempted, 1);
   assert.equal(wake.publicActionsVisible, 1);
-  assert.equal(wake.publicActionsConfirmed, 1);
+  assert.equal(wake.publicActionsConfirmed, 0);
   assert.equal(wake.publicActionsPendingVerification, 1);
   assert.equal(wake.publicActionsReadbackOnly, 0);
   assert.equal(report.counts.publicActionsAttempted, 1);
@@ -3127,7 +3127,7 @@ test('publicly visible but verification-pending comments consume capacity and re
 
   assert.equal(report.counts.heldItems, 1);
   assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.dailyCommentCapacity.status, 'NOT VERIFIED');
   assert.equal(report.outcome, 'FAIL');
@@ -3155,7 +3155,7 @@ test('a readback-only visible but unverified comment remains held', () => {
     })]
   });
   assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
   assert.equal(report.counts.heldItems, 1);
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.visibleButUnverifiedActions.length, 1);
