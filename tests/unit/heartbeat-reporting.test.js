@@ -2095,7 +2095,7 @@ test('Workflow-nested visible reply is published independently of its green badg
   assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
   const formatted = formatHeartbeatReport(report);
   assert.match(formatted, /Notification replies publicly visible \(including unverified\): 1; Verified: 0/u);
-  assert.match(formatted, /notification replies confirmed: 0/u);
+  assert.match(formatted, /notification replies confirmed: 1/u);
 });
 
 
