@@ -6495,3 +6495,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 
 - The CPU-profile regression showed `ordinaryCommentsSent` incremented for `publicReadback: visible` even when `resolution.state` was `uncertain` due missing thread/parent or green-badge proof.
 - Changed the counter to increment only when `resolution.state === 'visible'`. `ordinaryCommentsAttempted` and public-write spacing remain charged on the attempt; uncertain reservations remain held. No POST, retry, GET recovery or badge-validation logic changed.
+
+
+## 2027-01-01T03:14:00Z UTC — owner-bound D1 inventory and recovery accounting regressions accepted
+
+- The D1 repository now exposes the existing bounded unresolved community-reservation owner-candidate read. The read-only seed adapter validates each pending/uncertain reservation against its owner job, exact idempotency-key prefix, job state/timestamps, action kind, profile and budget class. Repository and adapter regressions cover valid pending/uncertain owners, orphaned owners, mismatches and candidate-window overflow.
+- The DO seed gate remains closed for every pending/uncertain reservation. Action-intent/submission-state import and safe DO claim/reconciliation are still not implemented; no seed or action is performed.
+- Corrected the no-badge uncertain-action test to preserve its single uncertain reservation assertion. GET-only recovery fixtures now supply the exact comment-thread or profile-Posts identity and rendered badge evidence required by the DO verifier. No POST/retry path was added.
+- The latest code candidate `89e186328b2e68ff8101ce5af6e77a3aed7c3fba` passed all five PR workflows, including full offline tests, CPU profile, fast PR feedback, offline verification and first-pass writing. No live Worker, D1/KV, DO, AI or Moltbook activity; no merge or deployment.
