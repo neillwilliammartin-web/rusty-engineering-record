@@ -1,3 +1,4 @@
+import { getD1QueryCostBound } from '../persistence/d1-query-cost-policy.js';
 import {
   D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS,
   fingerprintD1ActivitySnapshot,
@@ -42,10 +43,16 @@ function resultRows(result, index) {
 export function createD1ActivitySnapshotQueryCatalogueEntries() {
   return SOURCES.map(source => {
     const limit = D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS[source.name] + 1;
+    const id = 'activity-snapshot-' + source.name + '-rows-read';
+    const costBound = getD1QueryCostBound(id);
+    if (!costBound || costBound.rowsRead !== limit || costBound.rowsWritten !== 0) {
+      fail('query-cost-bound-missing:' + source.name);
+    }
     return {
-      id: 'activity-snapshot-' + source.name + '-rows-read',
+      id,
       sql: 'SELECT * FROM ' + source.table + ' ORDER BY ' + source.order + ' LIMIT ?',
-      validateBindings: values => values.length === 1 && values[0] === limit
+      validateBindings: values => values.length === 1 && values[0] === limit,
+      costBound
     };
   });
 }
