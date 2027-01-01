@@ -6429,3 +6429,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The full offline suite showed the community planner test fixtures did not pass the explicit `ownerProfile` required by thread participation. The planner now accepts and forwards its explicit `ownerProfile` to `createThreadParticipationJob`; test fixtures pass `a` where intended and continue to test invalid/missing profile rejection. The proof fixtures use the configured Gemma 4 26B model, not GPT-OSS.
 - The local offline Workflow proof adapter omitted `now` when calling `readDiscussionDiscoverySourceWorkUnit`, although the source reader requires it. The adapter now passes the already validated `observedAt` timestamp. Production research-cycle already passes this field; this change repairs the local restart proof harness only.
 - No safety checks were weakened. Exact ownership, source freshness, green-badge public verification, fail-closed budget behaviour and no-live-action restrictions remain intact. Exact-head CI must pass before acceptance. No live Worker/Workflow, D1/KV, DO, AI inference, Moltbook request, public action, merge or deployment occurred.
+
+
+## 2027-01-01T02:45:00Z UTC — profile-scoped research-cycle test fixtures
+
+- The full Source CI failure showed tests that expected a discussion contribution were running the research cycle with its default `workProfile: 'all'`. The production public-action contract requires an explicit owner profile and intentionally does not silently attribute an `all` cycle to Profile A.
+- Updated the eight affected tests to use Profile A for discussion-only paths and Profile B for the combined return-visit/discussion path. Removed duplicate object properties introduced while concurrent branch edits were being reconciled. Replaced GPT-OSS test proof labels in this suite with the configured Gemma 4 26B model label.
+- Production behaviour is unchanged: default `all` remains profile-neutral; Profile A and B remain explicit. Follow-planning helper now receives its explicit owner profile, and local Workflow test adapter passes the scheduled timestamp to its discovery source read. Exact-head CI is required for acceptance.
+- No live Worker/Workflow, D1/KV, DO, AI inference, Moltbook request, public action, merge or deployment occurred.
