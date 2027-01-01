@@ -2174,10 +2174,18 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return jobs.slice(0, bounded).map(item => item.job);
     },
     savePublicActionIntent, recordPublicOutcome,
-    async savePublicActionPreparation(actionId, preparedAt, usageReservationId = null) {
+    async savePublicActionPreparation(actionId, preparedAt, usageReservationId = null, heartbeatId = null) {
       const id = text(actionId, 'actionId');
       const at = iso(preparedAt, 'preparedAt');
       const reservationId = usageReservationId === null ? null : text(usageReservationId, 'usageReservationId');
+      const attemptHeartbeatId = heartbeatId === null ? null : text(heartbeatId, 'heartbeatId');
+      if (attemptHeartbeatId !== null) {
+        const digits = attemptHeartbeatId.slice('rusty-online-'.length);
+        if (!attemptHeartbeatId.startsWith('rusty-online-') || digits.length !== 17 ||
+            ![...digits].every(character => character >= '0' && character <= '9')) {
+          return { status: 'invalid-heartbeat-id', submission: null };
+        }
+      }
       const intentRecord = await get('action_intent', id);
       if (!intentRecord?.intent || intentRecord.intent.id !== id) return { status: 'not-found', submission: null };
       const job = await get('job', intentRecord.jobId);
@@ -2201,7 +2209,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if (existing.jobId !== intentRecord.jobId ||
             existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
             existing.actionId !== id ||
-            (existing.usageReservationId ?? null) !== reservationId) {
+            (existing.usageReservationId ?? null) !== reservationId ||
+            (attemptHeartbeatId !== null && existing.heartbeatId !== undefined &&
+              existing.heartbeatId !== null && existing.heartbeatId !== attemptHeartbeatId) ||
+            (attemptHeartbeatId !== null && existing.state !== 'prepared' &&
+              existing.heartbeatId !== attemptHeartbeatId)) {
           return { status: 'conflict', submission: null };
         }
         return {
@@ -2221,6 +2233,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         receipt: null,
         receiptSavedAt: null,
         usageReservationId: reservationId,
+        ...(attemptHeartbeatId ? { heartbeatId: attemptHeartbeatId } : {}),
         resolutionState: null,
         completedAt: null
       };
@@ -2259,7 +2272,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if (existing.jobId !== intentRecord.jobId ||
             existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
             existing.actionId !== id ||
-            (reservationId && existing.usageReservationId && existing.usageReservationId !== reservationId)) {
+            (reservationId && existing.usageReservationId && existing.usageReservationId !== reservationId) ||
+            (attemptHeartbeatId !== null && existing.heartbeatId !== undefined &&
+              existing.heartbeatId !== null && existing.heartbeatId !== attemptHeartbeatId) ||
+            (attemptHeartbeatId !== null && existing.state !== 'prepared' &&
+              existing.heartbeatId !== attemptHeartbeatId)) {
           return { status: 'conflict', submission: null };
         }
         if (existing.state === 'prepared') {
