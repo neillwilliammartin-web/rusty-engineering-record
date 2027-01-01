@@ -184,13 +184,15 @@ export function createD1ActivitySnapshotImportStore(storage) {
       if (status !== 'staging') return { status: 'complete', duplicate: true };
       const expected = manifest.sections[section]?.pages[pageIndex];
       if (!expected) fail('unexpected-page');
-      const pageDigest = await digest(page);
-      if (pageDigest !== expected.digest || page.cursor !== expected.cursor ||
-          page.nextCursor !== expected.nextCursor || page.rowCount !== expected.rowCount ||
-          !Array.isArray(page.rows) || page.rows.length !== expected.rowCount) {
+      // Serialize first, then hash and persist the same immutable value.
+      const pageJson = json(page, 'page-serialization-failed');
+      const pinnedPage = parse(pageJson, 'page-serialization-failed');
+      const pageDigest = await digest(pinnedPage);
+      if (pageDigest !== expected.digest || pinnedPage.cursor !== expected.cursor ||
+          pinnedPage.nextCursor !== expected.nextCursor || pinnedPage.rowCount !== expected.rowCount ||
+          !Array.isArray(pinnedPage.rows) || pinnedPage.rows.length !== expected.rowCount) {
         fail('page-does-not-match-manifest');
       }
-      const pageJson = json(page, 'page-serialization-failed');
       return storage.transactionSync(() => {
         const current = getManifest(dayUtc, fingerprint);
         if (current.status !== 'staging') return { status: 'complete', duplicate: true };
@@ -216,7 +218,10 @@ export function createD1ActivitySnapshotImportStore(storage) {
           new Date(Date.parse(completedAt)).toISOString() !== completedAt ||
           completedAt.slice(0, 10) !== dayUtc) throw new TypeError('invalid-snapshot-import-completion');
       const current = getManifest(dayUtc, fingerprint);
-      if (current.status === 'complete') return { status: 'complete', duplicate: true };
+      if (current.status === 'complete') {
+        await this.readComplete(dayUtc);
+        return { status: 'complete', duplicate: true };
+      }
       const pages = listPages(dayUtc, fingerprint);
       const expectedPageCount = D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS.reduce(
         (sum, name) => sum + current.manifest.sections[name].pages.length, 0);
@@ -224,7 +229,7 @@ export function createD1ActivitySnapshotImportStore(storage) {
       const snapshot = reconstruct(current.manifest, pages);
       const verification = await verifyD1ActivitySnapshot(snapshot);
       if (verification.fingerprint !== fingerprint) fail('final-fingerprint-mismatch');
-      return storage.transactionSync(() => {
+      const result = storage.transactionSync(() => {
         const latest = getManifest(dayUtc, fingerprint);
         if (latest.status === 'complete') return { status: 'complete', duplicate: true };
         const latestPages = listPages(dayUtc, fingerprint);
@@ -234,6 +239,8 @@ export function createD1ActivitySnapshotImportStore(storage) {
           completedAt, dayUtc, fingerprint);
         return { status: 'complete', duplicate: false };
       });
+      await this.readComplete(dayUtc);
+      return result;
     },
 
     async readComplete(dayUtc) {
@@ -243,7 +250,11 @@ export function createD1ActivitySnapshotImportStore(storage) {
         dayUtc);
       if (!record || record.status !== 'complete') fail('snapshot-not-complete');
       const manifest = parse(record.manifest_json, 'manifest-corrupt');
-      const snapshot = reconstruct(manifest, listPages(dayUtc, record.fingerprint));
+      const storedPages = listPages(dayUtc, record.fingerprint);
+      const expectedPageCount = D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS.reduce(
+        (sum, name) => sum + manifest.sections[name].pages.length, 0);
+      if (storedPages.length !== expectedPageCount) fail('stored-page-inventory-incomplete');
+      const snapshot = reconstruct(manifest, storedPages);
       const verification = await verifyD1ActivitySnapshot(snapshot);
       if (verification.fingerprint !== record.fingerprint) fail('stored-fingerprint-mismatch');
       return Object.freeze({ snapshot, verification });
