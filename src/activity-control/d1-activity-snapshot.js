@@ -226,6 +226,15 @@ function validateUsageReservations(rows, dayUtc, jobs, actionStates) {
 }
 
 function validateCommunityReservations(rows, dayUtc, jobs, actionStates) {
+  const ownersByReservationKey = new Map();
+  for (const job of jobs.values()) {
+    const key = job.payload?.communityReservationKey;
+    if (typeof key !== 'string') continue;
+    const owners = ownersByReservationKey.get(key) ?? [];
+    owners.push(job);
+    ownersByReservationKey.set(key, owners);
+  }
+
   for (const row of rows) {
     if (!nonEmpty(row.idempotency_key, 256) || row.day_utc !== dayUtc ||
         !['follow', 'ordinary_comment'].includes(row.bucket) ||
@@ -240,8 +249,7 @@ function validateCommunityReservations(rows, dayUtc, jobs, actionStates) {
     if ((row.action_type === 'follow-agent') !== (row.bucket === 'follow')) {
       fail('community-reservation-bucket-mismatch');
     }
-    const owners = [...jobs.values()].filter(job =>
-      job.payload?.communityReservationKey === row.idempotency_key);
+    const owners = ownersByReservationKey.get(row.idempotency_key) ?? [];
     if (row.status !== 'released' && owners.length !== 1) {
       fail(owners.length === 0 ? 'community-reservation-owner-orphan' :
         'community-reservation-owner-ambiguous');
