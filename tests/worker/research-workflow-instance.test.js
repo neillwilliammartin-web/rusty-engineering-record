@@ -2400,7 +2400,7 @@ test('funded status-report pool writes one durable D1 report and does not repeat
         slotIndex: 24,
         reservedRowsRead: 225,
         reservedRowsWritten: 23,
-        expiresAt: '2027-01-01T00:00:00.000Z'
+        expiresAt: '2027-01-02T00:00:00.000Z'
       }
     }
   };
