@@ -255,10 +255,13 @@ test('concurrent fixture claims serialize to exactly one successful send permit'
 test('command identity is append-only and duplicate command IDs cannot change meaning', () => {
   const initial = createPreparedSubmission(identity, { commandId: 'prepare-1', at });
   const claimed = transitionSubmission(initial, command('claim-send', 'claim-1', { sendPermit: 'permit-1' })).state;
-  const duplicate = transitionSubmission(claimed, command('claim-send', 'claim-1', { sendPermit: 'different' }));
-  assert.equal(duplicate.result.idempotent, true);
-  assert.equal(duplicate.result.postAllowed, false);
-  assert.throws(() => transitionSubmission(claimed, command('record-transport', 'claim-1', { transportOutcome: 'accepted' })), /command-id-conflict/);
+  const exactReplay = transitionSubmission(claimed, command('claim-send', 'claim-1', { sendPermit: 'permit-1' }));
+  assert.equal(exactReplay.result.idempotent, true);
+  assert.equal(exactReplay.result.postAllowed, false);
+  assert.throws(() => transitionSubmission(claimed,
+    command('claim-send', 'claim-1', { sendPermit: 'different' })), /command-id-conflict/);
+  assert.throws(() => transitionSubmission(claimed,
+    command('record-transport', 'claim-1', { transportOutcome: 'accepted' })), /command-id-conflict/);
 });
 
 test('crash before the protocol transaction commit rolls back the state transition', () => {
