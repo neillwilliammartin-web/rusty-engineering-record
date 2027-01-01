@@ -6004,18 +6004,18 @@ test('bounded public-action usage owner candidates include exact chains for both
   const insert = f.db.prepare(`INSERT INTO rusty_usage_reservations
     (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
     VALUES (?,?,?,?,NULL,?,?,?,?,?,NULL)`);
-  insert.run(
+  await insert.bind(
     'ordinary-usage-owner-1', 'ordinaryComments',
     JSON.stringify(['ordinaryComments', 'commentReplyAttempts']), 64,
     'ordinary-comment-job-1', '2026-12-31', 'pending',
     '2026-12-31T23:50:00.000Z', '2026-12-31T23:50:00.000Z'
-  );
-  insert.run(
+  ).run();
+  await insert.bind(
     'notification-usage-owner-1', 'notificationReplies',
     JSON.stringify(['notificationReplies', 'commentReplyAttempts']), 96,
     'notification-reply-job-1', '2026-12-31', 'unknown',
     '2026-12-31T23:55:00.000Z', '2027-01-01T00:05:00.000Z'
-  );
+  ).run();
   const inserted = f.db.prepare("SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE id IN ('ordinary-usage-owner-1','notification-usage-owner-1')").get();
   assert.equal(Number(inserted.count), 2, 'both in-memory usage reservations must be inserted before the bounded query');
   const rows = await f.repository.listUnresolvedPublicActionUsageReservationOwnerCandidates();
