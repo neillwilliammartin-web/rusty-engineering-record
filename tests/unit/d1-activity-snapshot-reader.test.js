@@ -1,8 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createD1 } from '../helpers/d1.js';
-import { readD1ActivitySnapshot } from '../../src/activity-control/d1-activity-snapshot-reader.js';
+import { readD1ActivitySnapshot, createD1ActivitySnapshotQueryCatalogueEntries } from '../../src/activity-control/d1-activity-snapshot-reader.js';
 import { verifyD1ActivitySnapshot } from '../../src/activity-control/d1-activity-snapshot.js';
+import { createD1HeartbeatReservationQueryCatalogue } from '../../src/persistence/d1-heartbeat-repository.js';
+import { createD1CommunityActionBudgetQueryCatalogueEntries } from '../../src/research/d1-community-action-budget.js';
+import { createD1ResearchQueryCatalogueEntries } from '../../src/research/d1-research-repository.js';
+import { createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
+
+function meteredD1(db) {
+  const queryCatalogue = createD1HeartbeatReservationQueryCatalogue([
+    ...createD1CommunityActionBudgetQueryCatalogueEntries(),
+    ...createD1ResearchQueryCatalogueEntries(),
+    ...createD1ActivitySnapshotQueryCatalogueEntries()
+  ]);
+  const meter = {
+    reserveCost() {},
+    recordQueryReservation() {},
+    recordResult() {},
+    recordUnknown() {},
+    snapshot() { return {}; }
+  };
+  return createMeteredD1Database(db, meter, { queryCatalogue });
+}
 
 const dayUtc = '2027-01-01';
 const at = '2027-01-01T12:00:00.000Z';
@@ -20,7 +40,7 @@ test('exports every D1 activity ledger in one bounded transaction and seals orde
     await insert.bind(id, at, at, payload).run();
   }
 
-  const snapshot = await readD1ActivitySnapshot(db, { dayUtc, snapshotAt: at, pageSize: 80 });
+  const snapshot = await readD1ActivitySnapshot(meteredD1(db), { dayUtc, snapshotAt: at, pageSize: 80 });
   assert.equal(snapshot.runtimeRecords.complete, true);
   assert.equal(snapshot.runtimeRecords.sourceCount, 81);
   assert.equal(snapshot.runtimeRecords.rowCount, 81);
@@ -36,7 +56,7 @@ test('exports every D1 activity ledger in one bounded transaction and seals orde
 
 test('exports an empty activity ledger without treating absent record types as missing', async () => {
   const db = createD1();
-  const snapshot = await readD1ActivitySnapshot(db, { dayUtc, snapshotAt: at });
+  const snapshot = await readD1ActivitySnapshot(meteredD1(db), { dayUtc, snapshotAt: at });
   assert.equal(snapshot.runtimeRecords.rowCount, 0);
   assert.equal(snapshot.usageReservations.rowCount, 0);
   assert.equal(snapshot.communityActionReservations.rowCount, 0);
@@ -46,7 +66,7 @@ test('exports an empty activity ledger without treating absent record types as m
 
 test('requires a transactional batch so an export cannot mix ledger generations', async () => {
   await assert.rejects(
-    readD1ActivitySnapshot({ prepare() {} }, { dayUtc, snapshotAt: at }),
+    readD1ActivitySnapshot({ prepare() {}, batch() {} }, { dayUtc, snapshotAt: at }),
     /transactional-batch-required/u
   );
 });
@@ -54,7 +74,7 @@ test('requires a transactional batch so an export cannot mix ledger generations'
 test('rejects a snapshot timestamp outside the declared UTC day', async () => {
   const db = createD1();
   await assert.rejects(
-    readD1ActivitySnapshot(db, { dayUtc, snapshotAt: '2027-01-02T00:00:00.000Z' }),
+    readD1ActivitySnapshot(meteredD1(db), { dayUtc, snapshotAt: '2027-01-02T00:00:00.000Z' }),
     /snapshot-time-invalid/u
   );
 });
