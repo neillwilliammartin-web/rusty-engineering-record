@@ -68,6 +68,8 @@ test('thread participation needs a self-checked relevant draft and avoids own, j
   assert.equal(job.kind, 'thread-participation');
   assert.equal(job.idempotencyKey, 'thread-participation:thread-1');
   assert.equal(job.payload.budgetClass, 'ordinary-comment');
+  assert.equal(job.payload.ownerProfile, 'a');
+  assert.equal(job.payload.sourceAuthorId, source.authorId);
   assert.equal(job.payload.commentText, 'A useful reply.');
   assert.equal(job.payload.submolt, 'technology');
   assert.throws(() => createThreadParticipationJob({ discussion: discussion(), commentDraft: 'Reply', draftSelfChecked: false, now }), /self-checks/u);
@@ -127,25 +129,40 @@ test('ordinary comment jobs are created only from fresh global-feed candidates w
     draftSelfChecked: true, aiWriting, now
   }), /own post/u);
   assert.throws(() => createOrdinaryCommentJob({
-    discussion: { ...source, alreadyJoined: true }, ownerProfile: 'a',
+    discussion: { ...source, alreadyJoined: true }, ownAgentId: 'my-agent', ownerProfile: 'a',
     commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
     draftSelfChecked: true, aiWriting, now
-  }), /joined or muted/u);
+  }), /joined and muted history/u);
   assert.throws(() => createOrdinaryCommentJob({
-    discussion: { ...source, sourceCreatedAt: '2026-12-03T00:00:00Z' }, ownerProfile: 'a',
+    discussion: { ...source, sourceCreatedAt: '2026-12-03T00:00:00Z' }, ownAgentId: 'my-agent', ownerProfile: 'a',
     commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
     draftSelfChecked: true, aiWriting, now
   }), /fresh source post timestamp/u);
   assert.throws(() => createOrdinaryCommentJob({
-    discussion: source, ownerProfile: 'a', commentDraft: 'A useful reply.',
+    discussion: source, ownAgentId: 'my-agent', ownerProfile: 'a', commentDraft: 'A useful reply.',
     commentDraftEditorialReview: validCommentEditorialReview,
     draftSelfChecked: false, aiWriting, now
   }), /self-checks/u);
   assert.throws(() => createOrdinaryCommentJob({
-    discussion: source, commentDraft: 'A useful reply.',
+    discussion: source, ownAgentId: 'my-agent', ownerProfile: 'a', commentDraft: 'A useful reply.',
     commentDraftEditorialReview: validCommentEditorialReview,
     draftSelfChecked: true, aiWriting: null, now
   }), /AI-writing proof/u);
+  assert.throws(() => createOrdinaryCommentJob({
+    discussion: source, ownAgentId: 'my-agent', ownerProfile: null,
+    commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
+    draftSelfChecked: true, aiWriting, now
+  }), /owning profile/u);
+  assert.throws(() => createOrdinaryCommentJob({
+    discussion: { ...source, authorId: null }, ownAgentId: 'my-agent', ownerProfile: 'a',
+    commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
+    draftSelfChecked: true, aiWriting, now
+  }), /discussion\.authorId/u);
+  assert.throws(() => createOrdinaryCommentJob({
+    discussion: { ...source, muted: true }, ownAgentId: 'my-agent', ownerProfile: 'a',
+    commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview,
+    draftSelfChecked: true, aiWriting, now
+  }), /joined and muted history/u);
 });
 
 test('planner respects separate follow and ordinary-comment daily limits and skips duplicates', () => {
