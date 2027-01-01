@@ -12,6 +12,57 @@ import {
 const dayUtc = '2027-01-01';
 const snapshotAt = '2027-01-01T12:00:00.000Z';
 const seededAt = '2027-01-01T12:03:00.000Z';
+const reservationKey = 'follow-agent:agent-1:community:2027-01-01:first-attempt';
+const jobId = 'follow-job-1';
+const jobKey = 'follow-job-key';
+const preparedAt = '2027-01-01T11:54:00.000Z';
+const startedAt = '2027-01-01T11:55:00.000Z';
+const receiptSavedAt = '2027-01-01T11:56:00.000Z';
+const completedAt = '2027-01-01T11:57:00.000Z';
+
+function runtimeRecord(record_type, record_id, payload, metadata = {}) {
+  return {
+    record_type, record_id, idempotency_key: null, parent_id: null,
+    attempt_number: null, state: 'active', day_utc: dayUtc,
+    created_at: preparedAt, updated_at: completedAt,
+    payload_json: JSON.stringify(payload),
+    ...metadata
+  };
+}
+
+function reservationOwnerRows() {
+  const intent = {
+    id: jobId, idempotencyKey: jobKey, kind: 'follow-agent',
+    sourceId: 'agent-1', workProfile: 'a', state: 'intent-saved',
+    createdAt: preparedAt
+  };
+  const history = [{
+    actionId: jobId, idempotencyKey: jobKey, kind: 'follow-agent',
+    transportOutcome: 'accepted', resolution: { state: 'visible' },
+    recordedAt: completedAt, sequence: 1
+  }];
+  return [
+    runtimeRecord('job', jobId, {
+      id: jobId, idempotencyKey: jobKey, kind: 'follow-agent',
+      sourceId: 'agent-1', state: 'completed',
+      payload: { communityReservationKey: reservationKey, ownerProfile: 'a' }
+    }, { state: 'completed' }),
+    runtimeRecord('action_intent', jobId, {
+      intent, jobId, attemptNumber: 1
+    }, { idempotency_key: jobKey, parent_id: jobId, attempt_number: 1 }),
+    runtimeRecord('action_submission', jobId, {
+      actionId: jobId, jobId, idempotencyKey: jobKey,
+      state: 'readback-saved', preparedAt, startedAt,
+      receipt: { transportOutcome: 'accepted' }, receiptSavedAt,
+      resolutionState: 'visible', completedAt
+    }, { idempotency_key: jobKey, parent_id: jobId, state: 'readback-saved' }),
+    runtimeRecord('action_outcome', jobId, {
+      actionId: jobId, idempotencyKey: jobKey,
+      transportOutcome: 'accepted', resolution: { state: 'visible' },
+      recordedAt: completedAt, _history: history
+    }, { idempotency_key: jobKey, parent_id: jobId })
+  ];
+}
 
 async function snapshotFixture() {
   const reservationKey = 'follow-agent:agent-1:community:2027-01-01:first-attempt';
@@ -43,7 +94,7 @@ async function snapshotFixture() {
     )
   };
   for (const name of D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS) {
-    let rows = [];
+    let rows = name === 'runtimeRecords' ? reservationOwnerRows() : [];
     if (name === 'researchHistoryGenerations') {
       rows = [
         { kind: 'joined-discussion', generation: 0 },
