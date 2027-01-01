@@ -522,12 +522,15 @@ test('fresh global-feed candidates create ordinary-comment jobs while retaining 
       ageHours: 0.5
     }
   });
+  const jobs = new Map();
   const repository = {
     ...store,
     async saveJob(job) {
       queued.push(job);
-      return store.saveJob(job);
-    }
+      jobs.set(job.id, job);
+      return job;
+    },
+    async getJob(id) { return jobs.get(id) ?? null; }
   };
   const freshReads = [];
   const draftedText = 'The useful safeguard is to record the operation identity before retrying, so a timeout cannot quietly turn one job into two.';
@@ -1403,12 +1406,15 @@ test('fresh global-feed discussion creates and reconciles one ordinary-comment j
       };
     }
   };
+  const jobs = new Map();
   const repositoryWithJobs = {
     ...repository,
     async saveJob(job) {
       queued.push(job);
-      await repository.saveJob(job);
-    }
+      jobs.set(job.id, job);
+      return job;
+    },
+    async getJob(id) { return jobs.get(id) ?? null; }
   };
   const settings = { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' };
   const first = await runAutonomousResearchCycle({
