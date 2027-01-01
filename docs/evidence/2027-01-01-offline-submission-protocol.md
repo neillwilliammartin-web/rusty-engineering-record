@@ -174,3 +174,12 @@ Read-only GraphQL query across all 9 namespaces returned current SQLite storage 
 **Validation:** Latest code/test head `02ddd041f62f35be5c388e85c67f925b55f63581`. Exact-head CI had not yet appeared at the time of this record. No test pass is claimed for this change.
 
 **Compatibility:** Existing records without a replay signature fail closed on command-ID reuse rather than silently assuming that a same-type command is identical. This is an offline protocol refinement only; it does not enable production import or authority.
+
+### Replay-signature coverage extension — 2027-01-01T20:36:17Z UTC
+
+Added further regression coverage for same-command-ID payload substitution after the send claim:
+- An exact transport-receipt replay is idempotent; changing the accepted receipt's remote ID with the same command ID fails with `command-id-conflict`.
+- An exact authoritative-readback replay is idempotent; changing the readback remote ID with the same command ID fails with `command-id-conflict`.
+- The originally persisted receipt/readback identity remains unchanged after rejected substitutions.
+
+This extends the initial send-permit replay test. Exact-head CI for the combined protocol and test changes remains pending; no pass is claimed.
