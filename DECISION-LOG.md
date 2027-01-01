@@ -1,3 +1,15 @@
+## 2027-01-01T22:00Z UTC — AI ledger collector and independent timestamp semantics
+
+Source inspection of both persistence implementations found that D1 and Activity-Control stamp reservation and settlement operations independently. D1 writes created_at/updated_at in its own repository; Activity-Control writes reserved_at/settled_at in its own Durable Object transaction. Exact cross-store timestamp equality is not a reliable parity condition. The read-only mapper now preserves both timestamp pairs and checks that each store's settlement is no earlier than its own reservation. Exact reservation identity, UTC day, bucket, purpose, Neuron estimate/actual, usage source and provider/model attribution remain required.
+
+Added src/activity-control/d1-ai-reservation-collection.js. This offline helper verifies the snapshot, derives all UTC days from the earliest source reservation through the snapshot day, reads every day using the existing 189-row day-scoped list contract, queries gap days to catch target-only records, rejects missing/invalid/wrong-day/duplicate responses, bounds the date interval and union size, then calls the pure mapper. It accepts a reader callback and has no storage or production binding.
+
+A double-escaped UTC day regex in the collector was found and corrected. Regression coverage includes two-day 190-row union, gap-day target-only detection, invalid/missing day response, duplicate IDs, daily overflow and date-range bounds. Exact-head CI remains pending on the latest code changes; do not report it green until exact current SHA results finish.
+
+Decision: accept the collector as an offline completeness wrapper for the supplied verified D1 snapshot's day interval only. It is not a production integration or AI authority. It cannot prove provider-side usage completeness. Keep planner blocked and PR #1675 draft.
+ 
+---
+
 ## 2027-01-01T21:48Z UTC — multi-day AI ledger union and D1 settlement timestamp audit
 
 The exact code head fb31f0cc8e1d1bda5ba4e435080bc801f4ee4ab0 passed all five workflows: fast feedback 3,233/3,233; Full Source CI 3,233/3,233; offline verification, first-pass writing and offline CPU profile passed.
