@@ -222,3 +222,22 @@ test('rejects a second-day projection into the single-snapshot target', async ()
   await assert.rejects(projectD1ResearchSectionsFixture(storage, nextDay),
     /different-day-import-already-present/u);
 });
+
+test('rejects non-zero pre-existing history generations rather than overwriting them', async () => {
+  const storage = storageFixture();
+  const snapshot = await snapshotFixture();
+  storage.sql.exec(
+    "CREATE TABLE rusty_activity_research_history_generations (kind TEXT PRIMARY KEY, generation INTEGER NOT NULL CHECK(generation >= 0))"
+  );
+  for (const kind of ['joined-discussion','joined-conversation','muted-discussion','discussion-candidate']) {
+    storage.sql.exec(
+      'INSERT INTO rusty_activity_research_history_generations(kind,generation) VALUES(?,?)',
+      kind, kind === 'joined-conversation' ? 3 : 0
+    );
+  }
+  await assert.rejects(projectD1ResearchSectionsFixture(storage, snapshot),
+    /generation-target-not-empty-or-inventory-conflict/u);
+  assert.equal(storage.sql.exec(
+    "SELECT generation FROM rusty_activity_research_history_generations WHERE kind='joined-conversation'"
+  )[0].generation, 3);
+});
