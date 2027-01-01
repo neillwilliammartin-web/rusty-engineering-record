@@ -2014,10 +2014,10 @@ test('notification replies use public visibility for publication PASS; badge rem
   assert.equal(report.counts.publicActionsConfirmed, 2);
   assert.equal(report.counts.commentsVerified, 1);
   assert.equal(report.counts.notificationRepliesConfirmed, 2);
-  assert.equal(report.counts.commentActionsNotVerified, 1,
+  assert.equal(report.counts.commentActionsNotVerified, 2,
     'both the visible badge-pending reply and the unlisted reply lack complete badge proof; only exact public listing counts as publication');
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
-  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 2);
   assert.equal(report.counts.heldItems, 1);
   assert.equal(report.heldPublicActions.length, 1);
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 1,
@@ -2081,9 +2081,9 @@ test('Workflow-nested visible reply is published independently of its green badg
   });
   assert.equal(report.counts.publicActionsAttempted, 1);
   assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.notificationsReplied, 1);
-  assert.equal(report.counts.notificationRepliesConfirmed, 0, 'badge-unverified visibility is not confirmation');
+  assert.equal(report.counts.notificationRepliesConfirmed, 1, 'exact public visibility confirms publication without a badge');
   assert.equal(report.counts.notificationRepliesVerified, 0, 'missing rendered green badge is not verified');
   assert.equal(report.counts.heldItems, 0);
   assert.equal(report.heldPublicActions.length, 0);
