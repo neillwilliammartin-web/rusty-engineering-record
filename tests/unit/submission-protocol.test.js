@@ -129,6 +129,44 @@ test('reusing a command ID with a different send permit is a conflict, not an id
   assert.equal(store.get(identity.actionId).sendPermit, 'permit-original');
 });
 
+test('same command IDs reject substituted receipt and readback evidence', () => {
+  const { store } = harness();
+  prepare(store);
+  claim(store);
+  const receiptCommand = command('record-transport', 'receipt-reused', {
+    transportOutcome: 'accepted',
+    receipt: { transportOutcome: 'accepted',
+      submissionResult: { accepted: true, status: 202, remoteId: 'remote-original' } }
+  });
+  assert.equal(store.apply(identity.actionId, receiptCommand).status, 'receipt-saved');
+  assert.equal(store.apply(identity.actionId, receiptCommand).idempotent, true);
+  assert.throws(() => store.apply(identity.actionId, command('record-transport', 'receipt-reused', {
+    transportOutcome: 'accepted',
+    receipt: { transportOutcome: 'accepted',
+      submissionResult: { accepted: true, status: 202, remoteId: 'remote-substituted' } }
+  })), /command-id-conflict/u);
+
+  const readbackCommand = command('record-readback', 'readback-reused', {
+    proof: {
+      source: 'authoritative-rendered-get', readbackStatusCode: 200,
+      profile: identity.profile, kind: identity.kind, targetId: identity.targetId,
+      contentHash: identity.contentHash, readbackAt: at, visible: true,
+      remoteId: 'remote-original', outcomeRef: 'outcome-original'
+    }
+  });
+  assert.equal(store.apply(identity.actionId, readbackCommand).status, 'readback-saved');
+  assert.equal(store.apply(identity.actionId, readbackCommand).idempotent, true);
+  assert.throws(() => store.apply(identity.actionId, command('record-readback', 'readback-reused', {
+    proof: {
+      source: 'authoritative-rendered-get', readbackStatusCode: 200,
+      profile: identity.profile, kind: identity.kind, targetId: identity.targetId,
+      contentHash: identity.contentHash, readbackAt: at, visible: true,
+      remoteId: 'remote-substituted', outcomeRef: 'outcome-original'
+    }
+  })), /command-id-conflict/u);
+  assert.equal(store.get(identity.actionId).readback.remoteId, 'remote-original');
+});
+
 test('crash before claim commit rolls back; crash after commit recovers GET-only', () => {
   const before = harness();
   prepare(before.store);
