@@ -6855,3 +6855,16 @@ Decision: record this as account-level provider usage evidence only. It supersed
 - No production Worker/DO binding, D1/KV/AI/Workflow mutation, namespace operation, public Moltbook action, deployment or paid resource was used.
 - Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
 - Progress: submission protocol + SQLite fixture 0%→implemented/validated offline; D1 field/receipt parity partial; D1 import/shared claim authority still open; D1-independent runtime 20%; production AI authority 0%; DO storage 0.89% used but daily request/duration/row headroom unproven; production release remains 39%.
+
+
+## 2027-01-01T19:35:40Z UTC — SQLite legacy AI migration regression assertion correction
+
+**Before:** Exact-head Source CI on `9c1c52f7b4bd6d5e85f472cc10114e9897e4692b` ran the full suite: 3,173 tests, 3,172 passed and one failed. The only failure was the new legacy AI reservation schema-upgrade test. The SQLite driver returns a null-prototype row object, so strict deep equality against an ordinary object failed even though all three stored values were correct.
+
+**Change:** Updated the test to compare a plain-object copy of the SQLite row. The schema migration and production code were not changed by this correction.
+
+**After:** The regression assertion now checks the reservation ID and both null attribution fields without depending on the driver's row-object prototype. Re-run full Source CI and all other PR checks on the new exact head before claiming green. The D1 projection/shared authority work remains outstanding; this test fix does not close any release blocker.
+
+**Exact correction commit:** `e5202f53495fc902a21c042bbf9cc3b2d49f083f`.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
