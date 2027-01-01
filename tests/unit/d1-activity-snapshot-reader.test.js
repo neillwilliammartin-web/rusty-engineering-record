@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createD1 } from '../helpers/d1.js';
+import { readD1ActivitySnapshot } from '../../src/activity-control/d1-activity-snapshot-reader.js';
+import { verifyD1ActivitySnapshot } from '../../src/activity-control/d1-activity-snapshot.js';
+
+const dayUtc = '2027-01-01';
+const at = '2027-01-01T12:00:00.000Z';
+
+test('exports every D1 activity ledger in one bounded transaction and seals ordered pages', async () => {
+  const db = createD1();
+  const insert = db.prepare(`
+    INSERT INTO rusty_runtime_records
+      (record_type,record_id,state,created_at,updated_at,payload_json)
+    VALUES ('job',?,'queued',?,?,?)
+  `);
+  for (let index = 0; index < 81; index += 1) {
+    const id = 'job-' + String(index).padStart(3, '0');
+    const payload = JSON.stringify({ id, kind: 'ordinary-comment', payload: {} });
+    await insert.bind(id, at, at, payload).run();
+  }
+
+  const snapshot = await readD1ActivitySnapshot(db, { dayUtc, snapshotAt: at, pageSize: 80 });
+  assert.equal(snapshot.runtimeRecords.complete, true);
+  assert.equal(snapshot.runtimeRecords.sourceCount, 81);
+  assert.equal(snapshot.runtimeRecords.rowCount, 81);
+  assert.equal(snapshot.runtimeRecords.pages.length, 2);
+  assert.equal(snapshot.runtimeRecords.pages[0].rowCount, 80);
+  assert.equal(snapshot.runtimeRecords.pages[1].rowCount, 1);
+  assert.equal(snapshot.runtimeRecords.pages[1].cursor, snapshot.runtimeRecords.pages[0].nextCursor);
+  assert.equal(snapshot.recordTypeInventory.job, 81);
+  assert.equal(snapshot.researchHistoryGenerations.rowCount, 4);
+  assert.match(snapshot.fingerprint, /^[a-f0-9]{64}$/u);
+  assert.equal((await verifyD1ActivitySnapshot(snapshot)).status, 'verified');
+});
+
+test('exports an empty activity ledger without treating absent record types as missing', async () => {
+  const db = createD1();
+  const snapshot = await readD1ActivitySnapshot(db, { dayUtc, snapshotAt: at });
+  assert.equal(snapshot.runtimeRecords.rowCount, 0);
+  assert.equal(snapshot.usageReservations.rowCount, 0);
+  assert.equal(snapshot.communityActionReservations.rowCount, 0);
+  assert.equal(snapshot.recordTypeInventory.job, undefined);
+  assert.equal((await verifyD1ActivitySnapshot(snapshot)).status, 'verified');
+});
+
+test('requires a transactional batch so an export cannot mix ledger generations', async () => {
+  await assert.rejects(
+    readD1ActivitySnapshot({ prepare() {} }, { dayUtc, snapshotAt: at }),
+    /transactional-batch-required/u
+  );
+});
+
+test('rejects a snapshot timestamp outside the declared UTC day', async () => {
+  const db = createD1();
+  await assert.rejects(
+    readD1ActivitySnapshot(db, { dayUtc, snapshotAt: '2027-01-02T00:00:00.000Z' }),
+    /snapshot-time-invalid/u
+  );
+});
