@@ -3939,6 +3939,7 @@ export async function runHeartbeat(input, ports) {
       preparedPublicAction: Object.freeze({
         actionId: intent.id,
         reservationId: reservation?.id ?? null,
+        heartbeatId: logicalHeartbeatId,
         kind: job.kind,
         utcDate: now.slice(0, 10),
         ...(sourcePostReadback ? { sourcePostReadback } : {})
