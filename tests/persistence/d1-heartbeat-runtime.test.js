@@ -2571,7 +2571,7 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   const platform = createFakePlatform();
   platform.readbacks.push('notification-reply:comment-99');
   platform.readPublic = async (_actionId, intent, submission) => ({
-    available: true, visible: true, verified: true,
+    available: true, authoritative: true, visible: true, verified: true,
     remoteId: 'comment-99', verificationStatus: 'verified',
     threadListed: true,
     readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
