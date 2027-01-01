@@ -1,3 +1,17 @@
+## 2027-01-01T21:21:59Z UTC — exact public-action usage chain parity green
+
+- PR #1675 code head b39e3ca463ead46412f44bf744a774b7b36ca802 passed all five workflows: fast feedback 3,217/3,217; Full Source CI 3,217/3,217; offline verification, first-pass writing and offline CPU profile passed.
+- Public-action D1 usage chains now require exact order and length:
+  - ordinaryComments -> [ordinaryComments, commentReplyAttempts]
+  - notificationReplies -> [notificationReplies, commentReplyAttempts]
+- Regression rejects extra or reordered chain entries. This aligns snapshot verification with the seed-admission chain contract.
+- Evidence: docs/evidence/2027-01-01-usage-reservation-chain-purpose-map.md (commit 32b4313b5cea6a4233f15b90459e6f1691297c1d); decision log commit 7fb25b37a26722fed0b1f9c495d4dec27e7a9515.
+- Remaining: generic non-public AI chain hierarchy is not yet checked against a canonical shared config; provider/model attribution absent from D1 rows; REAL vs integer Neuron values; D1 unknown/released states; source job/chain lineage absent from target AI ledger. Public-action usage rows remain separate from AI Neuron reservations.
+- Next: build a pure offline per-bucket AI mapping evaluator. It must reject unsupported buckets/purposes, chain mismatch, fractional estimates/actuals, missing provider/model evidence, missing job lineage, and non-settled/unsupported lifecycle states. It must never write target stores, seed allowances or create claimable actions. If provider/model evidence cannot be tied to exact historical calls, classify history-only.
+- Keep planner blocked. PR #1675 remains draft/open/unmerged/undeployed. No production resources or public Moltbook actions.
+ 
+---
+
 ## 2027-01-01T21:18:09Z UTC — usage chain and purpose map reviewed
 
 - Exact code head 8715997c18237fc53c4f5eda92e54c58b2b301a4 passed all five workflows: fast feedback 3,216/3,216; Full Source CI 3,216/3,216; offline verification, writing regression and offline CPU profile all passed. Full Source CI also passed offline AI Neuron replay, exact-SHA acceptance proof, reproducible build/archive and isolated D1/KV/DO host dry-runs.
