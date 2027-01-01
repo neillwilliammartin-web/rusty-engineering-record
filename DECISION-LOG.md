@@ -1,3 +1,14 @@
+## 2027-01-01T15:19:04.359Z UTC — DELETE trigger provider attribution qualified by delayed Insights
+
+- Exact BEFORE DELETE trigger abort and cleanup are confirmed. Delayed D1 Insights shows 5 executions / 1 read / 1 write total for the exact DELETE fingerprint. The one successful cleanup DELETE returned direct 1/1 metadata, so the aggregate is consistent with no additional row usage from the blocked attempt, but it does not isolate the failed attempt's counters. Do not claim direct 0/0.
+- Candidate DB aggregate 86/9 is not fully reconciled by the visible sampled fingerprints.
+- Blocked readback-saved→started UPDATE fingerprint remains absent; cost remains unknown.
+- No further cost-bound change. Candidate state-update query bound remains 2/3.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; audit #8284162202.
+- Before → after: DELETE execution/cleanup 0% → 100%; DELETE billing attribution 0% → 50% (aggregate-consistent only); blocked UPDATE attribution 0% → 0%; production release 39% → 39%.
+
+---
+
 ## 2027-01-01T15:17:53.679Z UTC — exact authority-fence DELETE probe and remaining attribution gap
 
 - Exact fixture BEFORE DELETE trigger aborted the probe action_submission delete with `SQLITE_CONSTRAINT_TRIGGER` / `rusty-public-action-evidence-protected`; readback retained the prepared row.
