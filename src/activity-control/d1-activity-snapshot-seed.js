@@ -627,12 +627,21 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     publicPostCountReadback, source.dayUtc, source.snapshotAt, seededAt
   );
   const postCountReadbackVerified = publicPostEvidence !== null;
+  const d1SubmittedPostAttempts = Object.freeze({
+    status: rawSubmittedPostAttempts !== null
+      ? 'available'
+      : submissionMarkerPostAttempts > 0 ? 'derived-from-submission-markers' : 'unavailable',
+    count: d1SubmittedPostAttemptsCount,
+    persistedCount: rawSubmittedPostAttempts,
+    submissionMarkerCount: submissionMarkerPostAttempts,
+    source: 'd1-started-public-submission-markers'
+  });
   const dailyCounts = Object.freeze({
     verified: true,
     postCountReadbackVerified,
     commentReplyCommitted: source.publicActionUsageCounts.sharedCommitted,
     joinedCommentCommitted: source.publicActionUsageCounts.joinedCommitted,
-    postsCommitted: publicPostEvidence?.count ?? 0,
+    postsCommitted: Math.max(publicPostEvidence?.count ?? 0, d1SubmittedPostAttempts.count),
     followCommitted: source.communitySeed.followCommitted
   });
   const unresolvedSharedUsage = source.publicActionUsageCounts.sharedPending > 0 ||
@@ -654,7 +663,7 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     sectionCounts: source.snapshotCounts,
     sourceRowCount: Object.values(source.snapshotCounts).reduce((sum, count) => sum + count, 0),
     publicPostCountReadback: publicPostEvidence,
-    d1SubmittedPostAttempts: source.d1SubmittedPostAttempts
+    d1SubmittedPostAttempts
   });
   const seedArguments = Object.freeze({
     dayUtc: source.dayUtc,
@@ -696,15 +705,7 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     dailyCounts,
     seedArguments,
     sourceReady,
-    d1SubmittedPostAttempts: Object.freeze({
-      status: postCountStatus === 'available'
-        ? 'available'
-        : submissionMarkerPostAttempts > 0 ? 'derived-from-submission-markers' : 'unavailable',
-      count: d1SubmittedPostAttemptsCount,
-      persistedCount: rawSubmittedPostAttempts,
-      submissionMarkerCount: submissionMarkerPostAttempts,
-      source: 'd1-started-public-submission-markers'
-    }),
+    d1SubmittedPostAttempts,
     publicPostCountReadback: publicPostEvidence,
     manifestImportStatus: 'withheld-until-d1-fence-and-runtime-parity',
     requiredExternalInputs: Object.freeze([
