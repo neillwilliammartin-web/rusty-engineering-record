@@ -1,7 +1,8 @@
 import {
   D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS,
   fingerprintD1ActivitySnapshot,
-  verifyD1ActivitySnapshot
+  verifyD1ActivitySnapshot,
+  D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES
 } from './d1-activity-snapshot.js';
 
 const SOURCES = Object.freeze([
@@ -111,7 +112,9 @@ export async function readD1ActivitySnapshot(db, {
     version: 1,
     dayUtc,
     snapshotAt,
-    recordTypeInventory: {},
+    recordTypeInventory: Object.fromEntries(
+      D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES.map(type => [type, 0])
+    ),
   };
 
   for (let index = 0; index < SOURCES.length; index += 1) {
