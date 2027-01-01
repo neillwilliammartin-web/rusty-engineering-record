@@ -442,3 +442,57 @@ test('rejects duplicate identities and invalid per-day target rows', async () =>
     }))
   ), /exceeds the daily limit/u);
 });
+
+
+test('queries gap days to detect target-only AI reservations absent from D1 rows', async () => {
+  const snapshot = await snapshotFixture();
+  const gapDay = '2027-01-02';
+  const finalDay = '2027-01-03';
+  const finalJobId = 'ai-writing:community-comment:final-day:attempt-0';
+  snapshot.runtimeRecords.pages[0].rows.push({
+    ...snapshot.runtimeRecords.pages[0].rows[0], record_id: finalJobId,
+    day_utc: finalDay, created_at: finalDay + 'T10:00:00.000Z',
+    updated_at: finalDay + 'T10:00:03.000Z',
+    payload_json: JSON.stringify({ id: finalJobId, kind: 'ai-writing', payload: {} })
+  });
+  snapshot.recordTypeInventory.job = 2;
+  snapshot.usageReservations.pages[0].rows.push({
+    ...snapshot.usageReservations.pages[0].rows[0], id: await d1Id(finalJobId),
+    job_id: finalJobId, day_utc: finalDay,
+    created_at: finalDay + 'T10:00:00.000Z',
+    updated_at: finalDay + 'T10:00:03.000Z'
+  });
+  await reseal(snapshot);
+  const gapTarget = {
+    ...targetRecord(snapshot),
+    reservationId: 'ai-writing:community-comment:orphan-gap-day:attempt-0',
+    dayUtc: gapDay,
+    reservedAt: gapDay + 'T10:00:00.000Z',
+    settledAt: gapDay + 'T10:00:03.000Z'
+  };
+  const calls = [];
+  const result = await collectAndReconcileD1AiReservations(snapshot, async day => {
+    calls.push(day);
+    if (day === dayUtc) return [targetRecord(snapshot)];
+    if (day === gapDay) return [gapTarget];
+    return [];
+  });
+  assert.deepEqual(calls, [dayUtc, gapDay, finalDay]);
+  assert.ok(result.reconciliation.blockers.some(item =>
+    item.code === 'target-ai-reservation-unmatched' &&
+    item.sourceId === gapTarget.reservationId));
+});
+
+test('bounds the UTC-day collection window rather than silently truncating it', async () => {
+  const snapshot = await snapshotFixture();
+  const oldDay = '2010-01-01';
+  snapshot.usageReservations.pages[0].rows[0].day_utc = oldDay;
+  snapshot.usageReservations.pages[0].rows[0].created_at = oldDay + 'T10:00:00.000Z';
+  snapshot.usageReservations.pages[0].rows[0].updated_at = oldDay + 'T10:00:03.000Z';
+  snapshot.runtimeRecords.pages[0].rows[0].day_utc = oldDay;
+  snapshot.runtimeRecords.pages[0].rows[0].created_at = oldDay + 'T10:00:00.000Z';
+  snapshot.runtimeRecords.pages[0].rows[0].updated_at = oldDay + 'T10:00:03.000Z';
+  await reseal(snapshot);
+  await assert.rejects(collectAndReconcileD1AiReservations(snapshot, async () => []),
+    /day range exceeds/u);
+});
