@@ -1,3 +1,44 @@
+## 2027-01-01T15:56:33.082Z UTC — live D1 ledger and complete action_submission inventory
+
+**Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; source-bearing head `72eaa4df182934a25a682e43b78f5e6b593bc5a2`; latest evidence commit `4e5181217c5c5bd59a14b660bbdda291304daad1`. Draft, unmerged, mergeable. No production deployment.
+
+### Live Rusty D1 read-only findings
+
+- Correct live DB identity: `rusty-balls-v1-live`, UUID `7d3e71bd-77c5-4840-9e72-f38686a900b6`. Initial candidate-test query was corrected and explicitly separated in audit #8284826594. No Barry Onions or AI commercial-factory DB was touched.
+- Fresh `d1_migrations` ledger: ID 12 `0012_research_scan_cursors_and_generations.sql` applied 2026-12-31 02:58:44; ID 13 `0013_rusty_terminal_job_updated_index.sql` applied 2026-12-31 03:43:57; IDs 1–13 present. Required runtime indexes exist. **Live migration-ledger verification 0012/0013: 0% → 100%.** No migration run.
+- Complete indexed action_submission inventory: **81 rows** (70 receipt-saved, 10 prepared, 1 readback-saved); all 81 have linked action_intent, job and action_outcome; no missing links. **All-state inventory: 0% → 100%.**
+- Of 70 receipt-saved rows, 60 have positive public visibility (21 posts + 39 notification replies); 10 do not (6 posts + 4 replies). Visible is publication PASS under user policy; green Verified badge remains separate and none is confirmed here. No resubmission.
+- 10 prepared notification replies have no receipt but remain uncertain; do not infer not-sent or retry. One readback-saved notification reply is terminal platform-rejected/not-visible.
+- Three legacy thread actions from retained errored Workflows have no action_submission marker but each has intent/outcome and completed job; all three outcomes are positive visible GET readbacks. They are not orphans and are publication PASS. Badge remains pending/unknown.
+- Across six retained errored Workflows, eight of ten unique actions are positively visible; two posts remain not-visible/uncertain/held. No POST replay.
+- Live D1 read-only query cost: **1,174 rows read / 0 written**. This cost is explicitly accounted. No D1 mutation, migration, Worker/Workflow/DO change, AI inference or public write.
+
+Evidence: `docs/evidence/2027-01-01-workflow-ai-do-dependency-reconciliation.md`; pre-change audit #8284899483; candidate-test identity correction #8284826594.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Live migration ledger 0012/0013 | 0% | 100% |
+| All-state action_submission inventory | 0% | 100% |
+| Submission→intent/job/outcome link integrity | 0% | 100% |
+| Six Workflow public-action reconciliation | 70% | 85% (8/10 unique actions positively visible; two held) |
+| Public-action retry safety | 70% | 100% (no uncertain action is replayed) |
+| Natural stale/status-only proof | 0% | 0% |
+| D1-independent public activity runtime | 20% | 20% |
+| Account-wide DO headroom | 25% | 35% (SQL storage observed; request/GB-s/SQLite row metrics unavailable) |
+| AI source hard ceiling | 100% | 100% |
+| AI provider/Rusty-only proof | 70% | 70% |
+| Dependency advisory triage | 100% | 100% triage; repeat npm audit at final exact head |
+| Production release | 39% | 39% |
+
+### Exact-head CI
+
+At source head `72eaa4df182934a25a682e43b78f5e6b593bc5a2`: first-pass writing and offline verification PASS; Source CI, fast PR feedback and offline CPU profile are in progress. Do not mark source/AI workload proof complete until all five required checks pass on the final PR head.
+
+Next: finish exact-head CI, then GET-only reconcile the two not-visible scheduled posts and ten prepared uncertain replies where safe, and pursue the missing natural status-only / DO usage telemetry. Keep the one consolidated PR draft/unmerged.
+---
+
 ## 2027-01-01T15:53:43.353Z UTC — second blocked-start trigger probe: provider attribution unavailable
 
 - Second exact fixture-shaped `readback-saved → started` UPDATE probe on retired candidate-test D1 (`probe-authority-blocked-start-20270101-1549`) aborted with HTTP 400 / `SQLITE_CONSTRAINT_TRIGGER`; readback remained `readback-saved`; trigger/fence removed; probe row deleted; final cleanup check empty (26 reads / 0 writes).
