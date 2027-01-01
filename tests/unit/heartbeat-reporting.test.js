@@ -2483,7 +2483,7 @@ test('heartbeat reports scheduled-post QA categories, editorial scores and the r
   });
 });
 
-test('a publicly visible post without a green badge remains held', () => {
+test('a publicly visible post without a green badge is published; badge remains separate metadata', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-visible-unverified-post',
     startedAt: '2026-12-18T16:00:00.000Z',
@@ -2509,17 +2509,17 @@ test('a publicly visible post without a green badge remains held', () => {
       }
     })]
   });
-  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.outcome, 'PASS');
   assert.equal(report.counts.postsVisible, 1);
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisibleButUnverified, 1);
-  assert.equal(report.counts.postsConfirmed, 0);
+  assert.equal(report.counts.postsConfirmed, 1);
   assert.equal(report.counts.verificationChallengeFailures, 0,
     'an abandoned candidate is not a rejected answer submission');
   assert.equal(report.counts.challengeCandidatesAbandoned, 1,
     'the abandoned challenge remains visible in the report');
-  assert.equal(report.counts.heldItems, 1);
-  assert.equal(report.heldPublicActions.length, 1);
+  assert.equal(report.counts.heldItems, 0);
+  assert.equal(report.heldPublicActions.length, 0);
 });
 
 
@@ -2808,17 +2808,10 @@ test('report exposes notification warning text and exact deferred worker reasons
     at: '2026-12-20T15:45:52.000Z',
     description: 'Notification check warning: A reply draft was rejected (notification-reply-incomplete-or-too-long) and recorded.'
   }]);
-  assert.deepEqual(report.heldPublicActions, [{
-    at: '2026-12-20T14:46:08.000Z',
-    description: 'Public post action scheduled-post:2026-12-20:interesting-discovery is publicly visible but not verified; it remains held.',
-    actionKind: 'post',
-    actionId: 'scheduled-post:2026-12-20:interesting-discovery',
-    publicReadbackStatus: 'visible-unverified',
-    publicVerificationStatus: 'unverified'
-  }]);
+  assert.deepEqual(report.heldPublicActions, []);
   assert.deepEqual(report.visibleButUnverifiedActions, [{
     at: '2026-12-20T14:46:08.000Z',
-    description: 'Public post action scheduled-post:2026-12-20:interesting-discovery is publicly visible but not verified; it remains held.',
+    description: 'A public action is visible; its green Verified badge status is separate challenge metadata.',
     actionKind: 'post',
     actionId: 'scheduled-post:2026-12-20:interesting-discovery',
     publicReadbackStatus: 'visible-unverified',
@@ -2827,11 +2820,11 @@ test('report exposes notification warning text and exact deferred worker reasons
   const formatted = formatHeartbeatReport(report);
   assert.ok(formatted.includes('The shared daily comment/reply allowance has been used up.'));
   assert.match(formatted, /reason code: shared-comment-reply-daily-limit/u);
-  assert.match(formatted, /PUBLIC ACTIONS VISIBLE BUT UNVERIFIED — HELD[\s\S]*is publicly visible but not verified; it remains held/u);
+  assert.match(formatted, /PUBLIC ACTIONS VISIBLE — BADGE METADATA[\s\S]*public visibility: observed/u);
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
   const heldSection = formatted.split('PUBLIC ACTIONS HELD FOR VERIFICATION')[1]
-    ?.split('PUBLIC ACTIONS VISIBLE BUT UNVERIFIED — HELD')[0] ?? '';
-  assert.match(heldSection, /visible-unverified/u);
+    ?.split('PUBLIC ACTIONS VISIBLE — BADGE METADATA')[0] ?? '';
+  assert.doesNotMatch(heldSection, /scheduled-post/u);
 });
 
 test('notification route diagnostics show platform hints, saved backlog and cursor state', () => {
@@ -3126,17 +3119,17 @@ test('publicly visible but verification-pending comments consume capacity and re
     })
   });
 
-  assert.equal(report.counts.heldItems, 1);
+  assert.equal(report.counts.heldItems, 0);
   assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.commentActionsNotVerified, 1);
-  assert.equal(report.dailyCommentCapacity.status, 'NOT VERIFIED');
-  assert.equal(report.outcome, 'FAIL');
-  assert.match(formatHeartbeatReport(report), /PUBLIC ACTIONS VISIBLE BUT UNVERIFIED — HELD/u);
-  assert.equal(report.heldPublicActions.length, 1);
+  assert.equal(report.dailyCommentCapacity.status, 'PASS');
+  assert.equal(report.outcome, 'PASS');
+  assert.match(formatHeartbeatReport(report), /PUBLIC ACTIONS VISIBLE — BADGE METADATA/u);
+  assert.equal(report.heldPublicActions.length, 0);
 });
 
-test('a readback-only visible but unverified comment remains held', () => {
+test('a readback-only visible comment is published without a new public attempt', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-readback-only-unverified',
     startedAt: '2026-12-22T20:45:00.000Z',
@@ -3156,11 +3149,11 @@ test('a readback-only visible but unverified comment remains held', () => {
     })]
   });
   assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 0);
-  assert.equal(report.counts.heldItems, 1);
-  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.heldItems, 0);
+  assert.equal(report.outcome, 'PASS');
   assert.equal(report.visibleButUnverifiedActions.length, 1);
-  assert.equal(report.heldPublicActions.length, 1);
+  assert.equal(report.heldPublicActions.length, 0);
 });
 
 test('heartbeat evidence reports notification cursor and pending-work continuity explicitly', () => {
