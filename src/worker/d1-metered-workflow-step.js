@@ -1,4 +1,7 @@
-import { classifyHeartbeatWorkflowStepRole } from './workflow-step-admission.js';
+import {
+  canAdmitHeartbeatWorkflowStep,
+  classifyHeartbeatWorkflowStepRole
+} from './workflow-step-admission.js';
 
 const ENVELOPE_KIND = 'rusty-d1-usage-step-result';
 const ENVELOPE_VERSION = 1;
@@ -109,24 +112,27 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
   let failureReportCount = 0;
   let settlementCount = 0;
   const stepIdentities = new Map();
+  const rememberStepIdentity = (stepName) => {
+    let identity = stepIdentities.get(stepName);
+    if (identity) return identity;
+    stepOrdinal += 1;
+    const stepRole = classifyHeartbeatWorkflowStepRole(stepName, {
+      reportPhaseCount,
+      failureReportCount,
+      settlementCount
+    });
+    identity = Object.freeze({ stepOrdinal, stepRole });
+    stepIdentities.set(stepName, identity);
+    if (stepRole === 'report-or-completion' || stepRole === 'final-report') {
+      reportPhaseCount += 1;
+    }
+    if (stepRole === 'failure-report') failureReportCount += 1;
+    if (stepRole.startsWith('settlement-')) settlementCount += 1;
+    return identity;
+  };
   const meteredDo = async (...args) => {
     const stepName = args[0];
-    let identity = stepIdentities.get(stepName);
-    if (!identity) {
-      stepOrdinal += 1;
-      const stepRole = classifyHeartbeatWorkflowStepRole(stepName, {
-        reportPhaseCount,
-        failureReportCount,
-        settlementCount
-      });
-      identity = Object.freeze({ stepOrdinal, stepRole });
-      stepIdentities.set(stepName, identity);
-      if (stepRole === 'report-or-completion' || stepRole === 'final-report') {
-        reportPhaseCount += 1;
-      }
-      if (stepRole === 'failure-report') failureReportCount += 1;
-      if (stepRole.startsWith('settlement-')) settlementCount += 1;
-    }
+    const identity = rememberStepIdentity(stepName);
     const currentStepOrdinal = identity.stepOrdinal;
     const stepRole = identity.stepRole;
     const callbackIndex = args.length - 1;
@@ -223,9 +229,33 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
     return result;
   };
 
+  const originalSleep = (...args) => step.sleep(...args);
+  const meteredSleep = async (...args) => {
+    const stepName = args[0];
+    let identity = stepIdentities.get(stepName);
+    if (!identity) {
+      const candidateOrdinal = stepOrdinal + 1;
+      const stepRole = classifyHeartbeatWorkflowStepRole(stepName, {
+        reportPhaseCount,
+        failureReportCount,
+        settlementCount
+      });
+      if (!canAdmitHeartbeatWorkflowStep({ stepOrdinal: candidateOrdinal, role: stepRole })) {
+        throw createPreExecutionHoldSignal({
+          reason: 'workflow-step-budget-exhausted',
+          stepName: typeof stepName === 'string' ? stepName : 'unknown',
+          stepClass: stepRole
+        });
+      }
+      identity = rememberStepIdentity(stepName);
+    }
+    return originalSleep(...args);
+  };
+
   return new Proxy(step, {
     get(target, property) {
       if (property === 'do') return meteredDo;
+      if (property === 'sleep' && typeof target.sleep === 'function') return meteredSleep;
       const value = Reflect.get(target, property, target);
       return typeof value === 'function'
         ? (...args) => target[property](...args)
