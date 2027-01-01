@@ -1,3 +1,15 @@
+## 2027-01-01T21:21:59Z UTC — exact public-action usage chain validation passed
+
+The D1 snapshot verifier previously required a public usage chain to contain the leaf bucket, but did not reject additional or reordered parent entries. Seed admission expects the exact two-element ordered chain.
+
+**Change:** ordinaryComments now requires [ordinaryComments, commentReplyAttempts]; notificationReplies requires [notificationReplies, commentReplyAttempts]. Extra or reordered entries fail closed.
+
+**Validation:** PR #1675 exact code head b39e3ca463ead46412f44bf744a774b7b36ca802 passed all five workflows. Fast feedback and Full Source CI each passed 3,217 tests with zero failures; offline verification, writing regression and offline CPU profile passed.
+
+**Decision:** accept exact public-action chain parity only. Do not generalise this to AI chains until a shared canonical hierarchy and per-purpose/provider mapping are independently validated. Generic AI provider/model attribution, integer Neuron semantics, unknown/released states and source owner lineage remain blockers. Keep planner blocked and PR draft.
+ 
+---
+
 ## 2027-01-01T21:18:09Z UTC — per-bucket usage chain and AI purpose map reviewed
 
 Reviewed runtime-factory createLimits/AI_DAILY_WORKLOAD, limits.js, resource-ledger.js, D1 repository reserveUsage/stableAiUsageReservationId, AI writer/runner purpose selection, Activity-Control AI reserveUsage and public-action seed adapter.
