@@ -521,3 +521,16 @@ The read-only owner inventory has been extended beyond reservation → job ident
 Exact code head `e7c5744310e7c7785782486b989957771cd1b7d1` passed all five PR workflows at 04:33Z: full offline suite and reproducible isolated dry-runs, offline CPU profile, fast PR feedback, offline verification and first-pass writing.
 
 **This is still inventory, not import or authority.** No unresolved reservation or submission state has been copied into the Durable Object; no action has been claimed, settled, released or submitted. `seedDay()` continues to reject pending/uncertain reservations. The next increment is to design and test an explicit offline import representation with immutable submission history and a fail-closed claim rule. Any started, accepted, rejected, timeout or unknown transport remains non-resubmittable and requires GET-only verification/quarantine. No live bindings, production wiring, live D1/KV/DO/Worker/AI/Moltbook activity, merge or deployment.
+
+
+## 2027-01-01T04:42:00Z UTC — compact public outcome history available to offline recovery inventory
+
+The bounded D1 owner-state read now retains the append-only outcome history needed by the existing DO recovery verifier:
+
+- The same bounded action-state query returns a compact projection of each history entry: action ID, idempotency key, optional kind, transport outcome, resolution, reservation-release marker, recorded timestamp and sequence. It is capped at 21 projected entries; the validator accepts at most 20 and treats the extra sentinel as overflow.
+- The adapter requires a complete ordered history whenever a latest outcome exists, validates exact action/idempotency identity and a continuous sequence starting at one, and confirms the final entry matches the latest outcome. It rejects missing, reordered, oversized or contradictory history. A reservation-release marker must describe a non-retryable not-visible result after a not-sent or rejected transport.
+- Missing optional `kind` remains absent in the projected history, matching the DO recovery contract rather than converting it to `null`.
+
+Exact code head `bf85b7ab793c35addde2a1d43fa3929f59389372` passed all five PR workflows at 04:41Z, including full offline tests, isolated dry-runs, CPU profile and verification regressions.
+
+**Still no import or claim.** The DO does not yet receive this history. The next design must also solve cross-store fencing: simply copying a D1 `prepared` action into the DO while the D1 Workflow could still resume would create two possible send authorities. A safe handoff must prove the D1 owner is fenced before the DO may expose any imported action as claimable. Until then, pending/uncertain D1 reservations remain rejected by `seedDay()`, and started/accepted/timeout/unknown actions remain GET-only/quarantined. No live bindings, production wiring, live D1/KV/DO/Worker/AI/Moltbook activity, merge or deployment.
