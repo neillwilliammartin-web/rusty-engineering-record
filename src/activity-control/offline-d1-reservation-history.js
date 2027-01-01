@@ -34,10 +34,12 @@ function communityOwnerIndex(snapshot) {
     const key = payload?.communityReservationKey;
     if (typeof key !== 'string') continue;
     const owners = index.get(key) ?? [];
-    owners.push(row.record_id);
+    owners.push({ jobId: row.record_id, kind: payload?.kind });
     index.set(key, owners);
   }
-  for (const owners of index.values()) owners.sort();
+  for (const owners of index.values()) {
+    owners.sort((a, b) => a.jobId.localeCompare(b.jobId));
+  }
   return index;
 }
 
@@ -53,13 +55,23 @@ function expectedRows(snapshot) {
     }))
     .sort((a, b) => a.sourceIdentity.localeCompare(b.sourceIdentity));
   const community = sectionRows(snapshot, 'communityActionReservations')
-    .map(row => ({
-      family: 'community',
-      sourceIdentity: 'community:' + row.idempotency_key,
-      dayUtc: row.day_utc,
-      ownerRefsJson: JSON.stringify(owners.get(row.idempotency_key) ?? []),
-      sourceRowJson: JSON.stringify(row)
-    }))
+    .map(row => {
+      const matchingOwners = owners.get(row.idempotency_key) ?? [];
+      if (matchingOwners.length > 1) fail('community-owner-ambiguous');
+      if (row.status !== 'released' && matchingOwners.length !== 1) {
+        fail('community-owner-missing');
+      }
+      if (matchingOwners.length === 1 && matchingOwners[0].kind !== row.action_type) {
+        fail('community-owner-kind-mismatch');
+      }
+      return {
+        family: 'community',
+        sourceIdentity: 'community:' + row.idempotency_key,
+        dayUtc: row.day_utc,
+        ownerRefsJson: JSON.stringify(matchingOwners.map(owner => owner.jobId)),
+        sourceRowJson: JSON.stringify(row)
+      };
+    })
     .sort((a, b) => a.sourceIdentity.localeCompare(b.sourceIdentity));
   return { usage, community };
 }
