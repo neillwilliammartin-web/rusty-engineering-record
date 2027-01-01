@@ -430,7 +430,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
 
     async readDiscussionDiscoverySourceWorkUnit({
       source, limit = 50, workProfile = 'all', allowSearches = true, allowBudgetFallback = false,
-      now = null
+      now
     } = {}) {
       if (!source || typeof source !== 'object' || Array.isArray(source) ||
           typeof source.sourceId !== 'string' || typeof source.type !== 'string') {
@@ -446,6 +446,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       }
       const profileB = workProfile === 'b';
       const observedAtMs = typeof now === 'number' ? now : Date.parse(now ?? '');
+      if (!Number.isFinite(observedAtMs)) throw new TypeError('now must be a valid timestamp');
       const readPosts = (options, { allowBudgetFallback = false } = {}) => readPublicPostsWithFallback(client, options, {
         fallbackClient,
         primaryMethod: profileB ? 'getPublicPostsOnce' : 'getPosts',
