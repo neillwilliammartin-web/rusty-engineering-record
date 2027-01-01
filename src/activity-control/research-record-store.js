@@ -151,6 +151,11 @@ export class ResearchRecordStore {
       const payload={...record,lane,subjectId,updatedAt};
       return {id,kind,lane,subjectId,createdAt,updatedAt,payloadJson:JSON.stringify(payload)};
     });
+    const ids = new Set();
+    for (const row of normalized) {
+      if (ids.has(row.id)) throw new Error('duplicate-research-record-import-id');
+      ids.add(row.id);
+    }
     for (const kind of HISTORY_KINDS) if (!Number.isSafeInteger(generations[kind]) || generations[kind]<0) {
       throw new Error('invalid-research-record-import-generation');
     }
