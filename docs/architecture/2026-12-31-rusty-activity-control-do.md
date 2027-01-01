@@ -507,3 +507,17 @@ The exact code candidate `89e186328b2e68ff8101ce5af6e77a3aed7c3fba` passed all f
 ### Next control-plane increment
 
 Build a bounded D1 inventory that attaches each owner job to its latest public-action intent, submission state, transport receipt and outcome/readback evidence. Preserve `prepared` separately from `started`, `receipt-saved`, `readback-saved` and uncertain states. Only after that evidence is complete should a separate offline DO seed/import operation be designed. Any `started`, accepted, timeout or unknown transport must remain GET-only/quarantined; never convert it back into a claimable prepared action.
+
+
+## 2027-01-01T04:34:00Z UTC — D1 reservation owner inventory now includes submission lifecycle
+
+The read-only owner inventory has been extended beyond reservation → job identity to include the latest saved public-action lifecycle:
+
+- The existing bounded `listPublicActionStatesForJobs` query now left-joins the `action_submission` record for each job's latest `action_intent`. It returns the submission payload and D1 record metadata in the same bounded query.
+- The seed adapter validates exact intent/job/action/source/profile identity; submission action/job/idempotency identity; D1 record ID, parent, idempotency key, state and timestamps; the allowed `prepared`, `started`, `receipt-saved` and `readback-saved` states; transport receipt consistency; and outcome/readback consistency.
+- Missing lifecycle rows, invalid or duplicate state records, malformed receipts, mismatched outcome data and terminal readback markers without a matching durable outcome block the inventory.
+- Offline fixtures cover prepared actions, uncertain receipt-saved actions, missing lifecycle evidence, and terminal submission without its outcome. The D1 repository regression confirms the submission row is joined by the same bounded query.
+
+Exact code head `e7c5744310e7c7785782486b989957771cd1b7d1` passed all five PR workflows at 04:33Z: full offline suite and reproducible isolated dry-runs, offline CPU profile, fast PR feedback, offline verification and first-pass writing.
+
+**This is still inventory, not import or authority.** No unresolved reservation or submission state has been copied into the Durable Object; no action has been claimed, settled, released or submitted. `seedDay()` continues to reject pending/uncertain reservations. The next increment is to design and test an explicit offline import representation with immutable submission history and a fail-closed claim rule. Any started, accepted, rejected, timeout or unknown transport remains non-resubmittable and requires GET-only verification/quarantine. No live bindings, production wiring, live D1/KV/DO/Worker/AI/Moltbook activity, merge or deployment.
