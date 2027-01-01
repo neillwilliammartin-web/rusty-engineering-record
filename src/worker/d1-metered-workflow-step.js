@@ -104,14 +104,22 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
   // This ordinal is local to one Workflow execution and requires no D1 write.
   let stepOrdinal = 0;
   let reportPhaseCount = 0;
+  let failureReportCount = 0;
+  let settlementCount = 0;
   const meteredDo = async (...args) => {
     stepOrdinal += 1;
     const currentStepOrdinal = stepOrdinal;
     const stepName = args[0];
-    const stepRole = classifyHeartbeatWorkflowStepRole(stepName, { reportPhaseCount });
+    const stepRole = classifyHeartbeatWorkflowStepRole(stepName, {
+      reportPhaseCount,
+      failureReportCount,
+      settlementCount
+    });
     if (stepRole === 'report-or-completion' || stepRole === 'final-report') {
       reportPhaseCount += 1;
     }
+    if (stepRole === 'failure-report') failureReportCount += 1;
+    if (stepRole.startsWith('settlement-')) settlementCount += 1;
     const callbackIndex = args.length - 1;
     const callback = args[callbackIndex];
     if (typeof callback !== 'function') {
