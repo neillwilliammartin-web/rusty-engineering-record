@@ -1,3 +1,11 @@
+## 2027-01-01T15:17:32.087Z UTC — final authority-fence trigger billing decision
+
+Delayed D1 Insights on the retired Rusty candidate-test database now reports the exact fixture-shaped blocked INSERT and blocked DELETE at 0 rows read / 0 rows written (one execution each). The two permitted evidence UPDATEs measured 2 reads / 2 writes each. The blocked readback-saved→started UPDATE returned the expected trigger abort, but its individual fingerprint is absent; the 201/17 aggregate across 19 successful statements matches successful statement metadata, so no additional rows are attributed to that blocked update in the measured window. Preserve the individual-fingerprint limitation.
+
+Candidate cost policy corrections: `heartbeat-action-submission-state-update-write` = 2/3 and `heartbeat-runtime-record-replace` = 2/11, with regressions. Production fence remains absent; no production bounds have been deployed. No further trigger billing probe planned. Current exact-head Source CI and fast feedback remain running. PR #1675 remains draft/unmerged; overall release 39%.
+
+---
+
 ## 2027-01-01T15:17:01.600Z UTC — authority-fence trigger billing evidence complete for tested paths
 
 - Exact fixture BEFORE INSERT and BEFORE DELETE aborts each appeared in delayed D1 Insights with 0 rows read / 0 rows written.
