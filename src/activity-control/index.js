@@ -1,6 +1,7 @@
 import { RustyActivityControlStateMachine } from './state-machine.js';
 import { createSubmissionProtocolStore } from './submission-protocol.js';
 import { ResearchLedgerStore } from './research-ledger-store.js';
+import { ResearchRecordStore } from './research-record-store.js';
 
 // This class is intentionally not bound to the live Worker and its budget
 // verifier is permanently closed until an authoritative account-wide SQLite
@@ -15,6 +16,7 @@ export class RustyActivityControl {
     // import-parity and headroom gates.
     this.submissionProtocol = createSubmissionProtocolStore(ctx.storage);
     this.researchLedger = new ResearchLedgerStore(ctx.storage);
+    this.researchRecords = new ResearchRecordStore(ctx.storage);
   }
 
   seedDay(input) {
@@ -44,6 +46,15 @@ export class RustyActivityControl {
   getSubmission(actionId) {
     return this.submissionProtocol.get(actionId);
   }
+
+  getResearchRecord(id) { return this.researchRecords.get(id); }
+  listIndependentResearchRecords(options) { return this.researchRecords.list(options); }
+  saveIndependentResearchRecord(record, options) { return this.researchRecords.save(record, options); }
+  seedIndependentResearchRecord(record) { return this.researchRecords.seed(record); }
+  deleteIndependentResearchRecord(id) { return this.researchRecords.delete(id); }
+  getIndependentResearchHistoryGeneration(kind) { return this.researchRecords.getGeneration(kind); }
+  snapshotIndependentResearchGenerations() { return this.researchRecords.snapshotGenerations(); }
+  importIndependentResearchSnapshot(snapshot) { return this.researchRecords.importSnapshot(snapshot); }
 
   getResearchSchedule(name) { return this.researchLedger.getSchedule(name); }
   setResearchSchedule(name, nextAt) { return this.researchLedger.setSchedule(name, nextAt); }
