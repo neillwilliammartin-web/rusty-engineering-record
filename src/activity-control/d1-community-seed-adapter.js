@@ -328,7 +328,7 @@ async function readOwnerInventory(repository, unresolved, dayUtc) {
         outcomeHistory: Object.freeze(outcomeHistory.map(entry => Object.freeze({
           actionId: entry.actionId,
           idempotencyKey: entry.idempotencyKey,
-          kind: entry.kind,
+          ...(entry.kind === null ? {} : { kind: entry.kind }),
           transportOutcome: entry.transportOutcome,
           resolution: Object.freeze({
             state: entry.resolution.state,
