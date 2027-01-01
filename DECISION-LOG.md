@@ -1,3 +1,12 @@
+## 2027-01-01T00:01:09Z UTC — pre-fix audit: two remaining offline test failures
+
+- Re-read the exact public-outcome validation, thread release test, status-only report-pool admission code and failing workflow fixture at PR head c796b9e11710f48b4832a8c24f3e95e9e5209c87.
+- Failure 1 is a test identity mismatch: after release, the test calls `recordOutcome` with `idempotencyKey: owner.jobId`, but the saved intent key is `recoverable-unsent-thread-key`. The terminal-release guard is reached only after identity validation. Correct the fixture to pass the exact intent idempotency key and `kind: 'thread-participation'`; keep the state-machine guard order.
+- Failure 2 is a time-expired test fixture, not a production-code regression: `funded status-report pool writes one durable D1 report...` fixes `reportDay=2026-12-31` and pool expiry at `2027-01-01T00:00Z`, but CI now runs at `2027-01-01T00:01Z`, so `persistD1StatusReportFromPool` correctly returns expired before reading D1. Move that fixture to the current UTC day (2027-01-01), update the heartbeat ID/scheduled time and set the pool expiry to the next UTC midnight (2027-01-02T00:00Z), preserving the 12:15 slot index and all accounting assertions.
+- No source behavior change planned for these failures. No live D1, Worker/Workflow, AI inference, Moltbook request, DO namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T01:31:00Z UTC — exact transport history guard and release-marker regressions
 
 - Re-read the current thread transport evidence helper, result transition, release marker append, public outcome write guard and focused Activity-Control tests at exact PR head 325d3d71b367e470b596a8f4dbf3f56cde541d62.
