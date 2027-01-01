@@ -6583,3 +6583,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Offline tests cover omitted inventory, blocked inventory, pending owner, unknown owner and the valid complete-empty case. All existing seed fixtures now pass explicit empty inventory evidence.
 - Exact head `fc69e7012f6233dcfd4bc9fca27b0907b440b815` passed all five PR workflows. Source CI passed 3,070/3,070 tests, reproducible production build, artifact checks and isolated Wrangler dry-runs; CPU profile, fast feedback, offline verification and first-pass writing passed.
 - This remains an offline seed contract. Production budget-grant verification still rejects all grants; no live D1/DO state, binding, reservation import, public action, merge or deployment.
+
+
+## 2027-01-01T09:21:30Z UTC — seed gate also requires an explicitly empty usage-inventory issue list
+
+- Tightened the day-seed contract to require `publicActionUsageReservationOwnerInventoryIssues` to be present and empty, in addition to a `complete` inventory status and explicit empty pending/unknown owner arrays.
+- A caller cannot pass a nominal `complete` status while dropping or retaining contradictory inventory issues. Any missing field or non-empty issue/owner array fails before budget-grant verification or seed writes.
+- Offline tests cover a complete-labelled inventory with a non-empty issue list as well as missing, blocked, pending, unknown and valid-empty states.
+- Exact head `5020f7e69e9fe1e7c64e350f6ff60e640e9c9ad1` passed all five workflows; Source CI passed 3,071/3,071 tests and isolated release dry-runs. Production budget-grant verification remains closed; no live resource, import, public action, merge or deployment.
