@@ -112,6 +112,8 @@ function seedFixture(overrides = {}) {
       heartbeatId: 'rusty-online-20270101180000000',
       commentReplyCount: 2
     }],
+    heartbeatCountInventoryStatus: 'complete',
+    heartbeatCountInventoryIssues: [],
     pendingPublicActions: 0,
     unknownPublicActions: 0,
     pendingCommunityReservations: 0,
@@ -154,6 +156,19 @@ function importSeed(storage, seed = seedFixture()) {
     budgetGrant
   });
 }
+
+test('rejects incomplete heartbeat-count inventory before fixture import writes anything', () => {
+  const storage = storageFixture();
+  const seed = seedFixture({
+    heartbeatCountInventoryStatus: 'incomplete',
+    heartbeatCountInventoryIssues: [{ reason: 'heartbeat-count-history-missing' }]
+  });
+
+  assert.throws(() => importSeed(storage, seed), /heartbeat-count-inventory-incomplete-at-seed/u);
+  assert.deepEqual(createStateMachine(storage).getSeedAcknowledgement(dayUtc), {
+    status: 'not-seeded'
+  });
+});
 
 test('atomically seeds the fixture state machine and acknowledges the exact fingerprint and fields', () => {
   const storage = storageFixture();
