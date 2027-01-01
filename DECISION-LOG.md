@@ -1,3 +1,19 @@
+## 2027-01-01T00:10:38Z UTC — correct eight more audit headings to verified commit times
+
+- Continued the timestamp review using the GitHub commit author dates for the commits that introduced each audit entry. Corrected eight headings; technical content is unchanged:
+- 01:03:00 → 00:02:47Z (6cf3173f2f70f67a7b1b18db7ed11fa1c4010e9b)
+- 01:31:00 → 2026-12-31 23:59:47Z (4723bfa7b585d3dd1d68e0bb61ac98f459bc4367)
+- 01:46:00 → 2026-12-31 23:59:11Z (c7cced5bbdaaebc86502ad70cfe456c163da5689)
+- 01:42:00 → 2026-12-31 23:58:08Z (cc95a4785ce0e68cf82ecd3aa4b20e2e9444e5b8)
+- 01:35:00 → 2026-12-31 23:57:01Z (fc1e37723c8ba8543ae836bcdbb7aa0ef64711d9)
+- 01:37:00 → 2026-12-31 23:57:57Z (f3435abb4d8830a4561fbbeb2e87dd885c2ee06c)
+- 01:27:00 → 2026-12-31 23:57:35Z (faef63e8a36a0187efaf2b345cb85d3e65c504f7)
+- 01:00:00 → 2026-12-31 23:57:17Z (151e1a162bb3eb223fbb5ec35057c555c504398b)
+- Older headings later in the log remain subject to the same evidence-based review; no blanket timezone adjustment was made.
+- No source code, tests, production resources or public actions changed by this correction.
+
+---
+
 ## 2027-01-01T00:08:35Z UTC — after-fix audit: align frozen report day with scheduled slot
 
 - The first frozen-clock test update left reportDay on 2026-12-31 while its scheduledAt, heartbeat ID and frozen Date were 2027-01-01. Exact-head CPU profile correctly rejected that inconsistent admission payload.
@@ -43,7 +59,7 @@
 
 ---
 
-## 2027-01-01T01:03:00Z UTC — make status-report expiry test independent of wall clock
+## 2027-01-01T00:02:47Z UTC — make status-report expiry test independent of wall clock
 
 - Re-read the Stage 16 UTC daily-reset rule, status-report pool admission validator, D1 governor expiry check, status-only report persistence path and failing test at exact PR head 7933f3a23d3d953f31a0f3903bf514a1ef8d62e5.
 - Confirmed the failure is a time-dependent test fixture, not a production logic regression: the report pool correctly expires at the next UTC midnight. The test hardcodes `expiresAt=2027-01-01T00:00:00.000Z`, while GitHub ran it after midnight (00:00:30Z), so `persistD1StatusReportFromPool` correctly returned expired before issuing the D1 report write; the test then observed 0 writes instead of 1.
@@ -62,7 +78,7 @@
 
 ---
 
-## 2027-01-01T01:31:00Z UTC — exact transport history guard and release-marker regressions
+## 2026-12-31T23:59:47Z UTC — exact transport history guard and release-marker regressions
 
 - Re-read the current thread transport evidence helper, result transition, release marker append, public outcome write guard and focused Activity-Control tests at exact PR head 325d3d71b367e470b596a8f4dbf3f56cde541d62.
 - The state machine now validates the complete append-only outcome history rather than filtering only matching entries: every row must match the exact action ID and saved intent idempotency key, preserve the first valid transport result, and identify thread participation when a kind is present. Missing or structurally inconsistent history fails before action/reservation mutation. Visible verification and not-visible release both require the proof transport to match the saved original.
@@ -72,7 +88,7 @@
 
 ---
 
-## 2027-01-01T01:46:00Z UTC — bind persisted action outcome metadata to the saved intent
+## 2026-12-31T23:59:11Z UTC — bind persisted action outcome metadata to the saved intent
 
 - Re-read the executor's `recordOutcome` payloads, Activity-Control intent/outcome storage contract, thread result-history validation and updated wrapper regression at exact head befef3eff4254e87e8fbfb6aa7e23afea0a10783.
 - Updated `recordOutcome` to load the saved intent, reject caller-supplied idempotency-key or kind mismatches, and persist the intent-derived idempotency key and kind. It also refuses caller-supplied community-release marker fields; only the transactional result path may append that marker.
@@ -90,7 +106,7 @@
 
 ---
 
-## 2027-01-01T01:42:00Z UTC — bind stored outcome kind to saved intent
+## 2026-12-31T23:58:08Z UTC — bind stored outcome kind to saved intent
 
 - Re-read the shared executor's two `recordOutcome` payloads, the Activity-Control `recordOutcome` wrapper, the thread result's outcome-history predicate and the integration architecture at exact PR head f3435abb4d8830a4561fbbeb2e87dd885c2ee06c.
 - Finding: the shared executor persists `actionId`, `idempotencyKey`, transport, readback and resolution, but does not send a `kind` field. The Activity-Control result validator requires every durable history entry to identify `kind='thread-participation'`. The current wrapper forwards the payload unchanged, so a real executor-produced outcome would be excluded from the matching history even though its saved intent already contains the authoritative kind.
@@ -99,7 +115,7 @@
 
 ---
 
-## 2027-01-01T01:37:00Z UTC — model the durable transport record in GET-only recovery tests
+## 2026-12-31T23:57:57Z UTC — model the durable transport record in GET-only recovery tests
 
 - Re-read the current recordActionResult / recordPublicOutcome lifecycle and updated positive/negative recovery tests at exact PR head faef63e8a36a0187efaf2b345cb85d3e65c504f7.
 - Added a focused fixture helper that persists the original thread-participation transport outcome, idempotency key and action ID through recordPublicOutcome before the first readback result. The positive case records not-sent; negative cases record their actual original transport (including accepted). This mirrors the shared executor's durable recordOutcome-before-readback sequence.
@@ -110,7 +126,7 @@
 
 ---
 
-## 2027-01-01T01:27:00Z UTC — tighten transport history from partial filter to exact chain
+## 2026-12-31T23:57:35Z UTC — tighten transport history from partial filter to exact chain
 
 - Re-read the latest thread result path, current outcome-history matcher, marker replay guard, D1 executor outcome shape and release tests at exact PR head 151e1a162bb3eb223fbb5ec35057c555c504398b.
 - The current partial implementation filters the history down to matching rows, then checks consistency only among that filtered subset. A malformed/mismatched row can therefore be ignored. It also does not require saved transport history for the successful visible/verified branch, and the released-action replay guard validates only the latest marker rather than the complete chain.
@@ -121,7 +137,7 @@
 
 ---
 
-## 2027-01-01T01:00:00Z UTC — fast-feedback confirms quarantined release short-circuit
+## 2026-12-31T23:57:17Z UTC — fast-feedback confirms quarantined release short-circuit
 
 - Retrieved the completed fast-feedback job log for run `53058479245` and re-read the exact test assertion and release lifecycle decision.
 - Result: 3,028/3,029 selected tests passed; the remaining failure is `thread reservation releases its daily slot only after authoritative not-visible proof and preserved unsent transport`. The first uncertain readback correctly quarantines the action, but a later exact not-visible proof returns `idempotent:true` and omits `slotReleased:true` rather than evaluating the strict release predicate.
@@ -130,7 +146,7 @@
 
 ---
 
-## 2027-01-01T01:35:00Z UTC — correct the positive recovery test's missing durable transport record
+## 2026-12-31T23:57:01Z UTC — correct the positive recovery test's missing durable transport record
 
 - Re-read the failing positive GET-only recovery test, `recordActionResult`, `recordPublicOutcome`, and the shared community executor's order of operations at exact PR head 2be0e6495bb9ce9b7952bb809861b4b0ea642240.
 - The fast run reported that a quarantined action returned idempotently before releasing its reservation. Further source tracing shows the recovery branch is intentionally gated by append-only `getPublicOutcomeHistory`: the original transport outcome must have been durably recorded before rendered readback. The shared executor does this via `recordOutcome` before the budget/result settlement path. The focused test omitted that required transport-record step, so its history was empty; the release guard correctly refused to infer a not-sent result from readback alone.
