@@ -91,3 +91,19 @@ Current candidate behaviour:
 The exact regression covers stale estimated admission through natural-slot reservation and subsequent Workflow snapshot refresh, plus denial when the estimated total crosses the working ceiling and denial beyond the 90-minute boundary.
 
 **Proof boundary:** this is candidate code and offline regression coverage, not proof of natural production heartbeat behaviour or provider-complete account-wide usage. The estimate remains explicitly estimated. The stale-D1 activity lane, 25% reserve proof, AI reservation integration into an independent stale runtime, and production headroom remain release gates.
+
+
+## Superseding correction — owner-approved estimate admission — 2027-01-01T15:49:16.584Z
+
+The 15:44 section above described a temporary provider-verified-only restriction. That statement is superseded by the already owner-approved decision recorded in `DECISION-LOG.md` at 2026-12-30T22:18:32.067Z.
+
+Current candidate behaviour at source head `61c3e0c8eea14ab1cc65c11bfdf0b3aeb4cbbf5a`:
+
+- A fresh provider-verified snapshot is admissible under the normal 35-minute freshness rule.
+- A fresh or stale estimate-only snapshot is also admissible only when the validator recomputes and matches the persisted `post-release-observed-window-rate-x2` estimator and its explicit estimated status.
+- Stale estimate admission requires explicit natural-slot opt-in and remains bounded to 90 minutes from retrieval / 95 minutes from the Insights reporting-window end.
+- The estimate extends the complete reporting gap and uses the greater of the fixed post-release baseline and the observed current-day average, multiplied by two.
+- The governor then includes the estimated account-wide totals, other-database usage, pending reservations and the complete heartbeat/finalisation/report envelope. It still denies work if the 75% working ceiling or any reserve is breached.
+- Estimate status is never upgraded to provider-verified completeness. The estimate is conservative planning/admission evidence, not a mathematical guarantee of provider completeness.
+
+The latest source changes include further governor/estimate validation beyond the previously recorded `f52fdebe...`. The stale-estimate natural-reservation and Workflow-refresh regressions are present; exact-head CI must pass on the final candidate head. No live D1 query or write was used to validate this code path.
