@@ -3980,3 +3980,16 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 - DO blocker: current account-wide request, duration/GB-second and SQLite row read/write evidence remains unavailable. Keep the protected 25% provider reserve; unknown is not spare capacity.
 - PR #1675 remains draft/open/unmerged/undeployed. No production operation, deployment, live binding, migration, public action, paid resource or Barry Onions resource was used or changed.
 - Evidence: `docs/evidence/2027-01-01-d1-ai-do-blocker-progress.md`.
+
+
+## 2027-01-01T19:39:08.337Z UTC — AI reservation provider/model attribution
+
+- Added `provider` and `provider_model` to the durable DO AI reservation ledger. Existing ledgers receive nullable columns without table rebuild; legacy reservation rows remain intact.
+- Production AI adapter now requires the exact provider/model pair. First draft, repair, critic and verification reservations pass the exact model selected for inference.
+- Tests cover persisted attribution, idempotency conflict, missing attribution, adapter enforcement and legacy schema upgrade.
+- A full-suite test initially failed only because SQLite returned a null-prototype row and the test compared it directly with a plain object. The assertion was normalised using object spread. Recheck exact latest PR head CI before claiming green.
+- Latest observed checks after the correction: offline verification, first-pass writing regression and offline CPU profile passed; fast PR feedback was running and source CI was pending.
+- Provider/model persistence closes one gap but not full measured provider request reconciliation. Production AI seed remains closed.
+- Account-wide DO requests, GB-seconds and SQLite row usage remain unknown; preserve 25% provider reserve. D1 operational projection, production sender fence/drain and D1-free stale runtime proof remain open.
+- No production operation, deployment, live binding, migration, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+- Evidence: `docs/evidence/2027-01-01-d1-ai-do-blocker-progress.md`.
