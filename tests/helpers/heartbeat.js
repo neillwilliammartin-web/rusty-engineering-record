@@ -61,6 +61,7 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
   };
 
   const storage = createFakeStorage();
+  storage.getNotificationCommentPageState = async () => null;
   const save = storage.saveIntent.bind(storage);
   const record = storage.recordOutcome.bind(storage);
   const update = storage.updateJob.bind(storage);
