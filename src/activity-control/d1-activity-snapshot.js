@@ -115,6 +115,7 @@ export async function fingerprintD1ActivitySnapshot(snapshot) {
 function validateSection(name, section) {
   if (!plainObject(section) || section.complete !== true ||
       !Number.isSafeInteger(section.rowCount) || section.rowCount < 0 ||
+      section.sourceCount !== section.rowCount ||
       section.rowCount > SECTION_LIMITS[name] ||
       !Array.isArray(section.pages) || section.pages.length < 1 ||
       section.pages.length > 256) fail('section-incomplete:' + name);
@@ -202,7 +203,7 @@ function validateUsageReservations(rows, dayUtc, jobs, actionStates) {
   }
 }
 
-function validateCommunityReservations(rows, dayUtc, jobs) {
+function validateCommunityReservations(rows, dayUtc, jobs, actionStates) {
   for (const row of rows) {
     if (!nonEmpty(row.idempotency_key, 256) || row.day_utc !== dayUtc ||
         !['follow', 'ordinary_comment'].includes(row.bucket) ||
@@ -225,6 +226,12 @@ function validateCommunityReservations(rows, dayUtc, jobs) {
     }
     if (owners.length === 1 && owners[0].record?.kind !== row.action_type) {
       fail('community-reservation-owner-kind-mismatch');
+    }
+    if (row.status !== 'released' && owners.length === 1) {
+      const lifecycle = actionStates.get(owners[0].row.record_id);
+      if (!lifecycle?.intent || !lifecycle?.submission) {
+        fail('community-reservation-owner-lifecycle-incomplete');
+      }
     }
   }
 }
@@ -345,7 +352,8 @@ export async function verifyD1ActivitySnapshot(snapshot) {
 
   validateUsageReservations(sections.usageReservations, snapshot.dayUtc,
     runtime.jobs, runtime.actionStates);
-  validateCommunityReservations(sections.communityActionReservations, snapshot.dayUtc, runtime.jobs);
+  validateCommunityReservations(sections.communityActionReservations, snapshot.dayUtc,
+    runtime.jobs, runtime.actionStates);
   validateResearchRows({
     researchRecords: sections.researchRecords,
     researchSchedules: sections.researchSchedules,
