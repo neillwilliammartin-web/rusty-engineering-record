@@ -169,6 +169,8 @@ function seed(control, manifests, options = {}) {
     manifests,
     dailyCounts: dailyCounts(options.dailyCounts),
     heartbeatCounts: options.heartbeatCounts ?? [],
+    heartbeatCountInventoryStatus: options.heartbeatCountInventoryStatus ?? 'complete',
+    heartbeatCountInventoryIssues: options.heartbeatCountInventoryIssues ?? [],
     pendingPublicActions: options.pendingPublicActions ?? 0,
     unknownPublicActions: options.unknownPublicActions ?? 0,
     pendingCommunityReservations: options.pendingCommunityReservations ?? 0,
@@ -1149,6 +1151,15 @@ test('offline state machine seeds once and treats an identical seed as idempoten
   assert.deepEqual(seed(control, [manifest('one')]), { status: 'seeded', dayUtc, actionCount: 1 });
   assert.equal(seed(control, [manifest('one')]).status, 'already-seeded');
   assert.equal(control.getDayStatus().seeded, true);
+});
+
+test('seed rejects an incomplete heartbeat-count inventory before writing any seed rows', () => {
+  const { control } = machine();
+  assert.throws(() => seed(control, [], {
+    heartbeatCountInventoryStatus: 'incomplete',
+    heartbeatCountInventoryIssues: [{ reason: 'heartbeat-count-history-missing' }]
+  }), /heartbeat-count-inventory-incomplete-at-seed/u);
+  assert.deepEqual(control.getDayStatus(), { seeded: false });
 });
 
 test('seed acknowledgement returns the exact persisted snapshot fingerprint after object restart', () => {
