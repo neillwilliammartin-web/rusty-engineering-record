@@ -7474,3 +7474,12 @@ PR #1675 remains open/draft/unmerged/undeployed. No production D1/KV/DO/AI/Workf
 **After:** Sequential commits: `9f1706f4af7a917ff55cd302881a741d76628bd9`, `03add70a25504ef38fc9a67ffd5d3aa1a1c6a2d7`, `e59027a3b355f4e4a825e51d2c4031e0cc5b3530`. Exact-head CI for `e59027a3b355f4e4a825e51d2c4031e0cc5b3530` was not yet available at the checkpoint. Prior-head failures and passes remain attributed only to that prior head.
 
 PR #1675 remains draft/open/unmerged/undeployed. No production resources, deployment, heartbeat, public action, paid resource or Barry Onions resource was touched.
+
+
+## 2027-01-01T22:23:00Z UTC — correct reservation fixture expected state
+
+**Before:** The fixture input's owner-linked community reservation was changed to `released` to preserve historical evidence without fabricating an active action-intent/submission lifecycle, but the expected readback assertion still said `pending`.
+
+**Change:** Corrected the test expectation to `released`. This is a fixture consistency correction only; the verifier and lifecycle rules remain unchanged.
+
+**After:** Commit `79610da68d462cc18c643dc948b9ffe8f51d1608`. No exact-head CI runs had appeared at the checkpoint. Earlier CI results belong to their respective older heads only. PR #1675 remains draft/open/unmerged/undeployed; no production resources or public actions touched.
