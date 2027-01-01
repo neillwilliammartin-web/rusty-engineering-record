@@ -33,7 +33,7 @@ function validIdentity(identity) {
     kind,
     targetId: identity.targetId == null ? null : required(identity.targetId, 'target-id', 256),
     contentHash,
-    reservationId: identity.reservationId == null ? null : required(identity.reservationId, 'reservation-id', 256)
+    reservationId: required(identity.reservationId, 'reservation-id', 256)
   });
 }
 
