@@ -496,3 +496,26 @@ test('durable pre-execution hold consumes its ordinal before the protected repor
     { stepName: 'protected-report', stepOrdinal: 2 }
   ]);
 });
+
+
+test('failed durable step attempts still consume an ordinal before later recovery work', async () => {
+  const guardOrdinals = [];
+  const step = multiStepStore();
+  const wrapped = createD1MeteredWorkflowStep(
+    step, createD1UsageMeter(), createD1UsageMeter(), {
+      beforeStep({ stepName, stepOrdinal }) {
+        guardOrdinals.push({ stepName, stepOrdinal });
+      }
+    }
+  );
+
+  await assert.rejects(wrapped.do('failed-work', { retries: 0 }, async () => {
+    throw new Error('expected durable step failure');
+  }), /expected durable step failure/u);
+
+  await wrapped.do('recovery-report', { retries: 0 }, async () => ({ saved: true }));
+  assert.deepEqual(guardOrdinals, [
+    { stepName: 'failed-work', stepOrdinal: 1 },
+    { stepName: 'recovery-report', stepOrdinal: 2 }
+  ]);
+});
