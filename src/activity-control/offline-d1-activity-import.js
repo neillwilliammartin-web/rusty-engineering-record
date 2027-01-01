@@ -95,7 +95,7 @@ export async function stageD1ActivitySnapshotFixture(storage, snapshot, {
   createTables(storage);
   return storage.transactionSync(() => {
     const existing = storage.sql.exec(
-      'SELECT fingerprint,snapshot_at,section_counts_json,total_rows,status ' +
+      'SELECT fingerprint,snapshot_at,section_counts_json,total_rows,snapshot_json,status ' +
       'FROM rusty_activity_d1_import_fixture_manifest WHERE day_utc=?',
       snapshot.dayUtc
     )[0] ?? null;
@@ -105,7 +105,8 @@ export async function stageD1ActivitySnapshotFixture(storage, snapshot, {
       }
       if (existing.snapshot_at !== snapshot.snapshotAt ||
           existing.section_counts_json !== JSON.stringify(sectionCounts) ||
-          existing.total_rows !== totalRows || existing.status !== 'staged') {
+          existing.total_rows !== totalRows || existing.snapshot_json !== JSON.stringify(snapshot) ||
+          existing.status !== 'staged') {
         fail('existing-manifest-content-mismatch');
       }
       for (const section of D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS) {
@@ -137,9 +138,9 @@ export async function stageD1ActivitySnapshotFixture(storage, snapshot, {
     }
 
     storage.sql.exec(
-      "INSERT INTO rusty_activity_d1_import_fixture_manifest(day_utc,fingerprint,snapshot_at,section_counts_json,total_rows,status) VALUES(?,?,?,?,?,'staged')",
+      "INSERT INTO rusty_activity_d1_import_fixture_manifest(day_utc,fingerprint,snapshot_at,section_counts_json,total_rows,snapshot_json,status) VALUES(?,?,?,?,?,?,'staged')",
       snapshot.dayUtc, fingerprint, snapshot.snapshotAt,
-      JSON.stringify(sectionCounts), totalRows
+      JSON.stringify(sectionCounts), totalRows, JSON.stringify(snapshot)
     );
     if (crashAt === 'after-manifest') throw new Error('fixture-crash:after-manifest');
 
@@ -180,7 +181,7 @@ export function readD1ActivitySnapshotFixtureImport(storage, dayUtc) {
     fail('fixture-import-tables-incomplete');
   }
   const manifest = storage.sql.exec(
-    'SELECT day_utc,fingerprint,snapshot_at,section_counts_json,total_rows,status ' +
+    'SELECT day_utc,fingerprint,snapshot_at,section_counts_json,total_rows,snapshot_json,status ' +
     'FROM rusty_activity_d1_import_fixture_manifest WHERE day_utc=?',
     dayUtc
   )[0] ?? null;
@@ -197,5 +198,54 @@ export function readD1ActivitySnapshotFixtureImport(storage, dayUtc) {
       recordKey: record.record_key,
       row: JSON.parse(record.row_json)
     })))
+  });
+}
+
+export async function verifyD1ActivitySnapshotFixtureImport(storage, dayUtc) {
+  const imported = readD1ActivitySnapshotFixtureImport(storage, dayUtc);
+  if (!imported) return Object.freeze({ status: 'missing', dayUtc });
+  const { manifest, records } = imported;
+  let snapshot;
+  let sectionCounts;
+  try {
+    snapshot = JSON.parse(manifest.snapshot_json);
+    sectionCounts = JSON.parse(manifest.section_counts_json);
+  } catch {
+    fail('stored-snapshot-json-invalid');
+  }
+  const verification = await verifyD1ActivitySnapshot(snapshot);
+  if (verification.fingerprint !== manifest.fingerprint ||
+      snapshot.dayUtc !== manifest.day_utc ||
+      snapshot.snapshotAt !== manifest.snapshot_at ||
+      manifest.status !== 'staged') fail('stored-manifest-snapshot-mismatch');
+  const expected = [];
+  for (const section of D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS) {
+    const rows = rowsFor(snapshot, section);
+    if (sectionCounts[section] !== rows.length) fail('stored-section-count-mismatch:' + section);
+    for (const row of rows) expected.push({
+      section,
+      recordKey: rowKey(section, row),
+      rowJson: JSON.stringify(row)
+    });
+  }
+  if (records.length !== expected.length || manifest.total_rows !== expected.length) {
+    fail('stored-total-row-count-mismatch');
+  }
+  const actual = new Map(records.map(record => [
+    record.section + '\\u0000' + record.recordKey,
+    JSON.stringify(record.row)
+  ]));
+  if (actual.size !== expected.length) fail('stored-duplicate-or-extra-row');
+  for (const item of expected) {
+    if (actual.get(item.section + '\\u0000' + item.recordKey) !== item.rowJson) {
+      fail('stored-row-content-mismatch:' + item.section);
+    }
+  }
+  return Object.freeze({
+    status: 'verified',
+    dayUtc,
+    fingerprint: verification.fingerprint,
+    totalRows: expected.length,
+    sectionCounts: Object.freeze(sectionCounts)
   });
 }
