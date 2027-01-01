@@ -1,0 +1,57 @@
+# 2027-01-01 — D1 activity, AI reservation and Durable Object headroom checkpoint
+
+Timestamp: 2027-01-01T19:13:35Z UTC  
+Candidate: PR #1675, draft/open/unmerged/undeployed  
+Code head checked before this evidence commit: `f8dc9b7b57cbe614126e409172c280dedff6d9cf`
+
+## D1 activity snapshot
+
+The source-backed reader now reads all eight required D1 activity sections in one admitted transactional batch. Each section has a bounded `LIMIT cap+1` overflow sentinel and an exact query-cost reservation. The aggregate worst-case reservation is 63,108 rows read and zero rows written. This is a maximum admission envelope, not a claim that the source contains that many rows, and the reader has not been run against production D1.
+
+The resumable snapshot import store is fixture-only. It persists an immutable manifest and per-page SHA-256 digests, accepts idempotent page retries, rejects conflicting fingerprints/pages and incomplete page inventories, reconstructs and re-verifies the full snapshot before marking it complete, and re-verifies on readback. It has crash/restart coverage around begin, page append and finalisation, including pre-commit and post-commit interruption. A 64 MiB default import ceiling is enforced.
+
+A separate one-shot fixture staging helper also requires explicit `fixtureOnly: true`, uses a single SQLite transaction, checks exact row identities/content and supports crash injection. It is not the primary resumable import path and does not make any action claimable.
+
+## D1 sender fence
+
+A local-only SQL fixture defines a one-way public-action authority fence. Its triggers reject new `action_submission` rows and prepared-to-started transitions after activation, protect saved submission evidence and make the fence row immutable. Tests prove that already-started sends can still save receipt/readback evidence; these must be drained separately.
+
+This is fixture proof only. The fence is not a production migration, is not installed in D1, is not read as part of the snapshot, and is not wired into the production Workflow send path. It does not prove that old Workflow instances have drained or cannot resume a send that was already marked started.
+
+## AI reservation authority
+
+The offline Activity-Control AI ledger now rejects a working Neuron ceiling above 6,748, while retaining the 10,000 daily limit and 189 invocation limit. The production DO host RPC still rejects AI allowance seeding with `account-wide-durable-object-budget-unverified`, and the budget-grant verifier remains hard-closed.
+
+Provider/model attribution is not yet durably recorded alongside each DO AI reservation. The current ledger stores bucket, estimate, actual, purpose, timestamps and estimated/measured settlement source; response diagnostics separately record the answering model. This gap remains part of the AI authority blocker. No production Workers AI call or reservation was made.
+
+## Durable Object Free-plan headroom
+
+Cloudflare's official Durable Objects pricing page (last updated 2026-12-30) lists Workers Free daily limits of 100,000 requests, 13,000 GB-seconds, 5,000,000 SQLite rows read, 100,000 SQLite rows written and 5 GB stored data. RPC sessions count as requests and daily limits reset at 00:00 UTC.
+
+With the project's 25% reserve, the maximum Rusty-plus-existing-account envelope must remain at or below 75,000 requests, 9,750 GB-seconds, 3,750,000 rows read, 75,000 rows written and 3.75 GB stored data. These are policy ceilings, not observed account usage.
+
+Official source: https://developers.cloudflare.com/durable-objects/platform/pricing/
+
+Current account-wide requests, duration, SQLite rows-read and rows-written evidence is not available in the retained project records after 2026-12-08. Historical stored-data evidence alone cannot establish headroom across the other dimensions. No Cloudflare account usage API was called for this checkpoint.
+
+## CI and release status
+
+At the exact code head above:
+- Offline verification regression: passed.
+- First-pass writing regression: passed.
+- Offline CPU profile: passed.
+- Full source CI and fast PR feedback: still running.
+
+Recheck the latest PR head before treating these results as final. The source CI suite has not yet been confirmed green on the latest candidate.
+
+## Remaining blockers
+
+1. Full D1-to-DO operational state projection and cross-ledger import parity; the current importer only stages and verifies fixture snapshots.
+2. Production D1 authority-fence migration, atomic enforcement on every send transition, and a complete old-Workflow drain proof.
+3. D1-free stale-snapshot runtime/discovery/notification/public-action proof.
+4. Durable AI provider/model attribution, account-wide reservation/settlement authority and full invocation/Neuron enforcement. Keep production AI seed closed.
+5. Fresh account-wide DO request, duration and SQLite read/write evidence, plus a measured Rusty workload envelope within the 25% reserve.
+
+## Safety
+
+No production D1/KV/DO/AI/Workflow operation, migration, binding, deployment, heartbeat, public Moltbook write, paid resource or Barry Onions resource was used or changed.
