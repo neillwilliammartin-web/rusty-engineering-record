@@ -1,3 +1,15 @@
+## 2027-01-01T21:03:05Z UTC — fixture-only reservation history importer added
+
+**Change:** added src/activity-control/offline-d1-reservation-history.js and tests/unit/offline-d1-reservation-history.test.js. The importer verifies the full D1 snapshot and atomically preserves both reservation families in a separate history-only SQLite table plus manifest. It preserves full source rows, family-qualified identity, usage job_id, derived community owner references, all lifecycle states (including released), fractional estimates and optional fields. It has no claim, settle, release, AI allowance or operational authority API.
+
+**Crash proof designed:** inject crashes after manifest, after each family and before commit; verify full rollback. Inject post-commit crash and verify exact replay. Also reject changed fingerprints, tampered target readback, non-fixture storage and second-day reuse. Tests assert only history tables are created.
+
+**Validation:** exact code/test head f4236dec20ff11fa04644f73619f42def52f01eb. First-pass writing, offline verification and offline CPU profile passed. Fast feedback and full Source CI were still running; targeted research/editorial regressions had passed, but the full offline suite had not completed. No new importer test pass is claimed yet.
+
+**Boundary:** fixture-only, not wired into live Worker/DO; no production resource, migration, binding, deployment or public action. PR #1675 remains draft.
+ 
+---
+
 ## 2027-01-01T21:00:01.910Z UTC — reservation lifecycle parity remains blocked
 
 **Review:** inspected the exact D1 community reservation SQL/repository, D1 seed adapter, Activity-Control state machine and AI accounting adapter at code head df6c476dd9c34448aa5fa6fa1dd67ceadfc8c781. All five PR workflows passed on that exact code/documentation head before this evidence-only update.
