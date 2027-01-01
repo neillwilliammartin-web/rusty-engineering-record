@@ -164,7 +164,7 @@ test('Profile B uses saved joined-conversation metadata and one protected thread
   let conversationReads = 0;
   let discussionReads = 0;
   const result = await runAutonomousResearchCycle({
-    now, workProfile: 'b', settings: { interests: [] },
+    now, workProfile: 'b', settings: { interests: [], maxConversationChecksPerCycle: 1 },
     sources: {
       getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 1 - optionalRemaining, remaining: optionalRemaining }),
       getDiscussionThreadBudgetSnapshot: () => ({
@@ -1972,7 +1972,13 @@ test('conversation follow-up drafting is capped at three attempts per research c
   assert.equal(calls, 3);
   assert.equal(queued.length, 3);
   const saved = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 10 });
-  assert.equal(saved.filter(item => Array.isArray(item.deferredCommentIds) && item.deferredCommentIds.length === 1).length, 2);
+  const untouchedDue = saved.filter(item =>
+    !item.lastCheckedAt &&
+    item.nextCheckAt === '2026-12-08T03:00:00Z' &&
+    Array.isArray(item.lastCommentIds) && item.lastCommentIds.length === 1
+  );
+  assert.equal(untouchedDue.length, 2,
+    'the two conversations beyond the three-read cap remain due with their original comment baseline');
 });
 
 test('joined conversation checks rotate by overdue visit rather than repository creation order', async t => {
