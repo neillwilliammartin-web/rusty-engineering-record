@@ -622,6 +622,10 @@ test('marks the D1 source ready only when every D1-owned counter and action is r
     result.seedArguments.snapshotImport.publicPostCountReadback,
     result.publicPostCountReadback
   );
+  assert.deepEqual(
+    result.seedArguments.snapshotImport.d1SubmittedPostAttempts,
+    result.d1SubmittedPostAttempts
+  );
 });
 
 test('counts a durable started post marker as a lower bound when the public readback is not visible', async () => {
