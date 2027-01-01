@@ -2793,6 +2793,44 @@ test('a persisted 15/day notification-only hold continues to block notification 
   assert.equal(h.platform.writes.length, 0);
 });
 
+test('ordinary-comment daily-cap hold happens before the source-post GET', async () => {
+  const now = '2026-12-19T20:15:00.000Z';
+  const h = createHarness({ now });
+  for (let index = 0; index < 50; index += 1) {
+    const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, 'prior-ordinary-source-read-' + index, now);
+    assert.equal(reservation.ok, true);
+    settleUsage(h.ledger, reservation.reservation.id, 1);
+  }
+  let sourceReads = 0;
+  h.platform.readSourcePost = async postId => {
+    sourceReads += 1;
+    return { available: true, postId, contentLength: 80 };
+  };
+  const candidate = createJob({
+    id: 'ordinary-at-shared-cap-before-source-read',
+    idempotencyKey: 'moltbook:ordinary-at-shared-cap-before-source-read',
+    priority: 2,
+    reason: 'ordinary comment at shared daily cap',
+    kind: 'ordinary-comment',
+    sourceId: 'source-post-at-cap',
+    payload: { postId: 'source-post-at-cap', text: 'A useful source-grounded comment.' },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const result = await engine.runHeartbeat({
+    runId: 'ordinary-shared-cap-before-source-read',
+    logicalHeartbeatId: 'ordinary-shared-cap-before-source-read',
+    leaseMs: 60_000,
+    jobs: [candidate],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.reason, 'shared-comment-reply-daily-limit');
+  assert.equal(sourceReads, 0, 'an action blocked by the shared daily cap must not spend a source-post GET');
+  assert.equal(h.platform.writes.length, 0);
+});
+
 test('shared 50-per-day exhaustion is identified as Rusty internal policy with its exact counters', async () => {
   const now = '2026-12-19T20:15:00.000Z';
   const h = createHarness({ now });
