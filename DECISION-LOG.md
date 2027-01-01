@@ -1,4 +1,4 @@
-## 2027-01-01T22:00Z UTC — AI ledger collector and independent timestamp semantics
+## 2027-01-01T21:58Z UTC — AI ledger collector and independent timestamp semantics
 
 Source inspection of both persistence implementations found that D1 and Activity-Control stamp reservation and settlement operations independently. D1 writes created_at/updated_at in its own repository; Activity-Control writes reserved_at/settled_at in its own Durable Object transaction. Exact cross-store timestamp equality is not a reliable parity condition. The read-only mapper now preserves both timestamp pairs and checks that each store's settlement is no earlier than its own reservation. Exact reservation identity, UTC day, bucket, purpose, Neuron estimate/actual, usage source and provider/model attribution remain required.
 
