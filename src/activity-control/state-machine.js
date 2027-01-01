@@ -523,7 +523,10 @@ export class RustyActivityControlStateMachine {
         }
         const existingHeartbeatCounts = rows(this.sql,
           'SELECT heartbeat_id, comment_reply_count FROM rusty_activity_heartbeat_counts WHERE day_utc=? ORDER BY heartbeat_id',
-          dayUtc);
+          dayUtc).map(row => ({
+          heartbeatId: row.heartbeat_id,
+          commentReplyCount: Number(row.comment_reply_count)
+        }));
         const existingActions = rows(this.sql,
           'SELECT action_id, day_utc, profile, kind, target_id, content_hash, expires_at, payload_json FROM rusty_activity_actions WHERE day_utc=? ORDER BY action_id',
           dayUtc);
