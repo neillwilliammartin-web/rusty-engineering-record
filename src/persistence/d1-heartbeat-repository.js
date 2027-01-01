@@ -2459,6 +2459,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             jobId: row.job_id,
             intent: clone(record.intent),
             outcome: outcomeRecord ? clone(latestOutcome) : null,
+            outcomeHistory: outcomeRecord ? clone(_history ?? null) : [],
             submission: submissionRecord ? {
               ...clone(submissionRecord),
               recordId: row.submission_record_id,
