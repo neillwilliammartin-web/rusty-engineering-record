@@ -102,3 +102,63 @@ test('rejects a snapshot timestamp outside the declared UTC day', async () => {
     /snapshot-time-invalid/u
   );
 });
+
+test('rejects a section overflow sentinel before accepting an incomplete inventory', async () => {
+  const calls = [];
+  const db = {
+    async batchAdmitted(specifications) {
+      calls.push(specifications);
+      return [
+        Array.from({ length: 20_001 }, (_, index) => ({
+          record_type: 'job', record_id: 'overflow-' + index
+        })),
+        [], [], [], [], [], [], []
+      ];
+    }
+  };
+  await assert.rejects(
+    readD1ActivitySnapshot(db, { dayUtc, snapshotAt: at }),
+    /section-limit-exceeded:runtimeRecords/u
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].length, 8);
+});
+
+test('rejects a byte-capped snapshot even when every row-count ceiling is respected', async () => {
+  const db = createD1();
+  const insert = db.prepare(`
+    INSERT INTO rusty_runtime_records
+      (record_type,record_id,state,created_at,updated_at,payload_json)
+    VALUES ('job',?,'queued',?,?,?)
+  `);
+  for (let index = 0; index < 81; index += 1) {
+    const id = 'byte-cap-' + String(index).padStart(3, '0');
+    const payload = JSON.stringify({
+      id, kind: 'ordinary-comment', payload: { text: 'x'.repeat(64) }
+    });
+    await insert.bind(id, at, at, payload).run();
+  }
+  await assert.rejects(
+    readD1ActivitySnapshot(meteredD1(db).db, {
+      dayUtc, snapshotAt: at, pageSize: 80, maxSnapshotBytes: 1024
+    }),
+    /snapshot-byte-limit-exceeded/u
+  );
+});
+
+test('exports only the reviewed query IDs and row ceilings for each required ledger', () => {
+  const entries = createD1ActivitySnapshotQueryCatalogueEntries();
+  assert.equal(entries.length, 8);
+  assert.deepEqual(entries.map(entry => entry.id), [
+    'activity-snapshot-runtimeRecords-rows-read',
+    'activity-snapshot-usageReservations-rows-read',
+    'activity-snapshot-communityActionReservations-rows-read',
+    'activity-snapshot-researchRecords-rows-read',
+    'activity-snapshot-researchSchedules-rows-read',
+    'activity-snapshot-learningRecords-rows-read',
+    'activity-snapshot-researchScanCursors-rows-read',
+    'activity-snapshot-researchHistoryGenerations-rows-read'
+  ]);
+  assert(entries.every(entry => entry.costBound.rowsWritten === 0));
+  assert(entries.every(entry => entry.costBound.rowsRead >= 1));
+});
