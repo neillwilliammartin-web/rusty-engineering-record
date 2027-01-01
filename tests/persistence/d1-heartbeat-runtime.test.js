@@ -2553,12 +2553,12 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   platform.readbacks.push('notification-reply:comment-99');
   platform.readPublic = async (_actionId, intent, submission) => ({
     available: true, visible: true, verified: true,
-    remoteId: submission?.remoteId ?? _actionId, verificationStatus: 'verified',
+    remoteId: 'comment-99', verificationStatus: 'verified',
     threadListed: true,
     readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
     renderedVerificationStatus: 'verified',
     renderedBadgeEvidence: {
-      source: 'public-post-page-html', commentId: submission?.remoteId ?? _actionId,
+      source: 'public-post-page-html', commentId: 'comment-99',
       found: true, verified: true
     },
     evidence: 'public-notification-reply-and-rendered-green-verified-badge-confirmed'
