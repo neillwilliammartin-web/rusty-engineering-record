@@ -85,8 +85,8 @@ function makePages(source, rows, pageSize) {
 
 /**
  * Export a complete, bounded D1 activity snapshot using one transactional D1
- * batch. Counts and rows are read together, so a concurrent writer cannot
- * produce a mixed-generation export. This function performs reads only.
+ * batch. Each ledger is read once with a cap+1 overflow sentinel; D1's batch
+ * transaction keeps all ledger rows in one consistent generation. Read-only.
  */
 export async function readD1ActivitySnapshot(db, {
   dayUtc,
