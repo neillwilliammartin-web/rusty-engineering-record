@@ -1,3 +1,13 @@
+## 2027-01-01T01:03:00Z UTC — make status-report expiry test independent of wall clock
+
+- Re-read the Stage 16 UTC daily-reset rule, status-report pool admission validator, D1 governor expiry check, status-only report persistence path and failing test at exact PR head 7933f3a23d3d953f31a0f3903bf514a1ef8d62e5.
+- Confirmed the failure is a time-dependent test fixture, not a production logic regression: the report pool correctly expires at the next UTC midnight. The test hardcodes `expiresAt=2027-01-01T00:00:00.000Z`, while GitHub ran it after midnight (00:00:30Z), so `persistD1StatusReportFromPool` correctly returned expired before issuing the D1 report write; the test then observed 0 writes instead of 1.
+- Decision: freeze only the Node test's Date clock to its scheduled timestamp `2026-12-31T12:15:00.000Z` using the Node test-context mock timer, and restore it with `t.after`. Do not change the production expiry rule, admission timestamp, pool limits or D1 write path.
+- Validated the Node 22 test-context Date-only mock API locally; Node 24 CI supports the same API. This is an offline fixture correction only.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or public action.
+
+---
+
 ## 2027-01-01T00:01:09Z UTC — pre-fix audit: two remaining offline test failures
 
 - Re-read the exact public-outcome validation, thread release test, status-only report-pool admission code and failing workflow fixture at PR head c796b9e11710f48b4832a8c24f3e95e9e5209c87.
