@@ -55,7 +55,7 @@ export function canAdmitHeartbeatWorkflowStep({ stepOrdinal, role } = {}) {
     case 'initialization': return stepOrdinal === 1;
     case 'work':
     case 'public-action-preparation':
-    case 'pacing-sleep': return stepOrdinal <= 40;
+    case 'pacing-sleep': return stepOrdinal <= 41;
     case 'public-submit': return stepOrdinal <= 38;
     case 'public-readback': return stepOrdinal <= 39;
     case 'report-or-completion': return stepOrdinal <= 40;
