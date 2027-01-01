@@ -250,7 +250,7 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
         'content-type': 'application/json',
         'x-rusty-isolated-test-token': token
       },
-      body: JSON.stringify({ instanceId, markerId }),
+      body: JSON.stringify({ instanceId, markerId, now: '2026-12-31T14:00:00.000Z' }),
       signal: AbortSignal.timeout(10_000)
     });
     const startProof = await startResponse.json();
