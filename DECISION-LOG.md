@@ -6815,3 +6815,11 @@ Two error details have crossed the three-day Free retention boundary: `rusty-onl
 D1 ledger 0012/0013 and the full 81-row all-state action_submission inventory are verified read-only. Dependency package-lock is unchanged (undici 7.30.5 / ws 8.23.4); previous exact-lockfile npm audit high returned zero. Exact-head CI remains pending.
 
 Production release remains 39%. No live D1/DO/Workflow/AI/KV mutation, namespace deletion, Worker deploy, public POST, billing change or Barry Onions operation.
+
+
+
+## 2027-01-01T16:30:00Z UTC — aggregate Workers AI usage observed; attribution remains open
+
+Read-only Cloudflare Analytics returned 100 Workers AI invocations on 31 Dec: 60 Gemma 4 26B and 40 GLM 4.7 Flash; 607.2004 Neurons, 55,761 input tokens, 6,366 output tokens, 271,743 ms inference time. All groups report `requestSource=unknown` and empty `tag`; no 1 Jan group was returned.
+
+Decision: record this as account-level provider usage evidence only. It supersedes the statement that no live Neuron consumption has been observed, but it does not establish callsite, heartbeat or reservation attribution. The 189-call source cap is not actual provider usage. Production AI reservation integration remains blocked because the live path is D1-backed and the candidate DO adapter is not wired. No AI inference or production mutation occurred.
