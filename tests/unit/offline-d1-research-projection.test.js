@@ -24,8 +24,7 @@ function storageFixture(db = new DatabaseSync(':memory:')) {
       if (/^(SELECT|PRAGMA|WITH)\b/iu.test(trimmed)) {
         return db.prepare(statement).all(...bindings);
       }
-      db.prepare(statement).run(...bindings);
-      return [];
+      return db.prepare(statement).run(...bindings);
     } },
     transactionSync(callback) {
       db.exec('BEGIN IMMEDIATE');
