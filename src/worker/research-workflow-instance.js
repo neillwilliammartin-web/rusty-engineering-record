@@ -33,6 +33,7 @@ export const createMeteredD1GovernorDatabase = (db, meter) =>
   });
 
 import { createD1MeteredWorkflowStep } from './d1-metered-workflow-step.js';
+import { canAdmitHeartbeatWorkflowStep } from './workflow-step-admission.js';
 import { mergeWorkflowPublicActionHeartbeatState } from '../domain/workflow-heartbeat-state.js';
 import {
   advanceHeartbeatWorkflowEnvelope,
@@ -3017,76 +3018,93 @@ export async function runResearchWorkflowInstance(input = {}) {
       if (!checkpoint.publicActionStatus) checkpoint.publicActionStatus = value.status;
     }
   };
-  const beforeStep = payload.preflightD1Reservation
-    ? async ({ stepName, stepMeter, aggregateMeter }) => {
-        const stepClass = d1StepClassForName(stepName);
-        const stepCostBudget = d1StepCostBudgetForClass(stepClass);
-        if (stepCostBudget) stepMeter.setCostBudget(stepCostBudget);
-        if (!input.env?.DB) {
-          throw new D1DailyGovernorError(
-            'd1-governor-usage-unknown',
-            'Rusty cannot refresh account-wide D1 usage before this Workflow step.'
-          );
+  const beforeStep = async ({ stepName, stepOrdinal, stepRole, stepMeter, aggregateMeter }) => {
+    if (!canAdmitHeartbeatWorkflowStep({ stepOrdinal, role: stepRole })) {
+      const reason = 'workflow-step-budget-exhausted';
+      const error = new D1DailyGovernorError(
+        reason,
+        'Rusty deferred this Workflow step to preserve report, public-readback and D1 settlement capacity.'
+      );
+      Object.defineProperty(error, 'd1PreExecutionHold', {
+        value: {
+          version: 1,
+          reason,
+          stepName,
+          stepClass: stepRole
+        },
+        enumerable: false
+      });
+      throw error;
+    }
+    if (!payload.preflightD1Reservation) return;
+
+    const stepClass = d1StepClassForName(stepName);
+    const stepCostBudget = d1StepCostBudgetForClass(stepClass);
+    if (stepCostBudget) stepMeter.setCostBudget(stepCostBudget);
+    if (!input.env?.DB) {
+      throw new D1DailyGovernorError(
+        'd1-governor-usage-unknown',
+        'Rusty cannot refresh account-wide D1 usage before this Workflow step.'
+      );
+    }
+    // Finalization and settlement consume their already-reserved tail. They
+    // must remain possible when a later Insights refresh is stale; no new
+    // business work is admitted on that basis.
+    let latestSnapshot = null;
+    if (!['finalization', 'settlement'].includes(stepClass)) {
+      try {
+        latestSnapshot = await createD1DailyGovernor(
+          createMeteredD1GovernorDatabase(input.env.DB, stepMeter)
+        ).readLatestSnapshot({ reservation: payload.preflightD1Reservation });
+      } catch (error) {
+        if (error instanceof D1DailyGovernorError &&
+            error.code === 'd1-account-usage-snapshot-stale') {
+          Object.defineProperty(error, 'd1PreExecutionHold', {
+            value: { version: 1, reason: error.code, stepName, stepClass },
+            enumerable: false,
+            configurable: true
+          });
         }
-        // Finalization and settlement consume their already-reserved tail. They
-        // must remain possible when a later Insights refresh is stale; no new
-        // business work is admitted on that basis.
-        let latestSnapshot = null;
-        if (!['finalization', 'settlement'].includes(stepClass)) {
-          try {
-            latestSnapshot = await createD1DailyGovernor(
-              createMeteredD1GovernorDatabase(input.env.DB, stepMeter)
-            ).readLatestSnapshot({ reservation: payload.preflightD1Reservation });
-          } catch (error) {
-            if (error instanceof D1DailyGovernorError &&
-                error.code === 'd1-account-usage-snapshot-stale') {
-              Object.defineProperty(error, 'd1PreExecutionHold', {
-                value: { version: 1, reason: error.code, stepName, stepClass },
-                enumerable: false,
-                configurable: true
-              });
-            }
-            throw error;
-          }
-        }
-        const aggregateUsage = aggregateMeter.snapshot();
-        const guardUsage = stepMeter.snapshot();
-        const usageSnapshot = {
-          status: aggregateUsage.status === 'complete' && guardUsage.status === 'complete'
-            ? 'complete' : 'unknown',
-          rowsRead: aggregateUsage.rowsRead + guardUsage.rowsRead,
-          rowsWritten: aggregateUsage.rowsWritten + guardUsage.rowsWritten,
-          queryCount: aggregateUsage.queryCount + guardUsage.queryCount,
-          unknownMetadataCount: aggregateUsage.unknownMetadataCount + guardUsage.unknownMetadataCount
-        };
-        const decision = evaluateD1StepBudget({
-          reservation: payload.preflightD1Reservation,
-          usageSnapshot,
-          preflightUsage: payload.preflightD1Usage,
-          stepClass,
-          latestAccountWideRowsRead: latestSnapshot?.estimatedAccountWideRowsRead,
-          latestAccountWideRowsWritten: latestSnapshot?.estimatedAccountWideRowsWritten
-        });
-        if (!decision.allowed) {
-          const error = new D1DailyGovernorError(
-            decision.reason,
-            'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.'
-          );
-          if ([
-            'd1-governor-heartbeat-read-budget-exhausted',
-            'd1-governor-heartbeat-write-budget-exhausted',
-            'd1-governor-step-read-budget-exhausted',
-            'd1-governor-step-write-budget-exhausted'
-          ].includes(decision.reason)) {
-            Object.defineProperty(error, 'd1PreExecutionHold', {
-              value: { version: 1, reason: decision.reason, stepName, stepClass },
-              enumerable: false
-            });
-          }
-          throw error;
-        }
+        throw error;
       }
-    : null;
+    }
+    const aggregateUsage = aggregateMeter.snapshot();
+    const guardUsage = stepMeter.snapshot();
+    const usageSnapshot = {
+      status: aggregateUsage.status === 'complete' && guardUsage.status === 'complete'
+        ? 'complete' : 'unknown',
+      rowsRead: aggregateUsage.rowsRead + guardUsage.rowsRead,
+      rowsWritten: aggregateUsage.rowsWritten + guardUsage.rowsWritten,
+      queryCount: aggregateUsage.queryCount + guardUsage.queryCount,
+      unknownMetadataCount: aggregateUsage.unknownMetadataCount + guardUsage.unknownMetadataCount
+    };
+    const decision = evaluateD1StepBudget({
+      reservation: payload.preflightD1Reservation,
+      usageSnapshot,
+      preflightUsage: payload.preflightD1Usage,
+      stepClass,
+      latestAccountWideRowsRead: latestSnapshot?.estimatedAccountWideRowsRead,
+      latestAccountWideRowsWritten: latestSnapshot?.estimatedAccountWideRowsWritten
+    });
+    if (!decision.allowed) {
+      const error = new D1DailyGovernorError(
+        decision.reason,
+        'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.'
+      );
+      if ([
+        'd1-governor-heartbeat-read-budget-exhausted',
+        'd1-governor-heartbeat-write-budget-exhausted',
+        'd1-governor-step-read-budget-exhausted',
+        'd1-governor-step-write-budget-exhausted'
+      ].includes(decision.reason)) {
+        Object.defineProperty(error, 'd1PreExecutionHold', {
+          value: { version: 1, reason: decision.reason, stepName, stepClass },
+          enumerable: false
+        });
+      }
+      throw error;
+    }
+  };
   const meteredStep = input.step && typeof input.step.do === 'function'
     ? createD1MeteredWorkflowStep(input.step, stepUsageMeter, heartbeatUsageMeter, {
         beforeStep,
