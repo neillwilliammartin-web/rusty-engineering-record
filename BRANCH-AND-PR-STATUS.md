@@ -1,3 +1,15 @@
+## 2027-01-01T01:33:00Z — sole consolidated candidate and exact-head validation
+
+- Exactly one open PR: **#1675**, draft/open/unmerged.
+- Branch: `feat/d1-query-cost-observability-20261231`.
+- Exact head: `dbcfb72c435988d2067659f695aed40aa45645fd`.
+- Base: `rusty-production-release-20261211`, exact SHA `0321f9409484816a26a87e89d6c9eb95ece80007`.
+- Exact-head checks: 5/5 passed; Source CI 3,054/3,054.
+- Keep all changes in PR #1675; do not create parallel candidates.
+- Current work list, department scorecard and release blockers: [CURRENT-HANDOVER-2027-01-01-0133.md](CURRENT-HANDOVER-2027-01-01-0133.md).
+
+---
+
 ## 2027-01-01T01:31:20Z — sole consolidated candidate validated
 
 - Exactly one open PR: **#1675**, draft/open/unmerged.
