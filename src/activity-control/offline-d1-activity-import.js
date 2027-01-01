@@ -232,12 +232,12 @@ export async function verifyD1ActivitySnapshotFixtureImport(storage, dayUtc) {
     fail('stored-total-row-count-mismatch');
   }
   const actual = new Map(records.map(record => [
-    record.section + '\\u0000' + record.recordKey,
+    JSON.stringify([record.section, record.recordKey]),
     JSON.stringify(record.row)
   ]));
   if (actual.size !== expected.length) fail('stored-duplicate-or-extra-row');
   for (const item of expected) {
-    if (actual.get(item.section + '\\u0000' + item.recordKey) !== item.rowJson) {
+    if (actual.get(JSON.stringify([item.section, item.recordKey])) !== item.rowJson) {
       fail('stored-row-content-mismatch:' + item.section);
     }
   }
