@@ -37,6 +37,13 @@ BEGIN
   SELECT RAISE(ABORT, 'rusty-public-action-evidence-protected');
 END;
 
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_reject_replacement
+BEFORE INSERT ON rusty_public_action_authority_fence
+WHEN EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
+BEGIN
+  SELECT RAISE(ABORT, 'rusty-public-action-fence-already-activated');
+END;
+
 CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_immutable_update
 BEFORE UPDATE ON rusty_public_action_authority_fence
 BEGIN
