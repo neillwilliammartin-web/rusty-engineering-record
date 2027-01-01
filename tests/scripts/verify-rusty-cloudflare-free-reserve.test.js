@@ -673,7 +673,10 @@ function workflowInstancesResponse(instances = []) {
 function erroredWorkflowInstancesResponse(instances = []) {
   return {
     success: true,
-    result: instances,
+    result: instances.map(instance => ({
+      trigger_source: 'binding',
+      ...instance
+    })),
     result_info: { count: instances.length, total_count: instances.length, per_page: 100, cursor: null }
   };
 }
