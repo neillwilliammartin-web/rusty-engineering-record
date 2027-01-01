@@ -86,3 +86,15 @@ The earlier fast-feedback run on f4236dec20ff11fa04644f73619f42def52f01eb found 
 The ambiguous-owner guard and envelope-kind alignment are included in the validated exact head. The importer remains fixture-only and does not establish production reservation authority, provider usage attribution, account-wide DO headroom or live D1-independent runtime readiness.
 
 PR #1675 remains open, draft, unmerged and undeployed. No production resources or public Moltbook actions were used or changed.
+
+## Owner-integrity regression coverage — 2027-01-01T21:09:12.000Z UTC
+
+Added importer-level regressions proving that the snapshot verifier's source-owner checks run before any history target table is created:
+- a usage reservation referencing a missing D1 job is rejected as usage-reservation-owner-orphan;
+- a community reservation whose uniquely matched job kind differs from action_type is rejected as community-reservation-owner-kind-mismatch.
+
+The first test also asserts no history table was created, demonstrating validation-before-write for the orphan-owner failure. These tests were added after the previous five-workflow green checkpoint; they are not validated until exact-head CI finishes.
+
+### Chain-validation scope, explicitly bounded
+
+The current D1 snapshot verifier proves every usage row has an existing source job, parses chain_json as a bounded non-empty array of non-empty strings, and enforces exact chain membership plus intent/submission/usage-reservation linkage for the public-action buckets ordinaryComments and notificationReplies. It does not establish a universal semantic mapping from every other D1 usage bucket's chain entries to a job payload or target AI purpose. The importer preserves those chain values losslessly as source-row JSON; it does not claim semantic parity for all buckets. That remaining mapping must be specified and tested per bucket before any operational migration or authority handoff.
