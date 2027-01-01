@@ -138,3 +138,68 @@ test('history generations are seeded idempotently and advance monotonically with
   assert.equal(control.advanceResearchHistoryGeneration('discussion-candidate', 7), 8);
   assert.equal(control.getResearchHistoryGeneration('discussion-candidate'), 8);
 });
+
+
+test('scan cursor update rolls back after injected storage failure and can be retried after restart', () => {
+  const storage = createStorage();
+  const control = new RustyActivityControl({ storage });
+  control.createResearchScanCursor({
+    cursorId: 'crash-cursor', scanType: 'joined-conversation', version: 0,
+    status: 'scanning', claimToken: null, claimExpiresAt: null,
+    stateJson: state, createdAt: at, updatedAt: at
+  });
+
+  const originalExec = storage.sql.exec;
+  let injected = false;
+  storage.sql.exec = (statement, ...bindings) => {
+    if (!injected && /^UPDATE rusty_activity_research_scan_cursors/u.test(statement.trim())) {
+      injected = true;
+      throw new Error('injected-scan-claim-crash');
+    }
+    return originalExec(statement, ...bindings);
+  };
+  assert.throws(() => control.claimResearchScanCursor({
+    cursorId: 'crash-cursor', expectedVersion: 0, claimToken: 'claim-crash',
+    claimExpiresAt: '2027-01-01T10:02:00.000Z', now: at
+  }), /injected-scan-claim-crash/u);
+  storage.sql.exec = originalExec;
+
+  const restarted = new RustyActivityControl({ storage });
+  assert.deepEqual(restarted.getResearchScanCursor('crash-cursor'), {
+    cursorId: 'crash-cursor', scanType: 'joined-conversation', version: 0,
+    status: 'scanning', claimToken: null, claimExpiresAt: null,
+    stateJson: state, createdAt: at, updatedAt: at
+  });
+  const retry = restarted.claimResearchScanCursor({
+    cursorId: 'crash-cursor', expectedVersion: 0, claimToken: 'claim-retry',
+    claimExpiresAt: '2027-01-01T10:02:00.000Z', now: at
+  });
+  assert.equal(retry.version, 1);
+  assert.equal(retry.claimToken, 'claim-retry');
+});
+
+test('learning record insert rolls back after injected storage failure and replays once', () => {
+  const storage = createStorage();
+  const control = new RustyActivityControl({ storage });
+  const record = {
+    id: 'learning-crash', postId: 'post-crash', observedAt: at,
+    score: 0.5, payload: { fixture: true }
+  };
+  const originalExec = storage.sql.exec;
+  let injected = false;
+  storage.sql.exec = (statement, ...bindings) => {
+    if (!injected && /^INSERT INTO rusty_activity_learning_records/u.test(statement.trim())) {
+      injected = true;
+      throw new Error('injected-learning-insert-crash');
+    }
+    return originalExec(statement, ...bindings);
+  };
+  assert.throws(() => control.saveLearningRecord(record), /injected-learning-insert-crash/u);
+  storage.sql.exec = originalExec;
+
+  const restarted = new RustyActivityControl({ storage });
+  assert.equal(restarted.getLearningRecord(record.id), null);
+  assert.deepEqual(restarted.saveLearningRecord(record), record);
+  assert.deepEqual(restarted.saveLearningRecord(record), record);
+  assert.equal(restarted.listLearningRecords(10).length, 1);
+});
