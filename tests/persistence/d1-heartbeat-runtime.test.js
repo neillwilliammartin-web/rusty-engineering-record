@@ -2569,6 +2569,8 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   const db = createD1();
   const clock = createFakeClock('2026-12-07T16:15:00.000Z');
   const platform = createFakePlatform();
+  const submit = platform.submit.bind(platform);
+  platform.submit = async action => ({ ...(await submit(action)), remoteId: 'comment-99' });
   platform.readbacks.push('notification-reply:comment-99');
   platform.readPublic = async (_actionId, intent, submission) => ({
     available: true, authoritative: true, visible: true, verified: true,
