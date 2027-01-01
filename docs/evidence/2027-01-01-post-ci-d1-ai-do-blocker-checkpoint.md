@@ -90,3 +90,34 @@ This checkpoint changed documentation only. No production D1 query or mutation, 
 - PR #1675 remains draft, unmerged and undeployed.
 
 No production resources, Cloudflare bindings/namespaces, D1/KV rows, AI inference, Workflow runs, public Moltbook writes, deployments, paid resources or Barry Onions resources were used or changed.
+
+
+## 2027-01-01T18:40:47Z UTC — bounded snapshot export protocol added
+
+### Before
+- The D1 snapshot verifier validated complete section/page manifests and cross-ledger owner relationships, but there was no reusable exporter protocol to obtain every section from a revision-pinned source.
+- Existing repository read methods are intentionally bounded views; their normal top-N lists cannot be treated as complete migration inventories.
+
+### Change
+- Added `src/activity-control/d1-activity-snapshot-exporter.js` with a strict source contract: open a revision-pinned snapshot, count and keyset-page each of the eight required ledgers, re-check the source revision and counts, and always close the snapshot lease.
+- Enforced section ceilings, page-size ceiling, page-count ceiling, cursor cycle detection, empty-page continuation rejection, exact source counts, record-type inventory, fingerprinting and the existing full verifier before returning an export.
+- Added fixture tests for all eight sections, multi-page runtime rows, count drift, repeated cursors, row overflow, source contract validation and cleanup on invalid leases.
+- Hardened cleanup so a lease returned with an invalid revision is still closed.
+
+### Exact-head validation
+- Candidate head when recorded: 58039efda68bd46eb085a129245a307fc66c98f5 (PR #1675, draft/open/mergeable).
+- Offline verification regression: PASS.
+- First-pass writing regression: PASS.
+- Full Rusty source CI: running the full offline suite.
+- Fast PR feedback: running.
+- Offline CPU profile: running.
+- No production D1 reads, writes, exports or imports were performed.
+
+### Important boundary / next work
+- This is the bounded export protocol and fixture source contract, **not yet a D1-backed source adapter**. No current code path opens a consistent snapshot over the real D1 tables. The adapter must use admitted/cost-bounded queries and prove a genuinely stable source revision across all pages; it must not pretend independent reads are one consistent snapshot.
+- The current D1 repository exposes bounded operational/top-N views; those are insufficient as complete import evidence. The next coding unit is the real D1 reader/source lease design plus fixture parity for the eight source tables and all runtime record types.
+- AI production reservation authority remains hard-closed. The offline exporter does not grant AI capacity or alter the account-wide gate.
+- Account-wide Durable Object requests, duration/GB-seconds, SQLite rows-read and rows-written remain unverified; storage-only telemetry cannot establish headroom. Preserve the protected 25% reserve.
+- PR #1675 remains draft, unmerged and undeployed.
+
+No live Cloudflare/D1/KV/AI/DO/Workflow operation, public Moltbook action, deployment, paid resource or Barry Onions resource was used or changed.
