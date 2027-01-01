@@ -31,8 +31,10 @@ test('classifies exact special Workflow steps and normal envelope phases', () =>
   assert.equal(classifyHeartbeatWorkflowStepRole(prefix + '12:discussion-discovery:discussion-source'), 'work');
   assert.equal(classifyHeartbeatWorkflowStepRole(prefix + '13:public-write:public-action'), 'public-action-preparation');
   assert.equal(classifyHeartbeatWorkflowStepRole('public-action-minimum-gap:heartbeat-1:1'), 'pacing-sleep');
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 41, role: 'pacing-sleep' }), true);
-  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 42, role: 'pacing-sleep' }), false);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 37, role: 'pacing-sleep' }), true);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 38, role: 'pacing-sleep' }), false);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 36, role: 'public-action-preparation' }), true);
+  assert.equal(canAdmitHeartbeatWorkflowStep({ stepOrdinal: 37, role: 'public-action-preparation' }), false);
   assert.equal(classifyHeartbeatWorkflowStepRole(prefix + '14:public-submit:public-action'), 'public-submit');
   assert.equal(classifyHeartbeatWorkflowStepRole(prefix + '15:public-readback:public-readback'), 'public-readback');
   assert.equal(classifyHeartbeatWorkflowStepRole(prefix + '16:report:no-unit', { reportPhaseCount: 0 }), 'report-or-completion');
