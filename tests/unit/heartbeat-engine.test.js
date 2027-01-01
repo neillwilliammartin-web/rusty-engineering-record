@@ -1336,7 +1336,7 @@ test('a publicly visible comment counts as published even when its green badge i
     jobs: [job('visible-pending-badge', 'ordinary-comment', 2, now)],
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.job.state, 'completed');
   const budget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', now);
@@ -3380,11 +3380,11 @@ test('a public comment without a green badge still counts as published', async (
     jobs: [job('comment-no-green', 'ordinary-comment', 2, now)],
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.verificationStatus, 'not-required');
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.job.state, 'completed');
-  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible');
+  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
 });
 
 test('a visible comment completes and does not block the next heartbeat post', async () => {
@@ -3435,7 +3435,7 @@ test('a visible comment completes and does not block the next heartbeat post', a
   }, h.ports);
   assert.equal(held.job.state, 'completed');
   assert.equal(held.resolution.state, 'visible');
-  assert.equal(held.publicReadback, 'visible');
+  assert.equal(held.publicReadback, 'visible-unverified');
 
   h.clock.set('2026-12-09T09:15:00.000Z');
   const postNow = '2026-12-09T09:15:00.000Z';
@@ -4799,7 +4799,7 @@ test('readback-only recovery settles a quarantined post once rendered public vis
   }, h.ports);
 
   assert.equal(result.readbackOnlyRecovery, true);
-  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.job.state, 'completed');
   assert.equal(result.publicWrites, 0);
@@ -5660,6 +5660,17 @@ test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot
     createdAt: slot.scheduledAtUtc
   });
   const h = createHarness({ now, visibleIds: [held.id] });
+  const exactRemoteId = 'same-day-recovery-public-post';
+  const originalSubmit = h.ports.platform.submit;
+  h.ports.platform.submit = async intent => ({
+    ...await originalSubmit(intent),
+    remoteId: exactRemoteId
+  });
+  const originalReadPublic = h.ports.platform.readPublic;
+  h.ports.platform.readPublic = async (...args) => ({
+    ...await originalReadPublic(...args),
+    remoteId: exactRemoteId
+  });
   h.storage.listHeldJobs = async () => [held];
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
