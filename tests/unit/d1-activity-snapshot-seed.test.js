@@ -501,15 +501,18 @@ test('rejects incomplete or inconsistent public-profile post readback', async ()
     /public-post-count-readback-count-mismatch/u
   );
 
+  const staleSnapshot = await snapshotFixture();
+  staleSnapshot.snapshotAt = '2027-01-01T10:00:00.000Z';
+  staleSnapshot.fingerprint = await fingerprintD1ActivitySnapshot(staleSnapshot);
   const stale = verifiedPublicPostCountReadback(2);
-  stale.observedAt = '2027-01-01T10:00:00.000Z';
+  stale.observedAt = '2027-01-01T10:01:00.000Z';
   stale.posts = stale.posts.map((post, index) => ({
     ...post,
     createdAt: '2027-01-01T09:' + String(index).padStart(2, '0') + ':00.000Z'
   }));
   await assert.rejects(
     buildD1ActivitySeedFromVerifiedSnapshot({
-      snapshot, seededAt, publicPostCountReadback: stale
+      snapshot: staleSnapshot, seededAt, publicPostCountReadback: stale
     }),
     /public-post-count-readback-stale/u
   );
