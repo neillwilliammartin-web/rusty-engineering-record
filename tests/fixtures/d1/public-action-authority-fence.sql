@@ -46,6 +46,42 @@ BEGIN
   SELECT RAISE(ABORT, 'rusty-public-action-identity-protected');
 END;
 
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_restrict_existing_submission_updates
+BEFORE UPDATE ON rusty_runtime_records
+WHEN OLD.record_type = 'action_submission'
+  AND NEW.record_type = 'action_submission'
+  AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
+  AND (
+    NOT (
+      (OLD.state = 'started' AND NEW.state IN ('receipt-saved', 'readback-saved'))
+      OR (OLD.state = 'receipt-saved' AND NEW.state = 'readback-saved')
+      OR (OLD.state = 'prepared' AND NEW.state = 'readback-saved')
+    )
+    OR NEW.record_id IS NOT OLD.record_id
+    OR NEW.idempotency_key IS NOT OLD.idempotency_key
+    OR NEW.parent_id IS NOT OLD.parent_id
+    OR NEW.secondary_key IS NOT OLD.secondary_key
+    OR NEW.tertiary_key IS NOT OLD.tertiary_key
+    OR NEW.attempt_number IS NOT OLD.attempt_number
+    OR NEW.priority IS NOT OLD.priority
+    OR NEW.scheduled_at IS NOT OLD.scheduled_at
+    OR NEW.next_attempt_at IS NOT OLD.next_attempt_at
+    OR NEW.day_utc IS NOT OLD.day_utc
+    OR NEW.bucket IS NOT OLD.bucket
+    OR NEW.amount IS NOT OLD.amount
+    OR NEW.created_at IS NOT OLD.created_at
+    OR json_valid(OLD.payload_json) <> 1
+    OR json_valid(NEW.payload_json) <> 1
+    OR json_remove(OLD.payload_json,
+         '$.state', '$.receipt', '$.receiptSavedAt', '$.resolutionState', '$.completedAt')
+       IS NOT
+       json_remove(NEW.payload_json,
+         '$.state', '$.receipt', '$.receiptSavedAt', '$.resolutionState', '$.completedAt')
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'rusty-public-action-submission-transition-protected');
+END;
+
 
 CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_reject_replacement
 BEFORE INSERT ON rusty_public_action_authority_fence
