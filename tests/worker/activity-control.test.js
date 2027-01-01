@@ -359,6 +359,27 @@ test('SQLite intent and outcome repository aliases match the D1 contract', () =>
   }), true);
   assert.equal(control.getPublicOutcome(job.id).kind, job.kind);
   assert.equal(control.getPublicOutcome(job.id).idempotencyKey, job.idempotencyKey);
+
+  const directOutcome = control.recordPublicOutcome(job.id, {
+    actionId: job.id,
+    transportOutcome: 'accepted',
+    resolution: { state: 'uncertain', retryable: false, reason: 'direct-rpc' }
+  });
+  assert.equal(directOutcome.kind, job.kind);
+  assert.equal(directOutcome.idempotencyKey, job.idempotencyKey);
+  assert.throws(() => control.recordPublicOutcome(job.id, {
+    actionId: job.id, idempotencyKey: 'wrong-direct-key', transportOutcome: 'accepted'
+  }), /public-action-outcome-intent-mismatch/u);
+  assert.throws(() => control.recordPublicOutcome(job.id, {
+    actionId: job.id, kind: 'thread-participation', transportOutcome: 'accepted'
+  }), /public-action-outcome-intent-mismatch/u);
+  assert.throws(() => control.recordPublicOutcome(job.id, {
+    actionId: 'different-action', transportOutcome: 'accepted'
+  }), /public-action-outcome-intent-mismatch/u);
+  assert.throws(() => control.recordPublicOutcome(job.id, {
+    actionId: job.id, communityReservationReleased: true, reservationId: 'forged',
+    transportOutcome: 'not-sent'
+  }), /reserved-community-release-marker-cannot-be-submitted-as-an-outcome/u);
   assert.throws(() => control.recordOutcome({
     actionId: job.id, idempotencyKey: 'wrong-intent-key',
     transportOutcome: 'accepted'
@@ -1330,7 +1351,8 @@ test('thread result requires a complete saved transport outcome chain before mut
   assert.equal(missing.getCommunityActionReservation(missingOwner.reservationKey).status, 'started');
   assert.equal(missing.listStartedActions({ dayUtc, profile: 'a', now: missingOwner.now }).length, 1);
 
-  const mismatched = machine().control;
+  const mismatchedFixture = machine();
+  const mismatched = mismatchedFixture.control;
   seed(mismatched, []);
   const mismatchedOwner = saveCommunityReservationOwner(mismatched, {
     jobId: 'thread-mismatched-outcome', idempotencyKey: 'thread-mismatched-outcome-key'
@@ -1341,13 +1363,26 @@ test('thread result requires a complete saved transport outcome chain before mut
   });
   const mismatchedAction = prepareReservedThreadAction(mismatched, mismatchedOwner);
   const mismatchedClaim = claim(mismatched, mismatchedAction.actionId, 'a', 'hb-mismatched-outcome', mismatchedOwner.now);
-  mismatched.recordPublicOutcome(mismatchedAction.actionId, {
+  const mismatchedOutcome = {
     actionId: mismatchedAction.actionId,
     idempotencyKey: 'wrong-thread-outcome-key',
     kind: 'thread-participation',
     transportOutcome: 'not-sent',
-    resolution: { state: 'uncertain', retryable: false }
-  });
+    resolution: { state: 'uncertain', retryable: false },
+    recordedAt: mismatchedOwner.now,
+    sequence: 1
+  };
+  mismatchedFixture.storage.db.prepare(
+    "INSERT INTO rusty_activity_notification_records " +
+    "(record_type,record_id,state,created_at,updated_at,parent_id,attempt_number,payload_json) " +
+    "VALUES ('action_outcome',?,'uncertain',?,?,?,1,?)"
+  ).run(
+    mismatchedAction.actionId,
+    mismatchedOwner.now,
+    mismatchedOwner.now,
+    mismatchedOwner.jobId,
+    JSON.stringify({ ...mismatchedOutcome, _history: [mismatchedOutcome] })
+  );
   assert.throws(() => mismatched.recordActionResult({
     actionId: mismatchedAction.actionId, claimToken: mismatchedClaim.claimToken,
     proof: validProof(mismatchedAction, { transportOutcome: 'not-sent', visible: false, authoritative: true }),
@@ -3188,14 +3223,16 @@ test('SQLite held thread participation is admitted only for exact uncertain read
       transportOutcome,
       resolution: { state: options.resolution ?? 'uncertain' }
     };
-    if (options.outcomeActionId) {
-      // Deliberately corrupt persisted evidence for this negative selector case;
-      // the validated outcome writer correctly refuses an action-ID mismatch.
+    if (options.outcomeActionId || options.outcomeKey) {
+      // Deliberately corrupt persisted evidence for these negative selector cases;
+      // the guarded outcome RPC rejects mismatched action IDs and idempotency keys.
+      const recordedOutcome = { ...outcome, recordedAt: at, sequence: 1 };
       storage.db.prepare(
         "INSERT INTO rusty_activity_notification_records " +
         "(record_type,record_id,state,created_at,updated_at,parent_id,attempt_number,payload_json) " +
         "VALUES ('action_outcome',?,'uncertain',?,?,?,1,?)"
-      ).run(intent.id, at, at, job.id, JSON.stringify(outcome));
+      ).run(intent.id, at, at, job.id,
+        JSON.stringify({ ...recordedOutcome, _history: [recordedOutcome] }));
     } else {
       rpc.recordPublicOutcome(intent.id, outcome);
     }
