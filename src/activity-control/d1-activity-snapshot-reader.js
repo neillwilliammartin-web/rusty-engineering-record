@@ -9,7 +9,7 @@ import {
 const SOURCES = Object.freeze([
   { name: 'runtimeRecords', table: 'rusty_runtime_records', order: 'record_type,record_id', key: row => [row.record_type, row.record_id] },
   { name: 'usageReservations', table: 'rusty_usage_reservations', order: 'id', key: row => row.id },
-  { name: 'communityActionReservations', table: 'rusty_community_action_reservations', order: 'idempotency_key', key: row => row.idempotency_key },
+  { name: 'communityActionReservations', table: 'rusty_community_action_reservations', dayScoped: true, order: 'idempotency_key', key: row => row.idempotency_key },
   { name: 'researchRecords', table: 'rusty_research_records', order: 'id', key: row => row.id },
   { name: 'researchSchedules', table: 'rusty_research_schedules', order: 'name', key: row => row.name },
   { name: 'learningRecords', table: 'rusty_learning_records', order: 'id', key: row => row.id },
@@ -50,8 +50,12 @@ export function createD1ActivitySnapshotQueryCatalogueEntries() {
     }
     return {
       id,
-      sql: 'SELECT * FROM ' + source.table + ' ORDER BY ' + source.order + ' LIMIT ?',
-      validateBindings: values => values.length === 1 && values[0] === limit,
+      sql: 'SELECT * FROM ' + source.table +
+        (source.dayScoped ? ' WHERE day_utc=?' : '') +
+        ' ORDER BY ' + source.order + ' LIMIT ?',
+      validateBindings: values => source.dayScoped
+        ? values.length === 2 && validDay(values[0]) && values[1] === limit
+        : values.length === 1 && values[0] === limit,
       costBound
     };
   });
@@ -110,7 +114,9 @@ export async function readD1ActivitySnapshot(db, {
 
   const specifications = SOURCES.map(source => ({
     queryId: 'activity-snapshot-' + source.name + '-rows-read',
-    values: [D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS[source.name] + 1]
+    values: source.dayScoped
+      ? [dayUtc, D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS[source.name] + 1]
+      : [D1_ACTIVITY_SNAPSHOT_SECTION_LIMITS[source.name] + 1]
   }));
 
   let batch;
