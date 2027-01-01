@@ -1,3 +1,19 @@
+## Live Rusty D1 migration and action inventory — 2027-01-01T15:57:18.042Z UTC
+
+Fresh read-only production evidence from only `rusty-balls-v1-live` (`7d3e71bd-77c5-4840-9e72-f38686a900b6`):
+
+- Migration ledger IDs 1–13 are present. Migration 0012 (`0012_research_scan_cursors_and_generations.sql`) applied 2026-12-31 02:58:44; migration 0013 (`0013_rusty_terminal_job_updated_index.sql`) applied 2026-12-31 03:43:57. Required indexes are present. **Migration ledger gate 0% → 100%.** No migration run.
+- Complete indexed all-state `action_submission` inventory: 81 rows (70 receipt-saved, 10 prepared, 1 readback-saved). Every row has its linked intent, job and outcome. **Inventory gate 0% → 100%.**
+- 60 receipt-saved records are positively visible (21 posts, 39 notification replies). Public visibility counts as publication PASS; green Verified status remains separate and unconfirmed. Ten receipt-saved records are not visible and remain uncertain; ten prepared replies have no receipt but remain uncertain; one readback-saved reply is platform-rejected/not-visible. No uncertain action may be replayed.
+- Three legacy thread actions missing an action_submission marker have positive visible action_outcome readbacks and completed jobs. They are not orphans and count as publication PASS.
+- Six retained errored Workflows: 8/10 unique actions positively visible; two scheduled posts remain not visible/uncertain/held.
+- Live D1 query metadata for the inventory and targeted checks: 1,174 rows read / 0 written. Candidate-test reads were separate; no Barry Onions or AI commercial-factory DB queried.
+
+**Updated gates:** Terminal public-action reconciliation 70% → 85%; durable action_submission inventory 0% → 100%; live 0012/0013 migration-ledger verification 0% → 100%. This does not close natural stale/status-only proof, D1-independent public activity runtime, AI provider attribution, DO request/GB-second/SQLite-row headroom, or blocked-start trigger billing attribution.
+
+Evidence: `docs/evidence/2027-01-01-workflow-ai-do-dependency-reconciliation.md`; PR audit #8284899483. No production mutation or public POST.
+---
+
 ## Durable Object storage observation — 2027-01-01T15:48:30Z UTC
 
 The earlier readiness table is updated by this addendum. Read-only account GraphQL now succeeds and `durableObjectsSqlStorageGroups` reports all nine inventoried Rusty namespaces on 1 January. Their daily maximum stored bytes total **47,702,016 bytes (45.49 MiB)**, approximately **0.89%** of the documented 5 GiB Free SQLite storage limit.
