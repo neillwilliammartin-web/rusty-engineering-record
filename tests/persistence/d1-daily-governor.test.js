@@ -429,7 +429,7 @@ test('D1 governor uses estimated account-wide totals in reservation arithmetic',
 
 test('D1 stale estimated snapshot is denied when its extended reporting tail crosses the working ceiling', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
-  const stale = snapshot({
+  const legacy = snapshot({
     status: 'unverified',
     completenessStatus: 'unverified',
     completenessWatermark: null,
@@ -440,6 +440,12 @@ test('D1 stale estimated snapshot is denied when its extended reporting tail cro
     primaryRowsRead: 100_000,
     otherDbRowsRead: 2_800_000
   });
+  const stale = {
+    ...legacy,
+    status: 'estimated',
+    completenessStatus: 'estimated',
+    ...estimateD1AccountUsageUpperBound(legacy, { now: legacy.retrievedAt })
+  };
   const decision = calculateD1DailyReservation(state, stale, {
     slotIndex: 3,
     now: '2026-12-30T01:51:00.000Z',
@@ -452,7 +458,7 @@ test('D1 stale estimated snapshot is denied when its extended reporting tail cro
 
 test('D1 governor admits a bounded stale estimated snapshot through the natural reservation and step refresh', async () => {
   const db = createMockD1();
-  const staleEstimate = snapshot({
+  const legacy = snapshot({
     status: 'unverified',
     completenessStatus: 'unverified',
     completenessWatermark: null,
@@ -460,6 +466,12 @@ test('D1 governor admits a bounded stale estimated snapshot through the natural 
     retrievedAt: '2026-12-30T01:00:00.000Z',
     queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T00:55:00.000Z' }
   });
+  const staleEstimate = {
+    ...legacy,
+    status: 'estimated',
+    completenessStatus: 'estimated',
+    ...estimateD1AccountUsageUpperBound(legacy, { now: legacy.retrievedAt })
+  };
   db.seed('d1_account_usage_snapshot', 'latest', staleEstimate);
   const governor = createD1DailyGovernor(db);
   const reserved = await governor.reserveHeartbeat({
