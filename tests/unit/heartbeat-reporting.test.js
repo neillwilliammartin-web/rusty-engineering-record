@@ -2019,7 +2019,7 @@ test('notification replies require a green badge for PASS; visible unverified re
   assert.equal(report.counts.commentActionsNotVerified, 2,
     'both the visible badge-pending reply and the unlisted reply lack complete badge proof; only exact public listing counts as publication');
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
-  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 2);
+  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
   assert.equal(report.counts.heldItems, 2);
   assert.equal(report.heldPublicActions.length, 2);
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 2,
@@ -2513,7 +2513,7 @@ test('a publicly visible post without a green badge remains held', () => {
   assert.equal(report.counts.postsVisible, 1);
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisibleButUnverified, 1);
-  assert.equal(report.counts.postsConfirmed, 1);
+  assert.equal(report.counts.postsConfirmed, 0);
   assert.equal(report.counts.verificationChallengeFailures, 0,
     'an abandoned candidate is not a rejected answer submission');
   assert.equal(report.counts.challengeCandidatesAbandoned, 1,
