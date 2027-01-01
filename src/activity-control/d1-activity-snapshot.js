@@ -147,10 +147,20 @@ function validateSection(name, section) {
     }
     for (const row of page.rows) {
       if (!plainObject(row)) fail('row-invalid:' + name);
-      const identity = IDENTITIES[name](row);
-      if (!nonEmpty(identity, 600) || seenRows.has(identity)) {
-        fail('duplicate-or-invalid-row-identity:' + name);
+      let identity;
+      if (name === 'runtimeRecords') {
+        // The D1 primary key is the pair (record_type, record_id). Validate
+        // each component separately; the internal composite separator is not
+        // user data and must not be rejected as a control character.
+        if (!nonEmpty(row.record_type, 100) || !nonEmpty(row.record_id, 256)) {
+          fail('duplicate-or-invalid-row-identity:' + name);
+        }
+        identity = IDENTITIES[name](row);
+      } else {
+        identity = IDENTITIES[name](row);
+        if (!nonEmpty(identity, 600)) fail('duplicate-or-invalid-row-identity:' + name);
       }
+      if (seenRows.has(identity)) fail('duplicate-or-invalid-row-identity:' + name);
       seenRows.add(identity);
       rows.push(row);
     }
