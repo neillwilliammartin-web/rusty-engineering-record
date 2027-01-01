@@ -85,3 +85,22 @@ Full Source CI also passed the one-day AI Neuron replay, exact-SHA offline accep
 This evaluator only reports historical parity if a matching target AI ledger record already exists. It does not create one. The D1 activity lane remains incomplete for runtime/action types outside this source contract; the production AI reservation authority still needs durable independent ownership and complete provider attribution; account-wide DO headroom still needs complete current-UTC-day evidence across requests, GB-seconds, storage and SQLite read/write dimensions.
 
 Keep the projection planner blocked and PR #1675 draft. No production resources, migrations, bindings, deployments, heartbeats or public Moltbook actions were used or changed.
+
+
+## Repair-purpose call-path correction and exact-head validation — 2027-01-01T21:38Z UTC
+
+Review of the actual repair call path found that model assignment labels are not always reservation purposes:
+
+- Community comment repair explicitly changes the reservation purpose to community-comment-repair and uses aiCommunityCommentRepairs.
+- Scheduled-post, conversation-follow-up and initial-discussion-comment repairs retain their original reservation purpose and use their original leaf buckets.
+- Notification-reply repair retains notification-reply as its reservation ID purpose, but sets reservationBucketOverride to aiNotificationReplyRepairs.
+- The target state machine derives purpose from the reservation ID prefix, not the model assignment label.
+
+The evaluator now represents purpose-to-bucket as an allowed bucket set. notification-reply is allowed with aiNotificationReplies or aiNotificationReplyRepairs. It does not treat model-only labels such as notification-reply-repair as independent reservation purposes. Regression iterates every supported purpose/bucket combination, including the notification repair override.
+
+Exact code head 6a2e4a98076edc474002440110fe317b345375c3 passed all five workflows:
+- Fast PR feedback: 3,232 tests passed, zero failed.
+- Full Source CI: 3,232 tests passed, zero failed.
+- Offline verification regression, first-pass writing regression and offline CPU profile passed.
+
+The first implementation used a broader repair-purpose map; source review corrected it before this exact-head validation. No test or production gate was weakened.
