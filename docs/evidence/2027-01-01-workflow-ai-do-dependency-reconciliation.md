@@ -1,3 +1,24 @@
+## Durable Object analytics correction — 2027-01-01T15:46:00Z UTC
+
+The earlier statement below that the account Analytics GraphQL endpoint returned an authorization error is superseded. Read-only GraphQL introspection and account analytics queries succeeded through the connected Cloudflare API session.
+
+Cloudflare's Durable Objects metrics schema includes distinct datasets for invocations, periodic usage, SQL storage and storage. The 2027-01-01 account query returned:
+
+- **SQL storage:** nine `durableObjectsSqlStorageGroups` records, one for each of the nine inventoried Rusty namespaces. Daily `max.storedBytes` totals **47,702,016 bytes (45.49 MiB)**, about 0.89% of the documented 5 GiB Free SQLite storage limit.
+- **Invocations:** 94 `durableObjectsInvocationsAdaptiveGroups` records, dated 2–8 December only.
+- **Periodic usage:** 94 `durableObjectsPeriodicGroups` records, dated 2–8 December only. These include duration, CPU, rows read/written and subrequests.
+- **SQL storage history:** 274 records, with daily data through 1 January.
+
+There are no invocation or periodic usage records from 9 December through 1 January. This absence is not proof of zero use or a billing completeness watermark. The storage observation is current analytics evidence, not a billing ledger.
+
+**Corrected gate:** SQL storage is now measured at the analytics level; request count, GB-seconds/duration, SQLite rows read and rows written still lack current-period records. Do not claim overall account-wide Durable Object headroom or enable the production binding. The 25% reserve remains mandatory.
+
+Cloudflare documentation:
+- https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/
+- https://developers.cloudflare.com/durable-objects/platform/pricing/
+
+---
+
 # 1 January 2027 — Workflow, AI, Durable Objects and dependency reconciliation
 
 **Evidence time:** 2027-01-01T15:46:53.952Z UTC  
