@@ -214,3 +214,24 @@ No live Cloudflare/D1/KV/AI/DO/Workflow operation, public Moltbook action, deplo
 **CI at this head:** offline verification and first-pass writing regression passed; fast PR feedback, offline CPU profile and full source CI were running when recorded.
 
 **Release gates unchanged:** D1-to-DO state projection/reconciliation and stale-D1 runtime proof remain incomplete; AI reservation authority remains closed; account-wide DO headroom and provider reserve remain unverified. No production resources, deployment, migration, heartbeat, public Moltbook write, paid resource, or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:12:00Z UTC — latest-head CI status and source-run retry limitation
+
+### Before
+- PR #1675 was open/draft/unmerged/undeployed at head `751f83bb054bab3b52e8b5291a3258c5ec725ffb`.
+- The earlier source CI attempt had been cancelled; its result could not be counted as a pass.
+
+### Verification
+- Offline verification regression: PASS on the exact head.
+- First-pass writing regression: PASS on the exact head.
+- Candidate offline CPU profile: PASS on the exact head.
+- Fast PR feedback: still running at this checkpoint.
+- Rusty source CI: cancelled. GitHub refused a retry because the workflow run is not retryable. No source-CI pass is claimed.
+
+### After
+- The exporter remains a read-only admitted D1 batch with eight bounded ledger reads and per-ledger overflow sentinels. Its tests cover all eight ledgers, current-day community reservations, refusal without an admitted transactional batch, invalid time, row overflow, byte overflow and reviewed query IDs/cost bounds.
+- The fixture-only import store requires explicit `fixtureOnly: true`; no production DO can satisfy that contract accidentally.
+- Next source work remains offline: reconcile imported D1 records against Activity-Control's durable record model and prove deterministic, complete mapping before any production integration. Do not add a production seed or bypass the current hard-closed AI grant.
+- AI reservation authority and account-wide DO headroom remain unproven. Request, duration/GB-second and SQLite read/write telemetry are still missing; the 25% provider reserve remains protected.
+- No production resource, migration, binding, deployment or public action was used or changed.
