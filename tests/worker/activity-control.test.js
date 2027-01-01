@@ -1288,7 +1288,8 @@ test('thread reservation releases its daily slot only after authoritative not-vi
   assert.equal(control.listPublicActionStatesForJobs([action.actionId])[0].outcome.resolution.state, 'not-visible');
   assert.throws(() => control.recordOutcome({
     actionId: action.actionId,
-    idempotencyKey: owner.jobId,
+    idempotencyKey: 'recoverable-unsent-thread-key',
+    kind: 'thread-participation',
     transportOutcome: 'not-sent',
     resolution: { state: 'not-visible', retryable: false }
   }), /public-action-outcome-terminal-after-community-release/u);
