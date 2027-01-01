@@ -1,3 +1,17 @@
+## 2027-01-01T15:13:45.289Z UTC — exact authority-fence trigger measured; state-update cost bound corrected
+
+- Exact fixture-shaped BEFORE INSERT trigger was exercised in Rusty's retired candidate-test D1 database. Delayed D1 Insights now shows the blocked `action_submission` INSERT at 0 rows read / 0 rows written.
+- Exact fixture-shaped BEFORE UPDATE trigger was exercised with one test submission. Both permitted evidence transitions (prepared→receipt-saved and receipt-saved→readback-saved) returned 2 reads / 2 writes. Insights corroborates the receipt-saved query at 4/4 across 2 estimated executions (2/2 per execution).
+- The attempted readback-saved→started transition was blocked with `SQLITE_CONSTRAINT_TRIGGER`; its delayed query fingerprint was not yet visible. The BEFORE DELETE abort path has not been measured.
+- Candidate cost policy corrected `heartbeat-action-submission-state-update-write` from 1/3 to **2/3**; added a regression assertion. No other bound changed. Source/test commit: `468e1b6ff9de78b487b1315ad80253506a8ab33e` (source policy commit `8aa17bb3159d44abd44ff4cf5226b9ff6bd318f8`).
+- Exact-head CI on documentation head `d877469f5eecb2d9bea8ed4a74af7d7e67d47451`: offline verification, first-pass writing and offline CPU profile passed; Source CI and fast PR feedback were still running at 2027-01-01T15:13:45.289Z. Recheck before claiming final validation.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; cost contract updated; audit comments #8284014508 and #8284060199.
+- Before → after: generic trigger-abort attribution 0%→100% for tested shape; exact fixture insert-abort attribution 0%→100%; permitted evidence-update cost proof 0%→100%; blocked-start/delete attribution 0%→0% pending; state-update cost correction 0%→90% pending exact-head CI; production release 39%→39%.
+- All probe objects and records were removed and verified absent. No live Rusty D1, production Worker, migration, public action, AI inference, Workflow, KV, Durable Object, deployment or Barry Onions operation occurred.
+- Next: recheck delayed Insights for blocked-start fingerprint, confirm CI, then update completion register and PR body. Keep PR #1675 draft/unmerged.
+
+---
+
 ## 2027-01-01T15:13:24.784Z UTC — exact authority-fence Insights reconciled; state-update cost bound corrected in candidate
 
 - Delayed D1 Insights now includes the exact fixture-shape blocked `action_submission` INSERT: 1 execution, 0 rows read, 0 rows written.
