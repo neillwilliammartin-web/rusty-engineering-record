@@ -69,3 +69,35 @@ This is **not** evidence that the aborted statement cost zero. The check was mad
 - Pre-experiment authorisation/safety record: PR #1675 comment 8283905791.
 - After-experiment result and limitation: PR #1675 comment 8283938408.
 - Pre-documentation review: PR #1675 comment 8283941006.
+
+
+## Delayed Insights result — first generic probe
+
+**Observed:** 2027-01-01T15:10:14.967Z UTC.
+
+The D1 Insights query fingerprint for the generic probe's trigger-aborted INSERT is now present:
+
+- Query: `INSERT INTO rusty_trigger_billing_probe_20270101 (id,marker) VALUES (1,'must-abort')`
+- Executions reported: 2
+- `rows_read=0`
+- `rows_written=0`
+
+The candidate-test database aggregate for the query window is 200 rows read / 8 rows written. It reconciles exactly to the sum of the successful statement fingerprints; the failed INSERT adds no rows to that aggregate. This is provider-side evidence that the generic test trigger's aborted INSERT was counted as zero rows read and zero rows written in D1 Insights for these observed executions.
+
+**Scope limitation:** this result applies to the generic probe trigger shape only. It does not establish the billing attribution of the exact production authority-fence fixture trigger tested separately below. Do not extrapolate the first probe to the exact fixture trigger.
+
+## Exact authority-fence fixture-shape probe
+
+A second, separately audited probe used the exact singleton fence table and `BEFORE INSERT ON rusty_runtime_records` predicate/order from `tests/fixtures/d1/public-action-authority-fence.sql`. It attempted one uniquely identified `action_submission` insert; D1 rejected it with HTTP 400 / `SQLITE_CONSTRAINT_TRIGGER` and the expected `rusty-public-action-authority-fenced` message. Readback found no matching row. The trigger and fence table were dropped and the final cleanup check found no probe fence object or submission.
+
+The immediate query response again had no usage metadata. Its exact INSERT fingerprint has not yet appeared in the delayed Insights result as of 15:10:14. Its provider billing attribution therefore remains pending. See PR #1675 pre/post exact-probe audit comments #8283983133 and #8283990569.
+
+## Updated decision
+
+- First generic probe: delayed Insights now provides 0 rows read / 0 rows written for the aborted statement (2 executions), with database aggregate reconciliation.
+- Exact authority-fence fixture-shape probe: delayed Insights fingerprint still pending; no billing conclusion.
+- Production query bounds remain unchanged until the exact fixture result is available and reconciled.
+- No production Worker or live Rusty D1 operation occurred; no merge/deployment.
+- Production release remains 39%.
+
+**Progress (before → after):** generic trigger-abort provider attribution 0% → 100% for the tested generic shape; exact authority-fence trigger provider attribution 0% → 0% pending; production release 39% → 39%.
