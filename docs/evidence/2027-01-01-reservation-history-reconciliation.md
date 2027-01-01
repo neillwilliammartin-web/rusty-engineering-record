@@ -1,3 +1,13 @@
+
+## Exact public usage-chain parity hardening — 2027-01-01T21:18:00Z
+
+Reviewing the D1 seed adapter against the offline snapshot verifier exposed a mismatch: the seed adapter requires the public usage chain to equal exactly `[bucket, "commentReplyAttempts"]`, while the snapshot verifier previously accepted any chain that merely contained the bucket. That could admit extra or reordered chain elements into historical reconciliation.
+
+Changed `validateUsageReservations` to require exact ordered equality for `ordinaryComments` and `notificationReplies` reservations. Added a regression where the correct bucket and reply-attempt bucket are present but an extra bucket is inserted between them; verification must reject it with `public-usage-reservation-chain-mismatch`.
+
+Code commits: `3d2a1cfb50cb4132de65a3d29380e20fe6ceac43`, `5461cbf949029c6e55f76c4ff58c95d210f9ab99`.
+
+The exact candidate before this change (`8715997c18237fc53c4f5eda92e54c58b2b301a4`) had all five workflows passed. CI for this new code head is pending and no prior green result is carried forward. No production resources or public actions touched.
 # D1 reservation history reconciliation — 2027-01-01
 
 ## Scope
