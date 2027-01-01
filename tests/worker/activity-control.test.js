@@ -309,6 +309,45 @@ test('production Durable Object budget gate rejects all grants', () => {
   assert.equal(typeof control.listStartedActions, 'function');
 });
 
+test('DO day seed rejects missing, blocked, pending and unknown public usage reservation inventories', () => {
+  const control = new RustyActivityControl({ storage: createStorage() });
+  control.machine.verifyBudgetGrant = () => true;
+  const base = {
+    dayUtc, fingerprint, seededAt, manifests: [],
+    dailyCounts: dailyCounts(), heartbeatCounts: [],
+    pendingPublicActions: 0, unknownPublicActions: 0,
+    pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
+    lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
+  };
+  assert.throws(() => control.seedDay(base),
+    /unresolved-public-action-usage-reservations-at-seed/u,
+    'omitting the usage inventory must not silently seed an empty day');
+  assert.throws(() => control.seedDay({
+    ...base,
+    publicActionUsageReservationOwnerInventoryStatus: 'blocked',
+    pendingPublicActionUsageReservationOwners: [],
+    unknownPublicActionUsageReservationOwners: []
+  }), /unresolved-public-action-usage-reservations-at-seed/u);
+  assert.throws(() => control.seedDay({
+    ...base,
+    publicActionUsageReservationOwnerInventoryStatus: 'complete',
+    pendingPublicActionUsageReservationOwners: [{ reservationId: 'pending-usage' }],
+    unknownPublicActionUsageReservationOwners: []
+  }), /unresolved-public-action-usage-reservations-at-seed/u);
+  assert.throws(() => control.seedDay({
+    ...base,
+    publicActionUsageReservationOwnerInventoryStatus: 'complete',
+    pendingPublicActionUsageReservationOwners: [],
+    unknownPublicActionUsageReservationOwners: [{ reservationId: 'unknown-usage' }]
+  }), /unresolved-public-action-usage-reservations-at-seed/u);
+  assert.deepEqual(control.seedDay({
+    ...base,
+    publicActionUsageReservationOwnerInventoryStatus: 'complete',
+    pendingPublicActionUsageReservationOwners: [],
+    unknownPublicActionUsageReservationOwners: []
+  }), { status: 'seeded', dayUtc, actionCount: 0 });
+});
+
 test('Durable Object exposes the AI writer ledger RPCs without opening the production budget gate', () => {
   const storage = createStorage();
   const control = new RustyActivityControl({ storage });
