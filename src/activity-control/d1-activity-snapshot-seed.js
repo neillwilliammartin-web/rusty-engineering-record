@@ -489,7 +489,7 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
   const dailyCounts = Object.freeze({
     verified: true,
     postCountReadbackVerified,
-    commentReplyCommitted: source.publicActionUsageCounts.committed,
+    commentReplyCommitted: source.publicActionUsageCounts.sharedCommitted,
     joinedCommentCommitted: source.communitySeed.joinedCommentCommitted,
     postsCommitted: postCountReadbackVerified ? rawPostCount : 0,
     followCommitted: source.communitySeed.followCommitted
@@ -518,6 +518,8 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     lastPostAttemptAt: source.lastPostAttemptAt
   });
   const sourceReady = postCountReadbackVerified &&
+    source.publicActionUsageCounts.sharedPending === 0 &&
+    source.publicActionUsageCounts.sharedUncertain === 0 &&
     source.publicActionInventory.pending === 0 &&
     source.publicActionInventory.unknown === 0 &&
     source.communitySeed.pendingCommunityReservations === 0 &&
