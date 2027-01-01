@@ -658,8 +658,8 @@ test('Workflow readback accepts an exact rendered comment card without a separat
   assert.equal(observed.publicReadbackEvidence.renderedVerificationStatus, 'verified',
     'the rendered badge fact remains recorded');
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
-  assert.equal(observed.publicReadbackEvidence.verificationStatus, 'verified',
-    'the exact rendered comment card carries its own matching green badge evidence');
+  assert.equal(observed.publicReadbackEvidence.verificationStatus, 'unverified',
+    'the badge fact is preserved separately; the exact thread-listing verification remains unverified');
 });
 
 test('Workflow readback preserves the rendered green badge evidence in its durable checkpoint', async () => {
