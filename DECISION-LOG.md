@@ -1,3 +1,13 @@
+## 2027-01-01T00:05:52Z UTC — after-fix audit: freeze status-report expiry test clock
+
+- Corrected the status-report pool regression to use Node's test-context Date-only mock at the fixture's original scheduled time, 2026-12-31T12:15:00.000Z, and restore the mock with t.after.
+- Restored the fixture to its original 2026-12-31 heartbeat and 2027-01-01 UTC-midnight pool expiry. Removed the unused nowProvider field, which the status-only path did not consume.
+- This makes the test deterministic across future UTC midnights without changing the production expiry check, governor claim timestamp, pool limits or D1 write path.
+- Test commit 217bde806ae53d1e04bff8954c59719d5d6339f6; test blob 27f95bb3cdea53a8eb9bfcb9e7212948749a8380. Exact-head fast feedback, full Source CI and offline CPU profile are pending for this test change.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, production resource, deployment or public action.
+
+---
+
 ## 2027-01-01T00:03:31Z UTC — after-fix audit: outcome identity and midnight expiry fixtures
 
 - Confirmed the thread-release terminal-outcome assertion now uses the exact saved intent idempotency key and `thread-participation` kind, allowing the intended post-release terminal guard to be tested.
