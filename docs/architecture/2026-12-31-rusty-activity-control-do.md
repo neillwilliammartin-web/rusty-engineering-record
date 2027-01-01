@@ -534,3 +534,23 @@ The bounded D1 owner-state read now retains the append-only outcome history need
 Exact code head `bf85b7ab793c35addde2a1d43fa3929f59389372` passed all five PR workflows at 04:41Z, including full offline tests, isolated dry-runs, CPU profile and verification regressions.
 
 **Still no import or claim.** The DO does not yet receive this history. The next design must also solve cross-store fencing: simply copying a D1 `prepared` action into the DO while the D1 Workflow could still resume would create two possible send authorities. A safe handoff must prove the D1 owner is fenced before the DO may expose any imported action as claimable. Until then, pending/uncertain D1 reservations remain rejected by `seedDay()`, and started/accepted/timeout/unknown actions remain GET-only/quarantined. No live bindings, production wiring, live D1/KV/DO/Worker/AI/Moltbook activity, merge or deployment.
+
+
+## 2027-01-01T04:46:00Z UTC — production action-authority integration is still absent
+
+A source/configuration review after the read-only inventory work confirms that the current production path is not yet controlled by Activity-Control:
+
+- `wrangler.production-live.jsonc` has the existing Workflow, D1 and Workers AI bindings, but no Activity-Control Durable Object namespace binding.
+- `src/worker/public-action-workflow-coordinator.js` does not invoke the Activity-Control `claimAction()`. The current path submits through the D1-backed `submitPublicActionWorkUnit()` flow.
+- The isolated DO `claimAction()` records the caller-supplied heartbeat ID but does not independently verify that the same heartbeat owns a current, unexpired DO lease.
+
+### Required integration sequence before any release
+
+1. Add a DO-owned heartbeat lease/fencing record and require `claimAction()` to validate the exact current run ID and unexpired lease. A caller-supplied heartbeat ID alone is not proof of ownership.
+2. Wire the production Worker runtime to the DO namespace, initially behind closed public-action gates and isolated tests only.
+3. Route every public POST through the DO claim. No fallback to the D1-only submit path if the DO is unavailable, unbound, stale or rejects the claim.
+4. Persist the transport receipt and append-only outcome/readback history in the same authoritative DO state before considering a claim resolved. Recovery remains GET-only.
+5. Prove the cutover cannot be bypassed by an old D1-only Workflow instance that resumes on its previous code path. Do not copy a D1 `prepared` action into a claimable DO state until this fencing/cutover proof exists.
+6. Only after these gates are proven offline should production binding/configuration and measured account-wide DO capacity be reconsidered.
+
+Exact head `acbfaf0999b4ae83a42e7436f56e2f7795378704` passed all five workflows. This review produced no production wiring or configuration changes. The DO budget verifier remains closed; no production namespace binding, live D1/KV/DO/Worker/AI/Moltbook activity, merge or deployment.
