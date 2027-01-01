@@ -5997,3 +5997,50 @@ test('ordinary metered prepare admits only the exact heartbeat event bulk SQL sh
   assert.equal(providerPrepareCalls, 1,
     'an altered SQL shape must be rejected before provider prepare');
 });
+
+
+test('bounded public-action usage owner candidates include exact chains for both comment buckets', async () => {
+  const f = fixture();
+  const insert = f.db.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,?,?,?,NULL,?,?,?,?,?,NULL)`);
+  insert.run(
+    'ordinary-usage-owner-1', 'ordinaryComments',
+    JSON.stringify(['ordinaryComments', 'commentReplyAttempts']), 64,
+    'ordinary-comment-job-1', '2026-12-31', 'pending',
+    '2026-12-31T23:50:00.000Z', '2026-12-31T23:50:00.000Z'
+  );
+  insert.run(
+    'notification-usage-owner-1', 'notificationReplies',
+    JSON.stringify(['notificationReplies', 'commentReplyAttempts']), 96,
+    'notification-reply-job-1', '2026-12-31', 'unknown',
+    '2026-12-31T23:55:00.000Z', '2027-01-01T00:05:00.000Z'
+  );
+  const rows = await f.repository.listUnresolvedPublicActionUsageReservationOwnerCandidates();
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows.map(row => ({
+    id: row.id,
+    bucket: row.bucket,
+    chain: JSON.parse(row.chain_json),
+    status: row.status,
+    jobId: row.job_id,
+    ownerState: row.owner_state
+  })), [
+    {
+      id: 'ordinary-usage-owner-1',
+      bucket: 'ordinaryComments',
+      chain: ['ordinaryComments', 'commentReplyAttempts'],
+      status: 'pending',
+      jobId: 'ordinary-comment-job-1',
+      ownerState: null
+    },
+    {
+      id: 'notification-usage-owner-1',
+      bucket: 'notificationReplies',
+      chain: ['notificationReplies', 'commentReplyAttempts'],
+      status: 'unknown',
+      jobId: 'notification-reply-job-1',
+      ownerState: null
+    }
+  ]);
+});
