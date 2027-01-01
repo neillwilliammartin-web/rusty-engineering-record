@@ -26,7 +26,9 @@ export function importVerifiedD1ActivitySeedIntoFixtureStateMachine({
   if (!seed || seed.status !== 'verified' || seed.sourceReady !== true ||
       !seed.seedArguments || seed.seedArguments.fingerprint !== seed.fingerprint ||
       seed.seedArguments.dayUtc !== seed.dayUtc ||
+      !seed.seedArguments.snapshotImport ||
       !seed.publicPostCountReadback ||
+      !sameJson(seed.publicPostCountReadback, seed.seedArguments.snapshotImport.publicPostCountReadback) ||
       !Array.isArray(seed.seedArguments.manifests) ||
       seed.seedArguments.manifests.length !== 0) {
     fail('verified-d1-seed-required');
@@ -62,7 +64,11 @@ export function importVerifiedD1ActivitySeedIntoFixtureStateMachine({
       !sameJson(acknowledgement.communityReservations, expected.communityReservations) ||
       acknowledgement.lastPublicActionAt !== (expected.lastPublicActionAt ?? null) ||
       acknowledgement.lastPostAttemptAt !== (expected.lastPostAttemptAt ?? null) ||
-      !sameJson(acknowledgement.budgetGrant, budgetGrant)) {
+      !sameJson(acknowledgement.budgetGrant, budgetGrant) ||
+      !sameJson(acknowledgement.snapshotImport, {
+        ...expected.snapshotImport,
+        acknowledgedAt: expected.seededAt
+      })) {
     fail('post-commit-acknowledgement-mismatch');
   }
 
