@@ -187,3 +187,11 @@ This extends the initial send-permit replay test. Exact-head CI for the combined
 ### Pre-submit no-send replay coverage — 2027-01-01T20:38:51Z UTC
 
 Added a further command-ID replay regression for the pre-submit no-send path. An exact no-send command replay is idempotent; changing its reason under the same command ID fails with `command-id-conflict`. The persisted readback reason remains the original value after rejection. This exercises the no-send signature's reason and evidence identity fields. Exact-head CI for this new test is pending; no pass is claimed.
+
+### Worker-fixture replay regression alignment — 2027-01-01T20:41:25Z UTC
+
+**Review finding:** A worker/SQLite fixture test still encoded the old behaviour: it expected the same command ID with a different send permit to return idempotently. That contradicted the new command-signature guard and the unit regression.
+
+**Change:** Updated the worker-fixture test to require exact same-payload replay to remain idempotent and non-authorising, while a substituted permit under the same command ID throws `command-id-conflict`. Cross-type command-ID reuse remains rejected.
+
+**Validation:** This is a test-only consistency correction. The previous Source CI run was still in progress when the mismatch was found; its outcome cannot validate this corrected head. New exact-head CI is required. No production integration or resources used.
