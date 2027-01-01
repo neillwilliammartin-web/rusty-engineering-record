@@ -3633,25 +3633,6 @@ export async function runHeartbeat(input, ports) {
   }
 
   let sourcePostReadback = null;
-  if (!savedIntent && !previousOutcome && job.kind === 'ordinary-comment') {
-    const sourceRead = await readOrdinaryCommentSourcePost(ports, job, now);
-    if (sourceRead.status !== 'available') {
-      const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
-      const updated = transitionJob(base, sourceRead.status, {
-        reason: sourceRead.reason,
-        nextAttemptAt: sourceRead.nextAttemptAt ?? null
-      });
-      await replaceAndSave(input, ports, job, updated);
-      return finish(input, ports, now, sourceRead.status, {
-        job: updated,
-        reason: sourceRead.reason,
-        nextAttemptAt: sourceRead.nextAttemptAt ?? null,
-        publicWrites: 0,
-        ordinaryCommentsAttempted: 0
-      });
-    }
-    sourcePostReadback = sourceRead;
-  }
 
   let sharedCommentReplyBudget = null;
   if (bucket) {
@@ -3726,6 +3707,27 @@ export async function runHeartbeat(input, ports) {
       return finish(input, ports, now, 'deferred', { job: deferred, reason: deferred.reason,
         nextAttemptAt: deferred.nextAttemptAt, resourceBudgetDiagnostics });
     }
+  }
+
+  let sourcePostReadback = null;
+  if (!savedIntent && !previousOutcome && job.kind === 'ordinary-comment') {
+    const sourceRead = await readOrdinaryCommentSourcePost(ports, job, now);
+    if (sourceRead.status !== 'available') {
+      const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
+      const updated = transitionJob(base, sourceRead.status, {
+        reason: sourceRead.reason,
+        nextAttemptAt: sourceRead.nextAttemptAt ?? null
+      });
+      await replaceAndSave(input, ports, job, updated);
+      return finish(input, ports, now, sourceRead.status, {
+        job: updated,
+        reason: sourceRead.reason,
+        nextAttemptAt: sourceRead.nextAttemptAt ?? null,
+        publicWrites: 0,
+        ordinaryCommentsAttempted: 0
+      });
+    }
+    sourcePostReadback = sourceRead;
   }
 
   let saved = false;
