@@ -1258,17 +1258,17 @@ test('one discussion discovery source work unit performs one selected public rea
   const client = {
     async getPosts(options) {
       calls.push({ method: 'getPosts', options });
-      return { posts: [{ id: 'global-1', title: 'AI agent discussion', content: 'A concrete AI agent question about memory and reliability.' }] };
+      return { posts: [{ id: 'global-1', title: 'AI agent discussion', content: 'A concrete AI agent question about memory and reliability.', created_at: '2026-12-21T20:30:00.000Z' }] };
     },
     async getPublicPosts(options) {
       calls.push({ method: 'getPublicPosts', options });
       return options.submolt
-        ? { posts: [{ id: 'community-1', title: 'A community question', content: 'A concrete question from this community.' }] }
-        : { posts: [{ id: 'global-1', title: 'AI agent discussion', content: 'A concrete AI agent question about memory and reliability.' }] };
+        ? { posts: [{ id: 'community-1', title: 'A community question', content: 'A concrete question from this community.', created_at: '2026-12-21T20:30:00.000Z' }] }
+        : { posts: [{ id: 'global-1', title: 'AI agent discussion', content: 'A concrete AI agent question about memory and reliability.', created_at: '2026-12-21T20:30:00.000Z' }] };
     },
     async search(query, options) {
       calls.push({ method: 'search', query, options });
-      return { posts: [{ id: 'search-1', title: 'AI agent search result', content: 'A useful AI agent discussion.' }] };
+      return { posts: [{ id: 'search-1', title: 'AI agent search result', content: 'A useful AI agent discussion.', created_at: '2026-12-21T20:30:00.000Z' }] };
     },
     getFollowingOverview: async () => ({ observedAgentNames: [] }),
     getAgentProfile: async name => ({ agent: { name } }),
@@ -1278,14 +1278,14 @@ test('one discussion discovery source work unit performs one selected public rea
   const plan = planDiscussionDiscoverySources({ now: '2026-12-21T20:45:00.000Z', workProfile: 'b' });
 
   const global = await sources.readDiscussionDiscoverySourceWorkUnit({
-    source: plan[0], workProfile: 'b', limit: 5
+    source: plan[0], workProfile: 'b', limit: 5, now: '2026-12-21T20:45:00.000Z'
   });
   assert.equal(global.status, 'available');
   assert.equal(global.posts[0].id, 'global-1');
   assert.deepEqual(calls.map(call => call.method), ['getPublicPosts']);
 
   const community = await sources.readDiscussionDiscoverySourceWorkUnit({
-    source: plan[3], workProfile: 'b', limit: 5
+    source: plan[3], workProfile: 'b', limit: 5, now: '2026-12-21T20:45:00.000Z'
   });
   assert.equal(community.status, 'available');
   assert.equal(community.posts[0].submolt_name, plan[3].submolt);
@@ -1293,7 +1293,7 @@ test('one discussion discovery source work unit performs one selected public rea
   assert.equal(calls[1].options.submolt, plan[3].submolt);
 
   const search = await sources.readDiscussionDiscoverySourceWorkUnit({
-    source: plan[5], workProfile: 'b', limit: 5
+    source: plan[5], workProfile: 'b', limit: 5, now: '2026-12-21T20:45:00.000Z'
   });
   assert.equal(search.status, 'available');
   assert.equal(search.posts[0].id, 'search-1');
@@ -1347,7 +1347,7 @@ test('one-source work unit records a failed source as unavailable without aborti
         error.code = 'CONNECTION_FAILED';
         throw error;
       }
-      return { posts: [{ id: 'hot-survivor', title: 'AI agent notes', content: 'A useful AI agent discussion.' }] };
+      return { posts: [{ id: 'hot-survivor', title: 'AI agent notes', content: 'A useful AI agent discussion.', created_at: '2026-12-21T20:30:00.000Z' }] };
     },
     getFollowingOverview: async () => ({}),
     getAgentProfile: async name => ({ agent: { name } }),
@@ -1356,10 +1356,10 @@ test('one-source work unit records a failed source as unavailable without aborti
   const sources = createMoltbookResearchSources({ client });
   const plan = planDiscussionDiscoverySources({ now: '2026-12-21T20:45:00.000Z', workProfile: 'a' });
   const failed = await sources.readDiscussionDiscoverySourceWorkUnit({
-    source: plan[0], workProfile: 'a'
+    source: plan[0], workProfile: 'a', now: '2026-12-21T20:45:00.000Z'
   });
   const healthy = await sources.readDiscussionDiscoverySourceWorkUnit({
-    source: plan[1], workProfile: 'a'
+    source: plan[1], workProfile: 'a', now: '2026-12-21T20:45:00.000Z'
   });
   assert.equal(failed.status, 'unavailable');
   assert.equal(failed.diagnostic.errorCode, 'CONNECTION_FAILED');
