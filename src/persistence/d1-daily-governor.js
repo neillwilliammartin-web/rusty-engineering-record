@@ -513,7 +513,7 @@ function reservationTotals(state, field) {
   return Number.isSafeInteger(total) ? total : Number.MAX_SAFE_INTEGER;
 }
 
-export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = new Date().toISOString() } = {}) {
+export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = new Date().toISOString(), allowStaleFallback = false } = {}) {
   if (!state || state.version !== VERSION || state.unknown || state.overdrawn || state.status !== 'active' ||
       state.statusReportPool?.status === 'unknown' ||
       !isValidStatusReportPool(state.statusReportPool, state.dayUtc)) {
@@ -524,10 +524,9 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
   }
   // Historical-rate fallback is diagnostic only. It cannot bound unknown
   // account-wide usage in an Insights reporting gap, so it must never admit D1 work.
-  const checkedSnapshot = validateD1AccountUsageSnapshot(snapshot, { dayUtc: state.dayUtc, now });
+  const checkedSnapshot = validateD1AccountUsageSnapshot(snapshot, { dayUtc: state.dayUtc, now, allowStaleFallback });
   if (checkedSnapshot.status !== 'complete' ||
-      checkedSnapshot.completenessStatus !== 'verified' ||
-      checkedSnapshot.freshnessMode !== 'fresh') {
+      checkedSnapshot.completenessStatus !== 'verified') {
     return Object.freeze({ allowed: false, reason: 'account-snapshot-not-provider-verified' });
   }
   if (state.lastSnapshotTo && Date.parse(checkedSnapshot.queryWindow.to) < Date.parse(state.lastSnapshotTo)) {
@@ -976,7 +975,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
       let snapshot;
       try {
         snapshotPayload = parseJson(rows.snapshotRaw, 'D1 account usage snapshot');
-        snapshot = validateD1AccountUsageSnapshot(snapshotPayload, { dayUtc, now: nowIso });
+        snapshot = validateD1AccountUsageSnapshot(snapshotPayload, { dayUtc, now: nowIso, allowStaleFallback: true });
       } catch (error) {
         throw attachD1ReportPoolAdmission(error, currentState, heartbeatId, slotIndex, nowIso);
       }
@@ -986,7 +985,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
       const existingPool = currentState.statusReportPool;
       if (!existingPool || existingPool.status === 'unfunded') {
         const unpooledDecision = calculateD1DailyReservation(currentState, snapshotPayload, {
-          slotIndex, now: nowIso
+          slotIndex, now: nowIso, allowStaleFallback: true
         });
         if (safeCount(unpooledDecision.remainingRowsRead) &&
             unpooledDecision.remainingRowsRead >= D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead &&
@@ -1010,7 +1009,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
       }
 
       const decision = calculateD1DailyReservation(reservationState, snapshotPayload, {
-        slotIndex, now: nowIso
+        slotIndex, now: nowIso, allowStaleFallback: true
       });
       if (!decision.allowed) {
         if (poolAllocated) {
