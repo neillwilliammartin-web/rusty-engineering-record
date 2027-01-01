@@ -400,6 +400,8 @@ test('discussion-candidate work units resume one saved candidate without repeati
     evidence: {
       tags: ['AI', 'agents'],
       matchedInterests: ['AI', 'agents'],
+      communitySource: true,
+      ordinaryCommentCandidate: false,
       activityScore: 9,
       upvotes: 8,
       commentCount: 2,
@@ -623,17 +625,19 @@ test('candidate work units reconcile a saved participation job after a crash bef
     firstDiscoveredAt: '2026-12-21T20:00:00.000Z',
     createdAt: '2026-12-21T20:00:00.000Z',
     status: 'discovered',
-    evidence: { tags: ['AI'], matchedInterests: ['AI'], activityScore: 9, commentCount: 2 }
+    evidence: { tags: ['AI'], matchedInterests: ['AI'], communitySource: false, ordinaryCommentCandidate: true, activityScore: 9, commentCount: 2 }
   });
-  let jobLookups = 0;
+  const jobLookups = [];
+
   let freshThreadReads = 0;
   let draftCalls = 0;
   const repository = {
     ...store,
     async getJob(id) {
-      jobLookups += 1;
-      assert.equal(id, existingJob.id);
-      return existingJob;
+      jobLookups.push(id);
+      if (id === 'ordinary-comment-recovery-thread') return null;
+      if (id === existingJob.id) return existingJob;
+      return null;
     }
   };
   const result = await runAutonomousResearchCycle({
@@ -661,7 +665,8 @@ test('candidate work units reconcile a saved participation job after a crash bef
     workUnit: { kind: 'discussion-candidate', recordId: 'discussion-candidate:recovery-thread' }
   });
 
-  assert.equal(jobLookups, 1);
+  assert.deepEqual(jobLookups, ['ordinary-comment-recovery-thread', existingJob.id],
+    'a candidate newly classified for ordinary comments must still reconcile its saved legacy thread job');
   assert.equal(freshThreadReads, 0);
   assert.equal(draftCalls, 0);
   assert.equal(result.initialCommentsQueued, 0);
