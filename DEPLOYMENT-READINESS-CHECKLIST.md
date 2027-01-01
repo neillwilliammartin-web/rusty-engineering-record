@@ -1,3 +1,11 @@
+## 2027-01-01T20:22:31.618Z UTC — research mapping fixture added; exact-head validation pending
+
+- Added fixture-only one-transaction projection and readback for research records, schedules, learning records, scan cursors and history generations.
+- The fixture preserves source fields, verifies each stored row, and exercises pre-commit rollback plus post-commit replay. It cannot access production bindings and creates no action/AI authority.
+- Prior head b1900452d1c36085d464c51390a785a3ea94cfa8 passed all five required workflows. New head 3fac6bb2446fdf9c061bb0701a7152428968cae7 is not yet validated. Reservation history and runtime-record projection remain blocked.
+
+---
+
 ## 2027-01-01T16:00:29.932Z UTC — current Workflow retention and CI addendum
 
 - Retained research Workflow list: **79 total = 52 complete + 27 errored**, zero active/queued. All 27 retained errored IDs have exact allowlist details.
