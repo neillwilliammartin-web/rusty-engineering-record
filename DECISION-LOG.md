@@ -6606,3 +6606,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Updated `heartbeat-runtime-record-replace` in `src/persistence/d1-query-cost-policy.js` from 1 to 2 rows read; the 11-row write ceiling is unchanged. The documented basis now names the target-row lookup and singleton authority-fence lookup, matching the exact failure observed in both CI jobs.
 - Source commit: `587c33ec13dd0c237a9f7f1f4d4524340715a856`. The change is limited to static admission accounting; SQL, runtime behaviour, trigger semantics and production configuration are unchanged.
 - Validation is pending on the new exact head. Do not treat the earlier 3/5 checks or the two failed runs as validation of this correction. No production resources or public actions were used.
+
+
+## 2027-01-01T14:46:00Z UTC — both serial orders of the local D1 authority fence added
+
+- The local Wrangler authority-fence integration now exercises two independent clean D1 databases. The first proves submission writes committed before fence activation remain inventoried, receipt/readback evidence can advance, and later inserts/prepared-to-started transitions are blocked. The second activates the fence first and verifies prepared, started and receipt-saved inserts are blocked with no submission rows created.
+- The fence-first proof is isolated behind the local test entrypoint and a separate persistence directory. The second Worker port is allocated after the first Worker is listening to avoid ephemeral-port reuse.
+- Source commits: `03c1f4a72f64d63850188453ba5b5780e3186164`, `2ea66074fc7217b4b88c8b39fd3218b133464de2`, `4a982ae6fe15162835e62202271833521d66bce3`.
+- Exact-head CI is pending. These tests cover both serial orderings under local workerd D1; they do not prove a simultaneous concurrency race, production D1 trigger billing, or account-wide capacity.
+- No production migration, D1/DO/KV operation, Worker/Workflow deployment, AI inference or public Moltbook action occurred. PR #1675 remains draft.
