@@ -96,6 +96,10 @@ jobs:
         if: hashFiles('package-lock.json') != ''
         run: npm ci
 
+      - name: Block high and critical dependency advisories
+        if: hashFiles('package-lock.json') != ''
+        run: npm audit --audit-level=high
+
       - name: Validate isolated and production release workflow YAML
         shell: bash
         run: |
