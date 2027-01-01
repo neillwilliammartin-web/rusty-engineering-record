@@ -1,3 +1,70 @@
+# MASTER DEPLOYMENT READINESS — live progress dashboard
+
+**Last reconciled:** 2027-01-01 22:34 UTC  
+**Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
+**Branch:** `feat/d1-query-cost-observability-20261231`  
+**Exact head checked:** `a67867c692671a582e94d945f1f72fe4a0ec62c7`  
+**Candidate state:** open, draft, unmerged, undeployed.  
+**Overall production-release progress:** **39% — BLOCKED** (existing tracked baseline; not increased by offline-only tests).
+
+Percentages measure completion of each workstream's acceptance evidence, not code volume. A source implementation or fixture test cannot be counted as production integration. “100% source” or “100% offline” is distinct from production readiness.
+
+## All remaining work before deployment
+
+| Workstream / acceptance requirement | Complete | Remaining / exit condition |
+|---|---:|---|
+| Exact-head CI and candidate build proof | **100%** | All five required workflows passed on exact head `a67867c...`: Source CI, fast PR feedback, offline verification, first-pass writing, offline CPU profile. Repeat on any later candidate head. |
+| D1 stale-estimate admission logic | **85%** | Candidate validates persisted estimator, 90-minute retrieval age / 95-minute reporting-window bound, full-gap x2 estimate and 75% working ceiling. Finish remaining edge-case/source audit; fail closed. Estimate-only data must never be called provider-verified. |
+| Natural stale-D1 / status-only proof | **0%** | No synthetic heartbeat. Observe a naturally scheduled production heartbeat proving D1-denied/stale path persists and reports status-only correctly, with attributable Worker/Workflow evidence. |
+| Full D1-independent public-activity runtime | **20%** | Implement and prove D1-free discovery, notification state, thread reads, drafting, comments/replies, thread participation and original posts. Normal and stale paths must share authority, caps, pacing and submission lifecycle. |
+| D1 snapshot completeness and source classification | **65%** | All snapshot sections present and every row classified before writes. Exact/lossless mappings only; unsupported/lossy rows block. Research-family fixture projection exists; finish runtime, notification, job and action parity. No silent omission. |
+| D1 research-record projection | **90% offline** | Research records, schedules, learning records, scan cursors and history generations have fixture transaction/readback/replay coverage. Remaining: production target parity, durable DO restart proof and reviewed import integration. |
+| D1 usage/community reservation history | **100% fixture preservation; 0% operational parity** | Fixture importer preserves both source families atomically as inert history. Still prove owner/chain semantics and lifecycle compatibility for operational APIs; history must not become claimable or grant allowance. |
+| AI reservation historical mapping | **90% offline** | Read-only multi-day collection and mapping evaluators exist with identity, purpose, bucket, chain, timestamp and provider/model checks. Finish independent source completeness and production target integration; evaluator remains non-authorising. |
+| Public-action inventory and outcome reconciliation | **75%** | 81 submission rows have linked intents/jobs/outcomes; three legacy thread actions have positive readbacks. Across 84 actions, 63 are positively visible and 21 remain not-visible/uncertain. Resolve only with GET/readback evidence; no POST replay or retry. |
+| Submission protocol and repository fence tests | **85% offline** | Pure state machine, crash/replay tests and repository API fixture test reject prepared→started and new preparation after fixture fence. Still required: production migration, atomic INSERT/UPDATE fence proof, every old Workflow bypass blocked, immutable snapshot/import acknowledgement, started-send drain/quarantine and production storage/restart parity. |
+| Atomic shared Activity-Control authority | **20%** | Prove one atomic claim covering lease, daily/profile/shared caps, pacing, usage reservation and submission authority. No parallel legacy D1 route may bypass it. |
+| D1 trigger billing attribution | **85%** | Blocked INSERT and one blocked DELETE individually measured 0/0; permitted evidence transitions 2 reads / 2 writes. Still identify provider attribution for blocked readback-saved→started UPDATE. Keep conservative bounds (state update 2/3; generic replace 2/11) until measured. |
+| D1 account-wide activity usage / budget evidence | **20%** | Reconcile all Rusty D1 databases, external usage, local metering, pending/unknown reservations and full heartbeat envelope. Insights has no completeness watermark; label snapshots estimates and preserve 25% reserve. |
+| AI daily hard invocation ceiling | **100% source** | Workload total and monotonic atomic counter are both 189/day. Keep invariant in every production call site and regression test. |
+| AI one-day workload replay | **100% offline** | Exact-head Source CI passed the offline one-day AI workload replay. This does not prove live provider usage or live reservation authority. |
+| Production AI reservation authority | **0%** | Replace live D1-backed AI reservation path with durable independent DO authority at every provider call site. Seed/grant stays closed until DO headroom and call-site coverage are proven. |
+| Rusty-attributable provider usage proof | **20%** | 31 Dec account aggregate showed 100 calls / 607.20038557 Neurons, but request source is unknown and cannot be assigned to Rusty. Obtain independently verifiable request-level export with stable IDs, exact models, measured Neurons, complete UTC coverage/pagination, failed/zero-usage attempts and one-to-one invocation/reservation joins. No synthetic inference calls. |
+| DO namespace/object inventory | **100%** | Nine Rusty-related namespaces and 129 objects inventoried. Protect all; no deletion. |
+| DO current storage observation | **100% for storage dimension** | 47,702,016 bytes (~47.7 MB; ~0.95% of decimal 5 GB) observed across nine Rusty namespaces. |
+| Account-wide DO quota/headroom proof | **35%** | Obtain complete current daily usage for all five dimensions: requests (100,000/day), GB-seconds (13,000/day), storage (5 GB), SQLite rows read (5 million/day), SQLite rows written (100,000/day). Prove projected use within 75% working ceilings, preserving 25% reserve. Missing telemetry is not zero. Do not enable/seed production DO yet. |
+| Existing Workflow inventory / active drain | **100% operational drain** | Latest retained inventory showed no queued/running/paused instances. Preserve terminal history; do not restart, terminate or delete. Aggregate-vs-retained historical error-count gaps remain documented, not an active drain blocker. Recheck before cutover. |
+| Existing migration ledger 0012/0013 | **100% verified** | Read-only live ledger verified both migrations applied. No migration was run. This does not implement the new production authority fence. |
+| New production fence / cutover migration | **0%** | Design and review separate migration with atomic INSERT and UPDATE enforcement, immutable generation/fingerprint, no new preparations or starts after fence, and exact pre/post evidence. Fixture SQL is not a production migration. |
+| Dependency/security audit | **100% current exact-head CI** | Current exact-head Source CI passed its dependency advisory stage. Repeat on final exact lockfile if dependencies change. |
+| Release docs, audit trail and rollback plan | **80%** | Keep checklist, completion register, decision log and resume checkpoint aligned to exact SHA and UTC evidence. Manual emergency rollback only; no automatic rollback. Document exact deployment/verification/abort steps before approval. |
+| Explicit production approvals | **0%** | Obtain fresh approval separately for PR merge, production migration/fence activation, DO binding/seed, Worker deployment and any live validation consuming production resources. None is implied by “continue” or CI passing. |
+
+## Required cutover sequence
+
+1. Finish exact D1 field/lifecycle/runtime parity and classify every snapshot row. Unsupported or lossy rows continue to block projection.
+2. Finish the D1-independent Activity-Control runtime and shared atomic authority. Prove every public action uses the same reservation, lease, cap and submission rules.
+3. Complete immutable snapshot → fixture import → exact readback → acknowledgement, including fingerprint conflict and crash recovery. Keep history rows inert.
+4. Prove the production fence design offline: no new D1 preparations, no prepared→started transition after fence, all legacy Workflow entrypoints and retries denied, and already-started sends drained or quarantined.
+5. Obtain current account-wide D1, AI and all-five-dimension DO budget evidence, preserving the 25% provider reserve. Do not infer headroom from missing telemetry.
+6. Complete provider request-level attribution and production durable AI reservation call-site coverage. Keep AI grant closed until this passes.
+7. Resolve remaining D1 trigger billing attribution and recheck active Workflow inventory, dependencies, migrations and final exact-head CI.
+8. Update this checklist and all audit documents to the final candidate SHA. Obtain fresh explicit approval for each production action.
+9. Only then perform the separately approved merge, migration/fence activation, DO binding/seed and Worker deployment in the reviewed order. No automatic rollback.
+
+## Post-deployment validation — not pre-deployment blockers
+
+- Validate CPU on real natural heartbeats; Cron acceptance is strictly below 11 ms. Old CPU records must not block deployment.
+- Verify normal and status-only heartbeats, public activity and rendered readback through natural schedules only.
+- Confirm Notion is the evidence source of truth and Canva dashboard reflects the same heartbeat evidence.
+- Monitor resource usage against the 75% working ceilings and preserve the 25% reserve.
+
+## Non-negotiable safety rules
+
+No paid upgrades. No synthetic heartbeats, fake posts/comments, challenge replay, test inference calls, production D1/KV/DO/AI/Workflow writes, migrations, fence activation, Worker deployment or public Moltbook actions without fresh explicit authorisation. All Cloudflare resources/allowances remain Rusty-only; do not touch Barry Onions. No automatic rollback.
+
+---
+
 ## 2027-01-01T20:25:36.672Z UTC — fixture assertion corrected; exact-head rerun required
 
 - A fast-feedback run on 421fbd85 reported 3,194/3,195 passing. The one failure was a strict object-prototype mismatch in test assertions against Node SQLite rows, not a differing stored field value.
