@@ -14,6 +14,7 @@ const at = '2027-01-01T18:55:00.000Z';
 function storageFixture() {
   const db = new DatabaseSync(':memory:');
   return {
+    fixtureOnly: true,
     db, crashAt: null,
     injectCrash(point) { this.crashAt = point; },
     sql: { exec(sql, ...values) {
@@ -145,4 +146,11 @@ test('completed imports are immutable and finalisation replay is idempotent', as
     dayUtc, fingerprint: snapshot.fingerprint, section: 'runtimeRecords',
     pageIndex: 0, page: snapshot.runtimeRecords.pages[0]
   }), { status: 'complete', duplicate: true });
+});
+
+test('requires explicitly marked fixture-only storage', () => {
+  const storage = storageFixture();
+  storage.fixtureOnly = false;
+  assert.throws(() => createD1ActivitySnapshotImportStore(storage),
+    /fixture-only SQLite storage/u);
 });
