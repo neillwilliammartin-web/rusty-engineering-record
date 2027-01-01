@@ -1,3 +1,14 @@
+## 2027-01-01T15:57:10.607Z UTC — public visibility and badge metadata separated
+
+- Exact rendered public readback without a green Verified badge is publication PASS: `visible` / `public-readback-confirmed`, not held, and counts against the daily public-action cap. Badge verification is separate metadata.
+- The 10:15 `everyday-verdict` post was publicly visible and is classified published; only its badge metadata is unverified.
+- API-only profile metadata is not sufficient. Only not-visible thread actions and unavailable notification-reply recovery remain held/quarantined for GET-only reconciliation; no POST replay.
+- The six retained Workflow cases still need durable D1 `action_submission` inventory and outcome-chain reconciliation.
+- Regression commit `f69371b522d804b6b106ebeeecd0a8a32ca53d5d`; evidence commit `03ccfe07a217d11373dce20e64c66c590db064dc`.
+- Before → after: publication-vs-badge classification 70% → 100% rule/test; durable action_submission reconciliation remains 70%; production release remains 39%.
+
+---
+
 ## 2027-01-01T15:48:30Z UTC — Durable Object SQL storage measured; overall headroom remains blocked
 
 - Current 1 January `durableObjectsSqlStorageGroups` returned one maximum stored-byte record for each of the nine Rusty namespaces. Total: **47,702,016 bytes (45.49 MiB)**, approximately **0.89%** of the 5 GiB Free SQLite storage limit.
