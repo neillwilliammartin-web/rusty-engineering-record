@@ -1,3 +1,13 @@
+## Durable Object storage observation — 2027-01-01T15:48:30Z UTC
+
+The earlier readiness table is updated by this addendum. Read-only account GraphQL now succeeds and `durableObjectsSqlStorageGroups` reports all nine inventoried Rusty namespaces on 1 January. Their daily maximum stored bytes total **47,702,016 bytes (45.49 MiB)**, approximately **0.89%** of the documented 5 GiB Free SQLite storage limit.
+
+This closes the current SQL-storage observation gap only. Invocation/request and periodic datasets still return records only through 8 December; no current records exist from 9 December through 1 January for requests, duration/GB-seconds, SQLite rows read or written. Missing analytics is not zero usage or a billing completeness watermark.
+
+**DO headroom progress: 25% → 35%** (current storage measured; other three daily dimensions still unproven). Do not enable the production DO binding or seed it. Preserve the 25% provider reserve.
+
+---
+
 ## Current gate reconciliation — 2027-01-01T15:47:13.444Z UTC
 
 **Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`, observed head `f52fdebe55783db05285b743af41c15860cfd9ba`. **Release remains 39%, blocked, unmerged and undeployed.**
