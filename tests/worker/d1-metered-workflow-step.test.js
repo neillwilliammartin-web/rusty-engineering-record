@@ -91,7 +91,7 @@ test('durable D1 step wrapper observes completed results on first execution and 
   });
   const value = { envelope: { heartbeatId: 'heartbeat-1', publicWrites: 1 }, status: 'submitted' };
   await firstWrapped.do('public-submit', { retries: 0 }, async () => value);
-  assert.deepEqual(firstObserved, [{ value, context: { stepName: 'public-submit' } }]);
+  assert.deepEqual(firstObserved, [{ value, context: { stepName: 'public-submit', stepOrdinal: 1 } }]);
 
   const replayMeter = createD1UsageMeter();
   const replayAggregate = createD1UsageMeter();
@@ -103,7 +103,7 @@ test('durable D1 step wrapper observes completed results on first execution and 
   await replayWrapped.do('public-submit', { retries: 0 }, async () => {
     throw new Error('replay must not execute');
   });
-  assert.deepEqual(replayObserved, [{ value, context: { stepName: 'public-submit' } }]);
+  assert.deepEqual(replayObserved, [{ value, context: { stepName: 'public-submit', stepOrdinal: 1 } }]);
   assert.equal(replay.callbackCalls, 0);
 });
 
