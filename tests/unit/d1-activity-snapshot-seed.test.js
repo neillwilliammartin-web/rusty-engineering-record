@@ -66,31 +66,13 @@ function reservationOwnerRows() {
 
 async function snapshotFixture() {
   const reservationKey = 'follow-agent:agent-1:community:2027-01-01:first-attempt';
-  const ownerJob = {
-    id: 'follow-owner',
-    idempotencyKey: 'follow-agent:agent-1',
-    kind: 'follow-agent',
-    sourceId: 'agent-1',
-    state: 'completed',
-    createdAt: '2027-01-01T11:54:00.000Z',
-    updatedAt: '2027-01-01T11:58:00.000Z',
-    payload: { communityReservationKey: reservationKey }
-  };
-  const runtimeRows = [{
-    record_type: 'job',
-    record_id: ownerJob.id,
-    state: ownerJob.state,
-    created_at: ownerJob.createdAt,
-    updated_at: ownerJob.updatedAt,
-    day_utc: dayUtc,
-    payload_json: JSON.stringify(ownerJob)
-  }];
+  const runtimeRows = reservationOwnerRows();
   const snapshot = {
     version: 1,
     dayUtc,
     snapshotAt,
     recordTypeInventory: Object.fromEntries(
-      D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES.map(type => [type, type === 'job' ? 1 : 0])
+      D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES.map(type => [type, 0])
     )
   };
   for (const name of D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS) {
