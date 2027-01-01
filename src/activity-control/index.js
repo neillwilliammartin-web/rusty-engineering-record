@@ -1,5 +1,6 @@
 import { RustyActivityControlStateMachine } from './state-machine.js';
 import { createSubmissionProtocolStore } from './submission-protocol.js';
+import { ResearchLedgerStore } from './research-ledger-store.js';
 
 // This class is intentionally not bound to the live Worker and its budget
 // verifier is permanently closed until an authoritative account-wide SQLite
@@ -13,6 +14,7 @@ export class RustyActivityControl {
     // to this object; production activation still requires the separate budget,
     // import-parity and headroom gates.
     this.submissionProtocol = createSubmissionProtocolStore(ctx.storage);
+    this.researchLedger = new ResearchLedgerStore(ctx.storage);
   }
 
   seedDay(input) {
@@ -41,6 +43,22 @@ export class RustyActivityControl {
 
   getSubmission(actionId) {
     return this.submissionProtocol.get(actionId);
+  }
+
+  getResearchSchedule(name) { return this.researchLedger.getSchedule(name); }
+  setResearchSchedule(name, nextAt) { return this.researchLedger.setSchedule(name, nextAt); }
+  getLearningRecord(id) { return this.researchLedger.getLearningRecord(id); }
+  saveLearningRecord(record) { return this.researchLedger.saveLearningRecord(record); }
+  listLearningRecords(limit) { return this.researchLedger.listLearningRecords(limit); }
+  getResearchScanCursor(cursorId) { return this.researchLedger.getScanCursor(cursorId); }
+  createResearchScanCursor(cursor) { return this.researchLedger.createScanCursor(cursor); }
+  claimResearchScanCursor(input) { return this.researchLedger.claimScanCursor(input); }
+  checkpointResearchScanCursor(input) { return this.researchLedger.checkpointScanCursor(input); }
+  completeResearchScanCursor(input) { return this.researchLedger.completeScanCursor(input); }
+  getResearchHistoryGeneration(kind) { return this.researchLedger.getHistoryGeneration(kind); }
+  seedResearchHistoryGeneration(kind, generation) { return this.researchLedger.seedHistoryGeneration(kind, generation); }
+  advanceResearchHistoryGeneration(kind, expectedGeneration) {
+    return this.researchLedger.advanceHistoryGeneration(kind, expectedGeneration);
   }
 
   getResearchRecord(id) {
