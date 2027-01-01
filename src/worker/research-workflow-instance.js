@@ -2950,6 +2950,16 @@ export async function runResearchWorkflowInstance(input = {}) {
   };
   const rememberStepResult = (value, { stepName } = {}) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+    if (value.kind === 'rusty-workflow-sleep-checkpoint' &&
+        typeof stepName === 'string' && stepName.startsWith('public-action-minimum-gap:')) {
+      if (checkpoint.envelope && Number.isSafeInteger(checkpoint.envelope.stepCount)) {
+        checkpoint.envelope = createHeartbeatWorkflowEnvelope({
+          ...checkpoint.envelope,
+          stepCount: checkpoint.envelope.stepCount + 1
+        });
+      }
+      return;
+    }
     checkpoint.latestStepResult = value;
     if (value.envelope && typeof value.envelope === 'object') checkpoint.envelope = value.envelope;
     if (Object.hasOwn(value, 'pendingHeartbeatCompletion')) {
