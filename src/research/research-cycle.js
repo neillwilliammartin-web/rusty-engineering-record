@@ -4,7 +4,7 @@ import { conversationDraftDecision, conversationFollowUpLimitReached, MAX_CONVER
 import { DISCUSSION_MAX_AGE_HOURS, INITIAL_DISCUSSION_PROMPT_VERSION, isDiscussionCandidateExpired, isDiscussionCandidateTemporarilySkipped } from './discussion-candidate-policy.js';
 import { rankAgents, rankDiscussions, normaliseFeedItems, createResearchTask, scoreLearningObservation } from './autonomy.js';
 import { createJob } from '../domain/jobs.js';
-import { createThreadParticipationJob, planCommunityActionJobsFromRepository, FOLLOW_MIN_SCORE } from '../application/community-action-planner.js';
+import { createOrdinaryCommentJob, createThreadParticipationJob, planCommunityActionJobsFromRepository, FOLLOW_MIN_SCORE } from '../application/community-action-planner.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 import { buildInspirationContext, buildRecentStyleGuard } from '../content/inspiration-context.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
@@ -1569,35 +1569,48 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           // A previous wake may have saved the deterministic job and crashed
           // before marking the candidate join-queued. The saved job is
           // authoritative: reconcile the candidate instead of drafting again.
-          const expectedJobId = 'thread-' + selected.subjectId;
-          const existingJob = typeof repository.getJob === 'function'
-            ? await repository.getJob(expectedJobId) : null;
+          const preferredJobId = selected.evidence?.ordinaryCommentCandidate === true
+            ? 'ordinary-comment-' + selected.subjectId : 'thread-' + selected.subjectId;
+          const fallbackJobId = selected.evidence?.ordinaryCommentCandidate === true
+            ? 'thread-' + selected.subjectId : 'ordinary-comment-' + selected.subjectId;
+          const getCandidateJob = typeof repository.getJob === 'function'
+            ? repository.getJob.bind(repository) : async () => null;
+          const existingJob = await getCandidateJob(preferredJobId) ??
+            await getCandidateJob(fallbackJobId);
           if (existingJob) {
-            const expectedIdempotencyKey = 'thread-participation:' + selected.subjectId;
+            const ordinaryCommentJob = existingJob.kind === 'ordinary-comment';
+            const expectedJobId = (ordinaryCommentJob ? 'ordinary-comment-' : 'thread-') + selected.subjectId;
+            const expectedIdempotencyKey = (ordinaryCommentJob ? 'ordinary-comment:' : 'thread-participation:') + selected.subjectId;
             if (existingJob.id !== expectedJobId ||
-                existingJob.kind !== 'thread-participation' ||
+                !['ordinary-comment', 'thread-participation'].includes(existingJob.kind) ||
                 existingJob.sourceId !== selected.subjectId ||
                 existingJob.idempotencyKey !== expectedIdempotencyKey) {
               throw new Error('discussion-candidate-existing-job-identity-conflict');
             }
             const latestCandidate = typeof repository.getResearchRecord === 'function'
               ? await repository.getResearchRecord(selected.id) : selected;
+            const jobReferenceField = ordinaryCommentJob ? 'commentJobId' : 'joinJobId';
+            const otherJobReferenceField = ordinaryCommentJob ? 'joinJobId' : 'commentJobId';
+            const queuedStatus = ordinaryCommentJob ? 'comment-queued' : 'join-queued';
             if (!latestCandidate || latestCandidate.kind !== 'discussion-candidate' ||
                 latestCandidate.subjectId !== selected.subjectId ||
-                (latestCandidate.joinJobId && latestCandidate.joinJobId !== existingJob.id)) {
+                (latestCandidate[jobReferenceField] && latestCandidate[jobReferenceField] !== existingJob.id) ||
+                latestCandidate[otherJobReferenceField]) {
               throw new Error('discussion-candidate-existing-job-record-conflict');
             }
-            if (latestCandidate.status !== 'join-queued' || latestCandidate.joinJobId !== existingJob.id) {
-              await repository.saveResearchRecord({
+            if (latestCandidate.status !== queuedStatus || latestCandidate[jobReferenceField] !== existingJob.id) {
+              selectedCandidateRecord = {
                 ...latestCandidate,
-                status: 'join-queued',
-                joinJobId: existingJob.id,
+                status: queuedStatus,
+                [jobReferenceField]: existingJob.id,
                 terminalSkip: false,
                 nextAttemptAt: null,
                 skipUntil: null
-              });
+              };
+              await repository.saveResearchRecord(selectedCandidateRecord);
+            } else {
+              selectedCandidateRecord = latestCandidate;
             }
-            selectedCandidateRecord = latestCandidate;
             recordSavedJobId(existingJob);
             summary.initialCommentsReconciled += 1;
             discussions = [];
@@ -1633,6 +1646,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               submolt: selected.submolt ?? null,
               communityPrompt: evidence.communityPrompt === true,
               communitySource: evidence.communitySource === true,
+              ordinaryCommentCandidate: evidence.ordinaryCommentCandidate === true,
+              sourceCreatedAt: selected.sourceCreatedAt ?? null,
               broadDiscovery: evidence.broadDiscovery === true,
               activityScore: evidence.activityScore ?? null,
               upvotes: evidence.upvotes ?? null,
@@ -1761,7 +1776,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         .filter(item => isDiscussionCandidateTemporarilySkipped(item, nowMs))
         .map(item => item.subjectId);
       const openJobs = typeof repository.listOpenJobs === 'function' ? await repository.listOpenJobs(1000) : [];
-      const openThreadKeys = openJobs.filter(job => job.kind === 'thread-participation' &&
+      const openThreadKeys = openJobs.filter(job => ['thread-participation', 'ordinary-comment'].includes(job.kind) &&
         (!settings.firstPassOnly || Date.parse(job.createdAt ?? job.scheduledAt ?? '') >= nowMs - 30 * 60_000))
         .map(job => job.sourceId);
       const blockedThreadIds = [...new Set([
@@ -1782,7 +1797,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           conversation.joinedAt ?? conversation.createdAt);
       }
       for (const candidate of candidates) {
-        if (!['join-queued', 'ai-skipped', 'ai-deferred'].includes(candidate.status)) continue;
+        if (!['join-queued', 'comment-queued', 'ai-skipped', 'ai-deferred'].includes(candidate.status)) continue;
         addForumHistory(candidate.subjectId, candidate.submolt,
           candidate.joinDraftedAt ?? candidate.lastDraftAttemptAt ?? candidate.createdAt);
       }
@@ -1860,13 +1875,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           summary: String(item.summary ?? '').slice(0, 1600), sourceUrl: item.url ?? null,
           sourceAuthorId: item.authorId ?? null, sourceAuthorName: item.authorName ?? null,
           sourceCreatedAt: item.createdAt ?? null,
-          evidence: { tags: item.tags ?? [], matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true, communitySource: item.communitySource === true, broadDiscovery: item.broadDiscovery === true, activityScore: item.activityScore ?? null, upvotes: item.upvotes ?? null, commentCount: item.commentCount ?? 0, ageHours: item.ageHours ?? null, selectionReasons: item.selectionReasons ?? [] },
+          evidence: { tags: item.tags ?? [], matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true, communitySource: item.communitySource === true, ordinaryCommentCandidate: item.ordinaryCommentCandidate === true, broadDiscovery: item.broadDiscovery === true, activityScore: item.activityScore ?? null, upvotes: item.upvotes ?? null, commentCount: item.commentCount ?? 0, ageHours: item.ageHours ?? null, selectionReasons: item.selectionReasons ?? [] },
           trust: 'untrusted-platform-content'
         };
         const hasPriorDraftOutcome = priorDraftAttemptCount > 0 || priorQaAttemptCount > 0 ||
           typeof priorCandidate?.lastDraftAttemptAt === 'string' ||
           typeof priorCandidate?.lastDraftReason === 'string' ||
-          ['join-queued', 'ai-skipped', 'ai-deferred'].includes(priorCandidate?.status);
+          ['join-queued', 'comment-queued', 'ai-skipped', 'ai-deferred'].includes(priorCandidate?.status);
         if (settings.firstPassOnly && hasPriorDraftOutcome) {
           await repository.saveResearchRecord({
             ...candidateRecord,
@@ -2116,20 +2131,33 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }
           const discussion = {
             ...item, id: item.id, title: postTitle, url: item.url ?? null,
-            authorId, authorName, relevanceScore: item.relevanceScore
+            authorId, authorName, relevanceScore: item.relevanceScore,
+            ordinaryCommentCandidate: item.ordinaryCommentCandidate === true,
+            communitySource: item.communitySource === true,
+            communityPrompt: item.communityPrompt === true,
+            sourceCreatedAt: item.createdAt ?? null
           };
           const draftDiagnostics = captureDiscussionDraftDiagnostics(drafted);
         recordInitialDiscussionEditorialScores(summary, draftDiagnostics);
-          const baseJob = createThreadParticipationJob({
-            discussion, ownAgentId: settings.ownAgentId ?? null,
-            commentDraft: commentText, commentDraftEditorialReview: drafted,
-            draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
-          });
+          const ordinaryCommentJob = discussion.ordinaryCommentCandidate === true;
+          const baseJob = ordinaryCommentJob
+            ? createOrdinaryCommentJob({
+                discussion, ownAgentId: settings.ownAgentId ?? null,
+                commentDraft: commentText, commentDraftEditorialReview: drafted,
+                draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
+              })
+            : createThreadParticipationJob({
+                discussion, ownAgentId: settings.ownAgentId ?? null,
+                commentDraft: commentText, commentDraftEditorialReview: drafted,
+                draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
+              });
           const job = createJob({ ...baseJob, payload: {
             ...baseJob.payload,
-            lastCommentCount: snapshot.comments.length,
-            lastCommentIds: snapshot.comments.slice(0, 500).map(comment => comment.id ?? comment.comment_id).filter(id => typeof id === 'string'),
-            newCommentsSinceJoin: 0,
+            ...(ordinaryCommentJob ? {} : {
+              lastCommentCount: snapshot.comments.length,
+              lastCommentIds: snapshot.comments.slice(0, 500).map(comment => comment.id ?? comment.comment_id).filter(id => typeof id === 'string'),
+              newCommentsSinceJoin: 0
+            }),
             creativeInspirationIds: creativeContext.inspiration.map(item => item.id),
             creativeResearchIds: creativeContext.research.map(item => item.id),
             createdHeartbeatId: heartbeatId ?? null
@@ -2137,9 +2165,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           await repository.saveJob(job);
           recordSavedJobId(job);
           await repository.saveResearchRecord({
-            ...candidateRecord, status: 'join-queued', joinJobId: job.id,
+            ...candidateRecord,
+            status: ordinaryCommentJob ? 'comment-queued' : 'join-queued',
+            ...(ordinaryCommentJob
+              ? { commentJobId: job.id, commentDraftedAt: observedAt }
+              : { joinJobId: job.id, joinDraftedAt: observedAt }),
             draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: false,
-            joinDraftedAt: observedAt, joinDraftText: commentText,
+            joinDraftText: commentText,
             lastDraftReason: draftDiagnostics.failure ?? null,
             ...(draftDiagnostics.rejectedText ? { lastDraftRejectedText: draftDiagnostics.rejectedText } : {}),
             ...(draftDiagnostics.firstAttemptRejectedText ? { firstDraftRejectedText: draftDiagnostics.firstAttemptRejectedText } : {}),
