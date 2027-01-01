@@ -4390,3 +4390,10 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - A concurrent heartbeat-report-store prototype was also present in the latest resume checkpoint. Do not overwrite concurrent branch progress; inspect the current PR head and workflow state before any further edits.
 - Reservation history remains non-authorising: no active reservation API, claim, settle, release, AI grant or public-action permission. Projection planner classifications stay historical-only.
 - Next: wait for exact-head workflows and inspect the first importer test results. Keep PR #1675 draft/open/unmerged/undeployed. No production resource, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T22:20:00Z UTC — reservation fixture discriminator correction
+
+- On exact head `1312838358832e17487024b4ae863c5edd4733eb`, two workflows had passed (offline verification and writing regression), the isolated CPU profile passed, Full Source CI was running the full offline suite, and fast feedback was selecting affected tests. The targeted research/editorial stage passed.
+- Code inspection found the fixture adapter's SELECT discriminator had a doubled backslash before `b`, so the intended regex word boundary was not active. Corrected it to a single regex word-boundary escape in `tests/unit/offline-d1-reservation-history-projection.test.js`.
+- Fix commit: `572c4f515632de61661500caa20016bb6dbf9920`. CI results for the prior head do not validate this fix. Recheck all workflows against the new exact PR head before claiming a pass.
+- Next: await full offline suite and affected-test selection; inspect any test failures. The importer remains fixture-only/inert, and PR #1675 remains draft and undeployed.
