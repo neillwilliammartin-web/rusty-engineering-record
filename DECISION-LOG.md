@@ -1,3 +1,13 @@
+## 2027-01-01T00:17:01Z UTC — after-change audit: guard the raw public-outcome RPC
+
+- Moved saved-intent enforcement into the exposed Durable Object recordPublicOutcome method. It now requires the saved intent, derives the exact idempotency key and kind, rejects mismatched action ID/key/kind, and refuses caller-supplied communityReservationReleased or reservationId fields.
+- recordOutcome now delegates to that guarded method, so both RPC entry points share the same contract. The internal transactional append remains the only route for the genuine reservation-release marker.
+- Added direct-RPC tests for valid metadata enrichment and rejected action/key/kind/marker mismatches. Tests that deliberately exercise malformed persisted history now inject it into the offline SQLite fixture rather than bypassing the public RPC.
+- Source/test commit a3d241dc763afc68106b8d017c2bddd208dfa684. Exact-head fast feedback, offline verification, CPU profile and full Source CI are running; first-pass writing passed.
+- D1 repository behavior and production configuration are unchanged. No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or public action.
+
+---
+
 ## 2027-01-01T00:13:12Z UTC — pre-change audit: close raw outcome RPC bypass
 
 - Re-read the Activity-Control architecture contract, DO RPC delegates, state-machine outcome methods, D1 repository contract and all direct test call sites at PR head a409efa24bc79d315e27e07334599d3979b94dd8.
