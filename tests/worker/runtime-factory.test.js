@@ -1904,7 +1904,7 @@ test('exhausted pooled community writing budget is persisted as a pre-inference 
     lastCommentCount: 1, lastCommentIds: ['old-comment'], followUpCount: 0,
     nextCheckAt: '2026-12-08T01:00:00.000Z', status: 'active'
   });
-  const summary = await runtime.ports.research.runCycle({ now });
+  const summary = await runtime.ports.research.runCycle({ now, workProfile: 'b' });
   assert.equal(summary.conversationsChecked, 1);
   assert.equal(summary.conversationRepliesQueued, 0);
   assert.equal(aiCalls.some(call => call.input.messages[0].content.includes('return exactly [SKIP]')), false,
