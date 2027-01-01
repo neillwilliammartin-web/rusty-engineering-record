@@ -1989,6 +1989,7 @@ test('Durable Object AI adapter exposes the writer contract without a D1 fallbac
     settleUsage: (...args) => control.settleUsage(...args),
     getAiQuotaLock: (...args) => control.getAiQuotaLock(...args),
     saveAiQuotaLock: (...args) => control.saveAiQuotaLock(...args),
+    listAiReservations: (...args) => control.listAiReservations(...args),
     listRecentPublicComments: (...args) => control.listRecentPublicComments(...args)
   };
   const adapter = createActivityControlAiRepository(stub);
@@ -2015,6 +2016,22 @@ test('Durable Object AI adapter exposes the writer contract without a D1 fallbac
     'aiCommunityWriting', 151, 'ai-community-comment:missing-attribution', seededAt
   ), /provider attribution is required/u);
   assert.equal(await adapter.settleUsage(reservation.reservation.id, 18, { usageSource: 'measured' }), true);
+  const ledger = await adapter.listAiReservations(dayUtc);
+  assert.equal(ledger.length, 1);
+  assert.deepEqual(ledger[0], {
+    reservationId: 'ai-community-comment:adapter',
+    dayUtc,
+    bucket: 'aiCommunityWriting',
+    reservedNeurons: 151,
+    actualNeurons: 18,
+    purpose: 'community-comment',
+    reservedAt: seededAt,
+    settledAt: ledger[0].settledAt,
+    usageSource: 'measured',
+    status: 'settled',
+    provider: 'cloudflare-workers-ai',
+    providerModel: '@cf/google/gemma-4-26b-a4b-it'
+  });
   assert.equal(await adapter.getAiQuotaLock(dayUtc), null);
   assert.deepEqual(await adapter.listRecentPublicComments(10), []);
   await assert.rejects(() => adapter.listRecentPublicComments(11), /public comment history limit/u);
