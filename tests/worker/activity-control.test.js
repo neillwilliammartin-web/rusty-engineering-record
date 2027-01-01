@@ -790,7 +790,7 @@ test('public action result quarantines pre-claim and future rendered readback ti
     proof: validProof(staleClaim, { readbackAt: '2026-12-31T14:29:59.999Z' })
   }), { status: 'quarantined', actionId: staleClaim.actionId, idempotent: false });
 
-  const futureClaim = claim(control, 'future-readback-proof', 'a', 'heartbeat-future-proof', '2026-12-31T14:30:21.000Z');
+  const futureClaim = claim(control, 'future-readback-proof', 'a', 'heartbeat-stale-proof', '2026-12-31T14:30:21.000Z');
   assert.deepEqual(control.recordActionResult({
     actionId: futureClaim.actionId,
     claimToken: futureClaim.claimToken,
@@ -798,7 +798,7 @@ test('public action result quarantines pre-claim and future rendered readback ti
   }), { status: 'quarantined', actionId: futureClaim.actionId, idempotent: false });
 
   const afterResultClaim = claim(
-    control, 'future-after-result-proof', 'a', 'heartbeat-after-result-proof',
+    control, 'future-after-result-proof', 'a', 'heartbeat-stale-proof',
     '2026-12-31T14:30:42.000Z'
   );
   assert.deepEqual(control.recordActionResult({
@@ -819,7 +819,7 @@ test('started-action recovery returns persisted claim tokens by profile without 
   const nowA = '2026-12-31T14:30:00.000Z';
   const nowB = '2026-12-31T14:30:21.000Z';
   const startedA = claim(control, 'recover-a', 'a', 'heartbeat-recovery-a', nowA);
-  const startedB = claim(control, 'recover-b', 'b', 'heartbeat-recovery-b', nowB);
+  const startedB = claim(control, 'recover-b', 'b', 'heartbeat-recovery-a', nowB);
   const recoveredA = control.listStartedActions({ dayUtc, profile: 'a', now: nowB });
   const recoveredB = control.listStartedActions({ dayUtc, profile: 'b', now: nowB });
   assert.equal(recoveredA.length, 1);
@@ -829,7 +829,7 @@ test('started-action recovery returns persisted claim tokens by profile without 
   assert.equal(recoveredB.length, 1);
   assert.equal(recoveredB[0].actionId, 'recover-b');
   assert.equal(recoveredB[0].claimToken, startedB.claimToken);
-  assert.throws(() => claim(control, 'recover-a', 'a', 'heartbeat-replay', nowB),
+  assert.throws(() => claim(control, 'recover-a', 'a', 'heartbeat-recovery-a', nowB),
     /action-not-prepared/u);
 });
 
@@ -865,7 +865,7 @@ test('started-action recovery excludes prepared, verified and quarantined action
     claimToken: verifiedClaim.claimToken,
     proof: validProof(verifiedClaim, { readbackAt: '2026-12-31T14:30:01.000Z' })
   }), { status: 'verified', actionId: 'recovery-verified', idempotent: false });
-  const quarantinedClaim = claim(control, 'recovery-quarantined', 'a', 'heartbeat-q', '2026-12-31T14:30:21.000Z');
+  const quarantinedClaim = claim(control, 'recovery-quarantined', 'a', 'heartbeat-v', '2026-12-31T14:30:21.000Z');
   assert.deepEqual(control.recordActionResult({
     actionId: 'recovery-quarantined',
     claimToken: quarantinedClaim.claimToken,
@@ -873,7 +873,7 @@ test('started-action recovery excludes prepared, verified and quarantined action
       visible: false, verifiedBadge: false, readbackAt: '2026-12-31T23:45:22.000Z'
     })
   }), { status: 'quarantined', actionId: 'recovery-quarantined', idempotent: false });
-  const startedClaim = claim(control, 'recovery-started', 'a', 'heartbeat-s', '2026-12-31T14:30:42.000Z');
+  const startedClaim = claim(control, 'recovery-started', 'a', 'heartbeat-v', '2026-12-31T14:30:42.000Z');
   const recovered = control.listStartedActions({
     dayUtc, profile: 'a', now: '2026-12-31T14:31:00.000Z', limit: 25
   });
@@ -1291,7 +1291,7 @@ test('thread action claim preserves the 50/day cap at the final reserved slot', 
   assert.equal(claimed.status, 'started');
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 50);
   assert.throws(() => claim(
-    control, ordinary.actionId, 'a', 'heartbeat-after-final-thread-slot',
+    control, ordinary.actionId, 'a', 'heartbeat-final-thread-slot',
     '2026-12-31T23:45:21.000Z'
   ), /daily-comment-reply-cap-reached/u);
 });
@@ -1390,7 +1390,7 @@ test('thread reservation releases its daily slot only after authoritative not-vi
     status: 'quarantined', actionId: action.actionId, idempotent: true, slotReleased: true
   });
   assert.throws(() => claim(
-    control, action.actionId, 'a', 'heartbeat-unsent-thread-no-resend',
+    control, action.actionId, 'a', 'heartbeat-unsent-thread',
     '2026-12-31T23:45:30.000Z'
   ), /action-not-prepared/u);
 });
@@ -1603,7 +1603,7 @@ test('unverified thread result quarantines the action and keeps its reservation 
     transportOutcome: 'rejected'
   }), /claimed-community-reservation-cannot-be-released/u);
   assert.throws(() => claim(
-    control, action.actionId, 'a', 'heartbeat-thread-no-resend',
+    control, action.actionId, 'a', 'heartbeat-uncertain-thread',
     '2026-12-31T14:30:21.000Z'
   ), /action-not-prepared/u);
 });
@@ -1613,7 +1613,7 @@ test('shared comment/reply/thread cap includes the D1 committed count and cannot
   seed(control, [manifest('last-slot'), manifest('overflow-slot')], { dailyCounts: { commentReplyCommitted: 49 } });
   const first = claim(control, 'last-slot', 'a', 'hb-last', '2026-12-31T23:45:00.000Z');
   assert.equal(first.status, 'started');
-  assert.throws(() => claim(control, 'overflow-slot', 'a', 'hb-overflow', '2026-12-31T23:46:00.000Z'), /daily-comment-reply-cap-reached/u);
+  assert.throws(() => claim(control, 'overflow-slot', 'a', 'hb-last', '2026-12-31T23:46:00.000Z'), /daily-comment-reply-cap-reached/u);
   const status = control.getDayStatus();
   assert.equal(status.commentReplySeeded, 49);
   assert.equal(status.commentReplyCommitted, 50);
@@ -1652,7 +1652,7 @@ test('pending community reservations consume the shared cap before another comme
   assert.equal(control.getDayStatus().commentReplyCommitted, 49);
   assert.equal(control.getDayStatus().commentReplyRemaining, 1);
   assert.equal(claim(
-    control, 'comment-after-community-reservation', 'a', 'heartbeat-after-release',
+    control, 'comment-after-community-reservation', 'a', 'heartbeat-pending-community',
     '2026-12-31T23:45:22.000Z'
   ).status, 'started');
 });
@@ -1678,7 +1678,7 @@ test('cutover seed imports joined-thread committed usage separately from shared 
 
   assert.equal(claim(control, 'last-shared-slot', 'a', 'last-shared-heartbeat',
     '2026-12-31T23:45:00.000Z').status, 'started');
-  assert.throws(() => claim(control, 'over-shared-slot', 'a', 'over-shared-heartbeat',
+  assert.throws(() => claim(control, 'over-shared-slot', 'a', 'last-shared-heartbeat',
     '2026-12-31T23:45:21.000Z'), /daily-comment-reply-cap-reached/u);
   assert.equal(control.getSharedCommentReplyBudgetSnapshot('2026-12-31T23:45:21.000Z').committed, 50);
 
@@ -1767,11 +1767,25 @@ test('the 50-comment cap is shared across both profiles and follows the existing
   seed(control, manifests);
   const start = Date.parse('2026-12-31T23:30:00.000Z');
   for (let index = 0; index < 50; index += 1) {
-    const now = new Date(start + index * 21_000).toISOString();
+    const nowMs = start + index * 21_000;
+    const now = new Date(nowMs).toISOString();
     const heartbeatId = 'heartbeat-' + Math.floor(index / 3);
     const action = manifests[index];
     const result = claim(control, action.actionId, action.profile, heartbeatId, now);
     assert.equal(result.status, 'started');
+    assert.deepEqual(control.recordActionResult({
+      actionId: action.actionId,
+      claimToken: result.claimToken,
+      proof: validProof(result, {
+        readbackAt: new Date(nowMs + 1_000).toISOString(),
+        transportOutcome: 'accepted'
+      }),
+      now: new Date(nowMs + 2_000).toISOString()
+    }), { status: 'verified', actionId: action.actionId, idempotent: false });
+    if (index % 3 === 2 || index === 49) {
+      control.completeHeartbeat(heartbeatId, new Date(nowMs + 3_000).toISOString(),
+        { status: 'completed' }, null);
+    }
   }
   assert.throws(() => claim(control, 'comment-50', 'b', 'heartbeat-overflow',
     new Date(start + 50 * 21_000).toISOString()), /daily-comment-reply-cap-reached/u);
@@ -3006,7 +3020,7 @@ test('SQLite stale-run inspection holds pending AI and started actions but prese
   const actionFixture = machine();
   seed(actionFixture.control, []);
   const actionRpc = new RustyActivityControl({ storage: actionFixture.storage });
-  actionRpc.acquireHeartbeatLease('pending-public-actions-run', '2026-12-31T14:20:00.000Z', 30_000);
+  actionRpc.acquireHeartbeatLease('pending-public-actions-run', '2026-12-31T14:20:00.000Z', 60_000);
   const prepared = manifest('prepared-stale-action');
   const started = manifest('started-stale-action');
   const quarantined = manifest('quarantined-stale-action');
@@ -3025,7 +3039,7 @@ test('SQLite stale-run inspection holds pending AI and started actions but prese
     actionId: quarantined.actionId, claimToken: quarantinedClaim.claimToken,
     proof: validProof(quarantined, { verifiedBadge: false })
   });
-  const pendingActions = actionRpc.inspectStaleRun('2026-12-31T14:20:43.000Z');
+  const pendingActions = actionRpc.inspectStaleRun('2026-12-31T14:21:01.000Z');
   assert.deepEqual(pendingActions.pendingPublicActions.map(item => item.action_id), [
     'started-stale-action'
   ]);
