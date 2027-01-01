@@ -1,3 +1,10 @@
+# Current handover pointer — 2027-01-01T01:25:00Z
+
+Latest operational checkpoint: [CURRENT-HANDOVER-2027-01-01-0125.md](CURRENT-HANDOVER-2027-01-01-0125.md). Sole open candidate PR #1675 is draft/unmerged at exact head `002a4038f0c58ed3c285d8bb8fb0ceb9ee3adfc8`; all five exact-head checks pass, including Source CI 3,050/3,050. The candidate now has a real, offline-tested ordinary-comment producer for fresh global-feed posts, while submolt/community posts remain thread-participation. Full stale-D1/DO/AI/resource gates and rendered public acceptance remain blockers.
+
+The 01:12Z checkpoint is superseded for current work completion and exact candidate SHA.
+
+---
 # Current handover pointer — 2027-01-01T01:12:01Z
 
 Latest operational checkpoint: [CURRENT-HANDOVER-2027-01-01-0112.md](CURRENT-HANDOVER-2027-01-01-0112.md). Sole open candidate PR #1675 is draft/unmerged at exact head `cdeae3a1454f1e8977044695873165c4fbc9ecc4`; all five exact-head checks pass, including Source CI 3,046/3,046. Full-instance report preservation, 48-slot actual entrypoint/PostHog accounting, 2,208-step worst-case/mixed-path accounting and settlement identity replay are now covered by offline regressions. Stale-D1/DO/AI/resource release blockers remain.
