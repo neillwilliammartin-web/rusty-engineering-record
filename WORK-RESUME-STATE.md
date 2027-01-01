@@ -4137,3 +4137,12 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Next: wait for exact-head checks; inspect failures and do not claim a pass before GitHub reports completion.
 - Production blockers unchanged: incomplete D1 runtime projection/activity lane, historical-only reservation targets, D1-independent stale runtime, durable AI reservation authority/complete provider reconciliation, and account-wide five-dimensional DO headroom.
 - No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T20:52:00Z UTC — fix fixture write-metadata loss found by full CI
+
+- Exact-head CI for `6993c296e6be51c64e97a9b61a5df4de7fd2f0c8` exposed one failure in `offline-d1-research-projection.test.js`: the research store's delete method correctly uses SQLite affected-row metadata, but the fixture adapter discarded the `DatabaseSync.run()` result and returned an empty array for every write. The assertion therefore saw `false` despite the row being deleted.
+- Corrected the fixture adapter to return the native SQLite write result, preserving `changes` metadata. This fixes the test harness contract rather than weakening the store assertion.
+- Fix commit: `914966cce7c67871e6193622388247f48390f1da`. Latest PR head may advance with this checkpoint; wait for its own CI.
+- At failing head, full Source CI ran 3,206 tests: 3,205 passed, one failed at the delete-result assertion. CPU profile, first-pass writing and offline verification workflows passed. Fast feedback was still running. Do not transfer those outcomes to the new head.
+- The all-store post-reconstruction assertions from `768985a4f61377f29184eb01baee2bfbfe959fd7` remain in the current branch.
+- No production resources, live D1/KV/DO/AI/Workflow operations, deployment or public Moltbook activity were used or changed.
