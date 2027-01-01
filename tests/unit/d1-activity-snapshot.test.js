@@ -21,13 +21,14 @@ const page = rows => ({
   pages: [{ cursor: null, nextCursor: null, rowCount: rows.length, rows }]
 });
 
-function runtimeRecord(record_type, record_id, payload = {}) {
+function runtimeRecord(record_type, record_id, payload = {}, metadata = {}) {
   return {
     record_type, record_id, idempotency_key: null, parent_id: null,
     secondary_key: null, tertiary_key: null, attempt_number: null,
     state: 'active', priority: null, scheduled_at: null, next_attempt_at: null,
     day_utc: dayUtc, bucket: null, amount: null,
-    created_at: at, updated_at: at, payload_json: JSON.stringify(payload)
+    created_at: at, updated_at: at, payload_json: JSON.stringify(payload),
+    ...metadata
   };
 }
 
@@ -185,20 +186,29 @@ test('rejects incomplete research scan cursor and missing generation state', asy
 test('accepts matching job, public-action and community-reservation ownership', async () => {
   const rows = [
     runtimeRecord('job', 'comment-job', {
-      id: 'comment-job', kind: 'ordinary-comment', payload: {}
+      id: 'comment-job', kind: 'ordinary-comment', idempotencyKey: 'comment-key',
+      sourceId: 'comment-source', payload: {}
     }),
     runtimeRecord('action_intent', 'comment-job', {
-      intent: { id: 'comment-job', idempotencyKey: 'comment-key' }
+      intent: {
+        id: 'comment-job', idempotencyKey: 'comment-key',
+        kind: 'ordinary-comment', sourceId: 'comment-source', workProfile: 'a'
+      },
+      jobId: 'comment-job', attemptNumber: 1
+    }, {
+      idempotency_key: 'comment-key', parent_id: 'comment-job', attempt_number: 1
     }),
-    runtimeRecord('action_submission', 'comment-job', { state: 'prepared' }),
+    runtimeRecord('action_submission', 'comment-job', {
+      actionId: 'comment-job', jobId: 'comment-job', idempotencyKey: 'comment-key',
+      state: 'prepared', preparedAt: at, startedAt: null, receipt: null,
+      usageReservationId: 'usage-1', resolutionState: null, completedAt: null
+    }, {
+      idempotency_key: 'comment-key', parent_id: 'comment-job', state: 'prepared'
+    }),
     runtimeRecord('job', 'thread-job', {
-      id: 'thread-job', kind: 'thread-participation',
+      id: 'thread-job', kind: 'thread-participation', idempotencyKey: 'thread-key',
       payload: { communityReservationKey: 'community-key' }
-    }),
-    runtimeRecord('action_intent', 'thread-job', {
-      intent: { id: 'thread-job', idempotencyKey: 'thread-key' }
-    }),
-    runtimeRecord('action_submission', 'thread-job', { state: 'prepared' })
+    })
   ];
   const snapshot = addRuntime(baseSnapshot(), rows);
   snapshot.usageReservations = page([{
@@ -216,6 +226,64 @@ test('accepts matching job, public-action and community-reservation ownership', 
   assert.equal(result.status, 'verified');
   assert.equal(result.counts.usageReservations, 1);
   assert.equal(result.counts.communityActionReservations, 1);
+});
+
+test('rejects a public usage reservation linked to a different submission', async () => {
+  const rows = [
+    runtimeRecord('job', 'comment-job', {
+      id: 'comment-job', kind: 'ordinary-comment', idempotencyKey: 'comment-key',
+      sourceId: 'comment-source', payload: {}
+    }),
+    runtimeRecord('action_intent', 'comment-job', {
+      intent: {
+        id: 'comment-job', idempotencyKey: 'comment-key',
+        kind: 'ordinary-comment', sourceId: 'comment-source'
+      }, jobId: 'comment-job', attemptNumber: 1
+    }, { idempotency_key: 'comment-key', parent_id: 'comment-job', attempt_number: 1 }),
+    runtimeRecord('action_submission', 'comment-job', {
+      actionId: 'comment-job', jobId: 'comment-job', idempotencyKey: 'comment-key',
+      state: 'prepared', preparedAt: at, usageReservationId: 'different-reservation'
+    }, { idempotency_key: 'comment-key', parent_id: 'comment-job', state: 'prepared' })
+  ];
+  const snapshot = addRuntime(baseSnapshot(), rows);
+  snapshot.usageReservations = page([{
+    id: 'usage-1', bucket: 'ordinaryComments',
+    chain_json: '["ordinaryComments","commentReplyAttempts"]',
+    estimate: 37, actual: null, job_id: 'comment-job', day_utc: dayUtc,
+    status: 'pending', created_at: at, updated_at: at, usage_source: null
+  }]);
+  await seal(snapshot);
+  await assert.rejects(verifyD1ActivitySnapshot(snapshot),
+    /public-usage-reservation-submission-mismatch/u);
+});
+
+test('rejects a notification linked to a job of the wrong kind', async () => {
+  const snapshot = addRuntime(baseSnapshot(), [
+    runtimeRecord('job', 'not-a-reply', {
+      id: 'not-a-reply', kind: 'ordinary-comment', payload: {}
+    }),
+    runtimeRecord('notification', 'notification-1', { replyJobId: 'not-a-reply' })
+  ]);
+  await seal(snapshot);
+  await assert.rejects(verifyD1ActivitySnapshot(snapshot),
+    /notification-reply-job-kind-mismatch/u);
+});
+
+test('rejects a community reservation owned by a job of the wrong kind', async () => {
+  const snapshot = addRuntime(baseSnapshot(), [
+    runtimeRecord('job', 'wrong-owner', {
+      id: 'wrong-owner', kind: 'follow-agent',
+      payload: { communityReservationKey: 'community-key' }
+    })
+  ]);
+  snapshot.communityActionReservations = page([{
+    idempotency_key: 'community-key', day_utc: dayUtc,
+    bucket: 'ordinary_comment', action_type: 'thread-participation',
+    amount: 1, status: 'pending', created_at: at, updated_at: at, settled_at: null
+  }]);
+  await seal(snapshot);
+  await assert.rejects(verifyD1ActivitySnapshot(snapshot),
+    /community-reservation-owner-kind-mismatch/u);
 });
 
 test('rejects a missing research history generation', async () => {
