@@ -1282,7 +1282,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
     publishedAt: '2026-12-08T03:55:00.000Z', createdAt: now, status: 'new'
   });
   const result = await (await import('../../src/research/research-cycle.js')).runAutonomousResearchCycle({
-    now, settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' }, sources,
+    workProfile: 'a', now, settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' }, sources,
     writing: runtime.writing, ownAgentName: 'Rusty',
     repository: {
       ...runtime.researchRepository,
@@ -1895,7 +1895,7 @@ test('exhausted pooled community writing budget is persisted as a pre-inference 
   const runtime = createTestRuntime(env({ DB: database, AI: { async run(model, input) {
     aiCalls.push({ model, input });
     return { response: 'A useful private recommendation.', usage: { neurons: 4 } };
-  } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
+  } } }), { fetchImpl: fakeFetch, clock: { now: () => now }, workProfile: 'b' });
   for (const lane of ['agents', 'discussions', 'feeds', 'recommendations']) await runtime.researchRepository.setSchedule(lane, '2026-12-09T00:00:00.000Z');
   await runtime.researchRepository.saveResearchRecord({
     id: 'conversation:runtime-thread', kind: 'joined-conversation', lane: 'moltbook',
