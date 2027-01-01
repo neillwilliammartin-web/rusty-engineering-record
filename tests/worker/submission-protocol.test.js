@@ -159,7 +159,7 @@ test('not-sent or rejected plus authoritative not-visible releases only the slot
     assert.equal(result.status, 'quarantined');
     assert.equal(result.slotReleased, true);
     assert.equal(result.postAllowed, false);
-    assert.throws(() => claim(ctx, 'claim-replay'), /submission-already-terminal/);
+    assert.throws(() => claim(ctx, 'claim-replay'), /send-already-claimed-or-action-not-prepared/);
   }
 });
 
