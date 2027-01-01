@@ -265,12 +265,14 @@ export default {
       }
       const instanceId = body?.instanceId;
       const markerId = body?.markerId;
+      const now = body?.now;
       if (typeof instanceId !== 'string' || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(instanceId) ||
-          typeof markerId !== 'string' || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(markerId)) {
-        return Response.json({ ok: false, error: 'Invalid local Workflow proof identifiers' }, { status: 400 });
+          typeof markerId !== 'string' || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(markerId) ||
+          typeof now !== 'string' || !Number.isFinite(Date.parse(now))) {
+        return Response.json({ ok: false, error: 'Invalid local Workflow proof identifiers or timestamp' }, { status: 400 });
       }
       try {
-        const instance = await env.WORKFLOW_TEST.create({ id: instanceId, params: { markerId } });
+        const instance = await env.WORKFLOW_TEST.create({ id: instanceId, params: { markerId, now } });
         return Response.json({ ok: true, instanceId: instance.id });
       } catch (error) {
         return Response.json({ ok: false, error: String(error?.message ?? error) }, { status: 409 });
