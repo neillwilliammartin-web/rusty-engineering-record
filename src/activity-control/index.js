@@ -1,4 +1,5 @@
 import { RustyActivityControlStateMachine } from './state-machine.js';
+import { createSubmissionProtocolStore } from './submission-protocol.js';
 
 // This class is intentionally not bound to the live Worker and its budget
 // verifier is permanently closed until an authoritative account-wide SQLite
@@ -8,6 +9,10 @@ export class RustyActivityControl {
     this.machine = new RustyActivityControlStateMachine(ctx.storage, {
       verifyBudgetGrant: () => false
     });
+    // Offline-only submission lifecycle adapter. The live Worker has no binding
+    // to this object; production activation still requires the separate budget,
+    // import-parity and headroom gates.
+    this.submissionProtocol = createSubmissionProtocolStore(ctx.storage);
   }
 
   seedDay(input) {
@@ -24,6 +29,18 @@ export class RustyActivityControl {
 
   listStartedActions(input) {
     return this.machine.listStartedActions(input);
+  }
+
+  prepareSubmission(identity, options) {
+    return this.submissionProtocol.prepare(identity, options);
+  }
+
+  applySubmission(actionId, command) {
+    return this.submissionProtocol.apply(actionId, command);
+  }
+
+  getSubmission(actionId) {
+    return this.submissionProtocol.get(actionId);
   }
 
   getResearchRecord(id) {
