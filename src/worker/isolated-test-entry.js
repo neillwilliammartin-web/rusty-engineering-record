@@ -245,6 +245,49 @@ export default {
         }
       };
       try {
+        if (url.searchParams.get('order') === 'concurrent') {
+          const generation = prefix + ':generation';
+          const submissionId = prefix + ':submission';
+          const [fenceOutcome, submissionOutcome] = await Promise.allSettled([
+            run('concurrent-fence-activation', env.DB.prepare(`INSERT INTO rusty_public_action_authority_fence
+              (fence_id,generation,activated_at) VALUES (1,?,?)`).bind(generation, at)),
+            run('concurrent-submission-insert', env.DB.prepare(`INSERT INTO rusty_runtime_records
+              (record_type,record_id,state,created_at,updated_at,payload_json)
+              VALUES ('action_submission',?,'prepared',?,?,?)`)
+              .bind(submissionId, at, at, JSON.stringify({ proof: 'concurrent' })))
+          ]);
+          const fence = await env.DB.prepare(`SELECT generation FROM rusty_public_action_authority_fence
+            WHERE fence_id=1`).first();
+          const submission = await env.DB.prepare(`SELECT record_id,state FROM rusty_runtime_records
+            WHERE record_type='action_submission' AND record_id=? LIMIT 1`).bind(submissionId).first();
+          const submissionError = submissionOutcome.status === 'rejected'
+            ? String(submissionOutcome.reason?.message ?? submissionOutcome.reason).slice(0, 400)
+            : null;
+          const submissionRejectedByFence = submissionOutcome.status === 'rejected' &&
+            /rusty-public-action-authority-fenced/u.test(submissionError ?? '');
+          const submissionCommitted = submissionOutcome.status === 'fulfilled';
+          const checks = {
+            fenceCommitted: fenceOutcome.status === 'fulfilled' && fence?.generation === generation,
+            submissionOutcomeIsSeriallyConsistent:
+              (submissionCommitted && submission?.record_id === submissionId && submission?.state === 'prepared') ||
+              (submissionRejectedByFence && !submission)
+          };
+          return Response.json({
+            ok: Object.values(checks).every(Boolean),
+            checks,
+            outcomes: {
+              fence: fenceOutcome.status,
+              submission: submissionCommitted ? 'committed' : 'rejected',
+              submissionError,
+              submissionRejectedByFence
+            },
+            d1Metadata: metrics,
+            localOnly: true,
+            publicWritesEnabled: false,
+            note: 'Concurrent local workerd D1 API calls; accepts only the two legal serialized outcomes and is not production concurrency or billing evidence.'
+          });
+        }
+
         if (url.searchParams.get('order') === 'fence-first') {
           await run('activate-fence-first', env.DB.prepare(`INSERT INTO rusty_public_action_authority_fence
             (fence_id,generation,activated_at) VALUES (1,?,?)`)
