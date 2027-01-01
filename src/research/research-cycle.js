@@ -1968,7 +1968,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           const postBody = compactDiscussionBody(post.content ?? post.body ?? post.text ?? item.summary ?? '', 1250);
           const ordinaryCommentCandidate = item.ordinaryCommentCandidate === true;
           if (ordinaryCommentCandidate && (
-            !['a', 'b'].includes(sourceWorkProfile) ||
+            !['a', 'b'].includes(workProfile) ||
             typeof settings.ownAgentId !== 'string' || !settings.ownAgentId.trim() ||
             typeof authorId !== 'string' || !authorId.trim()
           )) {
