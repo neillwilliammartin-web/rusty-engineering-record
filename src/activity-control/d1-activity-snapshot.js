@@ -193,11 +193,23 @@ function validateUsageReservations(rows, dayUtc, jobs, actionStates) {
     try { chain = JSON.parse(row.chain_json); } catch { fail('usage-reservation-chain-invalid'); }
     if (!Array.isArray(chain) || chain.length < 1 || chain.length > 8 ||
         chain.some(item => !nonEmpty(item, 100))) fail('usage-reservation-chain-invalid');
-    if (!jobs.has(row.job_id)) fail('usage-reservation-owner-orphan');
+    const owner = jobs.get(row.job_id);
+    if (!owner) fail('usage-reservation-owner-orphan');
     if (['ordinaryComments', 'notificationReplies'].includes(row.bucket)) {
       const lifecycle = actionStates.get(row.job_id);
+      const expectedKind = row.bucket === 'ordinaryComments'
+        ? 'ordinary-comment' : 'notification-reply';
       if (!lifecycle?.intent || !lifecycle?.submission) {
         fail('public-usage-reservation-lifecycle-incomplete');
+      }
+      if (owner.record.kind !== expectedKind) {
+        fail('public-usage-reservation-job-kind-mismatch');
+      }
+      if (lifecycle.submission.usageReservationId !== row.id) {
+        fail('public-usage-reservation-submission-mismatch');
+      }
+      if (!chain.includes(row.bucket)) {
+        fail('public-usage-reservation-chain-mismatch');
       }
     }
   }
@@ -223,6 +235,9 @@ function validateCommunityReservations(rows, dayUtc, jobs, actionStates) {
     if (row.status !== 'released' && owners.length !== 1) {
       fail(owners.length === 0 ? 'community-reservation-owner-orphan' :
         'community-reservation-owner-ambiguous');
+    }
+    if (row.status !== 'released' && owners[0].record.kind !== row.action_type) {
+      fail('community-reservation-owner-kind-mismatch');
     }
     if (owners.length === 1 && owners[0].record?.kind !== row.action_type) {
       fail('community-reservation-owner-kind-mismatch');
@@ -282,37 +297,70 @@ function validateResearchRows({ researchRecords, researchSchedules, learningReco
 function reconcileRuntimeRecords(rows, dayUtc) {
   const { byType, byTypeAndId } = validateRuntimeRows(rows, dayUtc);
   const jobs = new Map((byType.get('job') ?? []).map(({ row, payload }) => [
-    row.record_id, { row, payload: payload.payload ?? payload }
+    row.record_id, { row, record: payload, payload: payload.payload ?? payload }
   ]));
-  const intents = new Map((byType.get('action_intent') ?? []).map(({ row, payload }) => [row.record_id, payload]));
-  const submissions = new Map((byType.get('action_submission') ?? []).map(({ row, payload }) => [row.record_id, payload]));
-  const outcomes = new Map((byType.get('action_outcome') ?? []).map(({ row, payload }) => [row.record_id, payload]));
+  const intents = new Map((byType.get('action_intent') ?? []).map(({ row, payload }) => [
+    row.record_id, { row, record: payload, intent: payload.intent ?? null }
+  ]));
+  const submissions = new Map((byType.get('action_submission') ?? []).map(({ row, payload }) => [
+    row.record_id, { row, record: payload }
+  ]));
+  const outcomes = new Map((byType.get('action_outcome') ?? []).map(({ row, payload }) => [
+    row.record_id, { row, record: payload }
+  ]));
 
-  for (const [id, intent] of intents) {
-    if (!jobs.has(id)) fail('action-intent-owner-job-orphan');
-    if (intent.intent && intent.intent.id !== id) fail('action-intent-identity-mismatch');
+  for (const [id, intentRecord] of intents) {
+    const { row, record, intent } = intentRecord;
+    const owner = jobs.get(record.jobId);
+    if (!owner) fail('action-intent-owner-job-orphan');
+    if (!plainObject(intent) || intent.id !== id ||
+        record.jobId !== owner.row.record_id ||
+        row.parent_id !== owner.row.record_id ||
+        row.idempotency_key !== intent.idempotencyKey ||
+        owner.record.idempotencyKey !== intent.idempotencyKey ||
+        owner.record.kind !== intent.kind ||
+        owner.record.sourceId !== intent.sourceId) {
+      fail('action-intent-owner-mismatch');
+    }
   }
-  for (const id of submissions.keys()) {
-    if (!intents.has(id)) fail('action-submission-intent-orphan');
+  for (const [id, submissionRecord] of submissions) {
+    const intentRecord = intents.get(id);
+    if (!intentRecord) fail('action-submission-intent-orphan');
+    const { row, record } = submissionRecord;
+    const jobId = intentRecord.record.jobId;
+    const job = jobs.get(jobId);
+    if (!job || record.actionId !== id || record.jobId !== jobId ||
+        record.idempotencyKey !== intentRecord.intent.idempotencyKey ||
+        row.parent_id !== jobId || row.idempotency_key !== record.idempotencyKey ||
+        row.state !== record.state ||
+        !['prepared', 'started', 'receipt-saved', 'readback-saved'].includes(record.state)) {
+      fail('action-submission-owner-mismatch');
+    }
   }
-  for (const id of outcomes.keys()) {
-    if (!intents.has(id)) fail('action-outcome-intent-orphan');
+  for (const [id, outcomeRecord] of outcomes) {
+    const intentRecord = intents.get(id);
+    if (!intentRecord) fail('action-outcome-intent-orphan');
+    if (outcomeRecord.record.actionId !== id ||
+        outcomeRecord.record.idempotencyKey !== intentRecord.intent.idempotencyKey) {
+      fail('action-outcome-owner-mismatch');
+    }
   }
-  for (const { row, payload } of byType.get('notification') ?? []) {
+  for (const { payload } of byType.get('notification') ?? []) {
     const replyJobId = payload.replyJobId ?? null;
     if (replyJobId !== null) {
       const owner = jobs.get(replyJobId);
-      if (!owner || (owner.record?.kind && owner.record.kind !== 'notification-reply')) {
-        fail('notification-reply-job-orphan');
+      if (!owner) fail('notification-reply-job-orphan');
+      if (owner.record.kind !== 'notification-reply') {
+        fail('notification-reply-job-kind-mismatch');
       }
     }
   }
   const actionStates = new Map();
   for (const id of new Set([...intents.keys(), ...submissions.keys(), ...outcomes.keys()])) {
     actionStates.set(id, {
-      intent: intents.get(id) ?? null,
-      submission: submissions.get(id) ?? null,
-      outcome: outcomes.get(id) ?? null
+      intent: intents.get(id)?.intent ?? null,
+      submission: submissions.get(id)?.record ?? null,
+      outcome: outcomes.get(id)?.record ?? null
     });
   }
   return { jobs, actionStates, byType, byTypeAndId };
