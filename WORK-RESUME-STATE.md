@@ -1,3 +1,13 @@
+## 2027-01-01T15:53:43.353Z UTC — second blocked-start trigger probe: provider attribution unavailable
+
+- Second exact fixture-shaped `readback-saved → started` UPDATE probe on retired candidate-test D1 (`probe-authority-blocked-start-20270101-1549`) aborted with HTTP 400 / `SQLITE_CONSTRAINT_TRIGGER`; readback remained `readback-saved`; trigger/fence removed; probe row deleted; final cleanup check empty (26 reads / 0 writes).
+- Delayed Insights window 15:48:30Z–15:52:58Z showed setup/seed/trigger/readback/schema fingerprints but no UPDATE fingerprint and not yet the successful cleanup DELETE fingerprint. The window is incomplete. The first 15:21 probe also had no UPDATE fingerprint.
+- Immediate failed responses contain no row metadata. Do not infer 0/0. Keep the state-update cost bound at 2 reads / 3 writes; blocked-start billing attribution remains unknown due provider telemetry omission.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; pre/post audit #8284850919; evidence update commit `9087b6ea2ca838c474a80b1b2e56c783e69829ce`.
+- No live Rusty D1, Worker, public action, AI, Workflow, KV, DO, migration, deployment or Barry Onions resource touched. Production release remains 39%.
+
+---
+
 ## 2027-01-01T15:48:30Z UTC — Durable Object current storage measurement
 
 Read-only GraphQL queries succeeded through the connected Cloudflare API session. On 1 January, `durableObjectsSqlStorageGroups` returned one daily maximum per each of the nine inventoried Rusty namespaces, totalling **47,702,016 bytes (45.49 MiB)**, about **0.89%** of the documented 5 GiB Free SQLite storage limit.
