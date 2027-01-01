@@ -23,7 +23,7 @@ WHEN EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 
   AND NEW.record_type = 'action_submission'
   AND (
     OLD.record_type <> 'action_submission'
-    OR (OLD.state <> 'started' AND NEW.state = 'started')
+    OR (OLD.state IS NOT 'started' AND NEW.state = 'started')
   )
 BEGIN
   SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced');
