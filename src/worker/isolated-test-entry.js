@@ -297,6 +297,9 @@ export default {
         const blockedFenceReplay = await expectBlocked('fence-replay', () =>
           run('fence-replay', env.DB.prepare(`INSERT INTO rusty_public_action_authority_fence
             (fence_id,generation,activated_at) VALUES (1,?,?)`).bind(prefix + ':replay', at)));
+        const blockedFenceReplace = await expectBlocked('fence-replace', () =>
+          run('fence-replace', env.DB.prepare(`INSERT OR REPLACE INTO rusty_public_action_authority_fence
+            (fence_id,generation,activated_at) VALUES (1,?,?)`).bind(prefix + ':replacement', at)));
 
         // Evidence-only transitions for a pre-fence started action stay writable.
         await run('started-to-receipt-saved', env.DB.prepare(`UPDATE rusty_runtime_records
@@ -326,6 +329,7 @@ export default {
           fenceGenerationImmutable: blockedFenceUpdate.blocked,
           fenceCannotBeDeleted: blockedFenceDelete.blocked,
           fenceReplayBlocked: blockedFenceReplay.blocked,
+          fenceReplacementBlocked: blockedFenceReplace.blocked,
           generationPreserved: fence?.generation === prefix + ':generation'
         };
         return Response.json({
@@ -334,7 +338,7 @@ export default {
           blockedOperations: [
             blockedPrepared, blockedStarted, blockedReceiptInsert, blockedPreparedStart,
             blockedGenericInsert, blockedEvidenceDelete, blockedFenceUpdate,
-            blockedFenceDelete, blockedFenceReplay
+            blockedFenceDelete, blockedFenceReplay, blockedFenceReplace
           ],
           d1Metadata: metrics,
           localOnly: true,
