@@ -163,7 +163,7 @@ test('transport receipt is allowlisted and crash-after-commit preserves it', () 
     sendPermit: 'permit-bad-receipt'
   })).state;
   assert.throws(() => transitionSubmission(startedState, command('record-transport', 'bad-receipt', {
-    transportOutcome: 'accepted', receipt: { transportOutcome: 'accepted', submissionResult: { body: 'must-not-persist' } }
+    transportOutcome: 'accepted', receipt: { transportOutcome: 'accepted', submissionResult: { accepted: true }, body: 'must-not-persist' }
   })), /invalid-transport-receipt/);
 });
 
