@@ -4,6 +4,18 @@
 - Branch: `feat/d1-query-cost-observability-20261231`.
 - Exact head: `002a4038f0c58ed3c285d8bb8fb0ceb9ee3adfc8`.
 - Base: `rusty-production-release-20261211`, exact SHA `0321f9409484816a26a87e89d6c9eb95ece80007`.
+- Exact-head checks: 5/5 passed.
+- Normal-D1 ordinary-comment producer and D1 candidate lifecycle are now implemented and tested in this candidate.
+- Keep follow-up work consolidated in #1675; do not create parallel runtime candidates.
+- Full stale-D1 activity, live DO/AI integration and account-wide resource evidence remain release blockers.
+
+---
+## 2027-01-01T01:25:00Z — sole consolidated candidate validated
+
+- Exactly one open PR: **#1675**, draft/open/unmerged.
+- Branch: `feat/d1-query-cost-observability-20261231`.
+- Exact head: `002a4038f0c58ed3c285d8bb8fb0ceb9ee3adfc8`.
+- Base: `rusty-production-release-20261211`, exact SHA `0321f9409484816a26a87e89d6c9eb95ece80007`.
 - Exact-head checks: 5/5 passed; Source CI 3,050/3,050.
 - Ordinary-comment producer is implemented and offline-tested for fresh global-feed posts; community posts remain thread-participation. Production acceptance and all stale-D1/DO/AI/resource gates remain outstanding.
 - Keep follow-up work consolidated in #1675; do not create parallel runtime candidates.
