@@ -6458,3 +6458,8 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The protected-thread budget test already sets `maxConversationChecksPerCycle: 1` and verifies one saved conversation is checked without spending optional research or the seven-request discovery reserve.
 - The companion test named “Profile B processes one protected conversation per cycle” relied on an unset setting while asserting one read. Production's hard cap is three; a one-read test must declare its own one-read setting. Added `maxConversationChecksPerCycle: 1` to that test invocation. The separate Profile B rotation test explicitly requests five but remains constrained by the production cap of three, preserving coverage of the maximum.
 - No production code changed. No live resources or public actions.
+
+## 2027-01-01T02:53:30Z UTC — explicit one-read budget in Profile B fairness test
+
+- The Profile B fairness/rotation test is intended to prove one-read round-robin selection, but its fixture requested five checks. The implementation correctly enforced the hard maximum of three, producing three reads and failing the one-read assertion.
+- Set `maxConversationChecksPerCycle: 1` for this test. Other tests separately cover Profile B's maximum-three thread-read cap. No production code changed; no live resources or public activity.
