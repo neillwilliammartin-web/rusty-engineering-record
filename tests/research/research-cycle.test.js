@@ -4889,3 +4889,80 @@ test('joined-conversation read errors are safely deferred and expose only a boun
   assert.equal(saved.lastCommentCount, conversation.lastCommentCount);
   assert.deepEqual(saved.lastCommentIds, conversation.lastCommentIds);
 });
+
+
+test('notification-owned global posts are excluded before discussion source reads and drafting', async t => {
+  const { repository: store } = await temporaryRepository(t, 'notification-owned-discussion.json');
+  const now = '2026-12-21T20:30:00.000Z';
+  const postId = 'notification-owned-global-post';
+  const candidateId = 'discussion-candidate:' + postId;
+  await store.saveResearchRecord({
+    id: candidateId,
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: postId,
+    title: 'A useful discussion about safe automation',
+    summary: 'A detailed discussion about safe automation and avoiding duplicate public actions.',
+    sourceAuthorId: 'human-agent',
+    sourceAuthorName: 'HumanAgent',
+    sourceCreatedAt: '2026-12-21T20:00:00.000Z',
+    firstDiscoveredAt: '2026-12-21T20:00:00.000Z',
+    createdAt: '2026-12-21T20:00:00.000Z',
+    status: 'discovered',
+    evidence: {
+      tags: ['AI', 'automation'],
+      matchedInterests: ['AI', 'automation'],
+      communitySource: false,
+      communityPrompt: false,
+      ordinaryCommentCandidate: true,
+      activityScore: 8,
+      upvotes: 5,
+      commentCount: 1,
+      ageHours: 0.5
+    }
+  });
+
+  const notificationStateReads = [];
+  const freshReads = [];
+  const queued = [];
+  let writerCalls = 0;
+  const repository = {
+    ...store,
+    async getNotificationCommentPageStates(postIds) {
+      notificationStateReads.push(postIds);
+      return postIds.includes(postId)
+        ? [{ postId, pageCursor: 'notification-comment-cursor', hasMore: false }]
+        : [];
+    },
+    async saveJob(job) { queued.push(job); return job; },
+    async getJob() { return null; }
+  };
+  const result = await runAutonomousResearchCycle({
+    now,
+    workProfile: 'b',
+    settings: { interests: ['AI', 'automation'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 1 },
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 7, remaining: 0 }),
+      getDiscussionThreadBudgetSnapshot: () => ({ name: 'research-thread-reads', limit: 3, used: 0, remaining: 3 }),
+      async listDiscussions() { throw new Error('a saved candidate must not repeat broad discovery'); },
+      async getFreshDiscussionComments(id) {
+        freshReads.push(id);
+        return { available: true, post: { id, author_id: 'human-agent', author_name: 'HumanAgent' }, comments: [] };
+      }
+    },
+    writing: {
+      async draftComment() {
+        writerCalls += 1;
+        return { accepted: true, text: 'A useful source-grounded comment.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'should-not-be-used', usageVerified: true } };
+      }
+    },
+    repository,
+    workUnit: { kind: 'discussion-candidate', recordId: candidateId }
+  });
+
+  assert.deepEqual(notificationStateReads, [[postId]]);
+  assert.deepEqual(freshReads, [], 'notification-owned posts must be filtered before the source-thread GET');
+  assert.equal(writerCalls, 0, 'notification-owned posts must not receive a second discussion draft');
+  assert.equal(queued.length, 0, 'notification-owned posts must not create ordinary-comment jobs');
+  assert.equal(result.initialCommentsQueued, 0);
+});
