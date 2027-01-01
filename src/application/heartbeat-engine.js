@@ -572,9 +572,17 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     readback?.renderedBadgeEvidence?.verified === true;
   const commentBadgeMatches = !commentAction ||
     (validRemoteCommentId && readback.renderedBadgeEvidence?.commentId === readback.remoteId);
+  const commentVerificationSourceConfirmed = !commentAction || [
+    'anonymous-public-thread-comments+rendered-public-post-page',
+    'anonymous-public-thread-comments-retry+rendered-public-post-page',
+    'public-agent-profile-comments+rendered-public-post-page',
+    'anonymous-public-agent-comments+rendered-public-post-page',
+    'authenticated-thread-comments+rendered-public-post-page',
+    'public-thread-comments-fallback+rendered-public-post-page'
+  ].includes(readback?.readbackSource);
   const verified = readback?.visible === true && readback?.verified === true &&
     verificationConfirmed && renderedBadgeConfirmed && commentBadgeMatches &&
-    postListingConfirmed && commentListingConfirmed;
+    commentVerificationSourceConfirmed && postListingConfirmed && commentListingConfirmed;
   // Publication is established by the exact public listing. The green badge
   // remains a separate challenge-verification signal and never blocks PASS.
   const publicVisibilityConfirmed = intent.kind === 'post'
