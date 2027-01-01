@@ -1870,6 +1870,8 @@ test('return visits get first call on the shared AI budget before new discussion
   assert.equal(result.conversationRepliesQueued, 1);
   assert.equal(result.initialCommentsQueued, 1);
   assert.equal(queued.length, 2);
+  assert.equal(queued[0].payload.ownerProfile, 'b');
+  assert.equal(queued[1].payload.ownerProfile, 'b');
 });
 
 test('AI Neuron exhaustion preserves unseen replies and stops lower-priority discovery until reset', async t => {
