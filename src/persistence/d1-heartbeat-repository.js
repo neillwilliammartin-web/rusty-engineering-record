@@ -561,11 +561,17 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH terminal_job_candida
            LIMIT 2001
          )
          SELECT owner_counts.owner_count,NULL AS record_id,NULL AS parent_id,
-                NULL AS payload_json,NULL AS owner_state,NULL AS outcome_payload_json
+                NULL AS payload_json,NULL AS owner_state,NULL AS outcome_payload_json,
+                NULL AS submission_record_id,NULL AS submission_parent_id,
+                NULL AS submission_idempotency_key,NULL AS submission_state,
+                NULL AS submission_payload_json
          FROM owner_counts
          UNION ALL
          SELECT owner_counts.owner_count,action_rows.record_id,action_rows.parent_id,
-                action_rows.payload_json,action_rows.owner_state,action_rows.outcome_payload_json
+                action_rows.payload_json,action_rows.owner_state,action_rows.outcome_payload_json,
+                action_rows.submission_record_id,action_rows.submission_parent_id,
+                action_rows.submission_idempotency_key,action_rows.submission_state,
+                action_rows.submission_payload_json
          FROM owner_counts CROSS JOIN action_rows
          LIMIT 2002`;
 
