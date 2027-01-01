@@ -234,6 +234,15 @@ export function createSubmissionProtocolStore(storage) {
   });
 }
 
+export function getSubmissionRecoveryMode(record) {
+  if (!record) return 'prepare';
+  if (record.status === 'prepared') return 'claim-then-post';
+  if (['started', 'receipt-saved', 'quarantined'].includes(record.status)) return 'authoritative-get-only';
+  if (record.status === 'readback-saved') return 'settle-only';
+  if (record.status === 'published') return 'terminal';
+  throw new Error('unknown-submission-state');
+}
+
 export const SUBMISSION_PROTOCOL_STATES = Object.freeze([
   'prepared', 'started', 'receipt-saved', 'readback-saved', 'published', 'quarantined'
 ]);
