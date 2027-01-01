@@ -1,3 +1,14 @@
+## 2027-01-01T01:25:00Z — ordinary-comment producer implemented; release still held
+
+- Sole open PR: #1675, draft/unmerged, exact head `002a4038f0c58ed3c285d8bb8fb0ceb9ee3adfc8`.
+- Exact-head checks: 5/5 passed; Source CI 3,050 passed, 0 failed.
+- A real ordinary-comment producer now creates deterministic jobs from fresh global-feed/search posts; submolt/community posts remain thread-participation. Global posts without fresh timestamps are dropped. AI proof, editorial review, source identity, candidate recovery and D1 history/cursor lifecycle are covered by offline tests.
+- Report overwrite/full-instance regression, 48-slot actual entrypoint/PostHog accounting, 2,208-step worst-case/mixed-path accounting and settlement same-identity replay proof passed.
+- Still blocked: complete stale-D1 public activity, live DO reservation/control-plane integration and measured account-wide capacity, stale-D1 AI reservation authority, full AI workload proof, rendered public acceptance of ordinary-comment posts.
+- No merge, deployment, production D1/KV write/migration, synthetic heartbeat or public Moltbook action.
+- Work list and department scorecard: see [current handover](CURRENT-HANDOVER-2027-01-01-0125.md).
+
+---
 ## 2027-01-01T01:12:01Z — candidate validation and remaining release blockers
 
 - Sole open PR: #1675, draft/unmerged, exact head `cdeae3a1454f1e8977044695873165c4fbc9ecc4`.
