@@ -960,6 +960,51 @@ test('offline state machine seeds once and treats an identical seed as idempoten
   assert.equal(control.getDayStatus().seeded, true);
 });
 
+test('seed acknowledgement returns the exact persisted snapshot fingerprint after object restart', () => {
+  const { storage, control } = machine();
+  assert.deepEqual(seed(control, []), { status: 'seeded', dayUtc, actionCount: 0 });
+  const firstReadback = control.getDayStatus();
+  assert.equal(firstReadback.seedFingerprint, fingerprint);
+  assert.equal(firstReadback.seededAt, seededAt);
+
+  const restarted = machine(storage).control;
+  const restartedReadback = restarted.getDayStatus();
+  assert.equal(restartedReadback.seedFingerprint, fingerprint);
+  assert.equal(restartedReadback.seededAt, seededAt);
+  assert.equal(seed(restarted, []).status, 'already-seeded');
+  assert.throws(() => seed(restarted, [], { fingerprint: 'c'.repeat(64) }),
+    /conflicting-or-previous-day-seed/u);
+  assert.equal(restarted.getDayStatus().seedFingerprint, fingerprint);
+});
+
+test('interrupted atomic seed rolls back the fingerprint acknowledgement and all seed rows', () => {
+  const { storage, control } = machine();
+  const originalExec = storage.sql.exec;
+  storage.sql.exec = (statement, ...bindings) => {
+    if (statement.includes('INSERT INTO rusty_activity_heartbeat_counts')) {
+      throw new Error('injected-seed-crash-before-commit');
+    }
+    return originalExec(statement, ...bindings);
+  };
+
+  assert.throws(() => seed(control, [manifest('crash-seed-action')], {
+    heartbeatCounts: [{
+      heartbeatId: 'rusty-online-20261231142000000',
+      commentReplyCount: 1
+    }]
+  }), /injected-seed-crash-before-commit/u);
+  storage.sql.exec = originalExec;
+
+  assert.deepEqual(control.getDayStatus(), { seeded: false });
+  assert.deepEqual(seed(control, [manifest('crash-seed-action')], {
+    heartbeatCounts: [{
+      heartbeatId: 'rusty-online-20261231142000000',
+      commentReplyCount: 1
+    }]
+  }), { status: 'seeded', dayUtc, actionCount: 1 });
+  assert.equal(control.getDayStatus().seedFingerprint, fingerprint);
+});
+
 test('replaying the original seed after a claim does not compare against mutable live pacing', () => {
   const { control } = machine();
   const action = manifest('seed-replay-after-start');
