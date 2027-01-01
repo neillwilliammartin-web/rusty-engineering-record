@@ -3819,10 +3819,22 @@ test('D1 community reservation seed adapter imports only settled rows and expose
         recordState: state, recordCreatedAt: preparedAt, recordUpdatedAt: job.updatedAt
       },
       outcome: receipt ? {
+        actionId: job.id,
+        idempotencyKey: job.idempotencyKey,
         transportOutcome: 'timeout',
         resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' },
         recordedAt: job.updatedAt
-      } : null
+      } : null,
+      outcomeHistory: receipt ? [{
+        actionId: job.id,
+        idempotencyKey: job.idempotencyKey,
+        kind: null,
+        transportOutcome: 'timeout',
+        resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' },
+        communityReservationReleased: false,
+        recordedAt: job.updatedAt,
+        sequence: 1
+      }] : []
     };
   };
   const result = await readD1CommunityReservationSeed({
@@ -3860,6 +3872,8 @@ test('D1 community reservation seed adapter imports only settled rows and expose
   assert.equal(result.uncertainCommunityReservationOwners[0].publicAction.submission.state, 'receipt-saved');
   assert.equal(result.uncertainCommunityReservationOwners[0].publicAction.submission.transportOutcome, 'timeout');
   assert.equal(result.uncertainCommunityReservationOwners[0].publicAction.outcome.resolutionState, 'uncertain');
+  assert.equal(result.uncertainCommunityReservationOwners[0].publicAction.outcomeHistory.length, 1);
+  assert.equal(result.uncertainCommunityReservationOwners[0].publicAction.outcomeHistory[0].sequence, 1);
   assert.deepEqual(result.communityReservationOwnerInventoryIssues, []);
 
   const terminalWithoutOutcome = actionState(pendingJob);
