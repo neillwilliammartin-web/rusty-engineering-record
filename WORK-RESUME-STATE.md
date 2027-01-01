@@ -3953,3 +3953,17 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 - Still open: full source-backed D1 export and cross-ledger target-state import parity; D1-free stale-D1 runtime proof; measured provider AI usage attribution; complete account-wide DO usage report. Missing telemetry remains unknown, not free headroom.
 - No production resource, migration, binding, deployment, public Moltbook action, paid resource or Barry Onions resource was used or changed.
 - Evidence: `docs/evidence/2027-01-01-post-ci-d1-ai-do-blocker-checkpoint.md`.
+
+
+## 2027-01-01T19:13:35Z UTC — D1, AI and DO blocker progress checkpoint
+
+- PR #1675 remains draft/open/unmerged/undeployed. Code head checked before evidence commit: `f8dc9b7b57cbe614126e409172c280dedff6d9cf`.
+- D1 source reader: one admitted transactional batch across eight ledgers, bounded `LIMIT cap+1` reads and exact per-query cost reservations; aggregate worst-case envelope 63,108 rows read / zero writes. Not run against production D1.
+- Fixture import: resumable page staging with immutable manifest, page digests, idempotent retries, conflict/incomplete-inventory rejection, reconstruction and verifier readback, crash/restart tests and 64 MiB ceiling. A separate one-shot SQLite fixture helper is also present; neither projects into claimable DO state.
+- D1 authority fence: local-only SQL fixture and tests block new submission inserts and prepared→started transitions after fence, protect submission evidence and make the fence immutable. This is not a production migration or runtime integration; already-started sends still require a separate Workflow drain proof.
+- AI: offline state machine now rejects a working ceiling above 6,748 Neurons; daily limit remains 10,000 and invocation limit 189. Production DO seed and budget-grant verifier remain hard-closed. Provider/model is not yet durably stored with each DO reservation.
+- DO Free limits per official pricing documentation: 100,000 requests/day, 13,000 GB-s/day, 5,000,000 SQLite rows read/day, 100,000 rows written/day, 5 GB stored. With the 25% reserve, working ceilings are 75,000 requests, 9,750 GB-s, 3,750,000 rows read, 75,000 rows written and 3.75 GB stored. Current account-wide request/duration/row usage evidence is unavailable after 2026-12-08; no live usage API was called.
+- CI at the code head checked: offline verification, first-pass writing and offline CPU profile passed; source CI and fast PR feedback were still running. Recheck latest head before claiming full green.
+- Remaining: operational D1→DO state projection, production fence and Workflow drain, D1-free stale runtime, durable AI provider/model attribution and account-wide reservation authority, current account-wide DO telemetry and measured workload envelope.
+- No production D1/KV/DO/AI/Workflow operation, migration, binding, deployment, heartbeat, public Moltbook write, paid resource or Barry Onions resource was used or changed.
+- Evidence: `docs/evidence/2027-01-01-d1-ai-do-blocker-progress.md`.
