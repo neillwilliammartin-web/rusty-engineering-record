@@ -1,3 +1,15 @@
+## 2027-01-01T15:48:30Z UTC — Durable Object current storage measurement
+
+Read-only GraphQL queries succeeded through the connected Cloudflare API session. On 1 January, `durableObjectsSqlStorageGroups` returned one daily maximum per each of the nine inventoried Rusty namespaces, totalling **47,702,016 bytes (45.49 MiB)**, about **0.89%** of the documented 5 GiB Free SQLite storage limit.
+
+The 2 December–1 January query returned invocation and periodic records only for 2–8 December (94 records each); there are no current records 9 December–1 January for requests, duration/GB-seconds, SQLite rows read or written. SQL storage has daily records through 1 January. This is analytics, not a billing completeness watermark. No inference of zero use.
+
+Before → after: current SQL storage observation 0% → 100%; overall account-wide DO headroom 25% → 35% (one current dimension measured, three missing); production release 39% → 39%. DO binding remains closed; no namespace/object changed or deleted.
+
+Evidence: `docs/evidence/2027-01-01-workflow-ai-do-dependency-reconciliation.md`; PR audit #8284600733/#8284750972.
+
+---
+
 ## 2027-01-01T15:47:26.518Z UTC — stale-estimate, live usage and release-gate checkpoint
 
 **Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; observed head before this documentation commit `f52fdebe55783db05285b743af41c15860cfd9ba`. Open/draft/unmerged. Production release remains **39%**.
