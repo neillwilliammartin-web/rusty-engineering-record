@@ -609,8 +609,36 @@ const createUsageReservationInsertSql = (chainDepth, includeLegacyCommunity, inc
           ) used ON used.bucket=cap.bucket
           WHERE cap.limit_value IS NOT NULL AND COALESCE(used.committed,0)+? > cap.limit_value
         )
-        ${includeSharedCommentGuard ? USAGE_RESERVATION_SHARED_COMMENT_GUARD_SQL : ''}`;
+        ${includeSharedCommentGuard ? USAGE_RESERVATION_SHARED_COMMENT_GUARD_SQL : ''}
+        ON CONFLICT(id) DO NOTHING`;
 };
+async function stableAiUsageReservationId(jobId) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(jobId));
+  const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  return 'usage-ai-' + hash;
+}
+
+function usageReservationReplayResult(row, { bucket, chainJson, estimate, jobId }) {
+  const reservation = {
+    id: row.id,
+    bucket: row.bucket,
+    chain: JSON.parse(row.chain_json),
+    estimate: Number(row.estimate),
+    actual: row.actual === null ? null : Number(row.actual),
+    jobId: row.job_id,
+    dayUtc: row.day_utc,
+    status: row.status,
+    usageSource: row.usage_source ?? null
+  };
+  const matches = row.job_id === jobId && row.bucket === bucket &&
+    row.chain_json === chainJson && Number(row.estimate) === estimate;
+  return {
+    ok: false,
+    reason: matches ? 'ai-reservation-replay-held' : 'ai-reservation-identity-conflict',
+    reservation
+  };
+}
+
 const HEARTBEAT_BUDGET_SNAPSHOTS_READ_SQL = `SELECT bucket,status,SUM(amount) AS amount,
         SUM(publicly_visible) AS publiclyVisible,SUM(unverified) AS unverified FROM (
         SELECT json_each.value AS bucket,status,
@@ -3110,13 +3138,21 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // per reservation. Refuse a deeper future hierarchy rather than silently
       // multiplying the bounded daily candidate set.
       if (chain.length > maxUsageReservationChainDepth) throw new Error('usage-reservation-chain-depth-exceeded');
-      const reservationSlots = await reserveDailyUsageReservationSlot(day,timestamp,bucket.startsWith('ai'));
+      const aiBucket = bucket.startsWith('ai');
+      const chainJson = JSON.stringify(chain);
+      const id = aiBucket ? await stableAiUsageReservationId(owner) : `usage-${crypto.randomUUID()}`;
+      if (aiBucket) {
+        const existing = await firstAdmitted('heartbeat-usage-reservation-by-id-read', id);
+        if (existing) return usageReservationReplayResult(existing, {
+          bucket, chainJson, estimate, jobId: owner
+        });
+      }
+      const reservationSlots = await reserveDailyUsageReservationSlot(day,timestamp,aiBucket);
       if (!reservationSlots.aiAllowed) return {ok:false,reason:'daily-ai-invocation-limit'};
       if (!reservationSlots.usageAllowed) return {ok:false,reason:'daily-usage-reservation-attempt-limit'};
       // Validate legacy chains after the monotonic counter has seeded/refused
       // over-cap history, but before the reservation INSERT expands JSON.
       await assertDailyUsageReservationWindow(day);
-      const id=`usage-${crypto.randomUUID()}`;
       const caps=chain.map((name)=>({name,limit:limits[name].workingLimit}));
       const capArgs=caps.flatMap((item)=>[item.name,item.limit]);
       const usesCommentReplyBudget = chain.includes('commentReplyAttempts');
@@ -3127,9 +3163,17 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const sharedCommentArgs = usesCommentReplyBudget
         ? [day, day, day, day, estimate, limits.commentReplyAttempts.workingLimit]
         : [];
-      const result=await runAdmitted(queryId,id,bucket,JSON.stringify(chain),estimate,owner,day,
+      const result=await runAdmitted(queryId,id,bucket,chainJson,estimate,owner,day,
         timestamp,timestamp,...capArgs,day,...legacyCommunityArgs,estimate,...sharedCommentArgs);
-      if(!(result.meta?.changes??result.changes??0)) return {ok:false,reason:'exhausted'};
+      if(!(result.meta?.changes??result.changes??0)) {
+        if (aiBucket) {
+          const existing = await firstAdmitted('heartbeat-usage-reservation-by-id-read', id);
+          if (existing) return usageReservationReplayResult(existing, {
+            bucket, chainJson, estimate, jobId: owner
+          });
+        }
+        return {ok:false,reason:'exhausted'};
+      }
       return {ok:true,reservation:{id,bucket,chain,estimate,jobId:owner,dayUtc:day,status:'pending'}};
     },
     async settleUsage(reservationId,actual,{usageSource=null}={}) {
