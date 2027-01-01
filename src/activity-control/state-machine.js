@@ -1341,6 +1341,29 @@ export class RustyActivityControlStateMachine {
     return true;
   }
 
+  listAiReservations(dayUtc) {
+    if (!validDay(dayUtc)) throw new Error('invalid-ai-reservation-ledger-day');
+    const records = rows(this.sql,
+      'SELECT reservation_id,day_utc,bucket,estimated_neurons,actual_neurons,purpose,reserved_at,settled_at,usage_source,status,provider,provider_model ' +
+      'FROM rusty_activity_ai_reservations WHERE day_utc=? ORDER BY reserved_at,reservation_id LIMIT 190',
+      dayUtc);
+    if (records.length > 189) throw new Error('ai-reservation-ledger-overflow');
+    return records.map(record => Object.freeze({
+      reservationId: record.reservation_id,
+      dayUtc: record.day_utc,
+      bucket: record.bucket,
+      reservedNeurons: record.estimated_neurons,
+      actualNeurons: record.actual_neurons,
+      purpose: record.purpose,
+      reservedAt: record.reserved_at,
+      settledAt: record.settled_at,
+      usageSource: record.usage_source,
+      status: record.status,
+      provider: record.provider ?? null,
+      providerModel: record.provider_model ?? null
+    }));
+  }
+
   getAiQuotaLock(dayUtc) {
     const budget = one(this.sql, 'SELECT day_utc,quota_lock_json FROM rusty_activity_ai_budget WHERE day_utc=?', dayUtc);
     if (!budget || budget.day_utc !== dayUtc || !budget.quota_lock_json) return null;
