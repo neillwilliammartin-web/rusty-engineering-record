@@ -1,3 +1,49 @@
+## 2027-01-01T16:00:29.932Z UTC — retention-aware Workflow reconciliation and current CI checkpoint
+
+**Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; latest reviewed code head before this checkpoint: `df83645bd3aec3470a03e10ab5cd540baedfdef8`. Draft, unmerged, undeployed. **Production release remains 39%.**
+
+### Completed in this chunk
+
+- **Workflow inventory:** current retained list is 79 instances: 52 complete / 27 errored, zero queued/running/paused/waiting. All 27 retained errored IDs match exact immutable allowlist records. Resource aggregate remains 35 errored / 52 complete; eight are aggregate-only historical errors outside detail retention. One specific 29 Dec 15:45 instance disappeared between two read-only snapshots as it crossed the three-day Free retention boundary, while aggregate stayed 35.
+- **Retention-aware verifier:** commit `1f0f817829c70b9f4963741a6fcad882e60f6073` validates the status-filtered list against its own count, returned length, no cursor, exact ID format, binding trigger, errored status and uniqueness; verifies every retained detail; records aggregate-only count. Aggregate below retained list, incomplete pages and unknown retained details still fail closed. Regression commit `ab50827197aa954b0ac21b49fa6a6cc37a3d40da` tests 14 aggregate / 12 retained and rejects aggregate below list.
+- **10:15 cost-bound Workflow:** exact 31 Dec instance `rusty-online-20261231101500000` now has identity-specific allowlist entry, including all three failed step identities and errors. Candidate `research-record-upsert` bound is 2 reads / 7 writes; incident remains charged at 49 steps and source fix is not live-proven.
+- **Public visibility tests:** six CPU-profile failures were stale expectations requiring the green Verified badge. Test-only commits `294f5e03bbb5305d7278ab1cd3d36313bf02b39a` and `d53230e750c3cf74c3919dbabe8a4fefccd62bf4` align fresh exact public visibility with publication PASS, no badge required. No POST replay; recovery remains GET-only; persisted visible-unverified state without exact evidence remains uncertain.
+- **Dependency advisory triage:** `npm audit --audit-level=high` returned zero vulnerabilities on the same package and lockfile blobs; triage 100%.
+- **Durable Object storage:** 1 Jan analytics reports 47,702,016 bytes (45.49 MiB), 0.89% of 5 GiB. DO headroom 25% → 35%; requests/GB-seconds/SQLite rows remain unmeasured since 8 Dec.
+
+### Still open
+
+- Stale-D1 candidate admission has a validated full-gap x2 estimate and explicit natural-slot opt-in (90-minute retrieval / 95-minute window-end bounds); **natural status-only proof remains 0%**. 1 Jan Cron invocations had one subrequest and no Workflow instances; Worker logs did not identify status-only/D1 events.
+- D1-independent public activity runtime / production AI reservation adapter remains offline-only. Live runtime factory uses D1-backed AI repository. AI source hard ceiling/workload is 189/189, but live Neuron proof is absent.
+- Six retained errored Workflows with public write/readback cases remain held/quarantined. Complete durable `action_submission` inventory and GET-only public reconciliation remain required; no POST replay.
+- DO requests, GB-seconds, rows read/written are not current; overall account-wide DO headroom 35%, not a pass.
+- Blocked readback-saved→started trigger UPDATE provider attribution remains unknown; keep 2-read / 3-write bound.
+- Fresh live migration-ledger verification for 0012/0013 is outstanding.
+
+### CI on latest head
+
+- Offline verification regression: passed.
+- First-pass writing regression: passed.
+- Source CI, fast PR feedback and offline CPU profile: running. Earlier CPU profile failure was six badge-expectation assertions; corrected tests are being rerun on the current head. Do not claim pass until completed.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Retained Workflow inventory / drain | 0% | 100% |
+| Retained Workflow error detail verification | 27/28 | 27/27 |
+| Aggregate/detail retention reconciliation | 0% | 100% (8 aggregate-only; one expiry directly observed) |
+| Public visibility test alignment | 0% | 100% source tests updated; CI pending |
+| Dependency advisory triage | 0% | 100% |
+| DO headroom | 25% | 35% |
+| Natural status-only proof | 0% | 0% |
+| Production AI reservation integration | 0% | 0% |
+| Production release | 39% | 39% |
+
+No live Rusty D1, AI, Workflow, DO, KV, Worker, public Moltbook, migration, billing or Barry Onions resource was changed.
+
+---
+
 ## 2027-01-01T15:57:00.878Z UTC — publication visibility classification corrected
 
 - Exact rendered public readback without a green Verified badge is **publication PASS**: state `visible`, reason `public-readback-confirmed`, retryable false, and counts against the daily public-action cap. Green Verified is separate challenge metadata.
