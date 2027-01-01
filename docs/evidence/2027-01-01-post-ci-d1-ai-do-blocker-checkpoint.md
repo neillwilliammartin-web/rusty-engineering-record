@@ -136,3 +136,14 @@ No live Cloudflare/D1/KV/AI/DO/Workflow operation, public Moltbook action, deplo
 **Latest-head checks:** Offline verification regression and first-pass writing regression passed. Full source CI, fast PR feedback and offline CPU profile were still running at the checkpoint; no complete green claim is made.
 
 **Unchanged blockers:** A complete production D1 activity-lane import and natural stale-D1 runtime proof remain unproven; production AI reservation authority remains hard-closed; account-wide DO headroom remains unverified. No production resource use, deployment, migration, heartbeat, or public Moltbook write occurred.
+
+## 2027-01-01T18:53:39.284Z UTC — D1 reader query admission and fixture ceiling hardening
+
+**Before:** PR #1675 had a pure snapshot verifier and fixture tests, but no source-backed bounded D1 reader. A separate generic source protocol was not wired to production D1.
+
+**Change:** the branch now contains a D1 reader that runs the eight reviewed ledger reads in one admitted transactional batch. Query IDs are checked against explicit cost-policy bounds. The meter reserves the aggregate worst-case window of 63,108 rows read and zero rows written before executing the batch, and records each query's own bound. Fixture tests cover the section overflow sentinel, snapshot byte ceiling, query inventory, ordered pages and fingerprint verification.
+
+**After / validation state:** source CI, fast PR feedback, offline CPU profile and offline verification regression were still pending on the latest source head at this timestamp; first-pass writing regression had passed. Earlier CPU profile success on a previous head is not substituted for current-head proof.
+
+**Remaining blockers:** complete D1→DO import/reconciliation and natural stale-D1 D1-free runtime proof; production AI reservation authority and provider attribution; account-wide DO requests, GB-seconds and SQLite row headroom. AI seed remains closed. Preserve the 25% provider reserve. No live production resource or public activity was used.
+
