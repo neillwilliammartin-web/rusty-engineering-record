@@ -1193,11 +1193,12 @@ test('D1 governor recovers the observed pending carryover and admits the next na
   nextDay.lastPollerCallsToday = 16;
   db.seed('d1_daily_governor', '2026-12-31', previousDay);
   db.seed('d1_daily_governor', '2027-01-01', nextDay);
-  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+  const legacySnapshot = snapshot({
     dayUtc: '2027-01-01',
-    status: 'complete',
-    completenessStatus: 'verified',
-    completenessWatermark: '2027-01-01T15:20:53.000Z',
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient',
     retrievedAt: '2027-01-01T15:25:53.000Z',
     queryWindow: {
       from: '2027-01-01T00:00:00.000Z',
@@ -1211,7 +1212,14 @@ test('D1 governor recovers the observed pending carryover and admits the next na
     otherDbRowsWritten: 43,
     databaseCountWithUsage: 4,
     pollerCallsToday: 16
-  }));
+  });
+  const staleEstimate = {
+    ...legacySnapshot,
+    status: 'estimated',
+    completenessStatus: 'estimated',
+    ...estimateD1AccountUsageUpperBound(legacySnapshot, { now: legacySnapshot.retrievedAt })
+  };
+  db.seed('d1_account_usage_snapshot', 'latest', staleEstimate);
 
   const governor = createD1DailyGovernor(db);
   const settled = await governor.settleHeartbeat({
