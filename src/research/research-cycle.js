@@ -267,7 +267,8 @@ async function readFollowPlanningRecords(repository, kind, summary) {
 }
 
 async function planDiscoveredFollowJobs({
-  now, settings, sources, repository, summary, observedFollowingNames: suppliedFollowingNames = null
+  now, settings, sources, repository, summary, ownerProfile,
+  observedFollowingNames: suppliedFollowingNames = null
 }) {
   if (typeof sources.getAgentProfile !== 'function' ||
       typeof repository.getCommunityActionBudgetSnapshot !== 'function' ||
@@ -453,6 +454,7 @@ async function planDiscoveredFollowJobs({
 
   const planned = await planCommunityActionJobsFromRepository({
     repository,
+    ownerProfile,
     followCandidates,
     profilesByAgentId,
     ownAgentId: settings.ownAgentId ?? null,
@@ -2604,7 +2606,15 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     followPlanningBudget.remaining >= followPlanningMinimumRequests;
   if (workUnit === null && (summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') && followPlanningHasRoom) {
     try {
-      await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
+      await planDiscoveredFollowJobs({
+        now: observedAt,
+        settings: { ...settings, ownAgentName },
+        sources,
+        repository,
+        summary,
+        ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : 'a',
+        observedFollowingNames: observedFollowingNamesForCycle
+      });
       const followRetryDelay = summary.followPlanningRetryAt
         ? Math.max(60_000, Date.parse(summary.followPlanningRetryAt) - Date.parse(observedAt))
         : Math.min(settings.followPlanningIntervalMs ?? 30 * 60_000, 30 * 60_000);
