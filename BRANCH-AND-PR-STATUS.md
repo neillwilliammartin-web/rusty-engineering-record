@@ -1,3 +1,14 @@
+## 2027-01-01T01:05:27Z — sole consolidated candidate
+
+- Exactly one open PR was read back: **#1675**, draft/open/unmerged.
+- Branch: `feat/d1-query-cost-observability-20261231`.
+- Exact head: `786fc07ebc9c2217608fb6a7045f3965ee3c89` (verify full SHA against GitHub; authoritative exact head is `786fc07ebc9c2217608fb6a7045f3965ee3c89`).
+- Base: `rusty-production-release-20261211`, exact base SHA `0321f9409484816a26a87e89d6c9eb95ece80007`.
+- Exact-head checks: 5/5 passed. PR remains draft and unmerged. No deployment.
+- Do not create parallel runtime candidates. Keep all follow-up fixes consolidated in #1675; preserve other branch refs.
+- Full-instance report-overwrite regression and broader stale-D1/DO/AI/resource gates remain open.
+
+---
 ## 2026-12-31T09:36:00Z UTC — branch hygiene checkpoint
 
 - Production release branch `rusty-production-release-20261211` is at `84e9c9de8041a45dc81d41e65ebcdeef0fb1793f` (PR #1672 merge).
