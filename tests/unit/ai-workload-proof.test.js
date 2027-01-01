@@ -115,3 +115,21 @@ test('rejects stale or future evidence and does not expose production grant auth
   });
   assert.equal(result.productionGrantAllowed, false);
 });
+
+
+test('enforces the reservation ceiling separately from measured provider consumption', () => {
+  const input = evidence();
+  input.invocations[0].reservedNeurons = AI_WORKLOAD_PROOF_LIMITS.workingNeuronLimit + 1;
+  assert.throws(() => evaluateAiWorkloadEvidence(input, {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  }), /daily-neuron-limit-exceeded/u);
+});
+
+test('enforces the measured working ceiling even when the reservation estimate was small', () => {
+  const input = evidence();
+  input.invocations[0].actualNeurons = AI_WORKLOAD_PROOF_LIMITS.workingNeuronLimit + 1;
+  input.providerUsage.measuredNeurons = input.invocations[0].actualNeurons;
+  assert.throws(() => evaluateAiWorkloadEvidence(input, {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  }), /daily-neuron-limit-exceeded/u);
+});
