@@ -2198,7 +2198,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           const baseJob = ordinaryCommentJob
             ? createOrdinaryCommentJob({
                 discussion, ownAgentId: settings.ownAgentId ?? null, ownAgentName,
-                ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : 'a',
+                ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : null,
                 commentDraft: commentText, commentDraftEditorialReview: drafted,
                 draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
               })
