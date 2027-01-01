@@ -112,11 +112,11 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
   let failureReportCount = 0;
   let settlementCount = 0;
   const stepIdentities = new Map();
-  const rememberStepIdentity = (stepName) => {
+  const rememberStepIdentity = (stepName, roleOverride = null) => {
     let identity = stepIdentities.get(stepName);
     if (identity) return identity;
     stepOrdinal += 1;
-    const stepRole = classifyHeartbeatWorkflowStepRole(stepName, {
+    const stepRole = roleOverride ?? classifyHeartbeatWorkflowStepRole(stepName, {
       reportPhaseCount,
       failureReportCount,
       settlementCount
@@ -236,11 +236,14 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
     let identity = stepIdentities.get(stepName);
     if (!identity) {
       const candidateOrdinal = stepOrdinal + 1;
-      const stepRole = classifyHeartbeatWorkflowStepRole(stepName, {
+      const classifiedRole = classifyHeartbeatWorkflowStepRole(stepName, {
         reportPhaseCount,
         failureReportCount,
         settlementCount
       });
+      // Generic durable sleeps still consume a work slot. Only the known
+      // public-action pacing sleep receives its dedicated role/reserve.
+      const stepRole = classifiedRole === 'unknown' ? 'work' : classifiedRole;
       if (!canAdmitHeartbeatWorkflowStep({ stepOrdinal: candidateOrdinal, role: stepRole })) {
         throw createPreExecutionHoldSignal({
           version: 1,
@@ -249,7 +252,7 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
           stepClass: stepRole
         });
       }
-      identity = rememberStepIdentity(stepName);
+      identity = rememberStepIdentity(stepName, stepRole);
     }
     const observeSleep = status => {
       if (observedSleepStepNames.has(stepName)) return;
