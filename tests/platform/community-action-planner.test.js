@@ -27,7 +27,7 @@ const profile = { agent: { id: 'agent-1', name: 'AgentOne', is_claimed: true, is
 const discussion = (id = 'thread-1') => ({ id, authorId: 'other-agent', relevanceScore: 5.2, draftSelfChecked: true, submolt: 'technology', createdAt: '2026-12-07T10:00:00Z' });
 
 test('follow job requires repeated relevant evidence and a matching active claimed profile', () => {
-  const job = createFollowAgentJob({ candidate: candidate(), profile, now });
+  const job = createFollowAgentJob({ ownerProfile: 'a', candidate: candidate(), profile, now });
   assert.equal(job.kind, 'follow-agent');
   assert.equal(job.idempotencyKey, 'follow-agent:agent-1');
   assert.equal(job.payload.agentName, 'AgentOne');
@@ -38,12 +38,12 @@ test('follow job requires repeated relevant evidence and a matching active claim
 });
 
 test('follow job rejects an unclaimed, mismatched, weak or thinly evidenced agent', () => {
-  assert.throws(() => createFollowAgentJob({ candidate: candidate(), profile: { agent: { name: 'AgentOne', is_claimed: false } }, now }), /claimed and active/u);
-  assert.throws(() => createFollowAgentJob({ candidate: candidate(), profile: { agent: { name: 'Other', is_claimed: true } }, now }), /claimed and active/u);
-  assert.throws(() => createFollowAgentJob({ candidate: { ...candidate(), evidencePostIds: ['p1'] }, profile, now }), /three distinct posts/u);
-  assert.throws(() => createFollowAgentJob({ candidate: { ...candidate(), relevanceScore: 2 }, profile, now }), /relevance threshold/u);
-  assert.throws(() => createFollowAgentJob({ candidate: { ...candidate(), eligibilityObservedAt: undefined }, profile, now }), /fresh candidate eligibility evidence/u);
-  assert.throws(() => createFollowAgentJob({ candidate: { ...candidate(), eligibilityObservedAt: '2026-12-07T05:59:59Z' }, profile, now }), /fresh candidate eligibility evidence/u);
+  assert.throws(() => createFollowAgentJob({ ownerProfile: 'a', candidate: candidate(), profile: { agent: { name: 'AgentOne', is_claimed: false } }, now }), /claimed and active/u);
+  assert.throws(() => createFollowAgentJob({ ownerProfile: 'a', candidate: candidate(), profile: { agent: { name: 'Other', is_claimed: true } }, now }), /claimed and active/u);
+  assert.throws(() => createFollowAgentJob({ ownerProfile: 'a', candidate: { ...candidate(), evidencePostIds: ['p1'] }, profile, now }), /three distinct posts/u);
+  assert.throws(() => createFollowAgentJob({ ownerProfile: 'a', candidate: { ...candidate(), relevanceScore: 2 }, profile, now }), /relevance threshold/u);
+  assert.throws(() => createFollowAgentJob({ ownerProfile: 'a', candidate: { ...candidate(), eligibilityObservedAt: undefined }, profile, now }), /fresh candidate eligibility evidence/u);
+  assert.throws(() => createFollowAgentJob({ ownerProfile: 'a', candidate: { ...candidate(), eligibilityObservedAt: '2026-12-07T05:59:59Z' }, profile, now }), /fresh candidate eligibility evidence/u);
 });
 
 test('thread participation preserves submolt names from object-shaped feed metadata', () => {
