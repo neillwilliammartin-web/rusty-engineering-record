@@ -212,7 +212,7 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
         return undefined;
       }
       aggregateMeter.recordUnknown();
-      observeStepResult(result.value, stepName);
+      observeStepResult(result.value, stepName, currentStepOrdinal);
       return result.value;
     }
 
