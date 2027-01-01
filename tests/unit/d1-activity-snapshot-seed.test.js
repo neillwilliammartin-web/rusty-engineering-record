@@ -186,3 +186,73 @@ test('seed time must belong to the verified snapshot UTC day', async () => {
     /seed-time-invalid/u
   );
 });
+test('derives heartbeat counts and pacing timestamps from the same verified snapshot', async () => {
+  const snapshot = await snapshotFixture();
+  const heartbeatId = 'rusty-online-20270101111500000';
+  const runtimeRows = snapshot.runtimeRecords.pages[0].rows;
+  runtimeRows.push(runtimeRecord('heartbeat_state', 'singleton', {
+    lastPublicWriteAt: '2027-01-01T11:58:00.000Z',
+    lastPostAttemptAt: '2027-01-01T10:30:00.000Z',
+    commentActionsByHeartbeat: { heartbeatId, count: 2 },
+    notificationReplyActionsByHeartbeat: { heartbeatId, count: 1 },
+    lastCommentLane: {
+      dayUtc, lane: 'notification', at: '2027-01-01T11:59:00.000Z'
+    }
+  }));
+  snapshot.runtimeRecords.rowCount = runtimeRows.length;
+  snapshot.runtimeRecords.sourceCount = runtimeRows.length;
+  snapshot.runtimeRecords.pages[0].rowCount = runtimeRows.length;
+  snapshot.recordTypeInventory.heartbeat_state = 1;
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+
+  const result = await buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt });
+
+  assert.deepEqual(result.heartbeatCounts, [{ heartbeatId, commentReplyCount: 3 }]);
+  assert.equal(result.lastPublicActionAt, '2027-01-01T11:58:00.000Z');
+  assert.equal(result.lastPostAttemptAt, '2027-01-01T10:30:00.000Z');
+});
+
+test('uses durable started submission markers when heartbeat summary is absent', async () => {
+  const snapshot = await snapshotFixture();
+  const result = await buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt });
+
+  assert.deepEqual(result.heartbeatCounts, []);
+  assert.equal(result.lastPublicActionAt, startedAt);
+  assert.equal(result.lastPostAttemptAt, null);
+});
+
+test('rejects invalid heartbeat cap evidence and submissions later than seed time', async () => {
+  const invalidCount = await snapshotFixture();
+  const runtimeRows = invalidCount.runtimeRecords.pages[0].rows;
+  runtimeRows.push(runtimeRecord('heartbeat_state', 'singleton', {
+    commentActionsByHeartbeat: {
+      heartbeatId: 'rusty-online-20270101111500000', count: 4
+    },
+    notificationReplyActionsByHeartbeat: null,
+    lastCommentLane: {
+      dayUtc, lane: 'discussion', at: '2027-01-01T11:59:00.000Z'
+    }
+  }));
+  invalidCount.runtimeRecords.rowCount = runtimeRows.length;
+  invalidCount.runtimeRecords.sourceCount = runtimeRows.length;
+  invalidCount.runtimeRecords.pages[0].rowCount = runtimeRows.length;
+  invalidCount.recordTypeInventory.heartbeat_state = 1;
+  invalidCount.fingerprint = await fingerprintD1ActivitySnapshot(invalidCount);
+  await assert.rejects(
+    buildD1CommunitySeedFromVerifiedSnapshot({ snapshot: invalidCount, seededAt }),
+    /heartbeat-state-discussion-count-invalid/u
+  );
+
+  const futureSubmission = await snapshotFixture();
+  const submission = futureSubmission.runtimeRecords.pages[0].rows
+    .find(row => row.record_type === 'action_submission');
+  const payload = JSON.parse(submission.payload_json);
+  payload.startedAt = '2027-01-01T12:04:00.000Z';
+  submission.payload_json = JSON.stringify(payload);
+  futureSubmission.fingerprint = await fingerprintD1ActivitySnapshot(futureSubmission);
+  await assert.rejects(
+    buildD1CommunitySeedFromVerifiedSnapshot({ snapshot: futureSubmission, seededAt }),
+    /action-submission-start-time-invalid/u
+  );
+});
+
