@@ -143,9 +143,22 @@ export function transitionSubmission(current, command) {
       const transport = required(command.transportOutcome, 'transport-outcome', 40);
       if (!['not-sent', 'disabled'].includes(transport)) throw new Error('pre-submit-no-send-outcome-invalid');
       const reason = required(command.reason, 'no-send-reason', 160);
-      const proof = Object.freeze({ source: 'pre-submit-gate', visible: false, readbackStatusCode: null, reason, readbackAt: at });
+      const outcome = command.outcome;
+      if (!outcome || typeof outcome !== 'object' || Array.isArray(outcome) ||
+          outcome.actionId !== current.identity.actionId ||
+          outcome.idempotencyKey !== current.identity.idempotencyKey ||
+          outcome.transportOutcome !== transport || outcome.resolution?.state !== 'not-visible' ||
+          outcome.publicReadback !== 'not-visible' ||
+          outcome.publicReadbackEvidence?.available !== false ||
+          outcome.publicReadbackEvidence?.visible !== false ||
+          (outcome.submissionEvidence?.usageReservationId ?? null) !== current.identity.reservationId ||
+          typeof outcome.recordedAt !== 'string' || !Number.isFinite(Date.parse(outcome.recordedAt)) ||
+          Date.parse(outcome.recordedAt) > Date.parse(at)) {
+        throw new Error('pre-submit-no-send-outcome-evidence-mismatch');
+      }
+      const proof = Object.freeze({ source: 'pre-submit-gate', visible: false, readbackStatusCode: null, reason, readbackAt: at, outcomeRecordedAt: outcome.recordedAt });
       next = append({ ...current, status: 'readback-saved', transportOutcome: transport, receipt: null, receiptAt: null, readback: proof, readbackAt: at },
-        { ...base, transportOutcome: transport, readback: proof });
+        { ...base, transportOutcome: transport, readback: proof, outcome });
       result = { status: 'readback-saved', publication: 'not-visible', postAllowed: false };
       break;
     }
