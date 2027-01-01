@@ -538,8 +538,9 @@ function buildScheduledWakeSummaries(events) {
   const verificationConfirmed = (event) => hasCompleteRenderedPublicProof(
     event.details, event.details?.actionKind ?? event.details?.jobKind
   );
-  const confirmed = (event) => publicVisible(event) &&
-    (requiresPublicVerification(event) || isFollowAction(event));
+  const confirmed = (event) => isFollowAction(event)
+    ? publicVisible(event)
+    : requiresPublicVerification(event) && publicVisible(event) && verificationConfirmed(event);
   const expandedEvents = [];
   for (const event of events) {
     expandedEvents.push(event);
@@ -1029,16 +1030,17 @@ export function buildHeartbeatReport({
     : event.details?.resolution?.state ?? event.details?.resolutionState ?? null;
   const definitivelyNotVisible = (event) => attempted(event) && !isPubliclyVisibleAction(event) &&
     resolutionState(event) === 'not-visible';
-  // Exact public listing confirms publication. The rendered green badge is
-  // separate verification metadata and is used only for verified-example counts.
+  // Exact public listing establishes visibility; posts/comments/replies are
+  // only confirmed when their rendered green Verified badge is also present.
   const verificationConfirmed = (event) => hasCompleteRenderedPublicProof(
     event.details, event.details?.actionKind ?? event.details?.jobKind
   );
   const requiresPublicVerification = (event) =>
     actionKind('post')(event) || isCommentAction(event);
-  const confirmed = (event) => isPubliclyVisibleAction(event) && (
-    requiresPublicVerification(event) || actionKind('follow-agent')(event)
-  );
+  const confirmed = (event) => actionKind('follow-agent')(event)
+    ? isPubliclyVisibleAction(event)
+    : requiresPublicVerification(event) && isPubliclyVisibleAction(event) &&
+      verificationConfirmed(event);
   const verifiedPublicActionKeys = new Set(actionEvents.filter(verificationConfirmed)
     .map(publicActionKey).filter(Boolean));
   const hasVisibleButUnverifiedActions = actionEvents.some(event =>
