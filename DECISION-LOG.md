@@ -1,3 +1,15 @@
+## 2027-01-01T21:10:20.709Z UTC — exact-once cross-ledger reservation accounting
+
+**Change:** the fixture-only reservation-history importer now validates source accounting before writes: one family-qualified history identity for every source row; no duplicate identities within a family; valid unique owner references; exactly one owner for usage rows; at most one for community rows, with zero permitted only for released rows; and matching owner action kind. The D1 snapshot verifier independently proves usage owner jobs exist and validates non-released community owner lifecycle evidence.
+
+**Regression:** usage source ID and community idempotency key deliberately share the same raw ID; the importer must persist exactly one row in each family, with no cross-family collision.
+
+**Validation status:** previous head a136c42a0a52f120938ccfdc7611237c8e10f8e6 had all five workflows passed. New code heads 476babb231f474c8cd3d3f70204ccddebe97ff61 and 59cc5b8832d7926e2ccf1775dd5b3ca68c1d9767 are not yet validated by exact-head CI. Do not claim green until rerun.
+
+**Safety:** offline fixture code and documentation only. No production resource or public action touched. PR #1675 remains draft and undeployed.
+
+---
+
 ## 2027-01-01T21:09:12.000Z UTC — reservation history source-owner regression coverage
 
 Added importer-level tests that reject a usage reservation with a missing D1 job owner and a community reservation whose uniquely matched job kind conflicts with action_type. The missing-owner case asserts rejection before the history target table is created. Evidence: docs/evidence/2027-01-01-offline-reservation-history-import.md.
