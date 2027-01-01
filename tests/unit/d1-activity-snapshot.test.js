@@ -324,6 +324,31 @@ test('rejects a missing research history generation', async () => {
     /research-history-generation-missing:discussion-candidate/u);
 });
 
+test('accepts only a completed legacy thread with positive visible readback when submission is absent', async () => {
+  const rows = [
+    runtimeRecord('job', 'legacy-thread', {
+      id: 'legacy-thread', kind: 'thread-participation', idempotencyKey: 'legacy-thread-key',
+      sourceId: 'legacy-thread-source', payload: {}
+    }, { state: 'completed' }),
+    runtimeRecord('action_intent', 'legacy-thread', {
+      intent: {
+        id: 'legacy-thread', idempotencyKey: 'legacy-thread-key',
+        kind: 'thread-participation', sourceId: 'legacy-thread-source'
+      },
+      jobId: 'legacy-thread'
+    }, {
+      idempotency_key: 'legacy-thread-key', parent_id: 'legacy-thread'
+    }),
+    runtimeRecord('action_outcome', 'legacy-thread', {
+      actionId: 'legacy-thread', idempotencyKey: 'legacy-thread-key',
+      resolution: { state: 'visible' },
+      publicReadbackEvidence: { visible: true }
+    }, { parent_id: 'legacy-thread' })
+  ];
+  const snapshot = addRuntime(baseSnapshot(), rows);
+  assert.equal((await verifyD1ActivitySnapshot(await seal(snapshot))).status, 'verified');
+});
+
 test('rejects an action outcome without its durable submission record', async () => {
   const rows = [
     runtimeRecord('job', 'job-outcome', {
