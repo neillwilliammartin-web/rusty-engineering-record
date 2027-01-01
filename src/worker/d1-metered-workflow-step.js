@@ -90,14 +90,20 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
   if (onStepResult !== null && typeof onStepResult !== 'function') {
     throw new TypeError('D1 Workflow step result observer must be a function');
   }
-  const observeStepResult = (value, stepName) => {
+  const observeStepResult = (value, stepName, stepOrdinal) => {
     if (!onStepResult) return;
-    try { onStepResult(value, { stepName }); } catch {
+    try { onStepResult(value, { stepName, stepOrdinal }); } catch {
       // Checkpoint observation must never change the durable step's result.
     }
   };
 
+  // Every call is counted in deterministic Workflow replay order, including
+  // calls that return a previously stored result or a durable pre-execution hold.
+  // This ordinal is local to one Workflow execution and requires no D1 write.
+  let stepOrdinal = 0;
   const meteredDo = async (...args) => {
+    stepOrdinal += 1;
+    const currentStepOrdinal = stepOrdinal;
     const stepName = args[0];
     const callbackIndex = args.length - 1;
     const callback = args[callbackIndex];
@@ -116,7 +122,7 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
       // A denied guard throws before any business callback or public action.
       if (beforeStep) {
         try {
-          await beforeStep({ stepName, stepMeter, aggregateMeter });
+          await beforeStep({ stepName, stepOrdinal: currentStepOrdinal, stepMeter, aggregateMeter });
         } catch (error) {
           const hold = error?.d1PreExecutionHold;
           if (hold?.version === 1 && hold.reason === error.code &&
@@ -174,11 +180,11 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
         if (validPreExecutionHold(result.value)) {
           throw createPreExecutionHoldSignal(result.value.hold);
         }
-        observeStepResult(result.value, stepName);
+        observeStepResult(result.value, stepName, currentStepOrdinal);
         return result.value;
       }
       if (result.hasValue === false) {
-        observeStepResult(undefined, stepName);
+        observeStepResult(undefined, stepName, currentStepOrdinal);
         return undefined;
       }
       aggregateMeter.recordUnknown();
@@ -189,7 +195,7 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
     // Old Workflow executions may replay a pre-metering raw result. Preserve
     // it for business logic, but never pretend its D1 cost was zero.
     if (!callbackExecuted) aggregateMeter.recordUnknown();
-    observeStepResult(result, stepName);
+    observeStepResult(result, stepName, currentStepOrdinal);
     return result;
   };
 
