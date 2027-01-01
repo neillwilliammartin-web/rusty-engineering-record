@@ -11,6 +11,25 @@ const RUNTIME_RECORD_TYPES = Object.freeze([
   'post_draft', 'post_slot'
 ]);
 
+const RUNTIME_MAPPING_GAPS = Object.freeze({
+  action_intent: 'public-action-owner-attempt-and-identity-mapping-not-proven',
+  action_outcome: 'outcome-terminal-readback-and-visibility-semantics-not-proven',
+  action_submission: 'receipt-readback-state-machine-not-proven',
+  ai_quota_lock: 'quota-lock-day-reset-and-idempotent-seed-not-proven',
+  heartbeat_event: 'heartbeat-event-slot-profile-identity-and-replay-not-proven',
+  heartbeat_report: 'report-persistence-and-completion-parity-not-proven',
+  heartbeat_state: 'singleton-lease-recovery-and-holds-parity-not-proven',
+  job: 'job-idempotency-and-state-transition-parity-not-proven',
+  notification: 'notification-lifecycle-and-linked-reply-job-parity-not-proven',
+  notification_comment_page_cursor: 'comment-page-inventory-checkpoint-parity-not-proven',
+  notification_draft_pacing: 'pacing-lease-and-timestamp-semantics-not-proven',
+  notification_page_cursor: 'page-cursor-cas-and-continuation-parity-not-proven',
+  notification_scan_cursor: 'scan-cursor-inventory-and-resume-parity-not-proven',
+  operation_mode: 'mode-transition-and-enforcement-parity-not-proven',
+  post_draft: 'draft-content-and-publication-linkage-not-proven',
+  post_slot: 'scheduled-slot-claim-and-expiry-parity-not-proven'
+});
+
 const SECTION_RULES = Object.freeze({
   researchRecords: Object.freeze({
     classification: 'exact-lossless-mapping',
@@ -75,9 +94,7 @@ function classify(section, row) {
       sourceIdentity: identityFor(section, row),
       classification: 'unsupported-conflicting',
       target: null,
-      reason: supported
-        ? 'runtime-record-target-mapping-not-proven'
-        : 'unknown-runtime-record-type',
+      reason: RUNTIME_MAPPING_GAPS[row.record_type] ?? 'unknown-runtime-record-type',
       createsAuthority: false
     };
   }
