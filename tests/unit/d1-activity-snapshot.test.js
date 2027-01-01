@@ -111,6 +111,16 @@ test('rejects a page row count that disagrees with its rows', async () => {
     /page-invalid:runtimeRecords/u);
 });
 
+test('allows the same record id under different D1 record types', async () => {
+  const snapshot = addRuntime(baseSnapshot(), [
+    runtimeRecord('job', 'shared-id'),
+    runtimeRecord('notification', 'shared-id')
+  ]);
+  const result = await verifyD1ActivitySnapshot(await seal(snapshot));
+  assert.equal(result.status, 'verified');
+  assert.equal(result.counts.runtimeRecords, 2);
+});
+
 test('rejects duplicate runtime identities even when the page count matches', async () => {
   const row = runtimeRecord('job', 'j1');
   const snapshot = addRuntime(baseSnapshot(), [row, { ...row }]);
