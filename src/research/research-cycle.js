@@ -1777,9 +1777,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         .filter(item => isDiscussionCandidateTemporarilySkipped(item, nowMs))
         .map(item => item.subjectId);
       const openJobs = typeof repository.listOpenJobs === 'function' ? await repository.listOpenJobs(1000) : [];
-      const openThreadKeys = openJobs.filter(job => ['thread-participation', 'ordinary-comment'].includes(job.kind) &&
-        (!settings.firstPassOnly || Date.parse(job.createdAt ?? job.scheduledAt ?? '') >= nowMs - 30 * 60_000))
-        .map(job => job.sourceId);
+      const openThreadKeys = openJobs.filter(job =>
+        ['thread-participation', 'ordinary-comment', 'notification-reply'].includes(job.kind) &&
+        (job.kind === 'notification-reply' || !settings.firstPassOnly ||
+          Date.parse(job.createdAt ?? job.scheduledAt ?? '') >= nowMs - 30 * 60_000)
+      ).map(job => job.kind === 'notification-reply' ? job.payload?.postId : job.sourceId);
       const blockedThreadIds = [...new Set([
         ...joinedThreadIds, ...conversations.map(item => item.threadId ?? item.subjectId),
         ...mutedThreadIds, ...temporarilySkipped, ...openThreadKeys
@@ -1815,6 +1817,25 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         maxAgeHours: settings.discussionMaxAgeHours ?? DISCUSSION_MAX_AGE_HOURS,
         maxComments: settings.discussionMaxComments ?? 80, now: observedAt
       }).filter(item => !ownAgentName || String(item.authorName ?? '').toLowerCase() !== String(ownAgentName).toLowerCase());
+      let notificationSafeRanked = ranked;
+      if (ranked.length > 0) {
+        if (typeof repository.getNotificationCommentPageStates !== 'function') {
+          notificationSafeRanked = [];
+          summary.warnings.push('notification-post-history-unavailable; new discussion drafts safely held');
+        } else {
+          try {
+            const notificationStates = await repository.getNotificationCommentPageStates(ranked.map(item => item.id));
+            if (!Array.isArray(notificationStates)) throw new Error('notification-post-history-unusable');
+            const notificationPostIds = new Set(notificationStates.map(state => state.postId).filter(Boolean));
+            notificationSafeRanked = ranked.filter(item => !notificationPostIds.has(item.id));
+          } catch (error) {
+            if (isD1DailyResourceLimitError(error)) throw error;
+            notificationSafeRanked = [];
+            summary.warnings.push('notification-post-history-unavailable:' +
+              (error?.code ?? error?.name ?? 'read-failed') + '; new discussion drafts safely held');
+          }
+        }
+      }
       let dailyCommentSlots = Math.max(0, Math.floor(settings.maxInitialCommentsPerCycle ?? 3));
       if (settings.firstPassOnly) dailyCommentSlots = Math.min(dailyCommentSlots, remainingCommentActionSlots);
       if (settings.firstPassOnly) dailyCommentSlots = Math.min(2, dailyCommentSlots);
@@ -1846,7 +1867,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       let discussionCreativeHistory = null;
       let discussionCreativeHistoryUnavailable = false;
       const recentDraftHistory = [];
-      for (const item of ranked) {
+      for (const item of notificationSafeRanked) {
         const maxDraftAttempts = Math.max(1, Math.min(5, Math.floor(settings.maxInitialDraftAttemptsPerCycle ?? 3)));
         if (summary.initialThreadsChecked >= maxDraftAttempts) break;
         const priorCandidate = candidates.find(record => record.subjectId === item.id) ?? null;
