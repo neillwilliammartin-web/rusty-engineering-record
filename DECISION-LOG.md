@@ -1,3 +1,20 @@
+## 2027-01-01T15:58:07.977Z UTC — live D1 migration ledger and action inventory verified
+
+Decision: close the live migration-ledger readback gate and the all-state action_submission inventory gate using read-only evidence only.
+
+- Correct live DB: `rusty-balls-v1-live` UUID `7d3e71bd-77c5-4840-9e72-f38686a900b6`. The earlier candidate-test database query was explicitly corrected in PR audit #8284826594; no other project database was touched.
+- Ledger IDs 1–13 present. 0012 applied 2026-12-31 02:58:44; 0013 applied 2026-12-31 03:43:57. Required indexes present. No migration run.
+- Complete all-state `action_submission` inventory: 81 rows (70 receipt-saved, 10 prepared, 1 readback-saved); all linked to intent/job/outcome. No missing links.
+- 60 receipt-saved actions have positive visibility and count as published under the user's rule; green badge is separate. Ten receipt-saved records not visible, ten prepared records uncertain without receipt, and one rejected/not-visible readback remain protected from replay.
+- Three legacy thread actions with no submission marker have positive visible action_outcome and completed jobs; they are publication PASS, not missing orphans.
+- Six retained errored Workflow cases: eight of ten unique actions positively visible; two posts remain uncertain/held. No public POST or retry.
+- D1 query cost 1,174 rows read / 0 written. No schema or production resource mutation.
+
+Before → after: migration ledger verification 0% → 100%; action_submission inventory 0% → 100%; link integrity 0% → 100%; six-Workflow public action reconciliation 70% → 85%; production release 39% → 39%.
+
+Evidence: `docs/evidence/2027-01-01-workflow-ai-do-dependency-reconciliation.md`; PR audit #8284899483.
+---
+
 ## 2027-01-01T15:53:52.814Z UTC — blocked-start trigger billing remains unobservable in Insights
 
 A second exact fixture-shaped BEFORE UPDATE probe on the retired candidate-test D1 database returned `SQLITE_CONSTRAINT_TRIGGER`; the `readback-saved` row remained unchanged; trigger/fence and probe row were removed and final cleanup verified empty. The delayed Insights window currently contains no UPDATE fingerprint and is incomplete (cleanup DELETE not yet visible). The earlier 15:21 probe likewise had no UPDATE fingerprint.
