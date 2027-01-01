@@ -1,3 +1,17 @@
+## 2027-01-01T01:12:01Z — current candidate validation checkpoint
+
+Resume from [CURRENT-HANDOVER-2027-01-01-0112.md](CURRENT-HANDOVER-2027-01-01-0112.md).
+
+- Sole open PR: #1675, draft/unmerged; branch `feat/d1-query-cost-observability-20261231`.
+- Exact PR head: `cdeae3a1454f1e8977044695873165c4fbc9ecc4`; base release SHA `0321f9409484816a26a87e89d6c9eb95ece80007`.
+- Exact-head checks: 5/5 passed; Source CI 3,046/3,046.
+- Full-instance report-preservation regression passed; 48-slot full workload now executes the real entrypoint PostHog step; separate 48-slot accounting harness proves 2,208 worst-case steps/day and mixed status-only/failure accounting.
+- Settlement catch-path uses the same durable identity; repeated call is replay, not a true retry. Unresolved result remains fail-closed.
+- User requires every work-list update to show before %, after %, and percentage-point change. Investigation alone does not increase completion.
+- Continue on PR #1675 only. Do not create a parallel runtime candidate. Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / all caps and safety gates.
+- Remaining work: complete stale-D1 public activity, production DO integration/capacity proof, ordinary-comment producer, stale-D1 AI reservation authority and full AI workload proof.
+
+---
 ## 2027-01-01T01:05:27Z — current candidate checkpoint
 
 Resume from [CURRENT-HANDOVER-2027-01-01-0105.md](CURRENT-HANDOVER-2027-01-01-0105.md).
