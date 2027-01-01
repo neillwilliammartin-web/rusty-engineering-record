@@ -1,3 +1,11 @@
+## 2027-01-01T20:24:13.660Z UTC — exact target readback hardening; validation pending
+
+- Research projection readback now matches rows by stable primary identity and verifies all fields. Existing non-zero history-generation rows now fail closed instead of being overwritten.
+- Exact head 421fbd85db42200539f8b060482ef5376b217b0f: offline verification and first-pass writing passed; Source CI, fast PR feedback and offline CPU profile were still running at checkpoint.
+- This is fixture-only proof. It does not clear D1 reservation/runtime mapping, AI authority or account-wide DO headroom blockers.
+
+---
+
 ## 2027-01-01T20:22:31.618Z UTC — research mapping fixture added; exact-head validation pending
 
 - Added fixture-only one-transaction projection and readback for research records, schedules, learning records, scan cursors and history generations.
