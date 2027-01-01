@@ -45,9 +45,6 @@ export class ResearchRecordStore {
     this.sql.exec('INSERT OR IGNORE INTO rusty_activity_research_import_mode(singleton,active) VALUES(1,0)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS rusty_activity_research_history_generations (kind TEXT PRIMARY KEY, generation INTEGER NOT NULL CHECK(generation>=0))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS rusty_activity_research_imports (fingerprint TEXT PRIMARY KEY, source_json TEXT NOT NULL, imported_at TEXT NOT NULL)');
-    for (const kind of HISTORY_KINDS) this.sql.exec(
-      'INSERT OR IGNORE INTO rusty_activity_research_history_generations(kind,generation) VALUES(?,0)', kind
-    );
     const guard = 'NOT EXISTS (SELECT 1 FROM rusty_activity_research_import_mode WHERE singleton=1 AND active=1)';
     this.sql.exec(`CREATE TRIGGER IF NOT EXISTS rusty_activity_research_generation_insert AFTER INSERT ON rusty_activity_research_records WHEN ${guard} AND NEW.kind IN ('joined-discussion','joined-conversation','muted-discussion','discussion-candidate') BEGIN INSERT INTO rusty_activity_research_history_generations(kind,generation) VALUES(NEW.kind,1) ON CONFLICT(kind) DO UPDATE SET generation=generation+1; END`);
     this.sql.exec(`CREATE TRIGGER IF NOT EXISTS rusty_activity_research_generation_update_same AFTER UPDATE ON rusty_activity_research_records WHEN ${guard} AND NEW.kind=OLD.kind AND NEW.kind IN ('joined-discussion','joined-conversation','muted-discussion','discussion-candidate') BEGIN INSERT INTO rusty_activity_research_history_generations(kind,generation) VALUES(NEW.kind,1) ON CONFLICT(kind) DO UPDATE SET generation=generation+1; END`);
@@ -140,6 +137,17 @@ export class ResearchRecordStore {
     if (!Array.isArray(records) || !generations || typeof generations!=='object' ||
         Array.isArray(generations) || typeof fingerprint!=='string' || !/^[a-f0-9]{64}$/u.test(fingerprint)) {
       throw new Error('invalid-research-record-import-snapshot');
+    }
+    // Reject duplicate source identities before validating or normalizing any
+    // individual row, so malformed duplicate rows cannot hide the identity conflict.
+    const sourceIds = new Set();
+    for (const record of records) {
+      if (!record || typeof record !== 'object' || Array.isArray(record) ||
+          typeof record.id !== 'string' || !record.id.length) {
+        throw new Error('invalid-research-record-import-row');
+      }
+      if (sourceIds.has(record.id)) throw new Error('duplicate-research-record-import-id');
+      sourceIds.add(record.id);
     }
     const normalized=records.map(record=>{
       if (!record || typeof record!=='object' || Array.isArray(record)) throw new Error('invalid-research-record-import-row');
