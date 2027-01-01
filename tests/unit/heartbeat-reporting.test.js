@@ -1111,7 +1111,7 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentActionsVisible, 1);
   assert.equal(report.counts.commentActionsNotVerified, 1);
-  assert.equal(report.counts.commentsConfirmed, 1);
+  assert.equal(report.counts.commentsConfirmed, 0);
   assert.equal(report.counts.heldItems, 1);
   assert.equal(report.heldPublicActions.length, 1);
   assert.equal(report.heldPublicActions[0].actionId, 'joined-comment-42');
@@ -1388,7 +1388,8 @@ test('an exact rendered comment card counts as published while an API-only post 
       actionId: 'page-only-comment', actionKind: 'ordinary-comment', attempted: true,
       publicReadbackStatus: 'visible', publicReadbackVisible: true,
       publicVerificationStatus: 'verified', renderedVerificationStatus: 'verified',
-      remoteId: 'page-only-comment-id',
+      remoteId: 'page-only-comment-id', threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'page-only-comment-id', found: true, verified: true }
     }
   });
@@ -1571,7 +1572,7 @@ test('heartbeat report expands up to three per-action readbacks from one durable
   assert.equal(report.publicActionReadbacks.length, 3);
   assert.equal(report.counts.publicActionsAttempted, 1, 'readback-only recovery must not count as a new submission');
   assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.publicActionsConfirmed, 2);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.visibleButUnverifiedActions.length, 1);
   assert.deepEqual(report.visibleButUnverifiedActions.map(item => item.actionId), ['recovery-unverified-three']);
   assert.match(formatHeartbeatReport(report), /verified-one/u);
@@ -1606,7 +1607,7 @@ test('a publicly visible comment without a green badge remains held and blocks P
   });
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.commentsVisible, 1);
-  assert.equal(report.counts.commentsConfirmed, 1);
+  assert.equal(report.counts.commentsConfirmed, 0);
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.verificationChallengeFailures, 0);
@@ -1683,7 +1684,7 @@ test('a failed challenge fails the heartbeat even when another comment is public
   });
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.commentsVisible, 1);
-  assert.equal(report.counts.commentsConfirmed, 1);
+  assert.equal(report.counts.commentsConfirmed, 0);
 });
 
 
@@ -1917,7 +1918,7 @@ test('green public Verified badge is required and counted as the successful outc
   assert.equal(report.counts.commentsConfirmed, 1);
   assert.equal(report.counts.commentsVerified, 1);
   assert.equal(report.counts.postsVisible, 1);
-  assert.equal(report.counts.postsConfirmed, 0);
+  assert.equal(report.counts.postsConfirmed, 1);
 });
 
 
@@ -2012,9 +2013,9 @@ test('notification replies require a green badge for PASS; visible unverified re
   });
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.publicActionsConfirmed, 2);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.commentsVerified, 1);
-  assert.equal(report.counts.notificationRepliesConfirmed, 2);
+  assert.equal(report.counts.notificationRepliesConfirmed, 1);
   assert.equal(report.counts.commentActionsNotVerified, 2,
     'both the visible badge-pending reply and the unlisted reply lack complete badge proof; only exact public listing counts as publication');
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
@@ -2218,8 +2219,8 @@ test('Workflow public action history drives exact report counts and corrects a s
 
   assert.equal(report.counts.publicActionsAttempted, 1);
   assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.publicActionsConfirmed, 2,
-    'both exact publicly visible actions count as published, even without badge proof');
+  assert.equal(report.counts.publicActionsConfirmed, 0,
+    'public visibility without rendered badge proof is not confirmation');
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentsVisible, 2);
   assert.equal(report.counts.commentsVerified, 0);
