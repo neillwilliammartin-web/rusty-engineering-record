@@ -1,3 +1,11 @@
+## 2027-01-01T00:07:36Z UTC — after-doc audit: guarded release status aligned with code
+
+- Updated the architecture contract to reflect the exact-head validated offline SQLite implementation: additive `slot_released`, append-only original transport outcome history, exact authoritative rendered-page HTTP 200 not-visible proof, no re-prepare/resend, and retained heartbeat-start consumption.
+- Kept all production gates explicit: D1 pending reservation import, ordinaryComments/notificationReplies reservation chain, normal executor/Workflow claim wiring, complete stale-D1 D1-independent public runtime, and account-wide Cloudflare Free DO headroom remain unproven. No production namespace/binding, budget grant, route, public action or deployment.
+- Documentation commit `477d50c0668f1c614c8b3bd6856c99961f16af2b`; refreshed architecture blob c7f8aefba208c3ff069e53ee9aaf4bc10e291719 at PR head 54f3f9667eaead918dc1bb35fe2f443c1e0d33e4 contains the updated release position. PR comment 8268668208 records the after-change audit.
+
+---
+
 ## 2027-01-01T00:06:54Z UTC — pre-doc audit: release position must match validated prototype
 
 - Re-read the current Activity-Control architecture sections on terminal proof, release rules, required offline evidence, prototype scope and production release gates at exact PR head 89fe7021664b7482f2d2d9d71e170a478735d1e5; source blob 9161ec2fa950c76efef42ad9b5b221614e97e8fe, test blob 19551513adb50547803f55233337807656f60445, architecture blob d477c5d227616840224ad12b2c269cae88f264ac.
