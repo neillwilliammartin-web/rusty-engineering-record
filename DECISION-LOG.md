@@ -6476,3 +6476,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Full offline Source CI found that direct `createFollowAgentJob()` tests omitted the now-required `ownerProfile`, causing the constructor to reject before the intended claimed/active identity and evidence assertions ran.
 - Added `ownerProfile: 'a'` to the valid and invalid follow-job unit fixtures. All existing validation expectations remain unchanged. Production constructor and profile guard were not weakened.
 - No live Worker/Workflow, D1/KV, DO, AI inference, Moltbook request, public action, merge or deployment.
+
+## 2027-01-01T03:05:00Z UTC — exact-head offline CI and release dry-runs accepted
+
+- Candidate `a89ab5e0109b0b6fd001e610a9d5b24fc03e4755` passed all five PR workflows: offline verification regression checks, first-pass writing regression, offline CPU profile, fast PR feedback, and full Source CI.
+- Full Source CI passed targeted research/editorial regressions, the full offline test suite, exact-commit acceptance proof generation, production build and byte-for-byte reproducibility, deployable-asset hashing/archive proof, exact prebuilt-candidate upload dry-run, isolated build, isolated runtime with isolated D1/KV bindings, and isolated Rusty activity-control Durable Object host dry-run. No deployment or live resource creation occurred.
+- CPU profile passed the offline Workflow entrypoint, scheduled/reporting, writing/notification, full fake-D1 heartbeat, representative single-heartbeat and one thread-participation work-unit profiles. Benchmark sections requiring unavailable matching baseline scopes were skipped, not failed.
+- Exact candidate is CI-accepted for offline build/test purposes only. Merge/deploy remains blocked by stale-D1 end-to-end lane, DO reservation/control-plane integration, Workers AI reserve/settlement integration and account-wide Durable Object capacity proof. No production change, public action, merge or deployment occurred.
