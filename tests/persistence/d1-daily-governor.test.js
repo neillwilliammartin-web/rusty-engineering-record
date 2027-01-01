@@ -421,6 +421,39 @@ test('D1 stale estimated snapshot is denied when its extended reporting tail cro
   assert.ok(decision.estimatedRowsRead > D1_DAILY_GOVERNOR_LIMITS.workingRowsRead);
 });
 
+test('D1 governor admits a bounded stale estimated snapshot through the natural reservation and step refresh', async () => {
+  const db = createMockD1();
+  const staleEstimate = snapshot({
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient',
+    retrievedAt: '2026-12-30T01:00:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T00:55:00.000Z' }
+  });
+  db.seed('d1_account_usage_snapshot', 'latest', staleEstimate);
+  const governor = createD1DailyGovernor(db);
+  const reserved = await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230021500000',
+    scheduledAt: '2026-12-30T02:15:00.000Z',
+    now: '2026-12-30T02:30:00.000Z'
+  });
+  assert.equal(reserved.status, 'reserved');
+  assert.equal(reserved.reservation.snapshotFreshness, 'stale-fallback');
+  assert.equal(reserved.reservation.snapshotAgeMs, 90 * 60_000);
+  assert.equal(reserved.reservation.snapshotWindowAgeMs, 95 * 60_000);
+  assert.ok(reserved.reservation.snapshotTailHorizonMs >= 100 * 60_000);
+
+  const refreshed = await governor.readLatestSnapshot({
+    reservation: reserved.reservation,
+    now: '2026-12-30T02:30:00.000Z'
+  });
+  assert.equal(refreshed.status, 'estimated');
+  assert.equal(refreshed.completenessStatus, 'estimated');
+  assert.equal(refreshed.freshnessMode, 'stale-fallback');
+  assert.equal(refreshed.completenessWatermark, null);
+});
+
 test('D1 governor denies a fresh estimate when its projected total crosses the working ceiling', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
   const legacy = snapshot({
