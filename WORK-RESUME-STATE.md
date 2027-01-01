@@ -1,3 +1,15 @@
+## 2027-01-01T15:17:32.087Z UTC — final D1 authority-fence trigger evidence; current exact-head CI
+
+- Retired Rusty candidate-test D1 only. Delayed Insights: exact fixture blocked INSERT 1 execution 0/0; exact fixture blocked DELETE 1 execution 0/0. Both temporary probe sets cleaned; final object/row check empty.
+- Permitted prepared→receipt-saved and receipt-saved→readback-saved transitions each measured 2 reads / 2 writes. Blocked readback-saved→started returned the expected trigger error; its individual fingerprint is absent. Combined window aggregate 201/17 across 19 successful statements matches successful metadata, so no additional rows are attributed to the blocked update in that window; keep the missing-fingerprint caveat.
+- Candidate query bounds: `heartbeat-action-submission-state-update-write` 2/3 and `heartbeat-runtime-record-replace` 2/11. Both corrections have regression coverage. Production migration history still has no active fence; candidate-only.
+- Exact current head `5a82fad9f68f23a1cdf6c8265ef51c2b244f859c`: offline verification, first-pass writing and offline CPU passed; Source CI and fast PR feedback still running. Offline CPU is not production CPU evidence.
+- Before→after: exact INSERT attribution 0→100%; exact DELETE attribution 0→100%; permitted UPDATE cost measurement 0→100%; candidate bound corrections/tests 0→100% (CI pending); production release 39→39%.
+- No live Rusty resources, migration, deployment, public action, AI inference or Barry Onions resource touched. PR #1675 remains draft/unmerged.
+- Next: finish exact-head Source CI and fast feedback, then review remaining independent release blockers. No further trigger D1 write probe is planned.
+
+---
+
 ## 2027-01-01T15:17:01.600Z UTC — exact authority-fence INSERT/UPDATE/DELETE billing probes complete
 
 - Exact fixture BEFORE INSERT abort: D1 Insights shows 1 execution, 0 rows read / 0 rows written.
