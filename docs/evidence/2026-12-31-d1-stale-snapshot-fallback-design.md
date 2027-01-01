@@ -107,3 +107,16 @@ Current candidate behaviour at source head `61c3e0c8eea14ab1cc65c11bfdf0b3aeb4cb
 - Estimate status is never upgraded to provider-verified completeness. The estimate is conservative planning/admission evidence, not a mathematical guarantee of provider completeness.
 
 The latest source changes include further governor/estimate validation beyond the previously recorded `f52fdebe...`. The stale-estimate natural-reservation and Workflow-refresh regressions are present; exact-head CI must pass on the final candidate head. No live D1 query or write was used to validate this code path.
+
+
+## Superseding public-action classification — 2027-01-01T15:56Z UTC
+
+The earlier paragraph above that groups accepted-but-unbadged posts with held/quarantined actions is superseded.
+
+- An exact rendered public post/comment readback with `visible-unverified` resolves to **publication state `visible` / `public-readback-confirmed`**. It counts as published and consumes the daily public-action capacity. The green Verified badge is separate challenge metadata; its absence does not make a visible post held or unpublished.
+- The exact `everyday-verdict` post in the 10:15 Workflow was visible in public API readback. It is therefore a publication PASS; only its green Verified badge metadata was not confirmed.
+- API-only profile metadata without an exact rendered listing remains insufficient to prove public visibility.
+- The remaining unresolved retained cases are the thread actions whose exact public readback was not visible and the notification-reply recovery whose readback was unavailable. They remain held/quarantined and GET-only; no POST replay.
+- Durable D1 `action_submission` inventory is still needed to reconcile all six retained Workflow cases and prove no orphaned/uncertain action remains.
+
+The regression now explicitly asserts that exact rendered visible-unverified actions resolve to `state: visible`, not `uncertain` (`tests/unit/public-actions.test.js`, commit `f69371b522d804b6b106ebeeecd0a8a32ca53d5d`).
