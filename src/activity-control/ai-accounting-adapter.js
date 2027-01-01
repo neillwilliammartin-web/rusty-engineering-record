@@ -43,7 +43,9 @@ export function createActivityControlAiRepository(stub) {
         throw new Error('activity-control AI reservation response is invalid');
       }
       if (result.ok === true && (result.reservation?.id !== reservationId ||
-          result.reservation?.status !== 'pending')) {
+          result.reservation?.status !== 'pending' ||
+          result.reservation?.provider !== attribution.provider ||
+          result.reservation?.providerModel !== attribution.providerModel)) {
         throw new Error('activity-control AI reservation was not durably confirmed');
       }
       if (result.ok === false && (typeof result.reason !== 'string' || !result.reason)) {
