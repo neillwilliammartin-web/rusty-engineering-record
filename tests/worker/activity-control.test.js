@@ -3817,6 +3817,73 @@ test('D1 community reservation seed adapter imports only settled rows and expose
   'the existing seed gate must reject an open or uncertain D1 community reservation');
 });
 
+test('D1 community reservation owner inventory blocks orphaned, mismatched and overflowed owners', async () => {
+  const { readD1CommunityReservationSeed } = await import('../../src/activity-control/d1-community-seed-adapter.js');
+  const reservation = {
+    idempotencyKey: 'thread-participation:thread-owner:community:' + dayUtc + ':1',
+    dayUtc, bucket: 'ordinary_comment', actionType: 'thread-participation', amount: 1,
+    status: 'pending', createdAt: '2026-12-31T14:10:00.000Z',
+    updatedAt: '2026-12-31T14:16:00.000Z', settledAt: null
+  };
+  const candidate = ownerJobId => ({
+    idempotency_key: reservation.idempotencyKey,
+    day_utc: dayUtc,
+    bucket: reservation.bucket,
+    action_type: reservation.actionType,
+    status: reservation.status,
+    created_at: reservation.createdAt,
+    updated_at: reservation.updatedAt,
+    owner_job_id: ownerJobId,
+    owner_job_state: 'queued',
+    owner_created_at: reservation.createdAt,
+    owner_updated_at: reservation.updatedAt
+  });
+  const orphan = await readD1CommunityReservationSeed({
+    repository: {
+      async listCommunityActionReservations() { return [reservation]; },
+      async listUnresolvedCommunityActionReservationOwnerCandidates() { return [candidate(null)]; },
+      async listJobsByIds() { return []; }
+    },
+    dayUtc, seededAt
+  });
+  assert.equal(orphan.communityReservationOwnerInventoryStatus, 'blocked');
+  assert.equal(orphan.communityReservationOwnerInventoryIssues[0].reason, 'reservation-owner-orphaned');
+
+  const mismatchedJob = {
+    id: 'job-owner',
+    idempotencyKey: 'thread-participation:other-thread',
+    kind: 'thread-participation',
+    sourceId: 'other-thread',
+    state: 'queued',
+    createdAt: reservation.createdAt,
+    updatedAt: reservation.updatedAt,
+    payload: { ownerProfile: 'a', budgetClass: 'ordinary-comment' }
+  };
+  const mismatch = await readD1CommunityReservationSeed({
+    repository: {
+      async listCommunityActionReservations() { return [reservation]; },
+      async listUnresolvedCommunityActionReservationOwnerCandidates() { return [candidate(mismatchedJob.id)]; },
+      async listJobsByIds() { return [mismatchedJob]; }
+    },
+    dayUtc, seededAt
+  });
+  assert.equal(mismatch.communityReservationOwnerInventoryStatus, 'blocked');
+  assert.equal(mismatch.communityReservationOwnerInventoryIssues[0].reason, 'reservation-owner-job-mismatch');
+
+  const overflow = await readD1CommunityReservationSeed({
+    repository: {
+      async listCommunityActionReservations() { return [reservation]; },
+      async listUnresolvedCommunityActionReservationOwnerCandidates() {
+        return Array.from({ length: 2001 }, () => candidate(null));
+      },
+      async listJobsByIds() { throw new Error('owner jobs must not be read after overflow'); }
+    },
+    dayUtc, seededAt
+  });
+  assert.equal(overflow.communityReservationOwnerInventoryStatus, 'overflow');
+  assert.equal(overflow.communityReservationOwnerInventoryIssues[0].reason, 'owner-candidate-window-overflow');
+});
+
 test('D1 community reservation seed adapter rejects incomplete, mismatched and over-bound evidence', async () => {
   const { readD1CommunityReservationSeed } = await import('../../src/activity-control/d1-community-seed-adapter.js');
   const valid = {
