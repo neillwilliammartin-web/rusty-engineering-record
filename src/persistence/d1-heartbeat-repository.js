@@ -449,7 +449,7 @@ const HEARTBEAT_STALE_USAGE_RESERVATION_CANDIDATES_READ_SQL = `WITH reservation_
            WHERE status IN ('pending','unknown')
            ORDER BY created_at ASC,id ASC LIMIT 2001
          )
-         SELECT reservation.id,reservation.bucket,reservation.estimate,reservation.actual,
+         SELECT reservation.id,reservation.bucket,reservation.chain_json,reservation.estimate,reservation.actual,
                 reservation.job_id,reservation.day_utc,reservation.status,
                 reservation.created_at,reservation.updated_at,
                 owner.created_at AS owner_created_at,owner.updated_at AS owner_updated_at,
