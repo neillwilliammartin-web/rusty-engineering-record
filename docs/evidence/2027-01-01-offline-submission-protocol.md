@@ -139,3 +139,13 @@ Read-only GraphQL query across all 9 namespaces returned current SQLite storage 
 6. Fresh production migration ledger, D1 authority fence, Workflow terminal-error reconciliation, and dependency install-script advisory follow-up remain separate release checks.
 
 **Before → after:** pure submission protocol and SQLite crash fixture: 0% → implemented and validated offline; D1 field/receipt compatibility: partial; D1 import and shared claim authority: still open; D1-independent runtime: 20%; production AI authority: 0%; account-wide DO headroom: storage 0.89%, daily usage unproven; production release remains **39%**. No production integration, binding, seed, deployment or public action.
+
+
+## 2027-01-01T18:16:00Z UTC — D1 receipt parity and no-send evidence hardening
+
+- Exact code head: `113793d7d697ad1247ce8ec48d2e19fca464d506` (the current PR head after the subsequent docs-only checkpoint is `39fdbc1a870818e6b2cf22d40f737d636cb4dc6c`).
+- D1 parity now uses the repository's `createPublicActionSubmissionReceipt` sanitizer and actual action kinds: `ordinary-comment`, `notification-reply`, `thread-participation`, and `post`. Non-post actions require their exact usage reservation; original posts have no comment reservation and cannot release a post slot on a no-send outcome.
+- Pre-submit no-send is a distinct transition allowed only before `started`; it checks exact action/idempotency identity and D1 outcome evidence, uses a constrained reason code, and stores only the explicit allowlist (action ID, idempotency key, transport outcome, readback summary, reservation reference and recorded time). Caller-supplied API keys, challenge answers, response bodies and unknown nested fields are discarded.
+- New regression: `tests/unit/submission-protocol-no-send-sanitization.test.js` proves unknown fields are not persisted and free-form reason text / mismatched owner evidence are rejected.
+- Latest exact-code fast PR feedback `53178873940`, job `164677765183`: **3,111 passed / 0 failed / 0 skipped**. Offline verification `53178874024`, first-pass writing `53178873911`, and CPU profile `53178873909` passed. Source CI `53178873964` was cancelled before jobs started; prior Source CI on code head `e6a34eadaae9b61bf2dbb908ef58a09a6fbc0bce` passed 3,109 tests, the one-day AI workload replay, reproducible production build, archive/hash, prebuilt-upload dry-run and isolated D1/KV + DO host builds. The latest no-send changes are covered by the 3,111-test fast suite, but latest-head Source CI/build proof remains pending.
+- No production Worker/DO binding, D1/KV/AI/Workflow mutation, namespace operation, public Moltbook action or deployment occurred. PR #1675 remains draft/open/unmerged/undeployed. Release remains 39%.
