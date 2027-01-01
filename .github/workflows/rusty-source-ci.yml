@@ -604,6 +604,10 @@ jobs:
         if: hashFiles('package-lock.json') != ''
         run: npm test
 
+      - name: Run complete one-day AI Neuron workload replay (offline only)
+        if: hashFiles('package-lock.json') != ''
+        run: node --test tests/replay/one-day-ai-neuron-workload.test.js
+
       - name: Verify exact-commit offline acceptance proof generation
         if: hashFiles('package-lock.json') != ''
         shell: bash
