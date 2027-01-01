@@ -1,3 +1,17 @@
+## 2027-01-01T21:06:23.607Z UTC — reservation history importer owner ambiguity and restart hardening
+
+**Finding:** the fixture importer initially persisted all matching community owner candidates for a released row. The snapshot verifier intentionally permits a released reservation with no owner, but its released-row path also permits multiple owner candidates. Persisting ambiguous references would weaken the historical reconciliation contract.
+
+**Correction:** importer now rejects multiple owner candidates for every community reservation, allows zero only for released rows, requires exactly one owner for non-released rows, and checks the unique owner's action kind. The kind is read from the runtime job envelope; the reservation key comes from its nested payload. Added a regression fixture with two matching owners on a released row.
+
+**Crash/restart:** post-commit replay now rebuilds the storage adapter wrapper around the same committed SQLite database before retrying. This proves replay after adapter restart, not process/disk restart or production Durable Object durability.
+
+**Exact latest head before this decision entry:** aacb33df326ffbe17c9bd46aab3cdc3d10e9d732. New exact-head workflows were not yet returned. No pass is claimed.
+
+**Safety:** offline fixture/code/docs only. No production resource, live D1, DO, Worker, AI, KV, Workflow, migration, deployment or public Moltbook action touched. PR #1675 remains draft.
+ 
+---
+
 ## 2027-01-01T21:03:05Z UTC — fixture-only reservation history importer added
 
 **Change:** added src/activity-control/offline-d1-reservation-history.js and tests/unit/offline-d1-reservation-history.test.js. The importer verifies the full D1 snapshot and atomically preserves both reservation families in a separate history-only SQLite table plus manifest. It preserves full source rows, family-qualified identity, usage job_id, derived community owner references, all lifecycle states (including released), fractional estimates and optional fields. It has no claim, settle, release, AI allowance or operational authority API.
