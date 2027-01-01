@@ -541,15 +541,6 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   );
   const commentListingConfirmed = !commentAction || readback?.threadListed === true ||
     (readback?.profileListed === true && readback?.parentRelationConfirmed === true);
-  // A comment is verifiable only when its exact thread/parent relationship
-  // and its rendered green Verified badge are both confirmed.
-  const exactRenderedCommentVisible = commentAction && commentListingConfirmed &&
-    readback?.renderedVerificationStatus === 'verified' &&
-    readback?.renderedBadgeEvidence?.found === true &&
-    readback?.renderedBadgeEvidence?.verified === true &&
-    typeof readback?.remoteId === 'string' &&
-    /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId) &&
-    readback.renderedBadgeEvidence.commentId === readback.remoteId;
   const renderedBadgeConfirmed = readback?.renderedVerificationStatus === 'verified' &&
     readback?.renderedBadgeEvidence?.found === true &&
     readback?.renderedBadgeEvidence?.verified === true;
@@ -558,7 +549,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       readback.renderedBadgeEvidence?.commentId === readback.remoteId);
   const verified = readback?.visible === true && readback?.verified === true &&
     verificationConfirmed && renderedBadgeConfirmed && commentBadgeMatches &&
-    postListingConfirmed && (commentListingConfirmed || exactRenderedCommentVisible);
+    postListingConfirmed && commentListingConfirmed;
   const publicVisibilityConfirmed = intent.kind === 'post' || commentAction
     ? verified
     : readback?.visible === true;
