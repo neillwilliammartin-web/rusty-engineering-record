@@ -187,12 +187,20 @@ function claim(control, actionId, profile, heartbeatId, now) {
 }
 
 function validProof(action, overrides = {}) {
+  const remoteId = 'remote-' + action.actionId;
   return {
     verificationSource: action.kind === 'post' ? 'rendered-public-profile' : 'rendered-public-post-page',
     profile: action.profile,
     kind: action.kind,
     targetId: action.targetId,
     contentHash: action.contentHash,
+    remoteId,
+    renderedBadgeCommentId: action.kind === 'post' ? null : remoteId,
+    renderedBadgePostId: action.kind === 'post' ? remoteId : null,
+    threadListed: action.kind === 'post' ? false : true,
+    profileListed: action.kind === 'post',
+    parentRelationConfirmed: false,
+    profileTab: action.kind === 'post' ? 'Posts' : null,
     outcomeRef: 'moltbook-public-' + action.actionId,
     visible: true,
     verifiedBadge: true,
@@ -1390,6 +1398,56 @@ test('thread result requires a complete saved transport outcome chain before mut
     now: '2026-12-31T14:30:02.000Z'
   }), /thread-action-outcome-history-identity-or-transport-mismatch/u);
   assert.equal(mismatched.getCommunityActionReservation(mismatchedOwner.reservationKey).status, 'started');
+});
+
+test('thread result requires the green badge to match the exact remote comment and its thread', () => {
+  const mismatchedFixture = machine();
+  const mismatched = mismatchedFixture.control;
+  seed(mismatched, []);
+  const mismatchedOwner = saveCommunityReservationOwner(mismatched, {
+    jobId: 'thread-badge-id-mismatch', idempotencyKey: 'thread-badge-id-mismatch-key'
+  });
+  mismatched.reserveCommunityAction({
+    idempotencyKey: mismatchedOwner.reservationKey,
+    actionType: mismatchedOwner.actionType,
+    jobId: mismatchedOwner.jobId,
+    now: mismatchedOwner.now
+  });
+  const mismatchedAction = prepareReservedThreadAction(mismatched, mismatchedOwner);
+  const mismatchedClaim = claim(mismatched, mismatchedAction.actionId, 'a', 'hb-badge-id-mismatch', mismatchedOwner.now);
+  recordThreadTransportOutcome(mismatched, mismatchedAction, 'accepted');
+  assert.equal(mismatched.recordActionResult({
+    actionId: mismatchedAction.actionId,
+    claimToken: mismatchedClaim.claimToken,
+    proof: validProof(mismatchedAction, { renderedBadgeCommentId: 'another-comment-id' }),
+    now: '2026-12-31T14:30:02.000Z'
+  }).status, 'quarantined');
+  assert.equal(mismatched.getCommunityActionReservation(mismatchedOwner.reservationKey).status, 'uncertain');
+
+  const unrelatedFixture = machine();
+  const unrelated = unrelatedFixture.control;
+  seed(unrelated, []);
+  const unrelatedOwner = saveCommunityReservationOwner(unrelated, {
+    jobId: 'thread-unrelated-badge', idempotencyKey: 'thread-unrelated-badge-key'
+  });
+  unrelated.reserveCommunityAction({
+    idempotencyKey: unrelatedOwner.reservationKey,
+    actionType: unrelatedOwner.actionType,
+    jobId: unrelatedOwner.jobId,
+    now: unrelatedOwner.now
+  });
+  const unrelatedAction = prepareReservedThreadAction(unrelated, unrelatedOwner);
+  const unrelatedClaim = claim(unrelated, unrelatedAction.actionId, 'a', 'hb-unrelated-badge', unrelatedOwner.now);
+  recordThreadTransportOutcome(unrelated, unrelatedAction, 'accepted');
+  assert.equal(unrelated.recordActionResult({
+    actionId: unrelatedAction.actionId,
+    claimToken: unrelatedClaim.claimToken,
+    proof: validProof(unrelatedAction, {
+      threadListed: false, profileListed: false, parentRelationConfirmed: false
+    }),
+    now: '2026-12-31T14:30:02.000Z'
+  }).status, 'quarantined');
+  assert.equal(unrelated.getCommunityActionReservation(unrelatedOwner.reservationKey).status, 'uncertain');
 });
 
 test('thread visible verification also requires the saved original transport result', () => {
