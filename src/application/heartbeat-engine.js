@@ -2940,7 +2940,8 @@ export async function runHeartbeat(input, ports) {
     const communityResult = await executeCommunityActionJob({
       job, now, storage: ports.storage, communityActions: ports.communityActions, jobs: input.jobs,
       workProfile: effectiveWorkProfile === 'a' || effectiveWorkProfile === 'b' ? effectiveWorkProfile : null,
-      readbackOnly: effectiveWorkProfile === 'b' && isReadbackRecoveryJob(job)
+      readbackOnly: effectiveWorkProfile === 'b' && isReadbackRecoveryJob(job),
+      heartbeatId: logicalHeartbeatId
     });
     const publicWriteAt = communityResult.conservativeWriteGapStartedAt ??
       communityResult.submittedAt ??
