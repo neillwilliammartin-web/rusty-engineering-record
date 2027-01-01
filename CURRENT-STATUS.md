@@ -1,3 +1,17 @@
+## 2027-01-01T01:33:00Z — exact-head validation; release remains held
+
+- Sole open PR #1675, draft/unmerged, exact head `dbcfb72c435988d2067659f695aed40aa45645fd`.
+- Exact-head checks: 5/5 passed; Source CI 3,054 passed, 0 failed.
+- Ordinary-comment producer and AI budget mapping are offline-tested. Global-feed posts need a valid timestamp within 72 hours; community posts remain thread participation.
+- Read-only D1-to-DO community reservation seed adapter passes bounded/settled/unresolved validation tests; no live binding or seed.
+- DO notification inbox persistence/replay and atomic page-cursor/scan-cursor commit pass against the DO state-machine repository; full D1-independent sync/reply/ack remains incomplete.
+- Report preservation, full-instance late-failure, 48-slot actual entrypoint/PostHog, 2,208 worst-case accounting and settlement same-identity replay pass.
+- Still blocked: complete stale-D1 public activity, live DO integration and measured account-wide capacity, stale-D1 AI reservation authority, full AI workload proof, and rendered public acceptance.
+- No merge, deployment, production D1/KV write/migration, synthetic heartbeat or public Moltbook action.
+- Work list and department scorecard: [current handover](CURRENT-HANDOVER-2027-01-01-0133.md).
+
+---
+
 ## 2027-01-01T01:31:20Z — candidate validation and release blockers
 
 - Sole open PR #1675, draft/unmerged, exact head `dbcfb72c435988d2067659f695aed40aa45645fd`.
