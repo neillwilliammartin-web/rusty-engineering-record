@@ -1,3 +1,20 @@
+## 2027-01-01T21:18:09Z UTC — per-bucket usage chain and AI purpose map reviewed
+
+Reviewed runtime-factory createLimits/AI_DAILY_WORKLOAD, limits.js, resource-ledger.js, D1 repository reserveUsage/stableAiUsageReservationId, AI writer/runner purpose selection, Activity-Control AI reserveUsage and public-action seed adapter.
+
+Findings:
+- D1 stores leaf-first parent chains. AI child lanes share aiCommunityWriting; global aiNeurons is the daily/working root. Public ordinaryComments and notificationReplies share commentReplyAttempts. aiCalls is configured as a root bucket but no direct caller was identified in inspected runtime paths.
+- AI writer purpose-to-bucket mapping is explicit for scheduled posts, community comments/repairs, conversation follow-ups/repairs, initial discussion comments/repairs, notification replies/repairs, research recommendation/scout/skeptic/synthesizer and writing critic. AccountedAiRunner maps notification-reply to aiNotificationReplies and other runner purposes to aiVerificationChecks.
+- D1 AI reservation row ID is a SHA-256-derived usage-ai-* ID; original caller identity remains in job_id. Target AI purpose is derived from reservationId prefix. Do not conflate source row ID with source caller ID.
+- Public action usage rows are separate from AI Neuron reservations: their owner is checked against job, action intent, submission, reservation ID and outcome. The seed adapter rejects unresolved pending/unknown public-action owner inventories; it does not import these as AI reservations.
+- D1 rows lack provider/model attribution; REAL estimate/actual and four lifecycle states do not match target AI ledger integer values and pending/settled-only states. Target AI ledger also lacks source job_id and chain_json. These rows remain history-only until exact mapping is proven.
+
+Evidence: docs/evidence/2027-01-01-usage-reservation-chain-purpose-map.md (commit 9e247adcd7a6fe799a3958f9b6c06a47ed591606).
+
+Decision: preserve all source rows in history-only target. Next offline proof: exact chain validation for known public-action lanes; pure per-bucket AI mapper that rejects missing provider attribution, fractional values, unknown/released states, missing job lineage and unsupported buckets. No allowance seeding or claim creation. Keep planner blocked.
+ 
+---
+
 ## 2027-01-01T21:18:00Z — require exact public usage chain parity
 
 **Finding:** the D1 seed adapter requires the exact ordered public usage chain `[bucket, "commentReplyAttempts"]`; the snapshot verifier accepted a weaker contains-bucket condition.
