@@ -3798,6 +3798,33 @@ test('D1 community reservation seed adapter imports only settled rows and expose
     owner_created_at: job.createdAt,
     owner_updated_at: job.updatedAt
   });
+  const actionState = (job, state = 'prepared') => {
+    const preparedAt = job.createdAt;
+    const startedAt = state === 'prepared' ? null : job.updatedAt;
+    const receipt = ['receipt-saved', 'readback-saved'].includes(state)
+      ? { transportOutcome: 'timeout', submissionResult: null } : null;
+    return {
+      jobId: job.id,
+      intent: {
+        id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
+        sourceId: job.sourceId, workProfile: job.payload.ownerProfile,
+        createdAt: job.createdAt, state: 'intent-saved'
+      },
+      submission: {
+        actionId: job.id, jobId: job.id, idempotencyKey: job.idempotencyKey,
+        state, preparedAt, startedAt, receipt,
+        receiptSavedAt: receipt ? job.updatedAt : null,
+        resolutionState: null, completedAt: null,
+        recordId: job.id, parentId: job.id, recordIdempotencyKey: job.idempotencyKey,
+        recordState: state, recordCreatedAt: preparedAt, recordUpdatedAt: job.updatedAt
+      },
+      outcome: receipt ? {
+        transportOutcome: 'timeout',
+        resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' },
+        recordedAt: job.updatedAt
+      } : null
+    };
+  };
   const result = await readD1CommunityReservationSeed({
     repository: {
       async listCommunityActionReservations(requestedDay) {
@@ -3810,6 +3837,10 @@ test('D1 community reservation seed adapter imports only settled rows and expose
       async listJobsByIds(ids) {
         assert.deepEqual(ids, [pendingJob.id, uncertainJob.id]);
         return [pendingJob, uncertainJob];
+      },
+      async listPublicActionStatesForJobs(ids) {
+        assert.deepEqual(ids, [pendingJob.id, uncertainJob.id]);
+        return [actionState(pendingJob), actionState(uncertainJob, 'receipt-saved')];
       }
     },
     dayUtc, seededAt
@@ -3823,8 +3854,12 @@ test('D1 community reservation seed adapter imports only settled rows and expose
   assert.equal(result.communityReservationOwnerInventoryStatus, 'complete');
   assert.deepEqual(result.pendingCommunityReservationOwners.map(item => item.ownerJob.id), ['job-thread-pending']);
   assert.equal(result.pendingCommunityReservationOwners[0].ownerJob.ownerProfile, 'b');
+  assert.equal(result.pendingCommunityReservationOwners[0].publicAction.submission.state, 'prepared');
   assert.deepEqual(result.uncertainCommunityReservationOwners.map(item => item.ownerJob.id), ['job-follow-uncertain']);
   assert.equal(result.uncertainCommunityReservationOwners[0].ownerJob.ownerProfile, 'a');
+  assert.equal(result.uncertainCommunityReservationOwners[0].publicAction.submission.state, 'receipt-saved');
+  assert.equal(result.uncertainCommunityReservationOwners[0].publicAction.submission.transportOutcome, 'timeout');
+  assert.equal(result.uncertainCommunityReservationOwners[0].publicAction.outcome.resolutionState, 'uncertain');
   assert.deepEqual(result.communityReservationOwnerInventoryIssues, []);
 
   const { control } = machine();
