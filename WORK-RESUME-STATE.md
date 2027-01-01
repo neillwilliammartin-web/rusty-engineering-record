@@ -1,3 +1,15 @@
+## 2027-01-01T15:20:51.571Z UTC — direct blocked DELETE attribution now observed
+
+- A separate earlier exact fixture-shaped BEFORE DELETE probe (`probe-authority-delete-20270101-1514`) now appears in D1 Insights: 1 reported execution, 0 rows read, 0 rows written. This is direct provider evidence for one blocked DELETE statement. Pre/post audit #8284078941/#8284084923.
+- The later 15:16 duplicate probe fingerprint is aggregated at 5 executions / 1 read / 1 write, consistent with its successful cleanup DELETE but not individually isolating the blocked attempt. Do not conflate the two probes.
+- Exact blocked INSERT remains direct Insights 0/0. Permitted evidence UPDATEs remain 2/2 each; candidate state-update bound remains 2 reads / 3 writes.
+- Blocked readback-saved→started UPDATE fingerprint remains absent; its cost is unknown. Do not infer zero.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; update audit #8284197885.
+- Before → after: exact blocked DELETE attribution 0% → 100% for observed statement; blocked UPDATE attribution 0% → 0% pending; production release 39% → 39%.
+- No production fence schema, migration, activation, Worker, live Rusty D1 or public action changed.
+
+---
+
 ## 2027-01-01T15:18:56.100Z UTC — delayed DELETE Insights reconciled only at aggregate level
 
 - Exact BEFORE DELETE probe aborted with `SQLITE_CONSTRAINT_TRIGGER`; readback preserved the prepared row; trigger/fence were removed; probe row was deleted after fence removal; final cleanup check was empty.
