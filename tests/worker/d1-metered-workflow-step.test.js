@@ -519,3 +519,43 @@ test('failed durable step attempts still consume an ordinal before later recover
     { stepName: 'recovery-report', stepOrdinal: 2 }
   ]);
 });
+
+
+test('Workflow step roles remain correct when earlier report steps are replayed', async () => {
+  const first = multiStepStore();
+  const firstRoles = [];
+  const firstWrapped = createD1MeteredWorkflowStep(
+    first, createD1UsageMeter(), createD1UsageMeter(), {
+      beforeStep({ stepName, stepOrdinal, stepRole }) {
+        firstRoles.push({ stepName, stepOrdinal, stepRole });
+      }
+    }
+  );
+  const reportOne = 'rusty-online-20270101111500000:12:report:no-unit';
+  const reportTwo = 'rusty-online-20270101111500000:13:report:no-unit';
+  await firstWrapped.do(reportOne, { retries: 0 }, async () => ({ checkpoint: 1 }));
+  await firstWrapped.do(reportTwo, { retries: 0 }, async () => ({ checkpoint: 2 }));
+  assert.deepEqual(firstRoles.map(item => item.stepRole), [
+    'report-or-completion',
+    'final-report'
+  ]);
+
+  const replay = multiStepStore(new Map([[reportOne, first.results.get(reportOne)]]));
+  const replayRoles = [];
+  const replayWrapped = createD1MeteredWorkflowStep(
+    replay, createD1UsageMeter(), createD1UsageMeter(), {
+      beforeStep({ stepName, stepOrdinal, stepRole }) {
+        replayRoles.push({ stepName, stepOrdinal, stepRole });
+      }
+    }
+  );
+  await replayWrapped.do(reportOne, { retries: 0 }, async () => {
+    throw new Error('stored report checkpoint must not execute');
+  });
+  await replayWrapped.do(reportTwo, { retries: 0 }, async () => ({ checkpoint: 2 }));
+  assert.deepEqual(replayRoles, [{
+    stepName: reportTwo,
+    stepOrdinal: 2,
+    stepRole: 'final-report'
+  }]);
+});
