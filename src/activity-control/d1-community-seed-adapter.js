@@ -243,15 +243,16 @@ async function readOwnerInventory(repository, unresolved, dayUtc) {
       issues.push({ idempotencyKey: reservation.idempotencyKey, reason: 'reservation-public-action-submission-missing-or-invalid' });
       continue;
     }
-    const outcomeValid = outcome === null || (
-      outcome && typeof outcome === 'object' &&
-      outcome.resolution && ['visible', 'not-visible', 'uncertain'].includes(outcome.resolution.state) &&
-      typeof outcome.recordedAt === 'string' &&
-      Number.isFinite(Date.parse(outcome.recordedAt)) &&
-      (!submission.receipt || submission.receipt.transportOutcome === outcome.transportOutcome) &&
-      (submission.state !== 'readback-saved' ||
-        submission.resolutionState === outcome.resolution.state)
-    );
+    const outcomeValid = (submission.state !== 'readback-saved' || outcome !== null) &&
+      (outcome === null || (
+        outcome && typeof outcome === 'object' &&
+        outcome.resolution && ['visible', 'not-visible', 'uncertain'].includes(outcome.resolution.state) &&
+        typeof outcome.recordedAt === 'string' &&
+        Number.isFinite(Date.parse(outcome.recordedAt)) &&
+        (!submission.receipt || submission.receipt.transportOutcome === outcome.transportOutcome) &&
+        (submission.state !== 'readback-saved' ||
+          submission.resolutionState === outcome.resolution.state)
+      ));
     if (!outcomeValid) {
       issues.push({ idempotencyKey: reservation.idempotencyKey, reason: 'reservation-public-action-outcome-mismatch' });
       continue;
