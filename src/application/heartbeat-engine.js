@@ -371,30 +371,13 @@ function isVerifiedPostOutcome(job, outcome) {
 }
 
 function isPubliclyVisiblePostOutcome(job, outcome) {
-  if (job?.kind !== 'post') return false;
-  const evidence = outcome?.publicReadbackEvidence ?? {};
-  const renderedProfileSource = [
-    'anonymous-rendered-public-profile-posts-tab-and-api',
-    'rendered-public-profile-posts-tab-and-api'
-  ].includes(evidence.profileReadbackSource);
-  return evidence.available === true && evidence.visible === true &&
-    evidence.profileListed === true && evidence.renderedListed === true &&
-    renderedProfileSource &&
-    typeof evidence.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+  // A rendered listing without the green Verified badge is not a PASS.
+  return isVerifiedPostOutcome(job, outcome);
 }
 
 function isPubliclyVisibleCommentOutcome(job, outcome) {
-  if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
-  const evidence = outcome?.publicReadbackEvidence ?? {};
-  const validRemoteId = typeof evidence.remoteId === 'string' &&
-    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
-  const listedInThread = evidence.threadListed === true ||
-    (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
-  const exactRenderedCard = validRemoteId &&
-    evidence.renderedBadgeEvidence?.found === true &&
-    evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
-  return evidence.available === true && evidence.visible === true &&
-    validRemoteId && (listedInThread || exactRenderedCard);
+  // Exact presence is insufficient: require the rendered green Verified badge.
+  return isVerifiedCommentOutcome(job, outcome);
 }
 
 function isVerifiedCommentOutcome(job, outcome) {
@@ -403,6 +386,10 @@ function isVerifiedCommentOutcome(job, outcome) {
   const badge = evidence.renderedBadgeEvidence ?? {};
   const listedInThread = evidence.threadListed === true ||
     (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+  const validRemoteId = typeof evidence.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+  const exactRenderedCard = validRemoteId && badge.found === true &&
+    badge.verified === true && badge.commentId === evidence.remoteId;
   const renderedReadbackSources = [
     'anonymous-public-thread-comments+rendered-public-post-page',
     'anonymous-public-thread-comments-retry+rendered-public-post-page',
@@ -414,11 +401,11 @@ function isVerifiedCommentOutcome(job, outcome) {
   return outcome?.publicReadback === 'visible' &&
     evidence.available === true &&
     evidence.visible === true &&
-    listedInThread &&
-    renderedReadbackSources.includes(evidence.readbackSource) &&
+    (listedInThread || exactRenderedCard) &&
+    (exactRenderedCard || renderedReadbackSources.includes(evidence.readbackSource)) &&
     evidence.verificationStatus === 'verified' &&
     evidence.renderedVerificationStatus === 'verified' &&
-    typeof evidence.remoteId === 'string' &&
+    validRemoteId &&
     badge.found === true &&
     badge.verified === true &&
     badge.commentId === evidence.remoteId;
@@ -573,12 +560,10 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       readback.renderedBadgeEvidence?.commentId === readback.remoteId);
   const verified = readback?.visible === true && readback?.verified === true &&
     verificationConfirmed && renderedBadgeConfirmed && commentBadgeMatches &&
-    postListingConfirmed && commentListingConfirmed;
-  const publicVisibilityConfirmed = intent.kind === 'post'
-    ? postListingConfirmed
-    : commentAction
-      ? commentListingConfirmed || exactRenderedCommentVisible
-      : readback?.visible === true;
+    postListingConfirmed && (commentListingConfirmed || exactRenderedCommentVisible);
+  const publicVisibilityConfirmed = intent.kind === 'post' || commentAction
+    ? verified
+    : readback?.visible === true;
   const publicReadback = definitiveNoPublicResult ? 'not-visible'
     : readback?.available === true && readback?.visible === true && publicVisibilityConfirmed
       ? 'visible'
@@ -1663,12 +1648,10 @@ export async function readPublicActionWorkUnit({
     const verifiedPublicResult = result?.visible === true &&
       result?.verified === true && verificationConfirmed &&
       renderedBadgeConfirmed && commentBadgeMatches &&
-      verifiedPostListingConfirmed && commentListingConfirmed;
-    const publicVisibilityConfirmed = intent.kind === 'post'
-      ? postListingConfirmed
-      : commentAction
-        ? commentListingConfirmed || exactRenderedCommentVisible
-        : result?.visible === true;
+      verifiedPostListingConfirmed && (commentListingConfirmed || exactRenderedCommentVisible);
+    const publicVisibilityConfirmed = intent.kind === 'post' || commentAction
+      ? verifiedPublicResult
+      : result?.visible === true;
     const publicVerificationStatus = verifiedPublicResult
       ? 'verified'
       : (commentAction || intent.kind === 'post') && result?.verificationStatus === 'verified'
