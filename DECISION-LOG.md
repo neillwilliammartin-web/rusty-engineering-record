@@ -1,3 +1,17 @@
+## 2027-01-01T21:48Z UTC — multi-day AI ledger union and D1 settlement timestamp audit
+
+The exact code head fb31f0cc8e1d1bda5ba4e435080bc801f4ee4ab0 passed all five workflows: fast feedback 3,233/3,233; Full Source CI 3,233/3,233; offline verification, first-pass writing and offline CPU profile passed.
+
+The mapper no longer applies the Activity-Control per-day 189-record ceiling to a multi-day union; its source snapshot section and target input are bounded at 10,000. The production DO API remains correctly day-scoped and capped at 189 records/day: it queries one day, reads up to 190 to detect overflow, and the adapter validates the day and cap. A production caller must query each distinct source UTC day separately and concatenate only complete validated lists. The mapper cannot prove that caller supplied every day; its current result is a parity comparison for the supplied union, not proof of complete target ledger coverage. A future wrapper must derive source days from the verified snapshot and reject missing or duplicate day reads.
+
+Reviewed D1 SQL: insert creates timestamps; settlement updates status, actual, usage_source and updated_at in one statement; exact settled replay does not mutate the row. Target DO settlement writes settled_at with actual usage and source. Therefore exact D1 updated_at == target settledAt is source-verified for settled rows.
+
+Decision: keep mapper read-only and its 10,000 multi-day bound; preserve the 189/day API cap. Do not claim complete target ledger coverage until a day-enumerating wrapper proves every relevant day was fetched. Provider usage reconciliation and production AI authority remain blocked. No production resource, D1, DO, AI, migration, deployment, heartbeat or public action changed.
+
+Evidence: docs/evidence/2027-01-01-ai-reservation-mapping-evaluator.md, commit 5d9eec595104c4e4bcba476c570154d0d543f171.
+
+---
+
 ## 2027-01-01T21:38Z UTC — AI reservation purpose map corrected against actual repair call path
 
 Source review found model assignment labels are not always reservation purposes. Community comment repair explicitly changes purpose to community-comment-repair; scheduled-post, conversation-follow-up and initial-discussion-comment repairs retain their original purpose; notification-reply repair retains notification-reply but uses aiNotificationReplyRepairs as a bucket override. The target state machine derives purpose from reservationId, not model assignment.
