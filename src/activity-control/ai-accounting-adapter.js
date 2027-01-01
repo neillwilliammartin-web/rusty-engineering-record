@@ -32,8 +32,8 @@ export function createActivityControlAiRepository(stub) {
       return result;
     },
 
-    async reserveUsage(bucket, estimatedNeurons, reservationId, at) {
-      const result = await stub.reserveUsage(bucket, estimatedNeurons, reservationId, at);
+    async reserveUsage(bucket, estimatedNeurons, reservationId, at, attribution = {}) {
+      const result = await stub.reserveUsage(bucket, estimatedNeurons, reservationId, at, attribution);
       if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean') {
         throw new Error('activity-control AI reservation response is invalid');
       }
