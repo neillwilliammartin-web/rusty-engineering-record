@@ -838,7 +838,19 @@ export function buildHeartbeatReport({
       event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
     if (visible && hasExactPublicListing(
       event.details, event.details?.actionKind ?? event.details?.jobKind
-    )) return event;
+    )) {
+      return createHeartbeatEvent({
+        ...event,
+        type: readbackOnly ? 'public-action-readback-updated' : 'public-action-confirmed',
+        description: 'Public ' + event.details.actionKind + ' action ' + event.details.actionId +
+          ' is visible; its green Verified badge status is separate challenge metadata.',
+        details: {
+          ...event.details,
+          publicReadbackStatus: event.details.publicReadbackStatus ?? 'visible-unverified',
+          publicReadbackVisible: true
+        }
+      });
+    }
     return createHeartbeatEvent({
       ...event,
       type: readbackOnly ? 'public-action-readback-updated'
