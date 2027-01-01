@@ -451,7 +451,8 @@ test('discussion-candidate work units resume one saved candidate without repeati
       }
     },
     writing: {
-      async draftComment() {
+      async draftComment(input) {
+        draftInput = input;
         return {
           accepted: true,
           text: 'The useful distinction is between storing everything and preserving the one detail that changes the next decision. Otherwise memory becomes an attic with a search box.',
@@ -533,6 +534,7 @@ test('fresh global-feed candidates create ordinary-comment jobs while retaining 
     async getJob(id) { return jobs.get(id) ?? null; }
   };
   const freshReads = [];
+  let draftInput = null;
   const draftedText = 'The useful safeguard is to record the operation identity before retrying, so a timeout cannot quietly turn one job into two.';
   const result = await runAutonomousResearchCycle({
     now,
@@ -591,6 +593,10 @@ test('fresh global-feed candidates create ordinary-comment jobs while retaining 
   assert.equal(queued[0].payload.postId, 'global-ordinary-post');
   assert.equal(queued[0].payload.text, draftedText);
   assert.equal(queued[0].payload.budgetClass, 'ordinary-comment');
+  assert.equal(draftInput.purpose, 'initial-discussion-comment',
+    'ordinary global-feed comments retain the specialised first-discussion prompt and Gemma lane');
+  assert.equal(draftInput.reservationBucketOverride, 'aiCommunityComments',
+    'ordinary comments charge the 23-call community-comment budget, not the 10-call thread-join budget');
   assert.equal(queued[0].payload.aiWriting.reservationId, 'ordinary-comment-producer-proof');
   assert.equal(queued[0].payload.commentDraftEditorialReview.passed, true);
   const saved = await repository.getResearchRecord(candidateId);
