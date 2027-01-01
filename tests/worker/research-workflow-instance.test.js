@@ -2300,7 +2300,7 @@ test('funded status-report pool writes one durable D1 report and does not repeat
   t.after(() => t.mock.timers.reset());
   const reportScheduledAt = '2027-01-01T12:15:00.000Z';
   const reportHeartbeatId = 'rusty-online-20270101121500000';
-  const reportDay = '2026-12-31';
+  const reportDay = '2027-01-01';
   const state = createInitialD1DailyGovernorState(reportDay, '2027-01-01T00:00:00.000Z');
   state.statusReportPool = {
     version: 1,
