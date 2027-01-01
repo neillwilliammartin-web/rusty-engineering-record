@@ -67,7 +67,7 @@ function grant(at = seededAt) {
   };
 }
 
-function verifiedSnapshotImport({ sectionCounts: sectionCountOverrides = {}, publicPostCountReadback } = {}) {
+function verifiedSnapshotImport({ sectionCounts: sectionCountOverrides = {}, publicPostCountReadback, d1SubmittedPostAttempts } = {}) {
   const sectionCounts = {
     runtimeRecords: 4,
     usageReservations: 0,
@@ -93,7 +93,7 @@ function verifiedSnapshotImport({ sectionCounts: sectionCountOverrides = {}, pub
       count: 0,
       postIds: []
     },
-    d1SubmittedPostAttempts: {
+    d1SubmittedPostAttempts: d1SubmittedPostAttempts ?? {
       status: 'available',
       count: 0,
       persistedCount: 0,
@@ -1067,6 +1067,35 @@ test('snapshot acknowledgement rejects a public count above the conservative pos
   assert.throws(
     () => seed(control, [], { snapshotImport, dailyCounts: { postsCommitted: 0 } }),
     /snapshot-import-public-post-readback-invalid/u
+  );
+});
+
+test('snapshot import acknowledgement preserves the D1 started-post lower bound', () => {
+  const { control } = machine();
+  const d1SubmittedPostAttempts = {
+    status: 'available',
+    count: 1,
+    persistedCount: 0,
+    submissionMarkerCount: 1,
+    source: 'd1-started-public-submission-markers'
+  };
+  const snapshotImport = verifiedSnapshotImport({ d1SubmittedPostAttempts });
+  const seeded = seed(control, [], {
+    snapshotImport,
+    dailyCounts: { postsCommitted: 1 }
+  });
+
+  assert.equal(seeded.snapshotImportAcknowledged, true);
+  assert.deepEqual(
+    control.getSnapshotImportAcknowledgement().d1SubmittedPostAttempts,
+    d1SubmittedPostAttempts
+  );
+  assert.throws(
+    () => seed(control, [], {
+      snapshotImport,
+      dailyCounts: { postsCommitted: 0 }
+    }),
+    /snapshot-import-post-attempt-lower-bound-invalid/u
   );
 });
 
