@@ -101,7 +101,7 @@ test('SQLite-backed DO storage persists protocol across restart and injected cra
   storage.crashAfterCommit = true;
   assert.throws(() => protocol.apply(identity.actionId, command('record-transport', 'do-receipt', {
     transportOutcome: 'accepted',
-    receipt: { statusCode: 202, remoteId: 'remote-do', requestId: 'request-do' }
+    receipt: { transportOutcome: 'accepted', submissionResult: { accepted: true, status: 202, remoteId: 'remote-do' } }
   })), /injected-crash-after-commit/);
 
   protocol = createSubmissionProtocolStore(storage);
