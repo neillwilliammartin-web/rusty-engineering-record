@@ -597,6 +597,52 @@ test('repeated calls with the same durable step name retain one ordinal', async 
 });
 
 
+test('D1 settlement catch-path reuses the original durable identity instead of a second retry', async () => {
+  const step = multiStepStore();
+  const guards = [];
+  const observations = [];
+  const wrapped = createD1MeteredWorkflowStep(
+    step, createD1UsageMeter(), createD1UsageMeter(), {
+      beforeStep({ stepName, stepOrdinal, stepRole }) {
+        guards.push({ stepName, stepOrdinal, stepRole });
+      },
+      onStepResult(value, context) {
+        observations.push({ value, ...context });
+      }
+    }
+  );
+  const settlementName = 'rusty-d1-governor-settle-v1';
+  const storedSettlement = { status: 'unknown', reason: 'settlement-not-confirmed' };
+  let callbackCalls = 0;
+
+  const first = await wrapped.do(settlementName, { retries: 0 }, async () => {
+    callbackCalls += 1;
+    return storedSettlement;
+  });
+  const catchPathReplay = await wrapped.do(settlementName, { retries: 0 }, async () => {
+    callbackCalls += 1;
+    return { status: 'settled' };
+  });
+
+  assert.deepEqual(first, storedSettlement);
+  assert.deepEqual(catchPathReplay, storedSettlement,
+    'the catch path must receive the original durable result, not a new settlement result');
+  assert.equal(callbackCalls, 1,
+    'reusing the exact settlement identity must not execute a second settlement callback');
+  assert.deepEqual(guards, [{
+    stepName: settlementName,
+    stepOrdinal: 1,
+    stepRole: 'settlement-first'
+  }]);
+  assert.deepEqual(observations.map(item => ({
+    stepName: item.stepName,
+    stepOrdinal: item.stepOrdinal
+  })), [
+    { stepName: settlementName, stepOrdinal: 1 },
+    { stepName: settlementName, stepOrdinal: 1 }
+  ]);
+});
+
 test('generic Workflow step admission holds use the shared durable hold path', async () => {
   const reason = 'workflow-step-budget-exhausted';
   const step = multiStepStore();
