@@ -172,7 +172,12 @@ test('rejects an import above its byte ceiling before creating a staging manifes
 test('rejects a snapshot above its byte ceiling before creating an import manifest', async () => {
   const storage = storageFixture();
   const store = createD1ActivitySnapshotImportStore(storage, { maxSnapshotBytes: 1024 });
-  await assert.rejects(store.begin(await snapshotFixture()), /snapshot-byte-limit-exceeded/u);
+  const snapshot = await snapshotFixture();
+  snapshot.runtimeRecords.pages[0].rows[0].payload_json = JSON.stringify({
+    activeRun: null, nextHeartbeatAt: at, fixturePadding: 'x'.repeat(2048)
+  });
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+  await assert.rejects(store.begin(snapshot), /snapshot-byte-limit-exceeded/u);
   assert.equal(storage.sql.exec(
     'SELECT COUNT(*) AS count FROM rusty_d1_snapshot_imports'
   )[0].count, 0);
