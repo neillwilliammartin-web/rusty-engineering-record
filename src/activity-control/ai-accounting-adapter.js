@@ -4,6 +4,7 @@ const RPC_METHODS = Object.freeze([
   'settleUsage',
   'getAiQuotaLock',
   'saveAiQuotaLock',
+  'listAiReservations',
   'listRecentPublicComments'
 ]);
 
@@ -77,6 +78,31 @@ export function createActivityControlAiRepository(stub) {
     async saveAiQuotaLock(lock) {
       const result = await stub.saveAiQuotaLock(lock);
       if (result?.saved !== true) throw new Error('activity-control AI quota lock was not confirmed');
+      return result;
+    },
+
+    async listAiReservations(dayUtc) {
+      if (typeof dayUtc !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/u.test(dayUtc)) {
+        throw new TypeError('AI reservation ledger day is invalid');
+      }
+      const result = await stub.listAiReservations(dayUtc);
+      if (!Array.isArray(result) || result.length > 189 || result.some(record =>
+        !record || typeof record !== 'object' ||
+        typeof record.reservationId !== 'string' || !record.reservationId ||
+        record.dayUtc !== dayUtc || typeof record.bucket !== 'string' || !record.bucket ||
+        !Number.isSafeInteger(record.reservedNeurons) || record.reservedNeurons < 1 ||
+        !(record.actualNeurons === null || (Number.isSafeInteger(record.actualNeurons) && record.actualNeurons >= 0)) ||
+        typeof record.purpose !== 'string' || !record.purpose ||
+        typeof record.reservedAt !== 'string' ||
+        !(record.settledAt === null || typeof record.settledAt === 'string') ||
+        !(record.usageSource === null || ['estimated', 'measured'].includes(record.usageSource)) ||
+        !['pending', 'settled'].includes(record.status) ||
+        !((record.provider === null && record.providerModel === null) ||
+          (record.provider === 'cloudflare-workers-ai' &&
+            typeof record.providerModel === 'string' &&
+            /^@[a-z0-9][a-z0-9/_-]{2,119}$/iu.test(record.providerModel))))) {
+        throw new Error('activity-control AI reservation ledger response is invalid');
+      }
       return result;
     },
 
