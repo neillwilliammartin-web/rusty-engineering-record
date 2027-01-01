@@ -8,7 +8,7 @@ function one(sql, statement, ...bindings) {
 
 function required(value, field, max = 256) {
   if (typeof value !== 'string' || value.length < 1 || value.length > max ||
-      value.trim() !== value || /[\\u0000-\\u001f]/u.test(value)) {
+      value.trim() !== value || /[\u0000-\u001f]/u.test(value)) {
     throw new Error('invalid-heartbeat-report-' + field);
   }
   return value;
