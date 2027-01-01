@@ -3376,3 +3376,13 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - Five old readback-recovery failures are recorded only by exact IDs/metadata and explicit zero failed steps. They remain errored and retain the full 49-step charge; no wildcard allowance.
 - Remaining work: wait for natural 05:15/05:45 UTC heartbeats, then review exact production Worker Observability for Cron CPU and Workflow-step CPU (<10ms acceptance), runtime completion, public rendered visibility and any new errors. Do not manually trigger heartbeats, Workflow instances, pollers or public actions. No automatic rollback; repair-forward only.
 - No open PRs at the 05:03Z check. No D1 migrations were rerun.
+
+
+## 2027-01-01T14:46:00Z UTC — local authority-fence two-order test checkpoint
+
+- Current branch: `feat/d1-query-cost-observability-20261231`; PR #1675 remains open/draft/unmerged.
+- The local-only authority-fence integration test now runs two independent Wrangler D1 instances: (1) submission write before fence activation, then later new writes and prepared-to-started transition blocked while existing started evidence advances; (2) fence activation before prepared/started/receipt-saved inserts, all rejected and no submission rows created.
+- The second ephemeral port is allocated after the first Worker is listening. Test-only source commits: `03c1f4a72f64d63850188453ba5b5780e3186164`, `2ea66074fc7217b4b88c8b39fd3218b133464de2`, `4a982ae6fe15162835e62202271833521d66bce3`.
+- Latest head at this checkpoint: `4a982ae6fe15162835e62202271833521d66bce3`. Rusty Source CI run `53153816283` is pending; exact-head fast feedback, offline CPU profile, offline verification and first-pass writing runs are not yet confirmed.
+- This is local serial-order coverage only, not a simultaneous race proof or production D1 billing/capacity evidence. Do not mark the concurrency gate complete.
+- Next: inspect exact-head CI, fix only evidence-backed failures with pre/post UTC audit, then add the remaining independent concurrency and trigger-cost proof. No production resources, deployment, live heartbeat or public action.
