@@ -1,3 +1,16 @@
+## 2027-01-01T22:34:00Z UTC — master deployment checklist and percentages established
+
+- User requested a complete list of remaining deployment work with completion percentages and ongoing maintenance.
+- Master source of truth: `DEPLOYMENT-READINESS-CHECKLIST.md`, top section “MASTER DEPLOYMENT READINESS — live progress dashboard”.
+- PR #1675 exact head checked before this documentation update: `a67867c692671a582e94d945f1f72fe4a0ec62c7`; all five workflows passed on that exact head: Source CI `53209846794`, fast feedback `53209846842`, offline verification `53209846792`, first-pass writing `53209846832`, CPU profile `53209846790`.
+- Overall production release remains at the previously tracked **39%**. Exact-head CI is now 100%; this does not close production blockers.
+- Dashboard separates offline/source completion from production readiness and lists D1 snapshot/projection, historical reservation parity, public-action reconciliation, submission fence/cutover, stale-D1 status-only proof, D1-independent runtime, AI hard ceiling/workload/provider proof/production authority, D1 trigger billing, account-wide D1/DO headroom, Workflow drain, migrations, dependency audit, release governance and explicit production approvals.
+- Current DO evidence remains 47,702,016 bytes (~47.7 MB; ~0.95% of decimal 5 GB); request, GB-second, SQLite rows-read and rows-written usage are not fully proven. Keep the 25% provider reserve.
+- No production D1/KV/DO/AI/Workflow operation, migration, binding, deployment, heartbeat, public action, paid resource or Barry Onions resource was changed.
+- Keep the dashboard current after every material workstream change: update percentage only when its stated exit evidence changes, add UTC timestamp and exact SHA, preserve prior history. Recheck exact-head CI after this documentation commit.
+
+---
+
 ## 2027-01-01T22:32:00Z UTC — D1 repository authority-fence API regression exact-head CI green
 
 - PR #1675 exact code head `85ddfe53df5dd7b433b32cd1c0a7004d1bd22b84` passed all five required workflows:
