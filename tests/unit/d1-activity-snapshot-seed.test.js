@@ -214,8 +214,7 @@ test('derives daily public comment and reply counts from settled snapshot reserv
     status: 'settled', created_at: preparedAt, updated_at: completedAt,
     usage_source: 'measured'
   };
-  const runtimeRows = snapshot.runtimeRecords.pages[0].rows;
-  runtimeRows.push(
+  const usageOwnerRows = [
     ...settledUsageOwnerRows({
       jobId: 'ordinary-comment-1', kind: 'ordinary-comment',
       reservationId: ordinary.id, sourceId: 'thread-ordinary-1'
@@ -224,11 +223,13 @@ test('derives daily public comment and reply counts from settled snapshot reserv
       jobId: 'notification-reply-1', kind: 'notification-reply',
       reservationId: reply.id, sourceId: 'notification-1'
     })
-  );
+  ];
+  const runtimeRows = snapshot.runtimeRecords.pages[0].rows;
+  runtimeRows.push(...usageOwnerRows);
   snapshot.runtimeRecords.rowCount = runtimeRows.length;
   snapshot.runtimeRecords.sourceCount = runtimeRows.length;
   snapshot.runtimeRecords.pages[0].rowCount = runtimeRows.length;
-  for (const row of runtimeRows) {
+  for (const row of usageOwnerRows) {
     snapshot.recordTypeInventory[row.record_type] =
       (snapshot.recordTypeInventory[row.record_type] ?? 0) + 1;
   }
