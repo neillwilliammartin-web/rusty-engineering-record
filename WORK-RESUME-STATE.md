@@ -1,3 +1,17 @@
+## 2027-01-01T21:30:01Z UTC — AI reservation mapping evaluator exact-head CI green
+
+- Exact code head dbd6dc8cfb86090c5fa7a592fcabe44661b991e2 passed all five workflows: fast feedback 3,228/3,228; Full Source CI 3,228/3,228; offline verification, first-pass writing and offline CPU profile passed.
+- Full Source CI additionally passed offline one-day AI Neuron replay, exact-SHA acceptance proof, reproducible build/archive and isolated D1/KV/Activity-Control DO dry-runs.
+- Added pure read-only src/activity-control/d1-ai-reservation-mapping.js and focused tests. It reconciles only settled D1 AI rows against exact existing target AI ledger records; verifies purpose/bucket, exact chain, D1 SHA-256 id against source job_id, integer Neurons, status, usage source, provider/model, day and exact reserved/settled timestamps. It reports blockers for pending/unknown/released, fractional values, unsupported buckets, missing/duplicate/unmatched target records and invalid attribution.
+- The mapper has no storage or RPC dependency; explicit flags remain false for authority, allowance and claimable actions. It accepts prior-day rows in a current-day snapshot but requires target records to match each source row's own UTC day.
+- Evidence: docs/evidence/2027-01-01-ai-reservation-mapping-evaluator.md (commit 19a962ed8ecc35564b638f1112375222556f1863); decision log commit 794b85fae37e32f328bd2879b8a7471f6ee787e7.
+- Important: this is a parity evaluator, not a migration. It only reports historical parity where an exact target ledger row already exists. It does not create AI reservations or grant allowance.
+- Remaining: production D1 activity lane still lacks exact mappings for unsupported runtime/action types; durable independent AI reservation authority and full provider usage attribution still need production proof; account-wide DO headroom across requests, GB-seconds, storage, SQLite rows read/written remains unproven.
+- Next: review AI mapper for any hidden semantic gaps, add tests for all purpose prefixes and unsupported/aggregate buckets, then continue D1 runtime/action mapping catalogue. Keep projection planner blocked.
+- PR #1675 remains draft/open/unmerged/undeployed. No production resource, migration, binding, deployment, heartbeat or public Moltbook action changed.
+
+---
+
 ## 2027-01-01T21:21:59Z UTC — exact public-action usage chain parity green
 
 - PR #1675 code head b39e3ca463ead46412f44bf744a774b7b36ca802 passed all five workflows: fast feedback 3,217/3,217; Full Source CI 3,217/3,217; offline verification, first-pass writing and offline CPU profile passed.
