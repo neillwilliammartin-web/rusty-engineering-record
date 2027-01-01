@@ -263,6 +263,13 @@ export class RustyActivityControlStateMachine {
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_community_pending_created ON rusty_activity_community_reservations(status,created_at,idempotency_key) WHERE status IN ('pending','started','uncertain')");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_budget (day_utc TEXT PRIMARY KEY, daily_neuron_limit INTEGER NOT NULL, working_neuron_limit INTEGER NOT NULL, invocation_limit INTEGER NOT NULL, bucket_limits_json TEXT NOT NULL, quota_lock_json TEXT)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_reservations (reservation_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL, estimated_neurons INTEGER NOT NULL, actual_neurons INTEGER, purpose TEXT NOT NULL, reserved_at TEXT NOT NULL, settled_at TEXT, usage_source TEXT, status TEXT NOT NULL CHECK(status IN ('pending','settled')))");
+    const aiReservationColumns = rows(this.sql, 'PRAGMA table_info(rusty_activity_ai_reservations)');
+    if (!aiReservationColumns.some(column => column.name === 'provider_model')) {
+      this.sql.exec('ALTER TABLE rusty_activity_ai_reservations ADD COLUMN provider_model TEXT');
+    }
+    if (!aiReservationColumns.some(column => column.name === 'provider')) {
+      this.sql.exec('ALTER TABLE rusty_activity_ai_reservations ADD COLUMN provider TEXT');
+    }
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_ai_day_bucket ON rusty_activity_ai_reservations(day_utc,bucket,status)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_notification_records (record_type TEXT NOT NULL, record_id TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, parent_id TEXT, attempt_number INTEGER, payload_json TEXT NOT NULL, PRIMARY KEY(record_type,record_id))");
     const notificationColumns = new Set(rows(this.sql, 'PRAGMA table_info(rusty_activity_notification_records)').map(column => column.name));
@@ -942,10 +949,19 @@ export class RustyActivityControlStateMachine {
     });
   }
 
-  reserveUsage(bucket, estimatedNeurons, reservationId, at) {
+  reserveUsage(bucket, estimatedNeurons, reservationId, at, {
+    provider = null, providerModel = null
+  } = {}) {
     requiredString(bucket, 'ai-bucket', 64);
     requiredString(reservationId, 'ai-reservation-id', 160);
     isoTime(at, 'ai-reservation-time');
+    if ((provider === null) !== (providerModel === null)) {
+      throw new Error('incomplete-ai-provider-attribution');
+    }
+    if (provider !== null && (provider !== 'cloudflare-workers-ai' ||
+        typeof providerModel !== 'string' || !/^@[a-z0-9][a-z0-9/_-]{2,119}$/iu.test(providerModel))) {
+      throw new Error('invalid-ai-provider-attribution');
+    }
     if (!Number.isSafeInteger(estimatedNeurons) || estimatedNeurons < 1) throw new Error('invalid-ai-neuron-estimate');
     const purpose = reservationId.startsWith('ai-writing:')
       ? (reservationId.slice('ai-writing:'.length).split(':', 1)[0] || bucket)
@@ -960,7 +976,10 @@ export class RustyActivityControlStateMachine {
       if (existing) {
         if (existing.day_utc !== budget.day_utc || existing.bucket !== bucket ||
             existing.estimated_neurons !== estimatedNeurons || existing.reserved_at !== at ||
-            existing.purpose !== purpose) throw new Error('conflicting-ai-reservation-id');
+            existing.purpose !== purpose || (existing.provider ?? null) !== provider ||
+            (existing.provider_model ?? null) !== providerModel) {
+          throw new Error('conflicting-ai-reservation-id');
+        }
         return { ok: false, reason: 'ai-reservation-replay-held', reservation: { id: existing.reservation_id, status: existing.status } };
       }
       const bucketLimits = JSON.parse(budget.bucket_limits_json);
@@ -988,8 +1007,8 @@ export class RustyActivityControlStateMachine {
         }
       }
       this.sql.exec(
-        "INSERT INTO rusty_activity_ai_reservations(reservation_id,day_utc,bucket,estimated_neurons,actual_neurons,purpose,reserved_at,settled_at,usage_source,status) VALUES(?,?,?,?,NULL,?,?,NULL,NULL,'pending')",
-        reservationId, budget.day_utc, bucket, estimatedNeurons, purpose, at
+        "INSERT INTO rusty_activity_ai_reservations(reservation_id,day_utc,bucket,estimated_neurons,actual_neurons,purpose,reserved_at,settled_at,usage_source,status,provider,provider_model) VALUES(?,?,?,?,NULL,?,?,NULL,NULL,'pending',?,?)",
+        reservationId, budget.day_utc, bucket, estimatedNeurons, purpose, at, provider, providerModel
       );
       return { ok: true, reservation: { id: reservationId, status: 'pending' } };
     });
