@@ -53,9 +53,9 @@ export function canAdmitHeartbeatWorkflowStep({ stepOrdinal, role } = {}) {
       stepOrdinal > MAX_DURABLE_STEPS_PER_HEARTBEAT) return false;
   switch (role) {
     case 'initialization': return stepOrdinal === 1;
-    case 'work':
-    case 'public-action-preparation':
-    case 'pacing-sleep': return stepOrdinal <= 41;
+    case 'work': return stepOrdinal <= 39;
+    case 'public-action-preparation': return stepOrdinal <= 36;
+    case 'pacing-sleep': return stepOrdinal <= 37;
     case 'public-submit': return stepOrdinal <= 38;
     case 'public-readback': return stepOrdinal <= 39;
     case 'report-or-completion': return stepOrdinal <= 40;
