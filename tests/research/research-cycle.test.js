@@ -1318,6 +1318,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
     publicText
   }));
   const result = await runAutonomousResearchCycle({
+    workProfile: 'a',
     workProfile: 'a', now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' }, sources, writing,
     ownAgentName: 'Rusty', repository: { ...repository,
@@ -1581,6 +1582,7 @@ test('default initial-discussion drafting capacity is three while preserving the
   } };
   const result = await runAutonomousResearchCycle({
     workProfile: 'a',
+    workProfile: 'a',
     now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
     sources, writing, ownAgentName: 'Rusty',
@@ -1627,6 +1629,7 @@ test('legacy open comment jobs do not consume current-day authoritative shared p
     }
   };
   const result = await runAutonomousResearchCycle({
+    workProfile: 'a',
     workProfile: 'a',
     now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 , firstPassOnly: true, maxCommentActionSlotsPerHeartbeat: 3, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
@@ -1713,6 +1716,7 @@ test('explicit initial-discussion drafting capacity overrides the default of thr
   } };
   const result = await runAutonomousResearchCycle({
     workProfile: 'a',
+    workProfile: 'a',
     now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 2 },
     sources, writing, ownAgentName: 'Rusty',
@@ -1784,6 +1788,7 @@ test('successful first-pass repair retains the original discussion failure diagn
     };
   } };
   const result = await runAutonomousResearchCycle({
+    workProfile: 'a',
     workProfile: 'a',
     now: '2026-12-08T04:00:00Z',
     settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 1 },
@@ -1859,6 +1864,7 @@ test('return visits get first call on the shared AI budget before new discussion
       aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
   const result = await runAutonomousResearchCycle({
+    workProfile: 'b',
     workProfile: 'a', now: '2026-12-08T04:00:00Z', settings: { interests: ['AI'] }, sources, writing,
     repository: { ...repository, async saveJob(job) { queued.push(job); } } });
   assert.deepEqual(purposes, ['conversation-follow-up', 'initial-discussion-comment']);
@@ -3116,6 +3122,7 @@ test('a rejected discussion draft does not end the heartbeat while relevant alte
   };
   const result = await runAutonomousResearchCycle({
     workProfile: 'a',
+    workProfile: 'a',
     now: '2026-12-11T10:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 },
     sources, writing,
@@ -3207,6 +3214,7 @@ test('a failed first-pass candidate is skipped while the next relevant discussio
     }
   };
   const result = await runAutonomousResearchCycle({
+    workProfile: 'a',
     workProfile: 'a',
     now: '2026-12-11T10:00:00Z',
     settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 , firstPassOnly: true, maxCommentActionSlotsPerHeartbeat: 3, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
