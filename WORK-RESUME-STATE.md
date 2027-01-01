@@ -3803,3 +3803,12 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 - The first Source CI attempt was cancelled; its job was restarted and remains in progress. Do not claim full Source CI/build proof until the restarted job completes on the current head.
 - Protocol and SQLite fixture slice: implemented and exact-head fast suite passed. D1→DO import parity, shared atomic caps/lease claim, stale-D1 public runtime, production AI authority and account-wide DO headroom remain open. Production release remains 39%.
 - No live Rusty resources, production binding, D1, AI, Workflow, KV, DO namespace, public Moltbook action or deployment were changed.
+
+
+## 2027-01-01T18:14:00Z UTC — submission protocol exact-head validation
+
+- Latest tested code head: `e6a34eadaae9b61bf2dbb908ef58a09a6fbc0bce`. Full Source CI passed: 3,109/3,109 offline tests, one-day AI workload replay, exact-commit proof, reproducible build and isolated DO host build. Fast PR feedback, CPU profile, offline verification and first-pass writing regressions all passed.
+- Protocol now matches D1 transport receipt sanitisation and permits null usage reservation for posts; non-post actions retain exact reservation identity. Post attempts never release their daily slot merely because transport was not sent.
+- SQLite-backed DO storage fixture, crash injection and restart recovery are complete offline. Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
+- Remaining blockers: D1→DO import/completeness fence and all-state `action_submission` parity; atomically combine protocol claim with `claimAction` lease/caps/pacing/community reservation; implement D1-independent stale activity runtime and prove natural status-only execution; production AI reservation binding/seeding remains closed; complete account-wide DO requests, GB-seconds and SQLite row usage watermark and prove the 25% reserve.
+- No production Worker/DO binding, D1 mutation, migration, namespace operation, AI inference, public Moltbook action, live resource mutation or deployment. PR #1675 remains draft/open/unmerged/undeployed. Release remains blocked.
