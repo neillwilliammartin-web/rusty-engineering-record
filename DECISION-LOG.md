@@ -7062,3 +7062,31 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 **Commits:** `22be1fe609a5adddc15ca1e603e69098ffc8c07b` and `883605d73e02288b6805d959b98b51e39be2a99e`.
 
 **After:** Corrections are committed; validation must run on the new PR head. No production resources or public actions were touched.
+
+
+## 2027-01-01T20:16:16Z UTC — exact-head offline validation passed
+
+**Candidate:** PR #1675, `feat/d1-query-cost-observability-20261231`, exact head `037c80c18361cf9933828b625cea50f56f112e0e`.
+
+**Validation:** All five PR workflows completed successfully:
+- Full Rusty Source CI and offline release proof: passed.
+- Fast PR feedback: 3,187 passed, 0 failed.
+- Offline verification regression: passed.
+- First-pass writing regression: passed.
+- Offline CPU profile: passed.
+
+Source CI details:
+- Full offline suite: 3,187 passed, 0 failed, 0 cancelled, 0 skipped.
+- One-day AI Neuron workload replay: 3 passed, 0 failed.
+- Exact-commit offline acceptance proof: passed.
+- Production build dry-run and byte-for-byte reproducibility: passed.
+- Deployable asset hashing and reproducible archive: passed.
+- Exact prebuilt upload dry-run: passed.
+- Isolated D1/KV runtime build: passed.
+- Isolated Activity-Control Durable Object host build: passed.
+
+The Activity-Control host is explicitly marked offline-only. These checks do not deploy, contact Cloudflare production, seed live AI allowance, or prove current account-wide headroom.
+
+**After:** The research ledger/record storage slice is validated offline on this exact candidate head. The eight-section projection, lossless AI/source reservation reconciliation, shared atomic public-action authority, D1-free stale runtime, live AI provider usage proof and fresh five-dimensional account-wide DO headroom remain open. PR #1675 remains draft, open, unmerged and undeployed.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
