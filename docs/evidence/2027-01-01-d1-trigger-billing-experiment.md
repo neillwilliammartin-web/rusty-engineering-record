@@ -190,3 +190,23 @@ For the exact authority-fence fixture patterns tested in the retired candidate-t
 The candidate cost contract now reserves 2 reads / 3 writes for `heartbeat-action-submission-state-update-write`; `heartbeat-runtime-record-replace` remains 2 reads / 11 writes. The additional read is charged on successful evidence updates, not on the tested aborted INSERT/DELETE statements. The exact blocked-start update's per-query fingerprint remains unavailable, so retain that limitation in audit notes even though aggregate reconciliation shows no extra rows.
 
 All probe tables, triggers and rows were removed and verified absent. No production D1 schema, live Rusty Worker, public action, AI, Workflow, KV, Durable Object, migration, deployment or Barry Onions resource was changed. The production fence remains uninstalled and inactive.
+
+
+## Exact BEFORE DELETE trigger probe — 2027-01-01T15:16 UTC
+
+- Inserted one unique `prepared` action_submission before activating the singleton fence in the retired Rusty candidate-test database.
+- Created the exact fixture-shaped `rusty_public_action_fence_preserve_submission_evidence` BEFORE DELETE trigger and activated the fence.
+- Attempted to delete the probe action_submission. D1 returned HTTP 400 / error 7500 / `SQLITE_CONSTRAINT_TRIGGER`, message `rusty-public-action-evidence-protected`.
+- Readback confirmed the probe row remained in `prepared`.
+- Dropped the trigger and fence table, then deleted the probe row after fence removal.
+- Final cleanup query returned no probe object or record (26 rows read / 0 written).
+
+The failed DELETE returned no immediate `meta.rows_read` or `meta.rows_written`. Delayed D1 Insights attribution is pending. Do not infer zero from the absent immediate metadata. This closes the execution/cleanup part of the DELETE probe, not its provider cost attribution. Pre/post audit comments: #8284112718 and #8284117477.
+
+## Updated proof boundary
+
+- Exact fixture blocked INSERT: Insights 0/0 for the observed statement.
+- Exact fixture permitted evidence UPDATEs: 2/2 each for the two observed transitions; candidate bound 2/3.
+- Exact fixture blocked readback-saved→started UPDATE: trigger error confirmed; delayed query fingerprint not yet visible.
+- Exact fixture blocked DELETE: trigger error confirmed; delayed query fingerprint not yet visible.
+- No cost conclusion for the two blocked UPDATE/DELETE paths until their fingerprints appear or an authoritative provider statement is available.
