@@ -157,3 +157,30 @@ The mapper no longer compares D1 created_at/updated_at with Activity-Control res
 Added a pure collector wrapper which verifies the D1 snapshot, derives the full UTC-day interval, reads each day through the existing 189-record day-scoped RPC contract, queries gap days, rejects incomplete or duplicate responses and passes the bounded union to the mapper. It has no storage or production binding. The earlier requirement for a future completeness wrapper is therefore implemented as an offline caller contract, not as production integration.
 
 The day-string regex was corrected after source inspection showed it had been double-escaped. The focused tests cover multi-day reads, gap-day target-only rows and fail-closed invalid responses. Current exact-head CI must still be checked before treating this change as validated.
+
+
+## 2027-01-01T22:02:23Z UTC — provider evidence identity and independent completeness boundary
+
+### Evaluator input contract inspected
+
+`src/activity-control/ai-workload-proof.js` requires one provider usage record per invocation. Each record must include a unique `providerRequestId`, exact provider/model attribution and integer measured Neurons. It then joins each invocation to that provider record and the durable reservation record. Aggregate totals alone cannot satisfy this contract.
+
+The evaluator also requires caller-supplied booleans `providerUsageExportComplete`, `durableReservationLedgerComplete`, `providerUsage.complete` and `reservationLedger.complete`, plus non-empty source/sourceReference strings. These are assertions in the evidence object, not cryptographic proof or a live provider API check. A passing evaluator result is only eligible for independent review; it cannot independently establish that the source export omitted no requests or covered every account, Worker, model and time interval.
+
+### Retained account evidence limitation
+
+The retained account-level Workers AI evidence for 2026-12-31 records 100 invocations and 607.20038557 Neurons across Gemma 4 26B and GLM 4.7 Flash, but requestSource is unknown and no Worker, heartbeat or reservation attribution is present. The retained 2027-01-01 evidence bundle does not contain an independently verified request-level provider export with unique provider request IDs joined to the durable reservation ledger.
+
+Therefore those account aggregates cannot be transformed into the evaluator's required per-invocation records without inventing attribution. The absence of a matching request-level export is a proof gap, not evidence of zero usage or complete reconciliation.
+
+### Decision
+
+- Keep the evaluator strict; do not downgrade it to aggregate-only matching.
+- Keep provider usage proof and production AI allowance grant blocked until a provider-supported request-level export or another independently verifiable correlation mechanism supplies complete identity, model and measured-usage coverage.
+- Independently verify the export's account scope, UTC interval, pagination/completeness markers and inclusion of failed/zero-Neuron attempts before setting any completeness assertion.
+- Do not claim that the offline evidence object proves provider-export completeness. It verifies internal consistency of the supplied evidence only.
+- No provider query, production resource operation, D1/DO write, AI invocation, migration, deployment, heartbeat or public action was performed for this audit.
+
+### Exact-head CI status at checkpoint
+
+PR #1675 was open/draft at head `b22887379e3321667ef52f8a9e7575658dfcd639`. Offline verification, first-pass writing regression and offline CPU profile passed. Full Source CI and fast PR feedback were still running; no complete five-workflow green claim is made for this head.
