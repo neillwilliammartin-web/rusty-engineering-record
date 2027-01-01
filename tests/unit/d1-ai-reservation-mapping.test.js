@@ -283,3 +283,55 @@ test('requires a supported measured or estimated source settlement', async () =>
   assert.ok(result.blockers.some(item => item.code === 'source-ai-usage-source-missing'));
   assert.equal(result.records.length, 0);
 });
+
+
+test('reconciles more than 189 AI records across multiple UTC days', async () => {
+  const snapshot = await snapshotFixture();
+  const sourceJobs = [];
+  const sourceReservations = [];
+  const targetReservations = [];
+  const sourceDay = dayUtc;
+  const currentDay = '2027-01-02';
+
+  for (let index = 0; index < 190; index += 1) {
+    const rowDay = index < 95 ? sourceDay : currentDay;
+    const createdAt = rowDay + 'T10:00:00.000Z';
+    const updatedAt = rowDay + 'T10:00:03.000Z';
+    const reservationId = 'ai-writing:community-comment:multi-day-' + index + ':attempt-0';
+    sourceJobs.push({
+      record_type: 'job', record_id: reservationId, idempotency_key: null,
+      parent_id: null, secondary_key: null, tertiary_key: null, attempt_number: null,
+      state: 'completed', priority: null, scheduled_at: null, next_attempt_at: null,
+      day_utc: rowDay, bucket: null, amount: null, created_at: createdAt, updated_at: updatedAt,
+      payload_json: JSON.stringify({ id: reservationId, kind: 'ai-writing', payload: {} })
+    });
+    sourceReservations.push({
+      id: await d1Id(reservationId), bucket: 'aiCommunityComments',
+      chain_json: JSON.stringify(D1_AI_RESERVATION_BUCKET_CHAINS.aiCommunityComments),
+      estimate: 7, actual: 6, job_id: reservationId, day_utc: rowDay,
+      status: 'settled', created_at: createdAt, updated_at: updatedAt,
+      usage_source: 'measured'
+    });
+    targetReservations.push({
+      reservationId, dayUtc: rowDay, bucket: 'aiCommunityComments',
+      reservedNeurons: 7, actualNeurons: 6, purpose: 'community-comment',
+      reservedAt: createdAt, settledAt: updatedAt, usageSource: 'measured',
+      status: 'settled', provider: 'cloudflare-workers-ai',
+      providerModel: '@cf/google/gemma-4-26b-a4b-it'
+    });
+  }
+
+  snapshot.dayUtc = currentDay;
+  snapshot.snapshotAt = currentDay + 'T10:00:04.000Z';
+  snapshot.runtimeRecords = page(sourceJobs);
+  snapshot.recordTypeInventory.job = sourceJobs.length;
+  snapshot.usageReservations = page(sourceReservations);
+  await reseal(snapshot);
+
+  const result = await reconcileD1AiReservationLedger(snapshot, targetReservations);
+  assert.equal(result.status, 'reconciled-historical-only');
+  assert.equal(result.sourceAiReservationCount, 190);
+  assert.equal(result.targetReservationCount, 190);
+  assert.equal(result.matchedCount, 190);
+  assert.equal(result.blockers.length, 0);
+});
