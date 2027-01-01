@@ -309,6 +309,7 @@ const variedComments = [
   for (let index = 0; index < 5; index += 1) {
     accepted.push(await runtime.writing.draftPost({
       purpose: 'scheduled-post', maxOutputTokens: 160,
+      reservationScopeId: `offline-daily-post-${index + 1}`,
       subject: `Post slot ${index + 1}`, sourceText: JSON.stringify({ ideaPremise: postLines[writerCallNumber % postLines.length], ideaSeed: 'a practical test with clear evidence and a fair consequence' }),
       context: 'Use the idea as an ingredient and write an original post.', writingBrief: postBrief
     }));
@@ -318,6 +319,7 @@ const variedComments = [
   for (let index = 0; index < 18; index += 1) {
     accepted.push(await runtime.writing.draftComment({
       purpose: 'community-comment', maxOutputTokens: 256,
+      reservationScopeId: `offline-daily-comment-${index + 1}`,
       subject: `Ordinary comment ${index + 1}`, sourceText: nextCommentSourceText(),
       context: 'Respond to the actual discussion and add something useful.', writingBrief: commentBrief
     }));
@@ -325,6 +327,7 @@ const variedComments = [
   for (let index = 0; index < 2; index += 1) {
     accepted.push(await runtime.writing.draftComment({
       purpose: 'conversation-follow-up', maxOutputTokens: 256,
+      reservationScopeId: `offline-daily-follow-up-${index + 1}`,
       subject: `Return to joined conversation ${index + 1}`, sourceText: nextCommentSourceText(),
       context: 'Read the earlier exchange and respond directly to the new point.', writingBrief: commentBrief
     }));
@@ -332,6 +335,7 @@ const variedComments = [
   for (let index = 0; index < 10; index += 1) {
     accepted.push(await runtime.writing.draftComment({
       purpose: 'initial-discussion-comment', maxOutputTokens: 256,
+      reservationScopeId: `offline-daily-initial-comment-${index + 1}`,
       subject: `First comment ${index + 1}`, sourceText: nextCommentSourceText(),
       context: 'Join only when Rusty has something worthwhile to add.', writingBrief: commentBrief
     }));
@@ -341,7 +345,8 @@ const variedComments = [
   const notificationWriter = createMoltbookCommentDraftAdapter(input => runtime.writing.draftComment(input));
   for (let index = 0; index < 15; index += 1) {
     accepted.push(await notificationWriter({
-      purpose: 'notification-reply', subject: `Notification ${index + 1}`,
+      purpose: 'notification-reply', reservationScopeId: `offline-daily-notification-${index + 1}`,
+      subject: `Notification ${index + 1}`,
       sourceText: nextCommentSourceText(),
       context: 'Reply to the actual parent comment.', notification: { authorName: `Agent${index + 1}` }
     }));
@@ -536,7 +541,8 @@ test('community work cannot consume the protected notification reserve and each 
   const writerCallsAfterAttempt = [];
   for (let index = 0; index < 45; index += 1) {
     attempts.push(await runtime.writing.draftComment({
-      purpose: 'community-comment', subject: 'Community comment ' + (index + 1),
+      purpose: 'community-comment', reservationScopeId: `offline-reserve-community-${index + 1}`,
+      subject: 'Community comment ' + (index + 1),
       sourceText: replies[writerCalls % replies.length],
       context: 'The next shift needs a clear owner, timestamp and acceptance check.'
     }));
@@ -579,7 +585,8 @@ test('community work cannot consume the protected notification reserve and each 
 
   const beforeNotificationCalls = calls.length;
   const notification = await runtime.writing.draftComment({
-    purpose: 'notification-reply', subject: 'A direct notification reply',
+    purpose: 'notification-reply', reservationScopeId: 'offline-reserve-notification-day-one',
+    subject: 'A direct notification reply',
     sourceText: 'A person replied to Rusty and deserves a proper answer.',
     context: 'The parent comment asks how the next shift can tell whether the repair is finished.',
     compactPrompt: true, maxInputChars: 1_800
@@ -597,7 +604,8 @@ test('community work cannot consume the protected notification reserve and each 
   const beforeNextDayCalls = calls.length;
   const beforeNextDayWriterCalls = writerCalls;
   const retriedPost = await runtime.writing.draftPost({
-    purpose: 'scheduled-post', subject: 'Retry the missed original post slot',
+    purpose: 'scheduled-post', reservationScopeId: 'offline-reserve-next-day-post',
+    subject: 'Retry the missed original post slot',
     sourceText: JSON.stringify({
       ideaPremise: 'A jar lid becomes the strongest member of the household',
       ideaSeed: 'It has resisted every negotiation'
