@@ -1284,7 +1284,12 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   const result = await (await import('../../src/research/research-cycle.js')).runAutonomousResearchCycle({
     now, settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' }, sources,
     writing: runtime.writing, ownAgentName: 'Rusty',
-    repository: { ...runtime.researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs }
+    repository: {
+      ...runtime.researchRepository,
+      saveJob: runtime.repository.saveJob,
+      listOpenJobs: runtime.repository.listOpenJobs,
+      getNotificationCommentPageStates: async () => []
+    }
   });
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
   assert.equal(result.initialCommentsFirstPassAccepted, 1);
