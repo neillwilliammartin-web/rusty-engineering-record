@@ -175,6 +175,9 @@ test('rejects non-fixture storage and a second UTC day', async () => {
   const nextDay = await snapshotFixture();
   nextDay.dayUtc = '2027-01-02';
   nextDay.snapshotAt = '2027-01-02T00:00:00.000Z';
+  for (const row of nextDay.runtimeRecords.pages[0].rows) row.day_utc = nextDay.dayUtc;
+  for (const row of nextDay.usageReservations.pages[0].rows) row.day_utc = nextDay.dayUtc;
+  for (const row of nextDay.communityActionReservations.pages[0].rows) row.day_utc = nextDay.dayUtc;
   nextDay.fingerprint = await fingerprintD1ActivitySnapshot(nextDay);
   await assert.rejects(importD1ReservationHistoryFixture(storage, nextDay),
     /different-day-import-already-present/u);
