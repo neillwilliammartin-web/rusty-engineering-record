@@ -542,13 +542,20 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH terminal_job_candida
          ),
          action_rows AS (
            SELECT intent.record_id,intent.parent_id,intent.payload_json,
-                  owner.state AS owner_state,outcome.payload_json AS outcome_payload_json
+                  owner.state AS owner_state,outcome.payload_json AS outcome_payload_json,
+                  submission.record_id AS submission_record_id,
+                  submission.parent_id AS submission_parent_id,
+                  json_extract(submission.payload_json,'$.idempotencyKey') AS submission_idempotency_key,
+                  submission.state AS submission_state,
+                  submission.payload_json AS submission_payload_json
            FROM latest_action_intents
            CROSS JOIN rusty_runtime_records AS intent INDEXED BY sqlite_autoindex_rusty_runtime_records_1
            LEFT JOIN rusty_runtime_records AS owner
              ON owner.record_type='job' AND owner.record_id=intent.parent_id
            LEFT JOIN rusty_runtime_records AS outcome
              ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+           LEFT JOIN rusty_runtime_records AS submission
+             ON submission.record_type='action_submission' AND submission.record_id=intent.record_id
            WHERE intent.record_type='action_intent'
              AND intent.record_id=latest_action_intents.intent_id
            LIMIT 2001
