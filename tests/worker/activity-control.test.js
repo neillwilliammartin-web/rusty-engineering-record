@@ -4,7 +4,6 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { RustyActivityControl } from '../../src/activity-control/index.js';
 import { RustyActivityControlStateMachine } from '../../src/activity-control/state-machine.js';
 import { createActivityControlAiRepository } from '../../src/activity-control/ai-accounting-adapter.js';
-import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
 import { createDailyPublicActionRecoveryAdapter, createPublicActionRecoveryAdapter } from '../../src/activity-control/public-action-recovery.js';
 import { commitNotificationInboxPageWorkUnit, createMoltbookNotificationSynchronizer, persistNotificationInboxItemWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createAccountedAiRunner, createAccountedAiWritingService } from '../../src/content/ai-writing-service.js';
