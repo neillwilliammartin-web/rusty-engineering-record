@@ -142,7 +142,8 @@ export function transitionSubmission(current, command) {
       if (current.status !== 'prepared') throw new Error('pre-submit-no-send-requires-prepared');
       const transport = required(command.transportOutcome, 'transport-outcome', 40);
       if (!['not-sent', 'disabled'].includes(transport)) throw new Error('pre-submit-no-send-outcome-invalid');
-      const reason = required(command.reason, 'no-send-reason', 160);
+      const reason = required(command.reason, 'no-send-reason', 64);
+      if (!/^[a-z0-9][a-z0-9_-]{0,63}$/u.test(reason)) throw new Error('invalid-no-send-reason');
       const outcome = command.outcome;
       if (!outcome || typeof outcome !== 'object' || Array.isArray(outcome) ||
           outcome.actionId !== current.identity.actionId ||
@@ -156,9 +157,19 @@ export function transitionSubmission(current, command) {
           Date.parse(outcome.recordedAt) > Date.parse(at)) {
         throw new Error('pre-submit-no-send-outcome-evidence-mismatch');
       }
-      const proof = Object.freeze({ source: 'pre-submit-gate', visible: false, readbackStatusCode: null, reason, readbackAt: at, outcomeRecordedAt: outcome.recordedAt });
+      const outcomeEvidence = Object.freeze({
+        actionId: outcome.actionId,
+        idempotencyKey: outcome.idempotencyKey,
+        transportOutcome: outcome.transportOutcome,
+        publicReadback: 'not-visible',
+        publicReadbackEvidence: Object.freeze({ available: false, visible: false }),
+        submissionEvidence: Object.freeze({ usageReservationId: outcome.submissionEvidence?.usageReservationId ?? null }),
+        resolution: Object.freeze({ state: 'not-visible' }),
+        recordedAt: outcome.recordedAt
+      });
+      const proof = Object.freeze({ source: 'pre-submit-gate', visible: false, readbackStatusCode: null, reason, readbackAt: at, outcomeRecordedAt: outcomeEvidence.recordedAt });
       next = append({ ...current, status: 'readback-saved', transportOutcome: transport, receipt: null, receiptAt: null, readback: proof, readbackAt: at },
-        { ...base, transportOutcome: transport, readback: proof, outcome });
+        { ...base, transportOutcome: transport, readback: proof, outcome: outcomeEvidence });
       result = { status: 'readback-saved', publication: 'not-visible', postAllowed: false };
       break;
     }
