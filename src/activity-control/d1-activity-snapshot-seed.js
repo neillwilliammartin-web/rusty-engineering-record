@@ -283,8 +283,8 @@ function derivePublicActionInventory(snapshot) {
 
   const visibleProof = outcome =>
     outcome?.resolution?.state === 'visible' &&
-    outcome.publicReadbackEvidence?.available === true &&
-    outcome.publicReadbackEvidence?.visible === true;
+    (outcome.publicReadbackEvidence?.visible === true ||
+      outcome.publicReadback?.visible === true);
   const notVisibleProof = outcome =>
     outcome?.resolution?.state === 'not-visible' &&
     outcome.publicReadback === 'not-visible' &&
