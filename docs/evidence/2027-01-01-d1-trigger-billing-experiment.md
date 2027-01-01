@@ -101,3 +101,28 @@ The immediate query response again had no usage metadata. Its exact INSERT finge
 - Production release remains 39%.
 
 **Progress (before → after):** generic trigger-abort provider attribution 0% → 100% for the tested generic shape; exact authority-fence trigger provider attribution 0% → 0% pending; production release 39% → 39%.
+
+
+## Exact fixture-shape delayed Insights — 2027-01-01T15:13:00Z
+
+A later D1 Insights query for the exact authority-fence probe window now includes these fingerprints:
+
+- Exact fixture-shape blocked `action_submission` INSERT: **1 execution, 0 rows read, 0 rows written**.
+- Exact fixture-shape permitted state-update SQL: **2 executions, 4 rows read, 4 rows written total**, i.e. **2 reads / 2 writes per execution**. The two executions cover the permitted prepared→receipt-saved and receipt-saved→readback-saved evidence transitions while the singleton fence row is active.
+- Candidate database aggregate for the wider window: **200 rows read / 16 rows written**. The visible Insights fingerprints are a top-query/sample view and do not account for every aggregate row in this response; do not claim full reconciliation from this partial listing.
+
+This supersedes the earlier “exact fixture fingerprint pending” statement: the exact blocked INSERT is now present in Insights with zero row counters for this observed statement, and the permitted UPDATE path has a measured 2/2 per-execution cost. This does not mean every trigger path or future production statement is free; it is limited to these observed SQL shapes and fixture data.
+
+## Candidate cost-bound correction
+
+At PR #1675 head `d877469f5eecb2d9bea8ed4a74af7d7e67d47451`, the candidate changes only the `heartbeat-action-submission-state-update-write` read bound from **1 to 2**, retaining its write bound at **3**. Its basis now explicitly includes the authority-fence trigger lookup. The test `tests/persistence/d1-usage-meter.test.js` asserts the exact 2/3 bound. A compare from the prior code head confirms this policy entry and five test lines are the only source/test changes in the intervening commit range; other changes are documentation.
+
+The adjustment is candidate-only. The production migration history still does not install the fence table or triggers. No production query bound was applied to a live Worker, no migration or activation occurred, and PR #1675 remains draft/unmerged.
+
+## Updated progress
+
+- Generic trigger-abort provider attribution (generic test shape): **0% → 100%**.
+- Exact fixture-shape blocked INSERT attribution: **0% → 100%** for the observed statement.
+- Allowed exact-fixture evidence-transition cost measurement: **0% → 100%** for the two observed transitions.
+- Candidate state-update cost bound correction and exact assertion: **0% → 100%**; exact-head CI for the new head remains pending.
+- Overall production release: **39% → 39%**.
