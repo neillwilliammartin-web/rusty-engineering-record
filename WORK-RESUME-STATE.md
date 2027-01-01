@@ -1,3 +1,30 @@
+## 2027-01-01T15:44:36.612Z UTC — retained Workflow / Durable Object inventory checkpoint
+
+**Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; reviewed head `6549a9e73a6bb94207f766341c5eea9a18bfeaa8`. Read-only live evidence is appended to `docs/evidence/2026-12-31-d1-stale-snapshot-fallback-design.md` (commit `6549a9e73a6bb94207f766341c5eea9a18bfeaa8`).
+
+- Workflow summary: 35 errored / 52 complete / 0 queued / 0 running. Detailed retained listing: 28 errored / 52 complete / 0 queued/running/paused. Three-day success/error retention (259,200,000 ms) explains why seven aggregate errors are absent from retained detail; individual expired records are not claimed reviewed.
+- 28 retained error classes: 17 D1 daily read-limit failures; 4 governor admission holds; 5 readback-recovery request-budget exhaustion; 1 legacy DO RPC `bind` mismatch; 1 `research-record-upsert` query-cost-bound violation.
+- Six retained errored workflows have public-write/readback steps. Accepted posts with rendered badge not confirmed, thread actions with not-visible readback, and reply recovery unavailable remain held/quarantined. No POST replay. Exact 10:15 post was visible via public API but its rendered green Verified badge was not found.
+- 9 Rusty-related DO namespaces; complete object pagination: 129 objects total (12,1,1,81,2,2,1,1,28). Object count does not prove requests/storage/GB-seconds headroom. No DO namespace/object deleted.
+- Stale fallback is admission-safe only for a previously provider-verified source; estimate-only/unverified stale snapshots cannot authorize D1 reservations. Live status-only event proof remains missing.
+- No Workflow was restarted/terminated/deleted. No D1 SQL, migration, DO mutation, Worker deployment, AI invocation, KV operation, public Moltbook write or Barry Onions operation.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Retained Workflow status inventory | 0% | 100% |
+| Retained Workflow error classification | 0% | 100% |
+| Public-action evidence classification in six errored Workflows | 0% | 100% (readback outcomes classified; durable D1 inventory still required) |
+| DO namespace inventory | 100% | 100% |
+| DO object inventory | 0% | 100% (129 listed; usage/headroom not proven) |
+| Account-wide DO usage/headroom proof | 0% | 0% |
+| Stale-D1 live status-only proof | 0% | 0% |
+| Production release | 39% | 39% |
+
+Next: reconcile the durable `action_submission` records without issuing public POSTs, then finish AI exact-head workload/provider evidence and the missing DO account-wide usage proof. Keep the single candidate draft/unmerged.
+---
+
 ## 2027-01-01T15:30:21.590Z UTC — stale-D1 production history, AI ceiling and headroom checkpoint
 
 **Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`. Code-bearing head reviewed: `0a4ee0513302d9badd5227cf21d0efd3115c7448`; subsequent commits in this checkpoint are documentation-only.
