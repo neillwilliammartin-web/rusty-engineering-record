@@ -34,6 +34,29 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
   ).bind(at, 'prepared-before-fence').run(),
   /rusty-public-action-authority-fenced/u);
 
+  // A fenced prepared row cannot be forged into a receipt or otherwise
+  // advanced without the pre-fence started state.
+  await assert.rejects(db.prepare(
+    "UPDATE rusty_runtime_records SET state='receipt-saved',updated_at=? " +
+    "WHERE record_type='action_submission' AND record_id=?"
+  ).bind(at, 'prepared-before-fence').run(),
+  /rusty-public-action-submission-transition-protected/u);
+
+  // Existing started work may advance only through the receipt/readback
+  // evidence transitions; its immutable owner/action identity cannot change.
+  await assert.rejects(db.prepare(
+    "UPDATE rusty_runtime_records SET state='receipt-saved',idempotency_key=? " +
+    "WHERE record_type='action_submission' AND record_id=?"
+  ).bind('tampered-idempotency-key', 'already-started').run(),
+  /rusty-public-action-submission-transition-protected/u);
+  await assert.rejects(db.prepare(
+    "UPDATE rusty_runtime_records SET state='receipt-saved',payload_json=? " +
+    "WHERE record_type='action_submission' AND record_id=?"
+  ).bind(JSON.stringify({
+    actionId: 'different-action', idempotencyKey: 'idem-already-started', state: 'receipt-saved'
+  }), 'already-started').run(),
+  /rusty-public-action-submission-transition-protected/u);
+
   // A send already marked started before the fence may still save its receipt
   // and rendered readback; the separate drain proof must account for it.
   await db.prepare(
