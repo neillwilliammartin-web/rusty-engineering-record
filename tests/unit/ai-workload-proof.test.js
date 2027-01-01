@@ -32,6 +32,16 @@ function evidence(overrides = {}) {
     source: 'fixture provider and reservation reconciliation',
     sourceReference: 'fixture://ai-usage/2027-01-01',
     invocations,
+    reservationLedger: {
+      complete: true,
+      records: [{
+        reservationId: 'ai-writing:comment:001',
+        invocationId: 'invoke-001',
+        bucket: 'writing',
+        reservedNeurons: 120,
+        status: 'settled'
+      }]
+    },
     providerUsage: {
       complete: true, invocationCount: 1, measuredNeurons: 96,
       records: [{ providerRequestId: 'provider-001', actualNeurons: 96 }]
@@ -151,4 +161,28 @@ test('rejects provider request IDs or per-request measured Neurons that do not r
   assert.throws(() => evaluateAiWorkloadEvidence(mismatchedUsage, {
     expectedDayUtc: dayUtc, now, bucketLimits
   }), /provider-ledger-reconciliation-failed/u);
+});
+
+
+test('requires every durable reservation to reconcile by reservation, invocation, bucket and reserved amount', () => {
+  const missing = evidence();
+  missing.reservationLedger.records = [];
+  assert.throws(() => evaluateAiWorkloadEvidence(missing, {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  }), /reservation-ledger-reconciliation-failed/u);
+
+  const mismatch = evidence();
+  mismatch.reservationLedger.records[0].invocationId = 'different-invocation';
+  assert.throws(() => evaluateAiWorkloadEvidence(mismatch, {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  }), /reservation-ledger-reconciliation-failed/u);
+});
+
+test('enforces per-bucket reservation totals as well as measured provider usage', () => {
+  const input = evidence();
+  input.invocations[0].reservedNeurons = 4001;
+  input.reservationLedger.records[0].reservedNeurons = 4001;
+  assert.throws(() => evaluateAiWorkloadEvidence(input, {
+    expectedDayUtc: dayUtc, now, bucketLimits
+  }), /bucket-neuron-limit-exceeded:writing/u);
 });
