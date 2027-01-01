@@ -1,3 +1,16 @@
+## 2027-01-01T15:13:45.289Z UTC — authority-fence trigger evidence and cost correction
+
+- The exact fixture BEFORE INSERT trigger was tested on the retired Rusty candidate-test database. Delayed D1 Insights reports the failed action_submission INSERT at 0 rows read / 0 rows written.
+- The exact fixture BEFORE UPDATE trigger was tested with a prepared submission. Both permitted evidence transitions returned 2 reads / 2 writes; delayed Insights corroborates one update at 4/4 across 2 estimated executions. This proves the singleton fence lookup is included in successful evidence-update reads.
+- The attempted readback-saved→started update was blocked with the expected trigger error, but its delayed query fingerprint is not yet present. The BEFORE DELETE abort path remains unmeasured.
+- Decision: increase only `heartbeat-action-submission-state-update-write` from 1 read / 3 writes to 2 reads / 3 writes. The 3-write ceiling remains conservative. Add the exact cost-policy regression assertion. Do not change any other query bound.
+- The exact fixture is still test-only. No production migration, fence activation, live Rusty D1 write, Worker deployment, public action or other production operation occurred.
+- Source/test commits: `8aa17bb3159d44abd44ff4cf5226b9ff6bd318f8` and `468e1b6ff9de78b487b1315ad80253506a8ab33e`. Exact-head CI on docs head `d877469f5eecb2d9bea8ed4a74af7d7e67d47451`: 3 workflows passed, Source CI and fast PR feedback still running at 2027-01-01T15:13:45.289Z.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; cost contract updated; PR #1675 comments #8284014508 and #8284060199.
+- Before → after: exact authority-fence trigger billing proof 0%→75%; evidence-update cost correction 0%→90% pending CI; production release 39%→39%.
+
+---
+
 ## 2027-01-01T15:13:35.561Z UTC — exact fixture trigger evidence and narrowly corrected state-update bound
 
 - D1 Insights now contains the exact fixture-shape blocked `action_submission` INSERT with 1 execution, 0 rows read and 0 rows written.
