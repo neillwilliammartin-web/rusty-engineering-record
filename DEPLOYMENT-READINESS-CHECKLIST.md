@@ -15,13 +15,13 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 
 | # | Deployment job | Complete | Exit condition |
 |---:|---|---:|---|
-| 1 | Exact-head CI and reproducible candidate build | **80%** | All five required workflows pass on the final exact candidate SHA; production build is reproducible and its deployable-asset manifest is tied to that SHA. |
+| 1 | Exact-head CI and reproducible candidate build | **100%** | All five required workflows pass on the final exact candidate SHA; production build is reproducible and its deployable-asset manifest is tied to that SHA. |
 | 2 | D1 stale-estimate admission and safe status-only reporting logic | **85%** | Finish edge-case/source audit; estimator metadata, 90/95-minute age bounds, x2 full-gap estimate and 75% ceilings remain fail-closed. |
 | 3 | Natural stale-D1/status-only heartbeat proof | **0%** | A naturally scheduled production heartbeat proves stale/D1-denied status-only reporting with attributable Worker and Workflow evidence. No synthetic heartbeat. |
 | 4 | Complete D1 snapshot and source-row classification | **65%** | All eight sections, counts, cursors, overflow sentinels and fingerprint are complete; every row has an explicit exact/lossless, unsupported or conflicting classification. |
 | 5 | D1 runtime, notification, job and research projection parity | **65%** | Exact target mapping/readback for supported runtime types; unsupported heartbeat_report remains excluded until its dedicated store contract is proven. |
 | 6 | Usage/community reservation history and operational lifecycle parity | **90% offline / 0% operational** | Preserve both history families exactly, then prove owner, chain, claim/settle/release and restart semantics in the target without turning history into authority. |
-| 7 | One-generation snapshot → seed builder → DO import acknowledgement | **20%** | Derive every D1-sourced seed field from one verified fingerprint; import atomically, acknowledge that same fingerprint, verify both sides, and prove crash/replay/tamper handling. |
+| 7 | One-generation snapshot → seed builder → DO import acknowledgement | **25%** | Derive every D1-sourced seed field from one verified fingerprint; import atomically, acknowledge that same fingerprint, verify both sides, and prove crash/replay/tamper handling. |
 | 8 | Public-action inventory and uncertain-outcome reconciliation | **75%** | Resolve remaining uncertain/not-visible actions using GET/readback only; no POST replay. Preserve positive visibility and legacy evidence. |
 | 9 | D1 authority fence, legacy Workflow bypass audit and started-send drain | **85% offline / 0% production** | Prove atomic production INSERT/UPDATE fence, block every old entrypoint/retry, preserve immutable evidence, and drain or quarantine every already-started send. |
 | 10 | Atomic shared Activity-Control authority and live reservation/claim ports | **20%** | One atomic authority owns lease, profile/daily/heartbeat caps, pacing, resource reservations and submission claims; no legacy route can bypass it. |
@@ -345,3 +345,16 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Exact candidate code head: 4c36b99ecd7ac7a4307b4eb87221c5f8c281f593. Exact-head Source CI 53211522500, fast feedback 53211522535, offline verification 53211522565, offline CPU profile 53211522644 and first-pass writing 53211522654 were pending/in progress at checkpoint. Do not transfer prior-head results.
 - The earlier lease-acquire cost bound is now 2 reads / 1 write, based on local Wrangler metadata. The two usage-meter fixtures now reserve the 2-read bound; the prepared→started fence assertion accepts either of the two observed fail-closed trigger messages because SQLite trigger ordering differs between adapters. No acceptance protection is weakened.
 - No production integration, D1/KV/DO/AI/Workflow operation, migration, fence activation, Worker deployment, heartbeat or public action. No paid resource or Barry Onions resource used.
+
+## 2027-01-01T23:02:00Z UTC — exact-head CI passes; snapshot-seed evidence updated
+
+- Candidate exact code head: 15dbe668f43dd52adde9f66b49c3e0c4c4595186 (PR #1675, still draft/open/unmerged). All five required workflows passed on this exact SHA:
+  - Rusty Source CI 53212337546 — passed, including full offline suite, complete one-day AI workload replay, reproducible production builds, deployable-asset archive/hash and exact prebuilt upload dry-run, plus isolated DO host build.
+  - Fast PR feedback 53212337664 — passed.
+  - Offline verification 53212337558 — passed.
+  - Offline CPU profile 53212337583 — passed.
+  - First-pass writing regression 53212337591 — passed.
+- Job 1 moves to **100%**: its full acceptance condition is now evidenced on one exact candidate SHA. This is source/build proof only, not production deployment approval.
+- Job 7 moves from **20% to 25%**: the snapshot-bound community reservation seed builder and tests are included in the passing exact-head CI. It re-verifies the complete snapshot and derives reservation/owner joins only from that generation. It still returns only the reservation-derived slice; it does not yet derive all seedDay inputs, atomically persist a DO acknowledgement, or prove durable DO restart/readback.
+- The previous fixture regression was corrected by restoring a complete job→intent→submission→outcome owner lifecycle in the snapshot fixture; validation was not weakened.
+- No production resources, migrations, fence activation, Worker deployment, live heartbeat, public Moltbook action or paid resource used. Barry Onions untouched.
