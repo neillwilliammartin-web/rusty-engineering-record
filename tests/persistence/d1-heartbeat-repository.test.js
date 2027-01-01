@@ -6046,3 +6046,64 @@ test('bounded public-action usage owner candidates include exact chains for both
     }
   ]);
 });
+
+test('repository preparation and prepared-to-started APIs obey the one-way authority fence fixture', async () => {
+  const f = fixture();
+  f.db.database.exec(readFileSync(new URL('../fixtures/d1/public-action-authority-fence.sql', import.meta.url), 'utf8'));
+
+  const owner = job('fenced-submission-owner', 'notification-reply', 1);
+  await f.repository.saveJob(owner);
+  await f.repository.updateJob({ ...owner, state: 'running' });
+  const intent = {
+    id: 'fenced-submission-action',
+    idempotencyKey: owner.idempotencyKey,
+    kind: 'notification-reply',
+    sourceId: owner.sourceId,
+    payload: { postId: owner.sourceId, parentCommentId: 'parent-fence', text: 'A fenced reply.' }
+  };
+  await f.repository.savePublicActionIntent(intent, owner.id, 1);
+  const reservation = await f.repository.reserveUsage(
+    'notificationReplies', 1, owner.id, '2026-12-07T12:00:00.000Z'
+  );
+  assert.equal(reservation.ok, true);
+  const prepared = await f.repository.savePublicActionPreparation(
+    intent.id, '2026-12-07T12:00:00.000Z', reservation.reservation.id
+  );
+  assert.equal(prepared.status, 'prepared');
+
+  f.db.database.prepare(
+    'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
+  ).run('generation-repository-test', '2026-12-07T12:00:01.000Z');
+
+  await assert.rejects(
+    f.repository.beginPublicActionSubmission(
+      intent.id, '2026-12-07T12:00:02.000Z', reservation.reservation.id
+    ),
+    /rusty-public-action-authority-fenced/u
+  );
+
+  const afterFenceOwner = job('fenced-new-preparation-owner', 'notification-reply', 1);
+  await f.repository.saveJob(afterFenceOwner);
+  await f.repository.updateJob({ ...afterFenceOwner, state: 'running' });
+  const afterFenceIntent = {
+    id: 'fenced-new-preparation-action',
+    idempotencyKey: afterFenceOwner.idempotencyKey,
+    kind: 'notification-reply',
+    sourceId: afterFenceOwner.sourceId,
+    payload: { postId: afterFenceOwner.sourceId, parentCommentId: 'parent-fence', text: 'Must remain unprepared.' }
+  };
+  await f.repository.savePublicActionIntent(afterFenceIntent, afterFenceOwner.id, 1);
+  const afterFenceReservation = await f.repository.reserveUsage(
+    'notificationReplies', 1, afterFenceOwner.id, '2026-12-07T12:00:02.000Z'
+  );
+  assert.equal(afterFenceReservation.ok, true);
+  await assert.rejects(
+    f.repository.savePublicActionPreparation(
+      afterFenceIntent.id, '2026-12-07T12:00:02.000Z', afterFenceReservation.reservation.id
+    ),
+    /rusty-public-action-authority-fenced/u
+  );
+
+  assert.equal(await f.repository.getPublicActionSubmission(intent.id), null);
+  assert.equal(await f.repository.getPublicActionSubmission(afterFenceIntent.id), null);
+});
