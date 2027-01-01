@@ -429,7 +429,8 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
     },
 
     async readDiscussionDiscoverySourceWorkUnit({
-      source, limit = 50, workProfile = 'all', allowSearches = true, allowBudgetFallback = false
+      source, limit = 50, workProfile = 'all', allowSearches = true, allowBudgetFallback = false,
+      now = null
     } = {}) {
       if (!source || typeof source !== 'object' || Array.isArray(source) ||
           typeof source.sourceId !== 'string' || typeof source.type !== 'string') {
@@ -444,7 +445,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         throw new TypeError('optional budget fallback is restricted to Profile B submolt reads');
       }
       const profileB = workProfile === 'b';
-      const observedAtMs = typeof now === 'number' ? now : Date.parse(now);
+      const observedAtMs = typeof now === 'number' ? now : Date.parse(now ?? '');
       const readPosts = (options, { allowBudgetFallback = false } = {}) => readPublicPostsWithFallback(client, options, {
         fallbackClient,
         primaryMethod: profileB ? 'getPublicPostsOnce' : 'getPosts',
