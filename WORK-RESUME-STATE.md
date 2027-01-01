@@ -1,3 +1,14 @@
+## 2027-01-01T20:22:31.618Z UTC — five-section research projection fixture added
+
+- All five required PR workflows passed on prior exact head b1900452d1c36085d464c51390a785a3ea94cfa8: offline verification, writing regression, offline CPU profile, fast PR feedback and full Source CI. Source CI included full offline tests, one-day AI Neuron replay, reproducible production build/archive and isolated build checks; no deployment.
+- Added src/activity-control/offline-d1-research-projection.js and tests/unit/offline-d1-research-projection.test.js. The fixture-only importer maps all five research sections into SQLite tables matching the DO research-store schemas in one transaction, preserves every source field, stores the fingerprint/manifest and checks complete field-level readback.
+- Crash tests cover interruption after manifest and after each of the five section writes, plus before commit. Post-commit crash replay, tamper detection, fingerprint conflict and non-empty target rejection are covered.
+- This is explicitly fixture-only: it cannot run against production storage, does not import runtime/action/reservation records, and creates no AI allowance, public-action authority or claimable work.
+- New exact head: 3fac6bb2446fdf9c061bb0701a7152428968cae7. CI for this new head is pending; do not claim the fixture tests pass until exact-head checks complete.
+- Next: inspect exact-head test results, then extend only if mapping gaps are exposed. Reservation history and all runtime records remain separate blocked sections. No production integration/deployment/live operation.
+
+---
+
 ## 2027-01-01T20:19:38.364Z UTC — projection readiness tightened for unpreserved reservation history
 
 - Exact-head CI on the prior head `3cb62aa8c4b3decd098cc203b42ae9fb08dc4dab`: all five required workflows passed.
