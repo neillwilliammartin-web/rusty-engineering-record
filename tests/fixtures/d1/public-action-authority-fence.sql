@@ -51,11 +51,12 @@ BEFORE UPDATE ON rusty_runtime_records
 WHEN OLD.record_type = 'action_submission'
   AND NEW.record_type = 'action_submission'
   AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
+  AND NOT (OLD.state = 'prepared' AND NEW.state = 'started')
   AND (
     NOT (
       (OLD.state = 'started' AND NEW.state IN ('receipt-saved', 'readback-saved'))
       OR (OLD.state = 'receipt-saved' AND NEW.state = 'readback-saved')
-      OR (OLD.state = 'prepared' AND NEW.state IN ('started', 'readback-saved'))
+      OR (OLD.state = 'prepared' AND NEW.state = 'readback-saved')
     )
     OR NEW.record_id IS NOT OLD.record_id
     OR NEW.idempotency_key IS NOT OLD.idempotency_key
@@ -72,14 +73,11 @@ WHEN OLD.record_type = 'action_submission'
     OR NEW.created_at IS NOT OLD.created_at
     OR json_valid(OLD.payload_json) <> 1
     OR json_valid(NEW.payload_json) <> 1
-    OR (
-      NOT (OLD.state = 'prepared' AND NEW.state = 'started')
-      AND json_remove(OLD.payload_json,
-           '$.state', '$.receipt', '$.receiptSavedAt', '$.resolutionState', '$.completedAt')
-         IS NOT
-         json_remove(NEW.payload_json,
-           '$.state', '$.receipt', '$.receiptSavedAt', '$.resolutionState', '$.completedAt')
-    )
+    OR json_remove(OLD.payload_json,
+         '$.state', '$.receipt', '$.receiptSavedAt', '$.resolutionState', '$.completedAt')
+       IS NOT
+       json_remove(NEW.payload_json,
+         '$.state', '$.receipt', '$.receiptSavedAt', '$.resolutionState', '$.completedAt')
   )
 BEGIN
   SELECT RAISE(ABORT, 'rusty-public-action-submission-transition-protected');
