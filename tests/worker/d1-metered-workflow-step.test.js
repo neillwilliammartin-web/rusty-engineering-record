@@ -412,9 +412,16 @@ function multiStepStore(initialResults = new Map()) {
     results,
     calls,
     async do(name, options, callback) {
-      calls.push({ name, options });
+      calls.push({ kind: 'do', name, options });
       if (results.has(name)) return results.get(name);
       const value = await callback();
+      results.set(name, value);
+      return value;
+    },
+    async sleep(name, duration) {
+      calls.push({ kind: 'sleep', name, duration });
+      if (results.has(name)) return results.get(name);
+      const value = { slept: true };
       results.set(name, value);
       return value;
     }
@@ -612,4 +619,61 @@ test('generic Workflow step admission holds use the shared durable hold path', a
   }), error => error.name === 'WorkflowStepBudgetHoldError' &&
     error.code === reason &&
     error.d1PreExecutionHold?.stepClass === 'unknown');
+});
+
+
+test('durable pacing sleeps are counted across replay and held before sleep when no slot remains', async () => {
+  const first = multiStepStore();
+  const guarded = [];
+  const wrapped = createD1MeteredWorkflowStep(
+    first, createD1UsageMeter(), createD1UsageMeter(), {
+      beforeStep({ stepName, stepOrdinal }) {
+        guarded.push({ stepName, stepOrdinal });
+      }
+    }
+  );
+  await wrapped.do('before-sleep', { retries: 0 }, async () => ({ before: true }));
+  await wrapped.sleep('public-action-minimum-gap:heartbeat-1:1', '21 seconds');
+  await wrapped.do('after-sleep', { retries: 0 }, async () => ({ after: true }));
+  assert.deepEqual(guarded, [
+    { stepName: 'before-sleep', stepOrdinal: 1 },
+    { stepName: 'after-sleep', stepOrdinal: 3 }
+  ]);
+
+  const replay = multiStepStore(new Map([
+    ['before-sleep', first.results.get('before-sleep')],
+    ['public-action-minimum-gap:heartbeat-1:1', first.results.get('public-action-minimum-gap:heartbeat-1:1')]
+  ]));
+  const replayGuarded = [];
+  const replayWrapped = createD1MeteredWorkflowStep(
+    replay, createD1UsageMeter(), createD1UsageMeter(), {
+      beforeStep({ stepName, stepOrdinal }) {
+        replayGuarded.push({ stepName, stepOrdinal });
+      }
+    }
+  );
+  await replayWrapped.do('before-sleep', { retries: 0 }, async () => {
+    throw new Error('replayed step must not execute');
+  });
+  await replayWrapped.sleep('public-action-minimum-gap:heartbeat-1:1', '21 seconds');
+  await replayWrapped.do('after-sleep', { retries: 0 }, async () => ({ after: true }));
+  assert.deepEqual(replayGuarded, [{ stepName: 'after-sleep', stepOrdinal: 3 }]);
+
+  const atLimit = multiStepStore();
+  const limited = createD1MeteredWorkflowStep(
+    atLimit, createD1UsageMeter(), createD1UsageMeter(), {
+      beforeStep() {}
+    }
+  );
+  for (let index = 1; index <= 40; index += 1) {
+    await limited.do('work-' + index, { retries: 0 }, async () => ({ index }));
+  }
+  await assert.rejects(
+    limited.sleep('public-action-minimum-gap:heartbeat-2:1', '21 seconds'),
+    error => error.name === 'WorkflowStepBudgetHoldError' &&
+      error.code === 'workflow-step-budget-exhausted' &&
+      error.d1PreExecutionHold?.version === 1
+  );
+  assert.equal(atLimit.calls.filter(call => call.kind === 'sleep').length, 0,
+    'a denied sleep must not enter the durable Workflow step');
 });
