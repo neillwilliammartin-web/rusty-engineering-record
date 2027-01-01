@@ -511,6 +511,8 @@ export class RustyActivityControlStateMachine {
               existingSnapshotAck.d1_submitted_post_attempts_json !== validatedSnapshotImport.d1SubmittedPostAttemptsJson) {
             throw new Error('snapshot-import-ack-content-mismatch');
           }
+        } else if (existingSnapshotAck) {
+          throw new Error('snapshot-import-ack-omitted-on-replay');
         }
         const existingHeartbeatCounts = rows(this.sql,
           'SELECT heartbeat_id, comment_reply_count FROM rusty_activity_heartbeat_counts WHERE day_utc=? ORDER BY heartbeat_id',
@@ -597,7 +599,12 @@ export class RustyActivityControlStateMachine {
       throw new Error('invalid-seed-acknowledgement-day');
     }
     const day = one(this.sql, 'SELECT * FROM rusty_activity_day WHERE singleton=1');
-    if (!day) return Object.freeze({ status: 'not-seeded' });
+    if (!day) {
+      const orphanedAck = one(this.sql,
+        'SELECT singleton FROM rusty_activity_snapshot_import_ack WHERE singleton=1');
+      if (orphanedAck) throw new Error('seed-acknowledgement-snapshot-import-orphaned');
+      return Object.freeze({ status: 'not-seeded' });
+    }
     if (expectedDayUtc !== null && day.day_utc !== expectedDayUtc) {
       throw new Error('seed-acknowledgement-day-conflict');
     }
