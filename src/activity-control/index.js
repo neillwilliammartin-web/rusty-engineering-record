@@ -47,7 +47,7 @@ export class RustyActivityControl {
     return this.submissionProtocol.get(actionId);
   }
 
-  getResearchRecord(id) { return this.researchRecords.get(id); }
+  getIndependentResearchRecord(id) { return this.researchRecords.get(id); }
   listIndependentResearchRecords(options) { return this.researchRecords.list(options); }
   saveIndependentResearchRecord(record, options) { return this.researchRecords.save(record, options); }
   seedIndependentResearchRecord(record) { return this.researchRecords.seed(record); }
