@@ -312,3 +312,32 @@ test('definitive not-sent original post keeps its daily attempt slot reserved', 
   assert.equal(result.publication, 'not-visible');
   assert.equal(result.slotReleased, false);
 });
+
+
+test('D1 prepared no-send completion closes without POST and releases only a reserved comment slot', () => {
+  const ctx = prepared();
+  const noSend = ctx.protocol.apply(identity.actionId, command('record-no-send', 'deadline-no-send', {
+    transportOutcome: 'not-sent', reason: 'logical-heartbeat-deadline-before-public-submit'
+  }));
+  assert.equal(noSend.status, 'readback-saved');
+  assert.equal(noSend.postAllowed, false);
+  assert.equal(noSend.state.startedAt, null);
+  assert.equal(noSend.state.readback.source, 'pre-submit-gate');
+  assert.equal(noSend.state.readback.visible, false);
+  const settled = ctx.protocol.apply(identity.actionId, command('settle', 'deadline-settle'));
+  assert.equal(settled.status, 'quarantined');
+  assert.equal(settled.publication, 'not-visible');
+  assert.equal(settled.slotReleased, true);
+  assert.throws(() => claim(ctx, 'claim-after-no-send'), /send-already-claimed-or-action-not-prepared/);
+});
+
+test('prepared no-send cannot be used after a POST claim or with an accepted transport', () => {
+  const ctx = prepared(); claim(ctx);
+  assert.throws(() => ctx.protocol.apply(identity.actionId, command('record-no-send', 'invalid-after-start', {
+    transportOutcome: 'not-sent', reason: 'too-late'
+  })), /pre-submit-no-send-requires-prepared/);
+  const fresh = prepared();
+  assert.throws(() => fresh.protocol.apply(identity.actionId, command('record-no-send', 'invalid-accepted', {
+    transportOutcome: 'accepted', reason: 'invalid'
+  })), /pre-submit-no-send-outcome-invalid/);
+});
