@@ -126,7 +126,9 @@ export async function createD1ActivityProjectionPlan(snapshot) {
     item.classification === 'exact-lossless-mapping').length;
 
   return Object.freeze({
-    status: unsupportedCount === 0 ? 'classified-awaiting-transaction-proof' : 'blocked-unsupported-mapping',
+    status: unsupportedCount > 0 ? 'blocked-unsupported-mapping' :
+      historicalOnlyCount > 0 ? 'blocked-unpreserved-historical-records' :
+        'classified-awaiting-transaction-proof',
     dayUtc: verification.dayUtc,
     sourceFingerprint: verification.fingerprint,
     sourceRecordCount: expectedCount,
@@ -149,7 +151,8 @@ export function assertD1ActivityProjectionPlanReady(plan) {
     fail('plan-authority-invariant-invalid');
   }
   if (plan.status !== 'classified-awaiting-transaction-proof' ||
-      plan.classificationCounts?.unsupportedConflicting !== 0) {
+      plan.classificationCounts?.unsupportedConflicting !== 0 ||
+      plan.classificationCounts?.historicalOnly !== 0) {
     fail('unsupported-source-mapping');
   }
   return true;
