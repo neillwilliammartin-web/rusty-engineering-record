@@ -91,3 +91,44 @@ test('empty source sections remain explicitly represented in the section invento
     assert.equal(Number.isSafeInteger(plan.sectionCounts[section]), true);
   }
 });
+
+test('historical-only reservations block readiness until a durable history target exists', async () => {
+  const snapshot = await snapshotFixture();
+  snapshot.runtimeRecords.pages[0].rows = [];
+  snapshot.runtimeRecords.pages[0].rowCount = 0;
+  snapshot.runtimeRecords.rowCount = 0;
+  snapshot.runtimeRecords.sourceCount = 0;
+  for (const type of D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES) {
+    snapshot.recordTypeInventory[type] = 0;
+  }
+  snapshot.communityActionReservations.pages[0].rows = [{
+    idempotency_key: 'released-reservation-1',
+    day_utc: dayUtc,
+    bucket: 'ordinary_comment',
+    action_type: 'thread-participation',
+    amount: 1,
+    status: 'released',
+    created_at: at,
+    updated_at: at,
+    settled_at: null
+  }];
+  snapshot.communityActionReservations.pages[0].rowCount = 1;
+  snapshot.communityActionReservations.rowCount = 1;
+  snapshot.communityActionReservations.sourceCount = 1;
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+
+  const plan = await createD1ActivityProjectionPlan(snapshot);
+  assert.deepEqual(plan.classificationCounts, {
+    exactLosslessMapping: 4,
+    historicalOnly: 1,
+    unsupportedConflicting: 0
+  });
+  assert.equal(plan.status, 'blocked-unpreserved-historical-records');
+  assert.equal(plan.classifications.find(row =>
+    row.sourceSection === 'communityActionReservations').target, null);
+  assert.equal(plan.createsAuthority, false);
+  assert.equal(plan.grantsAiAllowance, false);
+  assert.equal(plan.createsClaimableActions, false);
+  assert.throws(() => assertD1ActivityProjectionPlanReady(plan),
+    /unsupported-source-mapping/u);
+});
