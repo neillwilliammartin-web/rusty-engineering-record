@@ -150,9 +150,15 @@ test('crash after claim commit but before POST leaves started and prevents repla
 test('crash after POST before receipt preserves started and recovery is GET-only', () => {
   const ctx = prepared();
   assert.equal(claim(ctx).postAllowed, true);
-  const simulatedPostCount = 1;
-  assert.equal(ctx.protocol.get(identity.actionId).status, 'started');
-  assert.throws(() => claim(ctx, 'claim-replay'), /send-already-claimed/);
+  let simulatedPostCount = 0;
+  assert.throws(() => {
+    simulatedPostCount += 1; // Simulated external POST after the durable claim.
+    throw new Error('injected-crash-after-post-before-receipt');
+  }, /injected-crash-after-post-before-receipt/);
+  const restarted = reopen(ctx);
+  assert.equal(restarted.protocol.get(identity.actionId).status, 'started');
+  assert.equal(getSubmissionRecoveryMode(restarted.protocol.get(identity.actionId)), 'authoritative-get-only');
+  assert.throws(() => claim(restarted, 'claim-replay'), /send-already-claimed/);
   assert.equal(simulatedPostCount, 1);
 });
 
