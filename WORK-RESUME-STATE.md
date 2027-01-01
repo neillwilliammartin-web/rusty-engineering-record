@@ -1,3 +1,15 @@
+## 2027-01-01T15:57:00.878Z UTC — publication visibility classification corrected
+
+- Exact rendered public readback without a green Verified badge is **publication PASS**: state `visible`, reason `public-readback-confirmed`, retryable false, and counts against the daily public-action cap. Green Verified is separate challenge metadata.
+- The 10:15 `everyday-verdict` post was visible in public API readback; classify it as published, with badge metadata unverified. It is not held merely because the green badge was not found.
+- API-only profile metadata without an exact rendered listing remains insufficient.
+- The remaining unresolved retained cases are thread actions whose exact public readback was not visible and notification-reply recovery whose readback was unavailable. They remain held/quarantined, GET-only; no POST replay.
+- Durable D1 `action_submission` inventory is still required to reconcile all six retained Workflow cases and prove no orphaned/uncertain action remains.
+- Regression: `tests/unit/public-actions.test.js`, commit `f69371b522d804b6b106ebeeecd0a8a32ca53d5d`. Evidence clarification: `docs/evidence/2026-12-31-d1-stale-snapshot-fallback-design.md`, commit `03ccfe07a217d11373dce20e64c66c590db064dc`.
+- Before → after: public visibility vs badge classification 70% → 100% rule documented/tested; durable D1 action_submission reconciliation remains 70%; production release 39% → 39%.
+
+---
+
 ## 2027-01-01T15:56:33.082Z UTC — live D1 ledger and complete action_submission inventory
 
 **Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; source-bearing head `72eaa4df182934a25a682e43b78f5e6b593bc5a2`; latest evidence commit `4e5181217c5c5bd59a14b660bbdda291304daad1`. Draft, unmerged, mergeable. No production deployment.
