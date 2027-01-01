@@ -1,3 +1,13 @@
+## 2027-01-01T20:24:13.660Z UTC — research projection guard hardening
+
+**Decision:** compare target rows by their primary identity and verify all source fields, independent of collation/order differences. Reject target history-generation state unless all four known kinds exist at generation zero. This avoids overwriting pre-existing fixture state and prevents false mismatches from differing sort semantics.
+
+**Validation:** exact head 421fbd85db42200539f8b060482ef5376b217b0f has offline verification and first-pass writing checks passed; full Source CI, fast PR feedback and offline CPU profile were still running at the recorded checkpoint. No full pass claimed.
+
+**Boundary:** fixture-only. No production integration or deployment. Historical reservations and unsupported runtime records remain blocked; no authority/AI allowance is created.
+
+---
+
 ## 2027-01-01T20:22:31.618Z UTC — atomic research projection fixture is not production integration
 
 **Decision:** add a fixture-only, single-transaction projection of the five D1 research sections into tables matching the Activity-Control research-store schemas. Preserve source fields without defaults or lifecycle conversion, record the source fingerprint, and verify every field on target readback. Inject crashes after the manifest, after each section, and before commit; recover a post-commit crash by exact replay.
