@@ -428,7 +428,7 @@ const variedComments = [
     'Rusty work must also be charged to the same shared parent budget');
   assert.ok(sharedParentBudget.used <= sharedParentBudget.workingLimit,
     'Rusty must leave the protected reserve untouched after other Workers use the same daily allowance');
-  const laneNames = ['aiScheduledPosts','aiCommunityComments','aiCommunityCommentRepairs','aiConversationReturns','aiInitialDiscussionComments','aiNotificationReplies','aiVerificationChecks','aiWritingCritiques'];
+  const laneNames = ['aiScheduledPosts','aiCommunityComments','aiCommunityCommentRepairs','aiConversationReturns','aiInitialDiscussionComments','aiNotificationReplies','aiNotificationReplyRepairs','aiVerificationChecks','aiWritingCritiques'];
   const laneUsage = {};
   for (const lane of laneNames) laneUsage[lane] = await runtime.repository.getBudgetSnapshot(lane, NOW);
   const communityBudget = laneUsage.aiCommunityComments;
@@ -537,7 +537,6 @@ test('community work cannot consume the protected notification reserve and each 
     const isNotification = promptPayload.purpose === 'notification-reply' || /direct notification reply/i.test(systemText) ||
       /"purpose"\s*:\s*"notification-reply"/iu.test(serializedInput) ||
       /^Notification \d+$/u.test(subject) || /direct notification/i.test(subject) ||
-      /notification/i.test(serializedInput) ||
       /direct reply to the exact notification comment/i.test(systemText) ||
       /Checker: first-person stance/i.test(systemText);
     // A deliberately high but bounded community-draft charge proves the
