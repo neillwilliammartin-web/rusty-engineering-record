@@ -1,3 +1,15 @@
+## 2027-01-01T15:19:12.388Z UTC — DELETE trigger delayed Insights qualification
+
+- Exact BEFORE DELETE trigger aborted as expected; row preserved; trigger/fence removed; probe row deleted after fence removal; final cleanup query empty.
+- Delayed Insights exact DELETE fingerprint: 5 reported executions / 1 read / 1 write aggregate. The successful cleanup DELETE returned direct 1/1, so the aggregate is consistent with no extra rows from the blocked attempt, but the failed statement is not individually isolated. Do not claim direct 0/0.
+- Candidate DB aggregate 86/9; visible sampled fingerprints do not fully reconcile it.
+- Blocked readback-saved→started UPDATE fingerprint remains absent; its cost is unknown.
+- No further query-bound changes; state-update bound remains 2/3.
+- Before → after: DELETE execution/cleanup 0% → 100%; DELETE billing attribution 0% → 50% (aggregate-consistent, not isolated); blocked UPDATE attribution 0% → 0% pending; production release 39% → 39%.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; PR comment #8284162202.
+
+---
+
 ## 2027-01-01T15:18:53.575Z UTC — delayed DELETE billing result closes tested trigger evidence
 
 **Single candidate:** PR #1675, current observed head `44c0f2cb602dc88494f397f5a0445a183bcd7f95`; open, draft, mergeable, unmerged and undeployed.
