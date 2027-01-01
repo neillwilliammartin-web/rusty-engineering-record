@@ -2150,6 +2150,85 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   assert.equal(runtime.repository.reports[0].counts.workflowSteps, workflowSummary.workflowStepCount);
 });
 
+test('a persisted normal heartbeat report is not overwritten when later completion fails', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const heartbeatState = {
+    activeRun: {
+      runId: heartbeatId,
+      startedAt: scheduledAt,
+      leaseExpiresAt: '2026-12-21T21:45:00.000Z'
+    },
+    nextHeartbeatAt: null
+  };
+  runtime.repository.getHeartbeatState = async () => structuredClone(heartbeatState);
+  const completionFailure = new Error('fixture heartbeat completion failure');
+  const runtimeFactory = (_env, options) => {
+    const instance = runtime.factory(_env, options);
+    instance.repository.getHeartbeatState = async () => structuredClone(heartbeatState);
+    Object.assign(instance.repository, {
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs() { return []; },
+      async getJob() { return null; },
+      async getPublicActionIntent() { return null; },
+      async getPublicActionSubmission() { return null; },
+      async updateJob() { return true; }
+    });
+    instance.ports.storage = {
+      async beginPublicActionSubmission() { return { status: 'started' }; },
+      async savePublicActionSubmissionReceipt() { return true; },
+      async getPublicOutcome() { return null; },
+      async recordOutcome() { return true; },
+      async settleUsage() { return true; },
+      async savePublicActionPreparation() { return { status: 'prepared' }; },
+      async getPendingUsageReservationForJob() { return { status: 'not-found', reservation: null }; },
+      async markUsageUncertain() { return true; },
+      async completeHeartbeat() { throw completionFailure; }
+    };
+    return instance;
+  };
+  const pendingHeartbeatCompletion = {
+    finishedAt: '2026-12-21T20:45:10.000Z',
+    finalStatus: 'idle',
+    completionReason: 'idle',
+    deadlineReached: false
+  };
+
+  await assert.rejects(runResearchWorkflowInstance({
+    event: {
+      payload: {
+        heartbeatId,
+        scheduledAt,
+        workProfile: 'b'
+      }
+    },
+    step,
+    env: {},
+    runtimeFactory,
+    publicActionPreparationStep: async ({ envelope }) => ({
+      status: 'no-due-public-action',
+      publicWrites: 0,
+      pendingHeartbeatCompletion,
+      heartbeatState,
+      envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+        phase: 'research-discovery',
+        workUnit: null,
+        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+      })
+    })
+  }), /heartbeat-completion-not-confirmed/u);
+
+  assert.equal(runtime.repository.reports.length, 1,
+    'the normal report and later failure must resolve to one heartbeat report');
+  assert.notEqual(runtime.repository.reports[0].status, 'failed',
+    'the later failure must not replace the already-persisted normal report');
+  assert.equal(runtime.repository.reports[0].heartbeatId, heartbeatId);
+  assert.equal(step.calls.filter(call => call.name.endsWith(':report')).length, 1,
+    'the normal report durable step must complete once');
+  assert.equal(step.calls.some(call => call.name.endsWith(':failure-report')), false,
+    'the outer catch must not write a failure report after the normal report is confirmed');
+});
+
 test('a failed Workflow writes a safe failed D1 report without changing its active lease or recovery alarm', async () => {
   const step = durableStepStore();
   const repository = createHeartbeatReportRepository();
