@@ -82,3 +82,16 @@ The target `rusty_activity_ai_reservations` is a different ledger. It stores an 
 The target AI reservation adapter already requires exact provider `cloudflare-workers-ai` and a model ID, and verifies the durable receipt. That proves attribution shape for a new AI reservation; it does not prove that all existing source reservations have been reconciled or that provider usage is complete.
 
 The safe next step is a deterministic cross-ledger mapping contract plus fixture reconciliation tests. It must account for every source row exactly once, keep unknown/pending reservations non-claimable, preserve released rows as historical evidence, and reject any record whose job owner or workflow chain is absent. No AI allowance grant follows from this work.
+
+
+## Re-check after independent research-record import hardening — 2027-01-01 20:08 UTC
+
+The dedicated ResearchRecordStore is now covered for insert, same-kind update, kind-change update and delete generation increments, exact generation restoration, replay/tamper detection and transaction rollback/restart.
+
+Two additional fail-closed checks were added:
+- Snapshot import rejects duplicate record IDs before opening the transaction. This prevents two source rows with the same identity from being silently collapsed by INSERT OR IGNORE.
+- The crash/restart test reads the persisted import-mode flag and asserts it is inactive after rollback. The import-mode activation, record writes, generation restoration and deactivation are all inside one SQLite transaction; a failed transaction must leave the flag at its pre-import inactive value.
+
+Commits: 0e9d2f51681658480fb64efaa8146574d3f3319f and b7ffa44fa9b9e13e1a25c9f57faa7102a7ba3885.
+
+These checks are newly added and are not yet claimed as passing until exact-head offline CI completes. This remains an independent research storage primitive, not an eight-section D1 projection. No production authority is opened.
