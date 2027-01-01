@@ -22,7 +22,7 @@ function timestamp(value, field) {
   return value;
 }
 
-function stateJson(value) {
+function validateStateJson(value) {
   if (typeof value !== 'string' || value.length > 65_536) {
     throw new Error('invalid-research-ledger-state-json');
   }
@@ -142,7 +142,7 @@ export class ResearchLedgerStore {
       status: cursor.status,
       claimToken: cursor.claimToken ?? null,
       claimExpiresAt: cursor.claimExpiresAt ?? null,
-      stateJson: stateJson(cursor.stateJson),
+      stateJson: validateStateJson(cursor.stateJson),
       createdAt: timestamp(cursor.createdAt, 'cursor-created-at'),
       updatedAt: timestamp(cursor.updatedAt, 'cursor-updated-at')
     };
@@ -193,7 +193,7 @@ export class ResearchLedgerStore {
     const key = requiredString(cursorId, 'cursor-id', 200);
     const token = requiredString(claimToken, 'claim-token', 200);
     const at = timestamp(now, 'checkpoint-now');
-    const nextState = stateJson(stateJson);
+    const nextState = validateStateJson(stateJson);
     if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1 ||
         !['scanning','deferred'].includes(status)) throw new Error('invalid-research-ledger-scan-checkpoint');
     return this.storage.transactionSync(() => {
@@ -209,7 +209,7 @@ export class ResearchLedgerStore {
     const key = requiredString(cursorId, 'cursor-id', 200);
     const token = requiredString(claimToken, 'claim-token', 200);
     const at = timestamp(now, 'complete-now');
-    const nextState = stateJson(stateJson);
+    const nextState = validateStateJson(stateJson);
     const kind = requiredString(generationKind, 'generation-kind', 100);
     if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1 ||
         !Number.isSafeInteger(expectedGeneration) || expectedGeneration < 0) {
