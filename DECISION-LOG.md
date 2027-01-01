@@ -7144,3 +7144,15 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 **Code commits:** `14ba2a30464285f7a4c569ebf89229f4ee6f4392`, `e0a42201da7b63d1093349682780818d8382bd25`, `39babf050226acade15b03e341067cb7a1756bc6`; evidence correction `228f47212d6269972661a7bbbe308cca8adbc38b`.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T20:33:36Z UTC — prototype-named runtime types fail closed
+
+**Before:** The explicit runtime gap lookup indexed a normal JavaScript object directly. Unknown record types matching inherited property names such as `constructor`, `__proto__` or `toString` could return inherited values rather than the required unknown-type reason.
+
+**Change:** Changed the lookup to require `Object.hasOwn` before returning a mapped reason. Added regression assertions for those prototype-named values alongside an ordinary future type. Updated the evidence matrix to state the exact test coverage.
+
+**After:** Unknown runtime types now consistently return `unknown-runtime-record-type`, including prototype-named inputs. No source record can inherit an accidental mapping from the lookup object's prototype. Exact-head CI for the latest commit is pending; no pass is claimed.
+
+**Code commits:** `a88687558dff5c211d69d687cd9955f74f1f556b`, `58f81300bd18bc24574ddc44ceb470cf7ac3a380`; evidence update `d84f16a84d5150bdc38377ef0e9dd9b93561ad3c`.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
