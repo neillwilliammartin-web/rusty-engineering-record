@@ -22,7 +22,9 @@ export function createD1() {
   return {
     prepare(sql) {
       let values = [];
+      const readOnly = /^(SELECT|PRAGMA|WITH)\\b/u.test(sql.trim().toUpperCase());
       return {
+        readOnly,
         bind(...args) { if (args.length > 100) throw new Error('D1_ERROR: too many SQL variables'); values = args; return this; },
         async first() { return database.prepare(sql).get(...values) ?? null; },
         async all() {
@@ -53,7 +55,9 @@ export function createD1() {
           if (!statement || typeof statement.run !== 'function') {
             throw new TypeError('D1 batch entries must be prepared statements');
           }
-          results.push(await statement.run());
+          results.push(statement.readOnly === true
+            ? await statement.all()
+            : await statement.run());
         }
         database.exec('COMMIT');
         return results;
