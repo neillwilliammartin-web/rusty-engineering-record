@@ -472,3 +472,22 @@ This remains an isolated offline prototype, not a working production action lane
 **Hard blocker confirmed:** the atomic Durable Object claim is implemented in the isolated state machine, including exact owner-linked thread-reservation validation, but it is not connected to the public POST path. At this revision, neither `src/worker/runtime-factory.js` nor `src/worker/public-action-workflow-coordinator.js` references the Activity-Control binding or `claimAction`. The existing `executeCommunityActionJob` reserves through its current storage adapter and then calls `communityActions.submit(intent)` directly. Therefore the new claim/counter state machine does not yet gate normal-path public submissions, and cannot be treated as a deployed shared authority.
 
 Do not create or bind a production namespace, deploy, or enable a public action on the assumption that the claim path is active. Before any such activation, port the complete reservation and intent lifecycle, create an immutable content-hashed manifest, atomically prepare/claim before network I/O, record exact transport/readback proof and reservation settlement, and test the normal and stale-D1 paths end to end. The isolated wrapper continues to reject production budget grants; this integration gap is a release hold, not permission to bypass the gate.
+
+
+## 2027-01-01T01:14:05Z — Current per-heartbeat admission clarification
+
+The earlier three-shard / 44-step calculator discussion above describes an offline architecture option only. It is not the current live research Workflow admission limit, and it does not mean the live Worker has a 44-step cap.
+
+The current source path has a separate, stricter metered durable-step guard:
+
+- `src/worker/d1-metered-workflow-step.js` assigns one ordinal to each unique durable `step.do` or `step.sleep` identity and calls the pre-execution guard before the business callback.
+- `src/worker/research-workflow-instance.js` supplies the guard, which uses `canAdmitHeartbeatWorkflowStep`.
+- `src/worker/workflow-step-admission.js` caps unique durable identities at 45 per natural heartbeat. Its role-specific rules protect the public submission/readback, report/failure-report and settlement slots. The 42 value is the normal envelope/work allocation; the extra three identities are reserved for the bounded report/failure/settlement paths.
+- `src/worker/workflow-envelope.js` still validates up to 50 total / 48 work steps as a broad serialization and replay-compatibility bound. That wider schema limit is not the live admission allowance.
+- `src/worker/research-workflow-entrypoint.js` adds one separate PostHog summary durable step per heartbeat. The 48-slot entrypoint harness now executes and counts those steps, including a status-only and a failed instance.
+
+The resulting Rusty accounting ceiling is 48 × (45 metered heartbeat durable identities + 1 PostHog summary) = **2,208 steps/day**. The Rusty working ceiling remains 2,250, leaving 42 steps of additional headroom. This is an upper-bound accounting proof for the existing natural-slot entrypoint, not proof that the complete intended AI/public workload fits the per-heartbeat allowance or that other account Workflows cannot consume the account's remaining capacity.
+
+The 44-step calculator in `src/activity-control/daily-workflow-budget.js` remains an offline three-shard planning model. It is not wired into the live entrypoint and does not enforce the current Worker admission path. The three-shard architecture remains unselected. Do not conflate its 44-step planning input with the live 45-identity admission guard.
+
+Evidence at PR #1675 head `cdeae3a1454f1e8977044695873165c4fbc9ecc4`: full Source CI, fast PR feedback, offline verification, first-pass writing and offline CPU-profile checks all passed. The tests prove the report-persistence late-failure path, settlement identity replay, actual PostHog step accounting and the 48-slot worst-case admission arithmetic. They do not prove the stale-D1 public-action/AI runtime or account-wide Durable Object headroom. No production changes, merge or deployment.
