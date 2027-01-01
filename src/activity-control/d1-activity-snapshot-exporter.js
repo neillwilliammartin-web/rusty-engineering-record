@@ -21,7 +21,7 @@ function fail(code) {
 }
 
 function validDay(value) {
-  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/u.test(value)) return false;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
   const ms = Date.parse(value + 'T00:00:00.000Z');
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
 }
@@ -33,7 +33,7 @@ function validIso(value) {
 
 function validRevision(value) {
   return typeof value === 'string' && value.length > 0 && value.length <= 512 &&
-    value.trim() === value && !/[\\u0000-\\u001f]/u.test(value);
+    value.trim() === value && !/[\u0000-\u001f]/u.test(value);
 }
 
 function assertSource(source) {
@@ -75,7 +75,7 @@ export async function exportD1ActivitySnapshot(source, {
     for (const section of D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS) {
       const count = await source.readSectionCount(token, section);
       if (!Number.isSafeInteger(count) || count < 0 ||
-          count > SECTION_LIMITS[section]) {
+          count > SECTION_LIMITS[section] || count > pageSize * 256) {
         fail('source-count-invalid:' + section);
       }
       counts.set(section, count);
@@ -157,15 +157,19 @@ export async function exportD1ActivitySnapshot(source, {
     }
 
     const runtimeRows = snapshot.runtimeRecords.pages.flatMap(page => page.rows);
+    const recordTypeCounts = new Map();
+    for (const row of runtimeRows) {
+      recordTypeCounts.set(row.record_type,
+        (recordTypeCounts.get(row.record_type) ?? 0) + 1);
+    }
     snapshot.recordTypeInventory = Object.fromEntries(
       D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES.map(type => [
-        type, runtimeRows.filter(row => row.record_type === type).length
+        type, recordTypeCounts.get(type) ?? 0
       ])
     );
-    for (const row of runtimeRows) {
-      if (!Object.hasOwn(snapshot.recordTypeInventory, row.record_type)) {
-        snapshot.recordTypeInventory[row.record_type] =
-          runtimeRows.filter(item => item.record_type === row.record_type).length;
+    for (const [type, count] of recordTypeCounts) {
+      if (!Object.hasOwn(snapshot.recordTypeInventory, type)) {
+        snapshot.recordTypeInventory[type] = count;
       }
     }
 
