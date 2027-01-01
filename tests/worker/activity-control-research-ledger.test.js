@@ -1,0 +1,137 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { RustyActivityControl } from '../../src/activity-control/index.js';
+
+function createStorage() {
+  const db = new DatabaseSync(':memory:');
+  return {
+    db,
+    sql: {
+      exec(statement, ...bindings) {
+        const trimmed = statement.trim().toUpperCase();
+        if (/^(CREATE|DROP|ALTER)/u.test(trimmed)) {
+          db.exec(statement);
+          return Object.assign([], { rowsRead: 0, rowsWritten: 0 });
+        }
+        const stmt = db.prepare(statement);
+        if (/^(SELECT|PRAGMA|WITH)/u.test(trimmed)) {
+          const result = stmt.all(...bindings);
+          return Object.assign(result, { rowsRead: result.length, rowsWritten: 0 });
+        }
+        const result = stmt.run(...bindings);
+        return Object.assign([], { rowsRead: 0, rowsWritten: Number(result.changes) });
+      }
+    },
+    transactionSync(callback) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const result = callback();
+        db.exec('COMMIT');
+        return result;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    }
+  };
+}
+
+const at = '2027-01-01T10:00:00.000Z';
+const state = JSON.stringify({ scanDefinitionVersion: 1, afterId: null });
+
+test('research schedules persist independently of activity-day seeding', () => {
+  const storage = createStorage();
+  const first = new RustyActivityControl({ storage });
+  assert.equal(first.getResearchSchedule('discussion'), null);
+  assert.equal(first.setResearchSchedule('discussion', at), at);
+  const restarted = new RustyActivityControl({ storage });
+  assert.equal(restarted.getResearchSchedule('discussion'), at);
+  assert.throws(() => restarted.setResearchSchedule('discussion', 'not-a-time'),
+    /invalid-research-ledger-schedule-next-at/u);
+});
+
+test('learning records are immutable, idempotent and unique by post identity', () => {
+  const storage = createStorage();
+  const control = new RustyActivityControl({ storage });
+  const record = {
+    id: 'learning-1', postId: 'post-1', observedAt: at, score: 0.75,
+    payload: { reason: 'useful discussion' }
+  };
+  assert.deepEqual(control.saveLearningRecord(record), record);
+  assert.deepEqual(control.saveLearningRecord(record), record);
+  assert.deepEqual(control.getLearningRecord('learning-1'), record);
+  assert.deepEqual(control.listLearningRecords(10), [record]);
+  assert.throws(() => control.saveLearningRecord({ ...record, score: 0.8 }),
+    /research-ledger-learning-record-conflict/u);
+  assert.throws(() => control.saveLearningRecord({ ...record, id: 'learning-2' }),
+    /research-ledger-learning-record-conflict/u);
+});
+
+test('scan cursor claims use version and lease CAS and completion checks the generation', () => {
+  const storage = createStorage();
+  const control = new RustyActivityControl({ storage });
+  const cursor = control.createResearchScanCursor({
+    cursorId: 'cursor-1', scanType: 'joined-conversation', version: 0,
+    status: 'scanning', claimToken: null, claimExpiresAt: null,
+    stateJson: state, createdAt: at, updatedAt: at
+  });
+  assert.equal(cursor.version, 0);
+  assert.deepEqual(control.createResearchScanCursor({
+    cursorId: 'cursor-1', scanType: 'joined-conversation', version: 0,
+    status: 'scanning', claimToken: null, claimExpiresAt: null,
+    stateJson: state, createdAt: at, updatedAt: at
+  }), cursor);
+
+  const claimed = control.claimResearchScanCursor({
+    cursorId: 'cursor-1', expectedVersion: 0, claimToken: 'claim-a',
+    claimExpiresAt: '2027-01-01T10:02:00.000Z', now: at
+  });
+  assert.equal(claimed.version, 1);
+  assert.equal(claimed.claimToken, 'claim-a');
+  assert.equal(control.claimResearchScanCursor({
+    cursorId: 'cursor-1', expectedVersion: 0, claimToken: 'claim-stale',
+    claimExpiresAt: '2027-01-01T10:03:00.000Z', now: at
+  }), null);
+
+  assert.equal(control.checkpointResearchScanCursor({
+    cursorId: 'cursor-1', expectedVersion: 1, claimToken: 'claim-a',
+    now: '2027-01-01T10:01:00.000Z', status: 'deferred',
+    stateJson: JSON.stringify({ ...JSON.parse(state), retryAt: '2027-01-01T10:05:00.000Z' })
+  }).version, 2);
+
+  const reclaimed = control.claimResearchScanCursor({
+    cursorId: 'cursor-1', expectedVersion: 2, claimToken: 'claim-b',
+    claimExpiresAt: '2027-01-01T10:04:00.000Z',
+    now: '2027-01-01T10:02:00.000Z'
+  });
+  assert.equal(reclaimed.version, 3);
+  assert.equal(control.completeResearchScanCursor({
+    cursorId: 'cursor-1', expectedVersion: 3, claimToken: 'claim-b',
+    now: '2027-01-01T10:02:30.000Z', stateJson: state,
+    generationKind: 'joined-conversation', expectedGeneration: 4
+  }), null);
+
+  control.seedResearchHistoryGeneration('joined-conversation', 4);
+  const completed = control.completeResearchScanCursor({
+    cursorId: 'cursor-1', expectedVersion: 3, claimToken: 'claim-b',
+    now: '2027-01-01T10:02:30.000Z', stateJson: state,
+    generationKind: 'joined-conversation', expectedGeneration: 4
+  });
+  assert.equal(completed.status, 'complete');
+  assert.equal(completed.version, 4);
+  assert.equal(completed.claimToken, null);
+});
+
+test('history generations are seeded idempotently and advance monotonically with CAS', () => {
+  const storage = createStorage();
+  const control = new RustyActivityControl({ storage });
+  assert.equal(control.getResearchHistoryGeneration('discussion-candidate'), null);
+  assert.equal(control.seedResearchHistoryGeneration('discussion-candidate', 7), 7);
+  assert.equal(control.seedResearchHistoryGeneration('discussion-candidate', 7), 7);
+  assert.throws(() => control.seedResearchHistoryGeneration('discussion-candidate', 6),
+    /research-ledger-generation-conflict/u);
+  assert.equal(control.advanceResearchHistoryGeneration('discussion-candidate', 6), null);
+  assert.equal(control.advanceResearchHistoryGeneration('discussion-candidate', 7), 8);
+  assert.equal(control.getResearchHistoryGeneration('discussion-candidate'), 8);
+});
