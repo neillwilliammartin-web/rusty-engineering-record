@@ -69,6 +69,7 @@ function deriveHeartbeatSeedState(snapshot, seededAt) {
   let heartbeatCounts = [];
   let lastPublicActionAt = null;
   let lastPostAttemptAt = null;
+  let submittedPostAttempts = 0;
 
   if (stateRows.length === 1) {
     const state = parsePayload(stateRows[0], 'heartbeat-state-payload-invalid');
@@ -150,13 +151,15 @@ function deriveHeartbeatSeedState(snapshot, seededAt) {
     lastPublicActionAt = laterTimestamp(lastPublicActionAt, startedAt);
     if (intent.kind === 'post') {
       lastPostAttemptAt = laterTimestamp(lastPostAttemptAt, startedAt);
+      if (startedAt.slice(0, 10) === snapshot.dayUtc) submittedPostAttempts += 1;
     }
   }
 
   return Object.freeze({
     heartbeatCounts: Object.freeze(heartbeatCounts.map(item => Object.freeze(item))),
     lastPublicActionAt,
-    lastPostAttemptAt
+    lastPostAttemptAt,
+    submittedPostAttempts
   });
 }
 
@@ -546,6 +549,9 @@ function validatePublicPostCountReadback(readback, dayUtc, seededAt) {
       observedAtMs > Date.parse(seededAt)) {
     fail('public-post-count-readback-time-invalid');
   }
+  if (Date.parse(seededAt) - observedAtMs > 90 * 60 * 1000) {
+    fail('public-post-count-readback-stale');
+  }
 
   const seen = new Set();
   let count = 0;
@@ -584,6 +590,9 @@ function validatePublicPostCountReadback(readback, dayUtc, seededAt) {
  */
 export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seededAt, publicPostCountReadback = null } = {}) {
   const source = await buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt });
+  if (Date.parse(seededAt) - Date.parse(source.snapshotAt) > 90 * 60 * 1000) {
+    fail('d1-activity-snapshot-stale');
+  }
   const heartbeatStateRow = sectionRows(snapshot, 'runtimeRecords')
     .find(row => row.record_type === 'heartbeat_state' && row.record_id === 'singleton');
   const heartbeatState = heartbeatStateRow
@@ -601,6 +610,18 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
   if (!['available', 'unavailable'].includes(postCountStatus)) {
     fail('d1-submitted-post-attempt-status-invalid');
   }
+  if (postCountStatus === 'available' && rawSubmittedPostAttempts === null) {
+    fail('d1-submitted-post-attempt-count-missing');
+  }
+  const submissionMarkerPostAttempts = source.submittedPostAttempts;
+  if (!Number.isSafeInteger(submissionMarkerPostAttempts) ||
+      submissionMarkerPostAttempts < 0 || submissionMarkerPostAttempts > 5) {
+    fail('d1-submitted-post-attempt-marker-count-invalid');
+  }
+  const d1SubmittedPostAttemptsCount = Math.max(
+    rawSubmittedPostAttempts ?? 0, submissionMarkerPostAttempts
+  );
+  if (d1SubmittedPostAttemptsCount > 5) fail('d1-submitted-post-attempt-count-invalid');
   const publicPostEvidence = validatePublicPostCountReadback(
     publicPostCountReadback, source.dayUtc, seededAt
   );
@@ -609,8 +630,8 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     verified: true,
     postCountReadbackVerified,
     commentReplyCommitted: source.publicActionUsageCounts.sharedCommitted,
-    joinedCommentCommitted: source.communitySeed.joinedCommentCommitted,
-    postsCommitted: postCountReadbackVerified ? publicPostEvidence.count : 0,
+    joinedCommentCommitted: source.publicActionUsageCounts.joinedCommitted,
+    postsCommitted: Math.max(publicPostEvidence?.count ?? 0, d1SubmittedPostAttemptsCount),
     followCommitted: source.communitySeed.followCommitted
   });
   const unresolvedSharedUsage = source.publicActionUsageCounts.sharedPending > 0 ||
@@ -666,8 +687,12 @@ export async function buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seeded
     seedArguments,
     sourceReady,
     d1SubmittedPostAttempts: Object.freeze({
-      status: postCountStatus,
-      count: rawSubmittedPostAttempts,
+      status: postCountStatus === 'available'
+        ? 'available'
+        : submissionMarkerPostAttempts > 0 ? 'derived-from-submission-markers' : 'unavailable',
+      count: d1SubmittedPostAttemptsCount,
+      persistedCount: rawSubmittedPostAttempts,
+      submissionMarkerCount: submissionMarkerPostAttempts,
       source: 'd1-started-public-submission-markers'
     }),
     publicPostCountReadback: publicPostEvidence,
