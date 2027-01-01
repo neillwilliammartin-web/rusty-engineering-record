@@ -472,7 +472,7 @@ test('composes the full D1-owned seed counts from one snapshot generation', asyn
   ]);
 });
 
-test('rejects incomplete or inconsistent public-profile post readback', async () => {
+test('rejects incomplete or inconsistent public-profile post readback and a stale snapshot', async () => {
   const snapshot = await snapshotFixture();
   const incomplete = verifiedPublicPostCountReadback(2);
   incomplete.paginationComplete = false;
@@ -514,7 +514,7 @@ test('rejects incomplete or inconsistent public-profile post readback', async ()
     buildD1ActivitySeedFromVerifiedSnapshot({
       snapshot: staleSnapshot, seededAt, publicPostCountReadback: stale
     }),
-    /public-post-count-readback-stale/u
+    /d1-activity-snapshot-stale/u
   );
 });
 
