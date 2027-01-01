@@ -169,5 +169,7 @@ export function assertD1ActivityProjectionPlanReady(plan) {
 
 /** Return the fail-closed reason for a D1 runtime type without reading storage. */
 export function getD1RuntimeProjectionGap(recordType) {
-  return RUNTIME_MAPPING_GAPS[recordType] ?? 'unknown-runtime-record-type';
+  return Object.hasOwn(RUNTIME_MAPPING_GAPS, recordType)
+    ? RUNTIME_MAPPING_GAPS[recordType]
+    : 'unknown-runtime-record-type';
 }
