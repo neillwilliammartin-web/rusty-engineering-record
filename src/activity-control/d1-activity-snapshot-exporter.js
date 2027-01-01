@@ -62,13 +62,15 @@ export async function exportD1ActivitySnapshot(source, {
   }
 
   const opened = await source.openSnapshot();
-  if (!opened || !validRevision(opened.revision) || opened.token === undefined ||
-      opened.token === null) fail('source-snapshot-token-invalid');
+  if (!opened || opened.token === undefined || opened.token === null) {
+    fail('source-snapshot-token-invalid');
+  }
 
   const token = opened.token;
   const revision = opened.revision;
   let primaryError = null;
   try {
+    if (!validRevision(revision)) fail('source-snapshot-token-invalid');
     const counts = new Map();
     for (const section of D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS) {
       const count = await source.readSectionCount(token, section);
