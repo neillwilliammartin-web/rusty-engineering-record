@@ -65,9 +65,16 @@ function createReadbackProof(action, payload, readback, readbackAt) {
     kind: action.kind,
     targetId: action.targetId ?? null,
     contentHash: action.contentHash,
-    outcomeRef: remoteId,
-    readbackStatusCode: readback?.available === true ? 200 : null,
-    readbackAt,
+    remoteId,
+    renderedBadgeCommentId: commentAction && typeof badge?.commentId === 'string' ? badge.commentId : null,
+    renderedBadgePostId: !commentAction && typeof badge?.postId === 'string' ? badge.postId : null,
+    threadListed: readback?.threadListed === true,
+    profileListed: readback?.profileListed === true,
+    parentRelationConfirmed: readback?.parentRelationConfirmed === true,
+    profileTab: readback?.profileTab === 'Posts' ? 'Posts' : null,
+    outcomeRef: typeof readback?.outcomeRef === 'string' ? readback.outcomeRef : null,
+    readbackStatusCode: Number.isInteger(readback?.readbackStatusCode) ? readback.readbackStatusCode : null,
+    readbackAt: typeof readback?.readbackAt === 'string' ? readback.readbackAt : null,
     ...(publicText ? { publicText } : {}),
     ...(typeof payload.submolt === 'string' ? { submolt: payload.submolt } : {}),
     ...(Array.isArray(payload.inspirationIds) ? { inspirationIds: payload.inspirationIds } : {})
@@ -129,14 +136,15 @@ export function createPublicActionRecoveryAdapter({
           }
         }
 
-        const readbackAt = validTimestamp(nowProvider(), 'recovery-readback-time');
+        const resultAt = validTimestamp(nowProvider(), 'recovery-result-time');
         const proof = payload && intent
-          ? createReadbackProof(action, payload, readback, readbackAt)
+          ? createReadbackProof(action, payload, readback, resultAt)
           : null;
         const recorded = await control.recordActionResult({
           actionId: action.actionId,
           claimToken: action.claimToken,
-          proof
+          proof,
+          now: resultAt
         });
         if (!recorded || !['verified', 'quarantined'].includes(recorded.status)) {
           throw new Error('Durable Object did not confirm terminal recovery result');
