@@ -245,6 +245,48 @@ export default {
         }
       };
       try {
+        if (url.searchParams.get('order') === 'fence-first') {
+          await run('activate-fence-first', env.DB.prepare(`INSERT INTO rusty_public_action_authority_fence
+            (fence_id,generation,activated_at) VALUES (1,?,?)`)
+            .bind(prefix + ':generation', at));
+          const blockedPrepared = await expectBlocked('fence-first-prepared-insert', () =>
+            run('fence-first-prepared-insert', env.DB.prepare(`INSERT INTO rusty_runtime_records
+              (record_type,record_id,state,created_at,updated_at,payload_json)
+              VALUES ('action_submission',?,'prepared',?,?,?)`)
+              .bind(prefix + ':prepared', at, at, '{}')));
+          const blockedStarted = await expectBlocked('fence-first-started-insert', () =>
+            run('fence-first-started-insert', env.DB.prepare(`INSERT INTO rusty_runtime_records
+              (record_type,record_id,state,created_at,updated_at,payload_json)
+              VALUES ('action_submission',?,'started',?,?,?)`)
+              .bind(prefix + ':started', at, at, '{}')));
+          const blockedReceipt = await expectBlocked('fence-first-receipt-saved-insert', () =>
+            run('fence-first-receipt-saved-insert', env.DB.prepare(`INSERT INTO rusty_runtime_records
+              (record_type,record_id,state,created_at,updated_at,payload_json)
+              VALUES ('action_submission',?,'receipt-saved',?,?,?)`)
+              .bind(prefix + ':receipt', at, at, '{}')));
+          const rows = await env.DB.prepare(`SELECT record_id FROM rusty_runtime_records
+            WHERE record_type='action_submission' AND record_id IN (?,?,?)`)
+            .bind(prefix + ':prepared', prefix + ':started', prefix + ':receipt').all();
+          const fence = await env.DB.prepare(`SELECT generation FROM rusty_public_action_authority_fence
+            WHERE fence_id=1`).first();
+          const checks = {
+            fenceActivatedFirst: fence?.generation === prefix + ':generation',
+            preparedInsertBlocked: blockedPrepared.blocked,
+            startedInsertBlocked: blockedStarted.blocked,
+            receiptSavedInsertBlocked: blockedReceipt.blocked,
+            noSubmissionRowsCreated: (rows.results ?? []).length === 0
+          };
+          return Response.json({
+            ok: Object.values(checks).every(Boolean),
+            checks,
+            blockedOperations: [blockedPrepared, blockedStarted, blockedReceipt],
+            d1Metadata: metrics,
+            localOnly: true,
+            publicWritesEnabled: false,
+            note: 'Fence-first serialized ordering under local workerd D1; not simultaneous concurrency or production billing evidence.'
+          });
+        }
+
         // Write-before-fence ordering: this prepared row is durable inventory.
         await run('pre-fence-prepared-insert', env.DB.prepare(`INSERT INTO rusty_runtime_records
           (record_type,record_id,state,created_at,updated_at,payload_json)
