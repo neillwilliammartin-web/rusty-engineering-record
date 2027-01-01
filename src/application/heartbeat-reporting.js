@@ -1039,6 +1039,13 @@ export function buildHeartbeatReport({
   const confirmed = (event) => isPubliclyVisibleAction(event) && (
     requiresPublicVerification(event) || actionKind('follow-agent')(event)
   );
+  const verifiedPublicActionKeys = new Set(actionEvents.filter(verificationConfirmed)
+    .map(publicActionKey).filter(Boolean));
+  const hasVisibleButUnverifiedActions = actionEvents.some(event =>
+    isPublicActionEvent(event) && isPubliclyVisibleAction(event) &&
+    requiresPublicVerification(event) && !verificationConfirmed(event) &&
+    !(publicActionKey(event) !== null && verifiedPublicActionKeys.has(publicActionKey(event)))
+  );
   // Count badge/readback-pending attempts only when the event carries an
   // explicit readback/verification signal or is held for readback. A bare
   // generic confirmation with no public evidence is not badge-pending.
@@ -1369,7 +1376,7 @@ export function buildHeartbeatReport({
   // the rendered green Verified badge for every post/comment/reply action.
   const verificationPending = counts.publicActionsAttempted > counts.publicActionsVisible ||
     counts.publicActionsVisible > counts.publicActionsConfirmed ||
-    visibleButUnverifiedActions.length > 0;
+    hasVisibleButUnverifiedActions;
   if (verificationPending) {
     cleanProblems.push('One or more public actions lack exact visibility or rendered green Verified badge proof; those actions remain held and this heartbeat cannot PASS.');
   }
@@ -1734,8 +1741,6 @@ export function buildHeartbeatReport({
       readbackAt: cleanLine(event.details?.readbackAt),
       resolution: cleanLine(resolutionState(event))
     }));
-  const verifiedPublicActionKeys = new Set(actionEvents.filter(verificationConfirmed)
-    .map(publicActionKey).filter(Boolean));
   const isUnverifiedPublicAction = event => requiresPublicVerification(event) &&
     !verificationConfirmed(event) &&
     !(publicActionKey(event) !== null && verifiedPublicActionKeys.has(publicActionKey(event)));
