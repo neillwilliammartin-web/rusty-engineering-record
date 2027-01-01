@@ -47,17 +47,23 @@ function storageFixture() {
 }
 
 async function snapshotFixture() {
+  const runtimeRows = [{
+    record_type: 'heartbeat_state', record_id: 'singleton',
+    state: 'active', created_at: at, updated_at: at, day_utc: dayUtc,
+    payload_json: JSON.stringify({ activeRun: null, nextHeartbeatAt: at })
+  }];
   const snapshot = {
     version: 1, dayUtc, snapshotAt: at,
     recordTypeInventory: Object.fromEntries(
-      D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES.map(type => [type, 0])
+      D1_ACTIVITY_SNAPSHOT_REQUIRED_RUNTIME_RECORD_TYPES.map(type =>
+        [type, type === 'heartbeat_state' ? 1 : 0])
     )
   };
   for (const name of D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS) {
     const data = name === 'researchHistoryGenerations'
       ? ['joined-discussion', 'joined-conversation', 'muted-discussion', 'discussion-candidate']
         .map(kind => ({ kind, generation: 0 }))
-      : [];
+      : name === 'runtimeRecords' ? runtimeRows : [];
     snapshot[name] = {
       complete: true, rowCount: data.length, sourceCount: data.length,
       pages: [{ cursor: null, nextCursor: null, rowCount: data.length, rows: data }]
@@ -90,6 +96,7 @@ test('stages all required ledger pages and only exposes a fully verified snapsho
   const readback = await store.readComplete(dayUtc);
   assert.equal(readback.verification.status, 'verified');
   assert.equal(readback.snapshot.fingerprint, snapshot.fingerprint);
+  assert.deepEqual(readback.snapshot.runtimeRecords.pages[0].rows, runtimeRows);
 });
 
 test('identical page retries are idempotent and conflicting page contents fail closed', async () => {
