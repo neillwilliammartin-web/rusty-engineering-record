@@ -65,11 +65,13 @@ test('thread participation preserves submolt names from object-shaped feed metad
 
 test('thread participation needs a self-checked relevant draft and avoids own, joined or muted threads', () => {
   const source = discussion();
-  const job = createThreadParticipationJob({ discussion: source, ownAgentId: 'my-agent', commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview, draftSelfChecked: true, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, now });
+  const job = createThreadParticipationJob({ discussion: source, ownAgentId: 'my-agent', ownerProfile: 'a', commentDraft: 'A useful reply.', commentDraftEditorialReview: validCommentEditorialReview, draftSelfChecked: true, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, now });
   assert.equal(job.kind, 'thread-participation');
   assert.equal(job.idempotencyKey, 'thread-participation:thread-1');
   assert.equal(job.payload.budgetClass, 'ordinary-comment');
+  assert.equal(job.payload.ownerProfile, 'a');
   assert.equal(job.payload.threadAuthorId, source.authorId);
+  assert.throws(() => createThreadParticipationJob({ discussion: source, ownAgentId: 'my-agent', ownerProfile: 'c', commentDraft: 'Reply', commentDraftEditorialReview: validCommentEditorialReview, draftSelfChecked: true, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, now }), /owning profile/u);
   assert.equal(job.payload.commentText, 'A useful reply.');
   assert.equal(job.payload.submolt, 'technology');
   assert.throws(() => createThreadParticipationJob({ discussion: discussion(), commentDraft: 'Reply', draftSelfChecked: false, now }), /self-checks/u);
