@@ -167,6 +167,30 @@ test('same command IDs reject substituted receipt and readback evidence', () => 
   assert.equal(store.get(identity.actionId).readback.remoteId, 'remote-original');
 });
 
+test('same command ID rejects substituted pre-submit no-send reason', () => {
+  const { store } = harness();
+  prepare(store);
+  const outcome = {
+    actionId: identity.actionId,
+    idempotencyKey: identity.idempotencyKey,
+    transportOutcome: 'not-sent',
+    publicReadback: 'not-visible',
+    publicReadbackEvidence: { available: false, visible: false },
+    submissionEvidence: { usageReservationId: identity.reservationId },
+    resolution: { state: 'not-visible' },
+    recordedAt: at
+  };
+  const first = command('record-no-send', 'no-send-reused', {
+    transportOutcome: 'not-sent', reason: 'preflight-disabled', outcome
+  });
+  assert.equal(store.apply(identity.actionId, first).publication, 'not-visible');
+  assert.equal(store.apply(identity.actionId, first).idempotent, true);
+  assert.throws(() => store.apply(identity.actionId, command('record-no-send', 'no-send-reused', {
+    transportOutcome: 'not-sent', reason: 'preflight-timeout', outcome
+  })), /command-id-conflict/u);
+  assert.equal(store.get(identity.actionId).readback.reason, 'preflight-disabled');
+});
+
 test('crash before claim commit rolls back; crash after commit recovers GET-only', () => {
   const before = harness();
   prepare(before.store);
