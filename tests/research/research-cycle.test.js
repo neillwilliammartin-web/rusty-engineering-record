@@ -1999,12 +1999,15 @@ test('Profile B rotates one joined-conversation read per cycle by overdue visit 
   }
   const queued = [];
   let draftCalls = 0;
+  let protectedReads = 0;
   const runCycle = () => runAutonomousResearchCycle({
     workProfile: 'b',
     now: '2026-12-08T10:00:00Z',
     settings: { maxConversationRepliesPerCycle: 3, maxConversationChecksPerCycle: 1 },
     sources: {
+      getDiscussionThreadBudgetSnapshot() { return { remaining: Math.max(0, 3 - protectedReads) }; },
       async getDiscussionThread(id) {
+        protectedReads += 1;
         const index = Number(id.split('-')[1]);
         return { available: true, post: { title: `Thread ${index}`, content: 'The original discussion.' }, comments: [
           { id: `old-${index}`, author_name: 'Human', content: 'Earlier contribution.' },
@@ -2023,11 +2026,12 @@ test('Profile B rotates one joined-conversation read per cycle by overdue visit 
     },
     repository: { ...repository, async saveJob(job) { queued.push(job); } }
   });
-  for (let cycle = 0; cycle < 3; cycle += 1) {
+  for (let cycle = 0; cycle < 4; cycle += 1) {
     const result = await runCycle();
-    assert.equal(result.conversationRepliesAttempted, 1);
-    assert.equal(result.conversationRepliesQueued, 1);
+    assert.equal(result.conversationRepliesAttempted, cycle < 3 ? 1 : 0);
+    assert.equal(result.conversationRepliesQueued, cycle < 3 ? 1 : 0);
   }
+  assert.equal(protectedReads, 3, 'the shared heartbeat pool never permits a fourth Profile B thread read');
   assert.deepEqual(queued.map(job => job.sourceId), ['fair-1', 'fair-2', 'fair-3']);
 });
 
