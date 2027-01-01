@@ -27,3 +27,18 @@ The account-wide D1 reconciliation job is scheduled every 30 minutes, but GitHub
 ## Offline acceptance coverage
 
 Tests cover normal freshness, explicit fallback opt-in, full-gap tail growth, exact 90-minute boundary, expiry, regression rejection, account-wide other-database usage, reservation metadata, Workflow snapshot refresh and truthful status-only behaviour. Exact-head CI remains the authority for test results; this document does not claim tests have passed.
+
+
+## Live production review — 2027-01-01T15:29:47Z UTC
+
+Read-only Cloudflare API evidence on 1 January found no Workflow instances for the UTC day through 15:28:53Z, and no queued or running instances. The production Worker invocation analytics nevertheless show natural Cron invocations through 15:15Z, each with one subrequest. This is consistent with preflight returning before Workflow creation, but does not by itself prove that a durable status-only report was emitted. The exact status-only event still needs Worker Observability log evidence.
+
+The 31 December Workflow history exposes two distinct causes:
+- 09:15, 08:15, 06:45 and 05:45 were safely held by the account-wide D1 governor; settlement succeeded and no ordinary work was admitted.
+- 10:15 reached 28 durable steps and then failed because deployed `research-record-upsert` reserved 1 read while provider metadata reported 2 reads / 4 writes. The candidate source now reserves 2 reads / 7 writes and has a regression test. This closes the known candidate cost-bound defect, not live production proof.
+
+The Workflow summary currently reports 35 errored / 52 complete and zero queued/running. The API status-filter endpoint returns 28 errored instances. The 7-instance discrepancy is unresolved; do not claim exhaustive Workflow inventory/drain until reconciled. No instance was restarted, terminated or deleted.
+
+At 2027-01-01T15:26:57Z, account-wide D1 Insights reports 123 reads / 15 writes for `rusty-balls-v1-live`, 712 / 52 for `rustybollocks-live-candidate-test`, 5,255 / 0 for `rusty-release-restore-scratch`, and 577 / 0 for `rusty-isolated-clean-test-20261210`. These are current reported usage totals, not a balance or completeness watermark.
+
+**Decision:** retain the 35-minute normal freshness and 90-minute explicitly opted-in fallback limits. The stale fallback remains a candidate-only design until natural production heartbeats prove the correct path. No live D1 SQL, Worker/Workflow mutation, migration, deployment, AI invocation or public Moltbook action occurred.
