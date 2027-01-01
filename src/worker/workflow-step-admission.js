@@ -55,17 +55,17 @@ export function canAdmitHeartbeatWorkflowStep({ stepOrdinal, role } = {}) {
     case 'initialization': return stepOrdinal === 1;
     case 'work':
     case 'public-action-preparation':
-    case 'pacing-sleep': return stepOrdinal <= 41;
-    case 'public-submit': return stepOrdinal <= 39;
-    case 'public-readback': return stepOrdinal <= 40;
-    case 'report-or-completion': return stepOrdinal <= 41;
-    case 'final-report':
-    case 'budget-hold-report': return stepOrdinal <= 42;
+    case 'pacing-sleep': return stepOrdinal <= 40;
+    case 'public-submit': return stepOrdinal <= 38;
+    case 'public-readback': return stepOrdinal <= 39;
+    case 'report-or-completion': return stepOrdinal <= 40;
+    case 'final-report': return stepOrdinal <= 41;
+    case 'budget-hold-report': return stepOrdinal <= 43;
     case 'failure-report': return stepOrdinal <= 44;
-    case 'settlement-first': return stepOrdinal <= 43;
+    case 'settlement-first': return stepOrdinal <= 42;
     case 'settlement-after-failure':
     case 'settlement-retry': return stepOrdinal <= 45;
-    case 'completion': return stepOrdinal <= 41;
+    case 'completion': return stepOrdinal <= 40;
     case 'status-only': return stepOrdinal === 1;
     default: return false;
   }
