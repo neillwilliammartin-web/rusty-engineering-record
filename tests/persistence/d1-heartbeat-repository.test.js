@@ -6016,7 +6016,7 @@ test('bounded public-action usage owner candidates include exact chains for both
     'notification-reply-job-1', '2026-12-31', 'unknown',
     '2026-12-31T23:55:00.000Z', '2027-01-01T00:05:00.000Z'
   ).run();
-  const inserted = f.db.prepare("SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE id IN ('ordinary-usage-owner-1','notification-usage-owner-1')").get();
+  const inserted = f.db.database.prepare("SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE id IN ('ordinary-usage-owner-1','notification-usage-owner-1')").get();
   assert.equal(Number(inserted.count), 2, 'both in-memory usage reservations must be inserted before the bounded query');
   const rows = await f.repository.listUnresolvedPublicActionUsageReservationOwnerCandidates();
   assert.equal(rows.length, 2, JSON.stringify(rows));
