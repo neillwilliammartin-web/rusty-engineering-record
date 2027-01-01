@@ -1,0 +1,50 @@
+-- Local-only workerd D1 fixture for the one-way public-action authority fence.
+-- This file is intentionally outside top-level migrations/ and is never a
+-- production migration. The singleton row is NOT inserted here; tests activate
+-- it explicitly after seeding pre-fence action_submission rows.
+
+CREATE TABLE IF NOT EXISTS rusty_public_action_authority_fence (
+  fence_id INTEGER PRIMARY KEY CHECK (fence_id = 1),
+  generation TEXT NOT NULL CHECK (length(trim(generation)) > 0),
+  activated_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_submission_insert
+BEFORE INSERT ON rusty_runtime_records
+WHEN NEW.record_type = 'action_submission'
+  AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
+BEGIN
+  SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced');
+END;
+
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_submission_start
+BEFORE UPDATE OF record_type, state ON rusty_runtime_records
+WHEN EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
+  AND NEW.record_type = 'action_submission'
+  AND (
+    OLD.record_type <> 'action_submission'
+    OR (OLD.state <> 'started' AND NEW.state = 'started')
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced');
+END;
+
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_preserve_submission_evidence
+BEFORE DELETE ON rusty_runtime_records
+WHEN OLD.record_type = 'action_submission'
+  AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
+BEGIN
+  SELECT RAISE(ABORT, 'rusty-public-action-evidence-protected');
+END;
+
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_immutable_update
+BEFORE UPDATE ON rusty_public_action_authority_fence
+BEGIN
+  SELECT RAISE(ABORT, 'rusty-public-action-fence-immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_immutable_delete
+BEFORE DELETE ON rusty_public_action_authority_fence
+BEGIN
+  SELECT RAISE(ABORT, 'rusty-public-action-fence-immutable');
+END;
