@@ -75,7 +75,20 @@ function applyLocalMigrations(persistDir) {
   if (terminalIndex.status !== 0) {
     throw new Error('Local-only terminal-job index fixture failed. ' +
       (terminalIndex.stderr || terminalIndex.stdout || 'No command output.'));
+    // Test-only one-way public-action authority fence. The fixture creates
+  // triggers but deliberately leaves the singleton fence row absent/inactive.
+  const authorityFenceFile = resolve(root, 'tests/fixtures/d1/public-action-authority-fence.sql');
+  const authorityFence = spawnSync('npx', [
+    'wrangler', 'd1', 'execute', 'rusty-local-worker-test',
+    '--local', '--config', phaseOneConfig, '--persist-to', persistDir,
+    '--file', authorityFenceFile
+  ], { cwd: root, env: cleanEnvironment(), encoding: 'utf8', timeout: 120_000 });
+  if (authorityFence.error) throw authorityFence.error;
+  if (authorityFence.status !== 0) {
+    throw new Error('Local-only authority-fence fixture failed. ' +
+      (authorityFence.stderr || authorityFence.stdout || 'No command output.'));
   }
+}
 }
 
 function startWorker(config, persistDir, port) {
@@ -354,6 +367,50 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
   } finally {
     await stopWorker(phaseOne);
     await stopWorker(phaseTwo);
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
+
+test('local Wrangler D1 enforces the one-way public-action authority fence', { timeout: 90_000 }, async () => {
+  const temp = await mkdtemp(resolve(tmpdir(), 'rusty-local-d1-authority-fence-'));
+  const persistDir = resolve(temp, 'wrangler-state');
+  const port = await unusedPort();
+  let worker;
+  try {
+    applyLocalMigrations(persistDir);
+    worker = startWorker(phaseOneConfig, persistDir, port);
+    await waitForHealth(port, worker);
+    const response = await fetch('http://127.0.0.1:' + port + '/authority-fence-check', {
+      method: 'POST',
+      headers: { 'x-rusty-isolated-test-token': token },
+      signal: AbortSignal.timeout(30_000)
+    });
+    const proof = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(proof));
+    assert.equal(proof.ok, true, JSON.stringify(proof));
+    assert.equal(proof.localOnly, true);
+    assert.equal(proof.publicWritesEnabled, false);
+    assert.deepEqual(proof.checks, {
+      preFencePreparedPreserved: true,
+      preFenceStartedEvidenceAdvanced: true,
+      newPreparedBlocked: true,
+      newStartedBlocked: true,
+      newReceiptSavedBlocked: true,
+      oldPreparedCannotStart: true,
+      fenceGenerationImmutable: true,
+      fenceCannotBeDeleted: true,
+      fenceReplayBlocked: true,
+      generationPreserved: true
+    });
+    assert.ok(Array.isArray(proof.d1Metadata));
+    assert.ok(proof.d1Metadata.some(item => item.label === 'activate-fence-once'));
+    for (const item of proof.d1Metadata) {
+      assert.ok(item.rowsRead === null || Number.isFinite(item.rowsRead), JSON.stringify(item));
+      assert.ok(item.rowsWritten === null || Number.isFinite(item.rowsWritten), JSON.stringify(item));
+    }
+  } finally {
+    await stopWorker(worker);
     await rm(temp, { recursive: true, force: true });
   }
 });
