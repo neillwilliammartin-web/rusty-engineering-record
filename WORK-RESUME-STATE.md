@@ -3868,3 +3868,13 @@ Account-level AI usage observation: 0% → 100%. Production AI reservation integ
 - **Not complete:** no real D1-backed source adapter exists yet. Do not call the D1 activity lane complete until the source lease/read design is implemented with admitted/cost-bounded reads and stable snapshot semantics proven against fixture-backed table parity.
 - AI production reservation authority remains hard-closed. Account-wide DO request/duration/SQLite read-write headroom remains unknown; preserve 25% reserve. No live resource or production operation used.
 - Evidence: docs/evidence/2027-01-01-post-ci-d1-ai-do-blocker-checkpoint.md.
+
+
+## 2027-01-01T18:48:07Z UTC — D1 snapshot query-cost reservation fixed
+
+- **Before:** The bounded D1 snapshot reader used the query catalogue, but its eight snapshot entries did not attach the registered D1 read-cost bounds. Because the generic catalogue does not require cost bounds by default, the snapshot batch could be admitted without reserving its complete read envelope.
+- **Change:** `src/activity-control/d1-activity-snapshot-reader.js` now imports each exact bound from `d1-query-cost-policy.js`, verifies read-only rows-read equals the cap-plus-one SQL limit, and fails closed if the bound is absent or mismatched. The fixture meter test checks eight per-query reservations and aggregate `63,108` rows read / zero rows written.
+- **Exact source head before audit-only commits:** `cde31c2ca5feaeb4e25ef01ada6eddad212c2b16`.
+- **CI at checkpoint:** offline verification and first-pass writing regression passed; source CI, fast PR feedback and offline CPU profile were still running. Recheck latest PR head before claiming results.
+- **Remaining release blockers:** D1 complete source-backed activity import plus stale-D1 D1-free runtime proof; production AI reservation authority and account-wide invocation/Neuron enforcement; account-wide DO resource headroom and provider reserve evidence. Keep production AI seed closed and preserve the 25% provider reserve.
+- **Safety:** no production D1/KV/DO/AI/Workflow calls, deployment, migration, synthetic heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
