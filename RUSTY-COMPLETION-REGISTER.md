@@ -1,3 +1,45 @@
+## 2027-01-01T15:17:32.087Z UTC — final trigger-billing evidence and exact-head validation
+
+**PR #1675** remains the sole consolidated candidate, draft/unmerged/undeployed. Current observed head: `5a82fad9f68f23a1cdf6c8265ef51c2b244f859c`.
+
+### Trigger billing evidence (retired Rusty candidate-test D1 only)
+
+- Exact fixture blocked BEFORE INSERT: 1 execution, 0 reads / 0 writes.
+- Exact fixture blocked BEFORE DELETE: 1 execution, 0 reads / 0 writes.
+- Exact permitted evidence updates: two transitions, each 2 reads / 2 writes.
+- Exact blocked readback-saved→started UPDATE: trigger abort confirmed; individual Insights fingerprint absent. Wider exact-probe aggregate 201 reads / 17 writes across 19 successful statements matches successful statement metadata; no additional rows are attributed to the failed update in this window, but retain the fingerprint caveat.
+- All probe objects and rows cleaned up; final read-only absence check succeeded.
+- No live Rusty database/Worker, public action, AI, Workflow, KV, Durable Object, migration, deployment or Barry Onions resource used.
+
+### Candidate query-cost bounds
+
+- `heartbeat-action-submission-state-update-write`: 2 reads / 3 writes (corrected from 1/3).
+- `heartbeat-runtime-record-replace`: 2 reads / 11 writes (corrected from 1/11).
+- Regression coverage is present for both. Production migrations still do not install the fence; candidate-only.
+
+### Exact-head validation
+
+- Offline verification — run 53157280621: success.
+- First-pass writing — run 53157280655: success.
+- Offline CPU profile — run 53157280512: success (offline only).
+- Source CI — run 53157280542: in progress.
+- Fast PR feedback — run 53157280567: in progress.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Exact fixture blocked INSERT attribution | 0% | 100% |
+| Exact fixture blocked DELETE attribution | 0% | 100% |
+| Permitted evidence-update cost measurement | 0% | 100% |
+| Blocked evidence-update individual fingerprint | 0% | 0% (aggregate only) |
+| Candidate query-bound corrections + regressions | 0% | 100% (CI pending) |
+| Production release | 39% | 39% |
+
+Independent release blockers remain: full stale-D1 runtime proof, D1-independent AI reservation integration/workload proof, complete account-wide Durable Object headroom, exhaustive action_submission inventory and natural Workflow drain, repeated stable inventory, clean-state DO seed, fresh migration-ledger verification, and npm advisory triage. Do not merge/deploy until closed. No further D1 trigger write probe planned.
+
+---
+
 ## 2027-01-01T15:17:01.600Z UTC — exact fixture trigger billing proof complete; candidate bound corrected
 
 **Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`. This checkpoint was prepared from PR head `5a82fad9f68f23a1cdf6c8265ef51c2b244f859c`; PR remains open, draft, mergeable, unmerged and undeployed. The source/test change is in commits `8aa17bb3159d44abd44ff4cf5226b9ff6bd318f8` and `468e1b6ff9de78b487b1315ad80253506a8ab33e`.
