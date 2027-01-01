@@ -262,3 +262,48 @@ test('fixture readback rejects manifest tampering and extra staged rows', async 
     /stored-total-row-count-mismatch/u
   );
 });
+
+
+test('one-shot fixture staging rolls back every injected pre-commit crash and safely replays a post-commit crash', async () => {
+  const snapshot = await snapshotFixture();
+  const checkpoints = [
+    'after-manifest',
+    ...D1_ACTIVITY_SNAPSHOT_REQUIRED_SECTIONS.map(section => 'after-section:' + section),
+    'before-commit'
+  ];
+  for (const crashAt of checkpoints) {
+    const storage = storageFixture();
+    await assert.rejects(
+      stageD1ActivitySnapshotFixture(storage, snapshot, { crashAt }),
+      new RegExp('fixture-crash:' + crashAt.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'u')
+    );
+    assert.equal(await verifyD1ActivitySnapshotFixtureImport(storage, dayUtc).then(
+      result => result.status
+    ), 'missing');
+  }
+
+  const storage = storageFixture();
+  storage.injectCrash('after-commit');
+  await assert.rejects(
+    stageD1ActivitySnapshotFixture(storage, snapshot),
+    /injected-crash-after-commit/u
+  );
+  const replay = await stageD1ActivitySnapshotFixture(storage, snapshot);
+  assert.equal(replay.status, 'already-staged');
+  assert.equal((await verifyD1ActivitySnapshotFixtureImport(storage, dayUtc)).status, 'verified');
+});
+
+test('one-shot fixture staging refuses a different fingerprint for an already staged UTC day', async () => {
+  const storage = storageFixture();
+  const snapshot = await snapshotFixture();
+  await stageD1ActivitySnapshotFixture(storage, snapshot);
+  const changed = await snapshotFixture();
+  changed.runtimeRecords.pages[0].rows[0].payload_json = JSON.stringify({
+    activeRun: null, nextHeartbeatAt: at, changed: true
+  });
+  changed.fingerprint = await fingerprintD1ActivitySnapshot(changed);
+  await assert.rejects(
+    stageD1ActivitySnapshotFixture(storage, changed),
+    /day-already-staged-with-different-fingerprint/u
+  );
+});
