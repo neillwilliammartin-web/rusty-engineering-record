@@ -3862,6 +3862,34 @@ test('D1 community reservation seed adapter imports only settled rows and expose
   assert.equal(result.uncertainCommunityReservationOwners[0].publicAction.outcome.resolutionState, 'uncertain');
   assert.deepEqual(result.communityReservationOwnerInventoryIssues, []);
 
+  const terminalWithoutOutcome = actionState(pendingJob);
+  terminalWithoutOutcome.submission = {
+    ...terminalWithoutOutcome.submission,
+    state: 'readback-saved',
+    startedAt: pendingJob.updatedAt,
+    receipt: { transportOutcome: 'accepted', submissionResult: null },
+    receiptSavedAt: pendingJob.updatedAt,
+    resolutionState: 'visible',
+    completedAt: pendingJob.updatedAt,
+    recordState: 'readback-saved',
+    recordUpdatedAt: pendingJob.updatedAt
+  };
+  const missingOutcome = await readD1CommunityReservationSeed({
+    repository: {
+      async listCommunityActionReservations() { return [pending]; },
+      async listUnresolvedCommunityActionReservationOwnerCandidates() {
+        return [ownerCandidate(pending, pendingJob)];
+      },
+      async listJobsByIds() { return [pendingJob]; },
+      async listPublicActionStatesForJobs() { return [terminalWithoutOutcome]; }
+    },
+    dayUtc, seededAt
+  });
+  assert.equal(missingOutcome.communityReservationOwnerInventoryStatus, 'blocked');
+  assert.equal(missingOutcome.communityReservationOwnerInventoryIssues[0].reason,
+    'reservation-public-action-outcome-mismatch',
+    'a readback-saved submission must have its matching durable outcome');
+
   const { control } = machine();
   assert.throws(() => seed(control, [], {
     dailyCounts: { joinedCommentCommitted: result.joinedCommentCommitted },
