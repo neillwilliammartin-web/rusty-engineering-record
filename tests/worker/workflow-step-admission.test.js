@@ -20,6 +20,12 @@ test('classifies exact special Workflow steps and normal envelope phases', () =>
     'rusty-research:rusty-online-20270101111500000:budget-hold-report'
   ), 'budget-hold-report');
   assert.equal(classifyHeartbeatWorkflowStepRole('rusty-d1-governor-settle-v1'), 'settlement-first');
+  assert.equal(classifyHeartbeatWorkflowStepRole('rusty-d1-governor-settle-v1', {
+    failureReportCount: 1
+  }), 'settlement-after-failure');
+  assert.equal(classifyHeartbeatWorkflowStepRole('rusty-d1-governor-settle-v1', {
+    settlementCount: 1
+  }), 'settlement-retry');
 
   const prefix = 'rusty-online-20270101111500000:';
   assert.equal(classifyHeartbeatWorkflowStepRole(prefix + '12:discussion-discovery:discussion-source'), 'work');
