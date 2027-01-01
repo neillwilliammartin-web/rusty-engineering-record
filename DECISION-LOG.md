@@ -7000,3 +7000,16 @@ Added fixture tests for mutation-generation parity, import suppression and resto
 **Boundary:** This is a separate storage primitive and test fixture only. It does not perform the eight-section D1 projection, does not wire the live Worker to this store, and does not grant public-action or AI authority. Import fingerprint verification still requires the future projection planner to prove a complete source manifest and cross-ledger ownership consistency before calling this API.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T20:08:00Z UTC — research snapshot import identity and crash-mode hardening
+
+**Before:** Research snapshot import used INSERT OR IGNORE for each row. Although the resulting target row was compared with the expected source row, duplicate IDs inside the same incoming snapshot were not rejected explicitly before the transaction. The crash/restart test checked record and generation rollback but did not directly inspect the persisted import-mode flag.
+
+**Change:** Added a pre-transaction uniqueness check over normalized research-record IDs; duplicate IDs fail with `duplicate-research-record-import-id`. Extended the fixture crash/restart test to query `rusty_activity_research_import_mode` after rollback and assert `active=0`. The existing transaction still encloses import marker insertion, import-mode activation, row writes, generation restoration and mode deactivation.
+
+**After:** Duplicate source identities fail closed before any import transaction starts. An injected record-write failure must leave no imported marker, no partial record, unchanged generations and an inactive import-mode flag after facade reconstruction. Added fixture coverage; exact-head CI is required before claiming the new checks pass.
+
+**Commits:** `0e9d2f51681658480fb64efaa8146574d3f3319f`, `b7ffa44fa9b9e13e1a25c9f57faa7102a7ba3885`, evidence update `1b72da72abcb8ac81188922c2aa141408b36d0fb`.
+
+**Boundary:** Offline repository changes only. This does not implement or activate the full D1 projection, shared AI/public-action authority, stale-D1 lane or account-wide DO budget. No production D1/KV/DO/AI/Workflow operation, deployment, heartbeat or public Moltbook action was performed.
