@@ -44,6 +44,9 @@ export class ResearchRecordStore {
     this.sql.exec('CREATE TABLE IF NOT EXISTS rusty_activity_research_import_mode (singleton INTEGER PRIMARY KEY CHECK(singleton=1), active INTEGER NOT NULL CHECK(active IN (0,1)))');
     this.sql.exec('INSERT OR IGNORE INTO rusty_activity_research_import_mode(singleton,active) VALUES(1,0)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS rusty_activity_research_history_generations (kind TEXT PRIMARY KEY, generation INTEGER NOT NULL CHECK(generation>=0))');
+    for (const kind of HISTORY_KINDS) {
+      this.sql.exec('INSERT OR IGNORE INTO rusty_activity_research_history_generations(kind,generation) VALUES(?,0)', kind);
+    }
     this.sql.exec('CREATE TABLE IF NOT EXISTS rusty_activity_research_imports (fingerprint TEXT PRIMARY KEY, source_json TEXT NOT NULL, imported_at TEXT NOT NULL)');
     const guard = 'NOT EXISTS (SELECT 1 FROM rusty_activity_research_import_mode WHERE singleton=1 AND active=1)';
     this.sql.exec(`CREATE TRIGGER IF NOT EXISTS rusty_activity_research_generation_insert AFTER INSERT ON rusty_activity_research_records WHEN ${guard} AND NEW.kind IN ('joined-discussion','joined-conversation','muted-discussion','discussion-candidate') BEGIN INSERT INTO rusty_activity_research_history_generations(kind,generation) VALUES(NEW.kind,1) ON CONFLICT(kind) DO UPDATE SET generation=generation+1; END`);
