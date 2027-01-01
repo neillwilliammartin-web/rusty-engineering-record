@@ -207,3 +207,15 @@ test('rejects non-fixture storage and non-empty target tables', async () => {
   await assert.rejects(projectD1ResearchSectionsFixture(clean, snapshot),
     /target-not-empty:researchRecords/u);
 });
+
+test('rejects a second-day projection into the single-snapshot target', async () => {
+  const storage = storageFixture();
+  const first = await snapshotFixture();
+  await projectD1ResearchSectionsFixture(storage, first);
+  const nextDay = await snapshotFixture();
+  nextDay.dayUtc = '2027-01-02';
+  nextDay.snapshotAt = '2027-01-02T00:00:00.000Z';
+  nextDay.fingerprint = await fingerprintD1ActivitySnapshot(nextDay);
+  await assert.rejects(projectD1ResearchSectionsFixture(storage, nextDay),
+    /different-day-import-already-present/u);
+});
