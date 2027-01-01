@@ -4475,3 +4475,12 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - New exact candidate head: 4c36b99ecd7ac7a4307b4eb87221c5f8c281f593. All five required workflows have been triggered for this exact SHA: Source CI 53211522500, fast feedback 53211522535, offline verification 53211522565, offline CPU profile 53211522644, first-pass writing 53211522654. They were pending/in progress at checkpoint; no pass claimed.
 - Previous code-fix head a4bb793676d0a3e24c51284b5b3cd91a443211fa had three passing workflows, but Source CI was cancelled and fast feedback failed due fixture-trigger-order variance plus two test meters still reserving only one read for a now two-read query. The new head includes a regex accepting either correct fail-closed fence trigger code and test budgets updated to the measured 2-read bound; this exact head must prove the fix.
 - Job 7 remains 20% until exact-head CI and the broader immutable DO acknowledgement/restart tests pass. No production resources, migration, fence activation, deployment, heartbeat or public Moltbook action used; no paid resources or Barry Onions resources touched.
+
+## 2027-01-01T23:02:00Z UTC — exact-head candidate verification passed
+
+- PR #1675 exact head 15dbe668f43dd52adde9f66b49c3e0c4c4595186 remains draft/open/unmerged/undeployed.
+- All five required workflows passed on this exact SHA: Source CI 53212337546; fast PR feedback 53212337664; offline verification 53212337558; offline CPU profile 53212337583; first-pass writing 53212337591.
+- Source CI completed the full offline test suite, full one-day AI Neuron workload replay, reproducible production build and deployable-asset archive/hash checks, exact prebuilt upload dry-run, and isolated Activity-Control DO host build. No deploy occurred.
+- Grouped Job 1 updated to 100%; Job 7 updated 20%→25% because the snapshot-bound community reservation/owner seed slice and fixture tests passed exact-head CI. Job 7 still lacks full seedDay derivation, atomic durable DO import acknowledgement and restart/readback proof.
+- The owner-lifecycle fixture was corrected to retain job, intent, submission and outcome rows; no safety validation was relaxed.
+- No production D1/KV/DO/AI/Workflow use, migration, fence activation, deployment, heartbeat, public action or paid resource. Barry Onions untouched.
