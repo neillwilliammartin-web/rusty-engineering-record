@@ -8,9 +8,15 @@ function postsFrom(response) {
 function authorFrom(post) {
   const author = post?.author && typeof post.author === 'object' ? post.author : {};
   const name = post.author_name ?? author.name ?? post.agent_name ?? null;
-  const id = author.id ?? post.author_id ?? name;
+  const authorId = author.id ?? post.author_id ?? null;
+  const id = authorId ?? name;
   if (typeof id !== 'string' || !id.trim()) return null;
-  return { id: id.trim(), name: typeof name === 'string' ? name : id.trim(), author };
+  return {
+    id: id.trim(),
+    authorId: typeof authorId === 'string' && authorId.trim() ? authorId.trim() : null,
+    name: typeof name === 'string' ? name : id.trim(),
+    author
+  };
 }
 
 function textFor(post) {
@@ -610,7 +616,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           ordinaryCommentCandidate,
           broadDiscovery,
           submolt: submoltNameFrom(post),
-          authorId: author?.id ?? null,
+          authorId: author?.authorId ?? null,
           authorName: author?.name ?? null,
           interests: matchedInterests(post, interests),
           activityScore: activity(post),
@@ -868,7 +874,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           ordinaryCommentCandidate,
           broadDiscovery,
           submolt: submoltNameFrom(post),
-          authorId: author?.id ?? null,
+          authorId: author?.authorId ?? null,
           authorName: author?.name ?? null,
           interests: matchedInterests(post, interests),
           activityScore: activity(post),
