@@ -21,7 +21,7 @@ export async function collectAndReconcileD1AiReservations(snapshot, listAiReserv
   const verified = await verifyD1ActivitySnapshot(snapshot);
   const sourceDays = sourceReservationRows(snapshot).map(row => row.day_utc);
   if (sourceDays.some(day => typeof day !== 'string' ||
-      !/^\\d{4}-\\d{2}-\\d{2}$/u.test(day) ||
+      !/^\d{4}-\d{2}-\d{2}$/u.test(day) ||
       !Number.isFinite(Date.parse(day + 'T00:00:00.000Z')) ||
       new Date(Date.parse(day + 'T00:00:00.000Z')).toISOString().slice(0, 10) !== day)) {
     throw new Error('source AI reservation day is invalid');
