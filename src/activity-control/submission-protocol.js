@@ -1,6 +1,7 @@
 const STORAGE_PREFIX = 'rusty:submission:v1:';
 const TERMINAL_STATES = new Set(['published']);
-const TRANSPORTS = new Set(['not-sent', 'rejected', 'accepted', 'timeout', 'unknown']);
+const TRANSPORTS = new Set(['accepted', 'not-sent', 'rejected', 'timeout', 'disabled', 'unknown-before-recovery']);
+import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
 
 function required(value, name, max = 256) {
   if (typeof value !== 'string' || value.length < 1 || value.length > max || value.trim() !== value) {
@@ -18,9 +19,14 @@ function validIdentity(identity) {
   }
   const profile = required(identity.profile, 'profile', 1);
   if (!['a', 'b'].includes(profile)) throw new Error('invalid-profile');
-  const kind = required(identity.kind, 'kind', 16);
-  if (!['comment', 'reply', 'thread', 'post'].includes(kind) || (kind === 'post' && profile !== 'a')) {
+  const kind = required(identity.kind, 'kind', 32);
+  const allowedKinds = new Set(['ordinary-comment', 'notification-reply', 'thread-participation', 'post']);
+  if (!allowedKinds.has(kind) || (kind === 'post' && profile !== 'a')) {
     throw new Error('invalid-action-kind-or-profile');
+  }
+  const reservationId = identity.reservationId == null ? null : required(identity.reservationId, 'reservation-id', 256);
+  if ((kind === 'post' && reservationId !== null) || (kind !== 'post' && reservationId === null)) {
+    throw new Error('reservation-kind-mismatch');
   }
   const contentHash = required(identity.contentHash, 'content-hash', 64);
   if (!/^[a-f0-9]{64}$/u.test(contentHash)) throw new Error('invalid-content-hash');
@@ -33,7 +39,7 @@ function validIdentity(identity) {
     kind,
     targetId: identity.targetId == null ? null : required(identity.targetId, 'target-id', 256),
     contentHash,
-    reservationId: required(identity.reservationId, 'reservation-id', 256)
+    reservationId
   });
 }
 
@@ -53,16 +59,13 @@ function sameIdentity(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function validateReceipt(receipt) {
-  if (receipt == null) return null;
-  if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt)) throw new Error('invalid-transport-receipt');
-  const allowed = new Set(['statusCode', 'remoteId', 'requestId']);
-  if (Object.keys(receipt).some(key => !allowed.has(key))) throw new Error('invalid-transport-receipt');
-  const statusCode = receipt.statusCode;
-  if (!Number.isInteger(statusCode) || statusCode < 100 || statusCode > 599) throw new Error('invalid-receipt-status-code');
-  const remoteId = receipt.remoteId == null ? null : required(receipt.remoteId, 'receipt-remote-id', 256);
-  const requestId = receipt.requestId == null ? null : required(receipt.requestId, 'receipt-request-id', 128);
-  return { statusCode, remoteId, requestId };
+function validateReceipt(receipt, transportOutcome) {
+  const input = receipt ?? { transportOutcome, submissionResult: null };
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('invalid-transport-receipt');
+  const allowed = new Set(['transportOutcome', 'submissionResult']);
+  if (Object.keys(input).some(key => !allowed.has(key))) throw new Error('invalid-transport-receipt');
+  if (input.transportOutcome !== transportOutcome) throw new Error('transport-receipt-outcome-mismatch');
+  return createPublicActionSubmissionReceipt(input);
 }
 
 function validateReadback(identity, proof, recordedAt) {
@@ -129,7 +132,7 @@ export function transitionSubmission(current, command) {
       if (current.status !== 'started') throw new Error('transport-receipt-requires-started');
       const transport = required(command.transportOutcome, 'transport-outcome', 40);
       if (!TRANSPORTS.has(transport)) throw new Error('invalid-transport-outcome');
-      const receipt = validateReceipt(command.receipt);
+      const receipt = validateReceipt(command.receipt, transport);
       if (transport === 'accepted' && !receipt) throw new Error('accepted-transport-requires-receipt');
       next = append({ ...current, status: 'receipt-saved', transportOutcome: transport, receipt, receiptAt: at }, { ...base, transportOutcome: transport, receipt });
       result = { status: 'receipt-saved', postAllowed: false };
@@ -147,8 +150,9 @@ export function transitionSubmission(current, command) {
     case 'settle': {
       if (current.status !== 'readback-saved') throw new Error('settlement-requires-readback');
       const visible = current.readback?.visible === true;
-      const releasable = !visible && ['not-sent', 'rejected'].includes(current.transportOutcome);
-      if (!visible && !releasable) {
+      const definitiveNoSend = !visible && ['not-sent', 'rejected', 'disabled'].includes(current.transportOutcome);
+      const releasable = definitiveNoSend && current.identity.kind !== 'post' && current.identity.reservationId !== null;
+      if (!visible && !definitiveNoSend) {
         next = append({ ...current, status: 'quarantined', slotReleased: false, publication: 'uncertain' }, { ...base, publication: 'uncertain', slotReleased: false });
         result = { status: 'quarantined', slotReleased: false, publication: 'uncertain', postAllowed: false };
       } else if (visible) {
@@ -162,8 +166,8 @@ export function transitionSubmission(current, command) {
           challengeVerified: current.readback.verifiedBadge, postAllowed: false
         };
       } else {
-        next = append({ ...current, status: 'quarantined', slotReleased: true, publication: 'not-visible' }, { ...base, publication: 'not-visible', slotReleased: true });
-        result = { status: 'quarantined', slotReleased: true, publication: 'not-visible', postAllowed: false };
+        next = append({ ...current, status: 'quarantined', slotReleased: releasable, publication: 'not-visible' }, { ...base, publication: 'not-visible', slotReleased: releasable });
+        result = { status: 'quarantined', slotReleased: releasable, publication: 'not-visible', postAllowed: false };
       }
       break;
     }
