@@ -33,6 +33,11 @@ export function createActivityControlAiRepository(stub) {
     },
 
     async reserveUsage(bucket, estimatedNeurons, reservationId, at, attribution = {}) {
+      if (!attribution || attribution.provider !== 'cloudflare-workers-ai' ||
+          typeof attribution.providerModel !== 'string' ||
+          !/^@[a-z0-9][a-z0-9/_-]{2,119}$/iu.test(attribution.providerModel)) {
+        throw new Error('activity-control AI provider attribution is required');
+      }
       const result = await stub.reserveUsage(bucket, estimatedNeurons, reservationId, at, attribution);
       if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean') {
         throw new Error('activity-control AI reservation response is invalid');
