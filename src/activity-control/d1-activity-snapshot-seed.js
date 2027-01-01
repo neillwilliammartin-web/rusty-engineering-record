@@ -22,6 +22,144 @@ function parsePayload(row, code) {
   }
 }
 
+const PUBLIC_ACTION_KINDS = new Set([
+  'post', 'ordinary-comment', 'notification-reply', 'thread-participation',
+  'follow-agent', 'comment', 'reply', 'thread', 'follow'
+]);
+
+function canonicalTimestamp(value, code, seededAtMs) {
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value)) ||
+      new Date(Date.parse(value)).toISOString() !== value ||
+      Date.parse(value) > seededAtMs) {
+    fail(code);
+  }
+  return value;
+}
+
+function readHeartbeatCounter(value, code) {
+  if (value == null) return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      typeof value.heartbeatId !== 'string' ||
+      !/^rusty-online-\\d{17}$/u.test(value.heartbeatId) ||
+      !Number.isSafeInteger(value.count) || value.count < 0 || value.count > 3) {
+    fail(code);
+  }
+  return { heartbeatId: value.heartbeatId, count: value.count };
+}
+
+function laterTimestamp(current, candidate) {
+  if (candidate === null) return current;
+  return current === null || Date.parse(candidate) > Date.parse(current) ? candidate : current;
+}
+
+/**
+ * Recover the D1-owned pacing timestamps and last-heartbeat comment cap from
+ * the same complete snapshot. Submission start markers are used as a durable
+ * lower bound if a Worker crashed before completeHeartbeat saved its summary.
+ */
+function deriveHeartbeatSeedState(snapshot, seededAt) {
+  const seededAtMs = Date.parse(seededAt);
+  const runtimeRows = sectionRows(snapshot, 'runtimeRecords');
+  const stateRows = runtimeRows.filter(row => row.record_type === 'heartbeat_state');
+  if (stateRows.length > 1 ||
+      (stateRows.length === 1 && stateRows[0].record_id !== 'singleton')) {
+    fail('heartbeat-state-identity-conflict');
+  }
+
+  let heartbeatCounts = [];
+  let lastPublicActionAt = null;
+  let lastPostAttemptAt = null;
+
+  if (stateRows.length === 1) {
+    const state = parsePayload(stateRows[0], 'heartbeat-state-payload-invalid');
+    if (state.lastPublicWriteAt != null) {
+      lastPublicActionAt = canonicalTimestamp(
+        state.lastPublicWriteAt, 'heartbeat-state-last-public-write-invalid', seededAtMs
+      );
+    }
+    if (state.lastPostAttemptAt != null) {
+      lastPostAttemptAt = canonicalTimestamp(
+        state.lastPostAttemptAt, 'heartbeat-state-last-post-attempt-invalid', seededAtMs
+      );
+    }
+
+    const discussion = readHeartbeatCounter(
+      state.commentActionsByHeartbeat, 'heartbeat-state-discussion-count-invalid'
+    );
+    const notification = readHeartbeatCounter(
+      state.notificationReplyActionsByHeartbeat, 'heartbeat-state-notification-count-invalid'
+    );
+    const lane = state.lastCommentLane ?? null;
+    if (lane === null) {
+      if (discussion || notification) fail('heartbeat-state-comment-lane-missing');
+    } else {
+      if (!lane || typeof lane !== 'object' || Array.isArray(lane) ||
+          !['discussion', 'notification'].includes(lane.lane) ||
+          typeof lane.dayUtc !== 'string' ||
+          !/^\\d{4}-\\d{2}-\\d{2}$/u.test(lane.dayUtc)) {
+        fail('heartbeat-state-comment-lane-invalid');
+      }
+      const laneAt = canonicalTimestamp(lane.at, 'heartbeat-state-comment-lane-time-invalid', seededAtMs);
+      if (laneAt.slice(0, 10) !== lane.dayUtc || lane.dayUtc > snapshot.dayUtc) {
+        fail('heartbeat-state-comment-lane-day-invalid');
+      }
+      if (lane.dayUtc === snapshot.dayUtc) {
+        const currentLane = lane.lane === 'notification' ? notification : discussion;
+        const otherLane = lane.lane === 'notification' ? discussion : notification;
+        if (!currentLane) fail('heartbeat-state-current-comment-counter-missing');
+        let count = currentLane.count;
+        if (otherLane?.heartbeatId === currentLane.heartbeatId) count += otherLane.count;
+        if (count < 1 || count > 3) fail('heartbeat-state-comment-count-out-of-range');
+        heartbeatCounts = [{ heartbeatId: currentLane.heartbeatId, commentReplyCount: count }];
+      }
+    }
+  }
+
+  const intents = new Map();
+  for (const row of runtimeRows) {
+    if (row.record_type !== 'action_intent') continue;
+    const payload = parsePayload(row, 'action-intent-payload-invalid');
+    if (intents.has(row.record_id) || !payload.intent ||
+        typeof payload.intent.kind !== 'string' ||
+        !PUBLIC_ACTION_KINDS.has(payload.intent.kind)) {
+      fail('action-intent-identity-or-kind-invalid');
+    }
+    intents.set(row.record_id, payload.intent);
+  }
+
+  for (const row of runtimeRows) {
+    if (row.record_type !== 'action_submission') continue;
+    const submission = parsePayload(row, 'action-submission-payload-invalid');
+    const intent = intents.get(row.record_id);
+    if (!intent || submission.actionId !== row.record_id ||
+        submission.state !== row.state ||
+        !['prepared', 'started', 'receipt-saved', 'readback-saved'].includes(submission.state)) {
+      fail('action-submission-owner-or-state-invalid');
+    }
+    if (submission.state === 'prepared') {
+      if (submission.startedAt != null) fail('prepared-action-has-start-time');
+      continue;
+    }
+    const startedAt = canonicalTimestamp(
+      submission.startedAt, 'action-submission-start-time-invalid', seededAtMs
+    );
+    if (typeof intent.createdAt === 'string' &&
+        Date.parse(intent.createdAt) > Date.parse(startedAt)) {
+      fail('action-submission-start-predates-intent');
+    }
+    lastPublicActionAt = laterTimestamp(lastPublicActionAt, startedAt);
+    if (intent.kind === 'post') {
+      lastPostAttemptAt = laterTimestamp(lastPostAttemptAt, startedAt);
+    }
+  }
+
+  return Object.freeze({
+    heartbeatCounts: Object.freeze(heartbeatCounts.map(item => Object.freeze(item))),
+    lastPublicActionAt,
+    lastPostAttemptAt
+  });
+}
+
 function makeSnapshotRepository(snapshot) {
   const runtimeRows = sectionRows(snapshot, 'runtimeRecords');
   const jobs = new Map();
@@ -171,6 +309,7 @@ export async function buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seede
     dayUtc: verification.dayUtc,
     seededAt
   });
+  const heartbeatSeed = deriveHeartbeatSeedState(snapshot, seededAt);
 
   return Object.freeze({
     status: 'verified',
@@ -178,6 +317,7 @@ export async function buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seede
     snapshotAt: verification.snapshotAt,
     fingerprint: verification.fingerprint,
     snapshotCounts: verification.counts,
-    communitySeed
+    communitySeed,
+    ...heartbeatSeed
   });
 }
