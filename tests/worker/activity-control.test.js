@@ -1998,7 +1998,10 @@ test('Durable Object AI adapter exposes the writer contract without a D1 fallbac
   };
   assert.deepEqual(await adapter.seedAiAllowance(allowance), { status: 'seeded', dayUtc });
   const reservation = await adapter.reserveUsage(
-    'aiCommunityWriting', 151, 'ai-community-comment:adapter', seededAt
+    'aiCommunityWriting', 151, 'ai-community-comment:adapter', seededAt, {
+      provider: 'cloudflare-workers-ai',
+      providerModel: '@cf/google/gemma-4-26b-a4b-it'
+    }
   );
   assert.deepEqual(reservation, {
     ok: true,
