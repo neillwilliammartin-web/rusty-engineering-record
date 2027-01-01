@@ -4357,3 +4357,15 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Keep production AI allowance grants closed. The D1/Activity-Control mapping remains read-only. D1 runtime projection, D1-independent stale activity runtime and account-wide five-dimensional DO headroom remain separate blockers.
 - Evidence commit: `78f185e856e9803b7ecad13317120c58cdd3908f`. New docs-only head has not yet had exact-head CI checked; the five green runs apply to code head `3f908468389cdee8c88690680b8ac305953efe59`.
 - PR #1675 remains open/draft/unmerged/undeployed. No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T22:12:31Z UTC — heartbeat report parity review
+
+- Verified all five CI workflows passed on exact reviewed code head `1c7a192086ff24d81b8cca40b02a60d013160ece`.
+- Inspected D1 heartbeat report upsert/read/list APIs and the application report writer/read paths.
+- Inspected target `src/activity-control/state-machine.js`: no heartbeat report persistence/read API or report references. Generic notification record storage is not semantically equivalent.
+- Decision: keep `heartbeat_report` unsupported-conflicting, target null, no authority. Do not map by arbitrary generic record insertion. Dedicated non-authorising report store/API and fixture-only crash/restart parity tests would be prerequisites.
+- Added `docs/evidence/2027-01-01-heartbeat-report-projection-parity-review.md`.
+- Evidence commit: `c63c9c44b6b5d2518ae61e024c2c95d71eeb2c5d`. Docs-only follow-up; exact-head CI must be checked separately.
+- PR #1675 remains open/draft/unmerged/undeployed. D1 runtime, provider AI export/reservation proof, stale-D1 D1-free runtime and five-dimensional account-wide DO headroom remain release blockers.
+- No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
