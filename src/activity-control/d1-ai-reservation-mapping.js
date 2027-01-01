@@ -49,6 +49,12 @@ function validIso(value) {
     new Date(Date.parse(value)).toISOString() === value;
 }
 
+function validDay(value) {
+  return typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/u.test(value) &&
+    Number.isFinite(Date.parse(value + 'T00:00:00.000Z')) &&
+    new Date(Date.parse(value + 'T00:00:00.000Z')).toISOString().slice(0, 10) === value;
+}
+
 function purposeFromReservationId(reservationId) {
   if (reservationId.startsWith('ai-writing:')) {
     return reservationId.slice('ai-writing:'.length).split(':', 1)[0] || null;
@@ -66,10 +72,10 @@ async function sourceReservationId(jobId) {
   return 'usage-ai-' + hash;
 }
 
-function targetRecordIsValid(record, dayUtc) {
+function targetRecordIsValid(record) {
   return record && typeof record === 'object' && !Array.isArray(record) &&
     typeof record.reservationId === 'string' && record.reservationId.length > 0 &&
-    record.dayUtc === dayUtc &&
+    validDay(record.dayUtc) &&
     typeof record.bucket === 'string' && record.bucket.length > 0 &&
     Number.isSafeInteger(record.reservedNeurons) && record.reservedNeurons > 0 &&
     Number.isSafeInteger(record.actualNeurons) && record.actualNeurons >= 0 &&
@@ -163,9 +169,10 @@ export async function reconcileD1AiReservationLedger(snapshot, targetReservation
       add('target-ai-reservation-missing');
     } else {
       matchedTargetIds.add(jobId);
-      if (!targetRecordIsValid(target, snapshot.dayUtc)) {
+      if (!targetRecordIsValid(target)) {
         add('target-ai-reservation-invalid');
       } else {
+        if (target.dayUtc !== row.day_utc) add('target-ai-day-mismatch');
         if (target.bucket !== row.bucket) add('target-ai-bucket-mismatch');
         if (target.reservedNeurons !== row.estimate) add('target-ai-estimate-mismatch');
         if (target.actualNeurons !== row.actual) add('target-ai-actual-mismatch');
