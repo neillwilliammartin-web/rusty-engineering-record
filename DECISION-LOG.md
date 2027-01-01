@@ -6470,3 +6470,9 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Correction to the 02:52:00Z and 02:53:30Z entries: the current design allows one joined-conversation read per individual Profile B research cycle, while the shared heartbeat-level `research-thread-reads` lane allows at most three total across all work units. Earlier wording that described three reads per individual cycle was based on a superseded source snapshot and was inaccurate.
 - Current tests reflect the actual contract: one-read individual cycles, three successive one-read cycles selecting the most overdue conversations, and a shared heartbeat ceiling of three. The seven-request discovery reserve and optional-research pool remain separate.
 - This is an audit clarification only. No runtime change or live activity.
+
+## 2027-01-01T03:01:30Z UTC — follow-job unit fixtures specify an owner profile
+
+- Full offline Source CI found that direct `createFollowAgentJob()` tests omitted the now-required `ownerProfile`, causing the constructor to reject before the intended claimed/active identity and evidence assertions ran.
+- Added `ownerProfile: 'a'` to the valid and invalid follow-job unit fixtures. All existing validation expectations remain unchanged. Production constructor and profile guard were not weakened.
+- No live Worker/Workflow, D1/KV, DO, AI inference, Moltbook request, public action, merge or deployment.
