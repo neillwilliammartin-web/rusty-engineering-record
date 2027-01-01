@@ -1193,7 +1193,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         Number.isFinite(conversationBudget.remaining)
         ? conversationBudget.remaining
         : configuredConversationChecks;
-      const profileConversationCap = workProfile === 'b' ? 1 : 100;
+      // Profile B may read at most three fresh discussion threads per heartbeat.
+      const profileConversationCap = workProfile === 'b' ? 3 : 100;
       const maxConversationChecksPerCycle = workUnit?.kind === 'conversation' ? 1 : Math.max(0, Math.min(
         100, configuredConversationChecks, profileConversationCap,
         requestsAvailableForConversations
