@@ -759,7 +759,7 @@ test('candidate work units persist a retry checkpoint when a fresh read succeeds
     deferredReason: 'draft-capacity-unavailable'
   });
   const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
-    .find(record => record.id === candidateId);
+    .find(record => record.subjectId === 'waiting-for-writer');
   assert.equal(saved.status, 'read-deferred');
   assert.equal(saved.lastReadFailureCategory, 'draft-capacity-unavailable');
   assert.equal(Date.parse(saved.nextAttemptAt), Date.parse('2026-12-21T20:45:00.000Z'),
