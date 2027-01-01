@@ -1,3 +1,12 @@
+## 2027-01-01T20:25:36.672Z UTC — fixture assertion corrected; exact-head rerun required
+
+- A fast-feedback run on 421fbd85 reported 3,194/3,195 passing. The one failure was a strict object-prototype mismatch in test assertions against Node SQLite rows, not a differing stored field value.
+- Assertions now normalize SQLite rows; added cross-day single-snapshot and non-zero generation preservation tests.
+- Current code head 4aa184b79b238217eb668c8864abc95364228ef2 has no fresh CI result yet. Source CI at 421fbd85 was cancelled before full-suite completion. Do not clear the research projection gate yet.
+- D1 reservation history/runtime mappings, AI reservation authority and account-wide DO headroom remain blockers. No production integration or deployment.
+
+---
+
 ## 2027-01-01T20:24:13.660Z UTC — exact target readback hardening; validation pending
 
 - Research projection readback now matches rows by stable primary identity and verifies all fields. Existing non-zero history-generation rows now fail closed instead of being overwritten.
