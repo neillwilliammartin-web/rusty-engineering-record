@@ -84,8 +84,8 @@ function stalePublicReadbackStatus(readback, actionKind) {
       typeof readback.visible !== 'boolean') return 'unavailable';
   if (!readback.visible) return 'not-visible';
   // A following-list match is authoritative follow evidence. Posts and
-  // comments require exact public listing evidence, not a green badge.
-  // Badge verification remains separate from whether the item was published.
+  // comments require exact public listing plus the rendered green Verified badge.
+  // A visible item without that badge remains held and is never a PASS.
   if (actionKind === 'follow-agent') return 'visible';
   return hasExactPublicVisibilityProof(readback, actionKind)
     ? 'visible' : 'unavailable';
