@@ -153,7 +153,7 @@ export function createD1ActivitySnapshotImportStore(storage, {
   }
 
   return Object.freeze({
-    async begin(snapshot, { maxSnapshotBytes = 64 * 1024 * 1024 } = {}) {
+    async begin(snapshot, { maxSnapshotBytes = maxSnapshotBytes } = {}) {
       if (!Number.isSafeInteger(maxSnapshotBytes) || maxSnapshotBytes < 1 ||
           maxSnapshotBytes > 128 * 1024 * 1024) {
         throw new TypeError('snapshot import byte ceiling is invalid');
