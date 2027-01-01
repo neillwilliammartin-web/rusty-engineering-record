@@ -559,3 +559,32 @@ test('Workflow step roles remain correct when earlier report steps are replayed'
     stepRole: 'final-report'
   }]);
 });
+
+
+test('repeated calls with the same durable step name retain one ordinal', async () => {
+  const step = multiStepStore();
+  const guards = [];
+  const observations = [];
+  const wrapped = createD1MeteredWorkflowStep(
+    step, createD1UsageMeter(), createD1UsageMeter(), {
+      beforeStep({ stepName, stepOrdinal }) {
+        guards.push({ stepName, stepOrdinal });
+      },
+      onStepResult(value, context) {
+        observations.push({ value, ...context });
+      }
+    }
+  );
+
+  await wrapped.do('same-durable-step', { retries: 0 }, async () => ({ saved: true }));
+  await wrapped.do('same-durable-step', { retries: 0 }, async () => {
+    throw new Error('same durable identity must replay');
+  });
+  await wrapped.do('next-durable-step', { retries: 0 }, async () => ({ next: true }));
+
+  assert.deepEqual(guards, [
+    { stepName: 'same-durable-step', stepOrdinal: 1 },
+    { stepName: 'next-durable-step', stepOrdinal: 2 }
+  ]);
+  assert.deepEqual(observations.map(item => item.stepOrdinal), [1, 1, 2]);
+});
