@@ -15,7 +15,7 @@ function evidence(overrides = {}) {
     reservationId: 'ai-writing:comment:001',
     providerRequestId: 'provider-001',
     provider: 'cloudflare-workers-ai',
-    providerModel: '@cf/meta/llama-3.3-70b-instruct',
+    providerModel: '@cf/google/gemma-4-26b-a4b-it',
     bucket: 'writing',
     reservedNeurons: 120,
     actualNeurons: 96,
@@ -41,7 +41,7 @@ function evidence(overrides = {}) {
         invocationId: 'invoke-001',
         bucket: 'writing',
         provider: 'cloudflare-workers-ai',
-        providerModel: '@cf/meta/llama-3.3-70b-instruct',
+        providerModel: '@cf/google/gemma-4-26b-a4b-it',
         reservedNeurons: 120,
         status: 'settled'
       }]
@@ -51,7 +51,7 @@ function evidence(overrides = {}) {
       records: [{
         providerRequestId: 'provider-001',
         provider: 'cloudflare-workers-ai',
-        providerModel: '@cf/meta/llama-3.3-70b-instruct',
+        providerModel: '@cf/google/gemma-4-26b-a4b-it',
         actualNeurons: 96
       }]
     },
