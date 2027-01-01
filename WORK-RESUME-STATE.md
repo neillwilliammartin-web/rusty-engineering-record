@@ -1,3 +1,16 @@
+## 2027-01-01T21:03:05Z UTC — non-claimable reservation-history fixture importer added; exact-head CI pending
+
+- Added src/activity-control/offline-d1-reservation-history.js and tests/unit/offline-d1-reservation-history.test.js.
+- Importer verifies complete D1 snapshot; writes usage and community source rows to separate history-only table plus manifest in one fixture SQLite transaction; preserves complete source JSON, every state including released, fractional estimates, source job owner refs and derived community owner refs.
+- Explicit no-authority flags: createsAuthority=false, grantsAiAllowance=false, createsClaimableActions=false. Only history tables created; no operational AI/community reservation tables or claim/settle/release API.
+- Crash injection tests: after manifest, after usage family, after community family, before commit, after commit; intended proof includes rollback of every pre-commit interruption and exact replay after post-commit interruption. Also fingerprint conflict, target tamper, non-fixture and second-day rejection.
+- Exact code/test head: f4236dec20ff11fa04644f73619f42def52f01eb. At first check: writing regression, offline verification and offline CPU profile passed; fast feedback and Full Source CI still running. Targeted Source CI research/editorial tests passed, but full offline suite pending. Do not claim importer tests passed until exact-head checks finish.
+- Evidence: docs/evidence/2027-01-01-offline-reservation-history-import.md (commit 5e21e11b30df602ee002e7bb5ef7e1ed6d46d069); decision log commit bfbfc2ad9f4b6e79df985e45a7fc3d8300c747cd.
+- Next: recheck exact head and workflow outcomes. If failures, repair fixture/code without weakening verifier or safety assertions. If green, document exact results, then extend cross-ledger mapping tests. Keep PR #1675 draft/undeployed and projection planner blocked.
+- No live production resources, migrations, bindings, deployment, heartbeat or public action used or changed.
+
+---
+
 ## 2027-01-01T21:00:01.910Z UTC — exact-head CI green; reservation lifecycle parity reviewed
 
 - PR #1675 exact head before this documentation checkpoint: df6c476dd9c34448aa5fa6fa1dd67ceadfc8c781; all five required workflows passed: Full Source CI, fast PR feedback, offline verification, first-pass writing regression and offline CPU profile.
