@@ -160,7 +160,7 @@ function deriveHeartbeatSeedState(snapshot, seededAt) {
   });
 }
 
-function derivePublicActionUsageCounts(snapshot, dayUtc) {
+async function derivePublicActionUsageCounts(snapshot, dayUtc, repository) {
   const rows = sectionRows(snapshot, 'usageReservations');
   const settled = rows.filter(row =>
     row.day_utc === dayUtc &&
@@ -170,10 +170,32 @@ function derivePublicActionUsageCounts(snapshot, dayUtc) {
   if (settled.some(row => row.actual === null)) {
     fail('public-usage-settlement-actual-missing');
   }
+
+  const jobIds = [...new Set(settled.map(row => row.job_id))];
+  const states = await repository.listPublicActionStatesForJobs(jobIds);
+  if (!Array.isArray(states) || states.length !== jobIds.length) {
+    fail('public-usage-settlement-lifecycle-incomplete');
+  }
+  const statesByJob = new Map(states.map(state => [state.jobId, state]));
+  for (const row of settled) {
+    const action = statesByJob.get(row.job_id);
+    const resolution = action?.outcome?.resolution?.state;
+    if (!action?.intent || action.intent.kind !==
+        (row.bucket === 'ordinaryComments' ? 'ordinary-comment' : 'notification-reply') ||
+        action.submission?.state !== 'readback-saved' ||
+        action.submission.usageReservationId !== row.id ||
+        !action.outcome || !['visible', 'not-visible'].includes(resolution) ||
+        action.submission.resolutionState !== resolution) {
+      fail('public-usage-settlement-lifecycle-incomplete');
+    }
+  }
+
+  const ordinaryComments = settled.filter(row => row.bucket === 'ordinaryComments').length;
+  const notificationReplies = settled.filter(row => row.bucket === 'notificationReplies').length;
   return Object.freeze({
-    ordinaryComments: settled.filter(row => row.bucket === 'ordinaryComments').length,
-    notificationReplies: settled.filter(row => row.bucket === 'notificationReplies').length,
-    commentReplyCommitted: settled.length
+    ordinaryComments,
+    notificationReplies,
+    commentReplyCommitted: ordinaryComments + notificationReplies
   });
 }
 
@@ -327,7 +349,7 @@ export async function buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seede
     seededAt
   });
   const heartbeatSeed = deriveHeartbeatSeedState(snapshot, seededAt);
-  const publicActionUsageCounts = derivePublicActionUsageCounts(snapshot, verification.dayUtc);
+  const publicActionUsageCounts = await derivePublicActionUsageCounts(snapshot, verification.dayUtc, repository);
 
   return Object.freeze({
     status: 'verified',
