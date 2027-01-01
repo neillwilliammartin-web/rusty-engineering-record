@@ -84,9 +84,9 @@ test('crash after claim commit but before POST leaves started and prevents repla
   const ctx = prepared();
   ctx.storage.crashAfterCommit = true;
   assert.throws(() => claim(ctx), /injected-crash-after-commit/);
-  ctx = reopen(ctx);
-  assert.equal(ctx.protocol.get(identity.actionId).status, 'started');
-  assert.throws(() => claim(ctx, 'claim-replay'), /send-already-claimed/);
+  const restarted = reopen(ctx);
+  assert.equal(restarted.protocol.get(identity.actionId).status, 'started');
+  assert.throws(() => claim(restarted, 'claim-replay'), /send-already-claimed/);
 });
 
 test('crash after POST before receipt preserves started and recovery is GET-only', () => {
@@ -133,9 +133,9 @@ test('crash after readback before settlement leaves settle-only state', () => {
   const ctx = prepared(); claim(ctx); receipt(ctx);
   ctx.storage.crashAfterCommit = true;
   assert.throws(() => readback(ctx), /injected-crash-after-commit/);
-  ctx = reopen(ctx);
-  assert.equal(ctx.protocol.get(identity.actionId).status, 'readback-saved');
-  const settled = ctx.protocol.apply(identity.actionId, command('settle', 'settle-1'));
+  const restarted = reopen(ctx);
+  assert.equal(restarted.protocol.get(identity.actionId).status, 'readback-saved');
+  const settled = restarted.protocol.apply(identity.actionId, command('settle', 'settle-1'));
   assert.equal(settled.status, 'published');
   assert.equal(settled.postAllowed, false);
 });
