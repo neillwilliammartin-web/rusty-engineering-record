@@ -1,3 +1,45 @@
+## 2027-01-01T15:30:21.590Z UTC — stale-D1 production history, AI ceiling and headroom checkpoint
+
+**Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`. Code-bearing head reviewed: `0a4ee0513302d9badd5227cf21d0efd3115c7448`; subsequent commits in this checkpoint are documentation-only.
+
+### Stale-D1 / Workflow evidence
+
+- 31 Dec 10:15 production Workflow `rusty-online-20261231101500000` failed after 28 durable steps: deployed `research-record-upsert` bound 1 read, provider metadata 2 reads / 4 writes. Candidate source already corrects this to 2 reads / 7 writes and has a regression assertion. Candidate fix is not yet live-proven.
+- 31 Dec 09:15, 08:15, 06:45 and 05:45 were governor admission holds; settlement succeeded and no normal business work was admitted.
+- 1 Jan through 15:15Z: natural Cron invocations appear in Worker analytics, but Workflow API lists zero 1 Jan instances. One subrequest per Cron. This suggests early preflight return; status-only event evidence is still required.
+- Current Workflow summary says 35 errored / 52 complete / 0 queued / 0 running. API errored filter returns 28, so seven historical errored instances are not reconciled. No Workflow was restarted, terminated or deleted.
+- 1 Jan 15:26:57Z D1 Insights: live Rusty DB 123 reads / 15 writes; candidate-test 712 / 52; restore scratch 5,255 / 0; isolated clean test 577 / 0. Account-wide total across those four databases: 6,667 reads / 67 writes. These are reported usage totals, not a provider completeness watermark or remaining balance.
+
+### AI reservation
+
+- Current workload call sum and `AI_DAILY_INVOCATION_LIMIT` are both **189**. Older audit sections saying 179 are historical and superseded.
+- Counter is monotonic and increments atomically with shared reservation admission before AI provider invocation. Shared reservation cap remains 1,000/day.
+- Current AI source and workload match. Full current workload/replay and all-callsite proof still require exact-head test verification; live provider Neuron usage remains separate.
+
+### Durable Objects
+
+- Current Cloudflare namespace inventory lists 9 namespaces/classes, all Rusty-related (main coordination, audit, recovery/test/rollback/cursor/readback/notification lab and staging). No non-Rusty namespace was identified. No namespace or object was deleted.
+- Namespace object inventory shows stored objects, including 81 in the retired real-DO recovery-test namespace and 28 in the rebuilt-staging namespace. Object count is not the same as request/storage usage.
+- GraphQL Durable Object invocation/storage query returned no rows for the attempted current window; this is not sufficient to certify zero usage or account-wide storage headroom. Need a supported complete usage metric or dashboard evidence. Current known Free class limit is 100; 9 namespaces/classes leaves 91 class slots, but storage/request headroom remains unproven.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Production stale-D1 failure diagnosis | 0% | 100% |
+| Candidate research-record-upsert cost correction | 0% | 100% source/test; not live-proven |
+| Natural 1 Jan Workflow/status-only proof | 0% | 0% pending |
+| Workflow historical errored-count reconciliation | 0% | 0% pending |
+| AI source/workload limit reconciliation | 0% | 100% (189 matches) |
+| AI full workload + provider usage proof | 0% | 0% pending |
+| DO namespace/class inventory | 0% | 100% |
+| DO request/storage headroom proof | 0% | 0% pending |
+| Production release | 39% | 39% |
+
+No live production D1 SQL, Workflow mutation, migration, Worker setting, deployment, AI invocation, public Moltbook action or Barry Onions operation occurred. Audit pre-change comment: #8284371451. Evidence: `docs/evidence/2026-12-31-d1-stale-snapshot-fallback-design.md` and `docs/evidence/2026-12-30-ai-invocation-hard-ceiling-audit.md`.
+
+---
+
 ## 2027-01-01T15:20:51.571Z UTC — direct blocked DELETE attribution now observed
 
 - A separate earlier exact fixture-shaped BEFORE DELETE probe (`probe-authority-delete-20270101-1514`) now appears in D1 Insights: 1 reported execution, 0 rows read, 0 rows written. This is direct provider evidence for one blocked DELETE statement. Pre/post audit #8284078941/#8284084923.
