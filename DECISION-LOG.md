@@ -6881,3 +6881,16 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 **Commits:** `8ae60d95f4684b47bdb2c921a852177e585762b0` (validator); `b3dac155f951dbb82c44e6cedf666ffc53b1ef37` (regression test).
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:40:00Z UTC — preserve narrowly evidenced legacy thread outcomes
+
+**Before:** The new outcome/submission ownership fence rejected every outcome lacking an `action_submission` row. Existing release evidence records three legacy thread actions that predate the submission marker but have completed jobs and positive visible public-readback evidence. A blanket requirement would therefore reject valid historical state and prevent complete migration parity.
+
+**Change:** Narrowly permit the legacy exception only when the owning job kind is `thread-participation`, the job is completed, the outcome resolution is `visible`, and either supported public-readback evidence flag is explicitly true. All other outcome-without-submission cases remain rejected. Added a positive legacy fixture test; retained the ordinary-comment orphan rejection test.
+
+**After:** New/current action outcomes still require a durable submission record. The only exception is a completed legacy thread with positive visibility evidence; uncertain, not-visible, incomplete, or other action kinds remain fail-closed. This is snapshot validation only, not operational projection or permission to send.
+
+**Commits:** `f986e3780b6dc8c1d179aac0639888e118805ac0` (narrow legacy exception); `e70dccbcb17b6d7c5d363bd63f14fd0d01c82809a` (regression tests).
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
