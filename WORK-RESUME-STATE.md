@@ -4369,3 +4369,15 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Evidence commit: `c63c9c44b6b5d2518ae61e024c2c95d71eeb2c5d`. Docs-only follow-up; exact-head CI must be checked separately.
 - PR #1675 remains open/draft/unmerged/undeployed. D1 runtime, provider AI export/reservation proof, stale-D1 D1-free runtime and five-dimensional account-wide DO headroom remain release blockers.
 - No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T22:15:00Z UTC — offline heartbeat report store prototype
+
+- Previous exact head `200b939ef2be5779012ca50a2e903db93c54cd6e`: offline verification and writing regression passed; Rusty Source CI, fast feedback and offline CPU profile were still in progress at first poll. The following code head includes a dedicated report store prototype.
+- Added `src/activity-control/heartbeat-report-store.js` and `tests/unit/heartbeat-report-store.test.js`.
+- Store is isolated and non-authorising: dedicated SQLite table, save/get/list only, bounded latest-first list, readback confirmation, payload integrity checks, and D1-like original created/start timestamp preservation on update.
+- Tests cover save/get/list, exact replay/update, validation, pre-commit rollback, post-commit recovery via fresh store instance over same in-memory SQLite DB, and corrupt/mismatched payload detection.
+- Added `docs/evidence/2027-01-01-offline-heartbeat-report-store-prototype.md`.
+- Code commit `dc6ddb3bc98d11fa518727775016c1cf20249415`; evidence commit `fe7cd3d9d17b674962e4d0df37556ac4e3b5add1`. CI triggered on code head; exact-head outcomes must be checked. Docs-only follow-on head needs separate check.
+- This is not process/disk restart, production DO storage, application event aggregation, status-only reporting, D1 import or production integration. Keep heartbeat_report unsupported-conflicting and out of projection allowlist.
+- PR #1675 remains open/draft/unmerged/undeployed. No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public action, paid resource or Barry Onions resource was used or changed.
