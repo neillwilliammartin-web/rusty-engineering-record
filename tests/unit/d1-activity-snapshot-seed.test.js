@@ -83,6 +83,38 @@ function reservationOwnerRows({ pending = false } = {}) {
   return rows;
 }
 
+function settledUsageOwnerRows({ jobId, kind, reservationId, sourceId }) {
+  const idempotencyKey = jobId + '-key';
+  return [
+    runtimeRecord('job', jobId, {
+      id: jobId, idempotencyKey, kind, sourceId, state: 'completed',
+      createdAt: preparedAt, updatedAt: completedAt,
+      payload: { ownerProfile: 'a' }
+    }, { state: 'completed', updated_at: completedAt }),
+    runtimeRecord('action_intent', jobId, {
+      intent: {
+        id: jobId, idempotencyKey, kind, sourceId, workProfile: 'a',
+        state: 'intent-saved', createdAt: preparedAt
+      },
+      jobId, attemptNumber: 1
+    }, { idempotency_key: idempotencyKey, parent_id: jobId, attempt_number: 1 }),
+    runtimeRecord('action_submission', jobId, {
+      actionId: jobId, jobId, idempotencyKey,
+      state: 'readback-saved', preparedAt, startedAt,
+      receipt: { transportOutcome: 'accepted' }, receiptSavedAt,
+      usageReservationId: reservationId, resolutionState: 'visible', completedAt
+    }, {
+      idempotency_key: idempotencyKey, parent_id: jobId,
+      state: 'readback-saved', updated_at: completedAt
+    }),
+    runtimeRecord('action_outcome', jobId, {
+      actionId: jobId, idempotencyKey,
+      transportOutcome: 'accepted', resolution: { state: 'visible' },
+      recordedAt: completedAt
+    }, { idempotency_key: idempotencyKey, parent_id: jobId, updated_at: completedAt })
+  ];
+}
+
 async function snapshotFixture({ communityStatus = 'settled' } = {}) {
   const pending = communityStatus === 'pending';
   const runtimeRows = reservationOwnerRows({ pending });
@@ -164,6 +196,55 @@ test('pending community owner and public-action lifecycle are joined from the sa
   assert.equal(owner.publicAction.intent.id, jobId);
   assert.equal(owner.publicAction.submission.state, 'prepared');
   assert.equal(result.communitySeed.publicActionUsageReservationOwnerInventoryStatus, 'complete');
+});
+
+test('derives daily public comment and reply counts from settled snapshot reservations and readbacks', async () => {
+  const snapshot = await snapshotFixture();
+  const ordinary = {
+    id: 'usage-ordinary-1', bucket: 'ordinaryComments',
+    chain_json: '["ordinaryComments","commentReplyAttempts"]',
+    estimate: 1, actual: 1, job_id: 'ordinary-comment-1', day_utc: dayUtc,
+    status: 'settled', created_at: preparedAt, updated_at: completedAt,
+    usage_source: 'measured'
+  };
+  const reply = {
+    id: 'usage-reply-1', bucket: 'notificationReplies',
+    chain_json: '["notificationReplies","commentReplyAttempts"]',
+    estimate: 1, actual: 1, job_id: 'notification-reply-1', day_utc: dayUtc,
+    status: 'settled', created_at: preparedAt, updated_at: completedAt,
+    usage_source: 'measured'
+  };
+  const runtimeRows = snapshot.runtimeRecords.pages[0].rows;
+  runtimeRows.push(
+    ...settledUsageOwnerRows({
+      jobId: 'ordinary-comment-1', kind: 'ordinary-comment',
+      reservationId: ordinary.id, sourceId: 'thread-ordinary-1'
+    }),
+    ...settledUsageOwnerRows({
+      jobId: 'notification-reply-1', kind: 'notification-reply',
+      reservationId: reply.id, sourceId: 'notification-1'
+    })
+  );
+  snapshot.runtimeRecords.rowCount = runtimeRows.length;
+  snapshot.runtimeRecords.sourceCount = runtimeRows.length;
+  snapshot.runtimeRecords.pages[0].rowCount = runtimeRows.length;
+  for (const row of runtimeRows) {
+    snapshot.recordTypeInventory[row.record_type] =
+      (snapshot.recordTypeInventory[row.record_type] ?? 0) + 1;
+  }
+  snapshot.usageReservations = {
+    complete: true, rowCount: 2, sourceCount: 2,
+    pages: [{ cursor: null, nextCursor: null, rowCount: 2, rows: [ordinary, reply] }]
+  };
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+
+  const result = await buildD1CommunitySeedFromVerifiedSnapshot({ snapshot, seededAt });
+
+  assert.deepEqual(result.publicActionUsageCounts, {
+    ordinaryComments: 1,
+    notificationReplies: 1,
+    commentReplyCommitted: 2
+  });
 });
 
 test('tampered snapshot content cannot be paired with its old fingerprint', async () => {
