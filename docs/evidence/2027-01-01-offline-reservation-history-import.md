@@ -98,3 +98,22 @@ The first test also asserts no history table was created, demonstrating validati
 ### Chain-validation scope, explicitly bounded
 
 The current D1 snapshot verifier proves every usage row has an existing source job, parses chain_json as a bounded non-empty array of non-empty strings, and enforces exact chain membership plus intent/submission/usage-reservation linkage for the public-action buckets ordinaryComments and notificationReplies. It does not establish a universal semantic mapping from every other D1 usage bucket's chain entries to a job payload or target AI purpose. The importer preserves those chain values losslessly as source-row JSON; it does not claim semantic parity for all buckets. That remaining mapping must be specified and tested per bucket before any operational migration or authority handoff.
+
+## Cross-ledger source accounting hardening — 2027-01-01T21:10:20.709Z UTC
+
+After the five workflows passed on head a136c42a0a52f120938ccfdc7611237c8e10f8e6, the importer received an additional validation layer:
+
+- Every verified source usage/community row must yield exactly one history row in its own family.
+- Source identities are checked for duplicates within each family before transaction writes.
+- Usage history requires exactly one valid owner reference; the D1 snapshot verifier independently proves the referenced job exists.
+- Community history permits at most one owner reference; non-released rows require one and released rows may have none. The importer also checks the unique owner's action kind.
+- Owner references must be non-empty strings and unique within each row.
+- Family-qualified identities keep separate source ledgers distinct even if their raw IDs collide.
+
+Added a regression where a usage reservation ID and a community idempotency key intentionally share the same raw string. The fixture must persist one usage-prefixed identity and one community-prefixed identity, exactly once each.
+
+Code commits: 476babb231f474c8cd3d3f70204ccddebe97ff61 and 59cc5b8832d7926e2ccf1775dd5b3ca68c1d9767.
+
+Latest PR head at this checkpoint: 59cc5b8832d7926e2ccf1775dd5b3ca68c1d9767. The five-workflow green result belongs to the earlier head a136c42a0a52f120938ccfdc7611237c8e10f8e6 only; exact-head CI for these two new commits is pending. Do not transfer the earlier result.
+
+No live production resources or public actions were used.
