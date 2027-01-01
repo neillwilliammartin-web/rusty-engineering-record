@@ -248,13 +248,18 @@ export default {
         if (url.searchParams.get('order') === 'concurrent') {
           const generation = prefix + ':generation';
           const submissionId = prefix + ':submission';
-          const [fenceOutcome, submissionOutcome] = await Promise.allSettled([
+          let completionOrder = 0;
+          const [fenceOutcome, submissionOutcome] = await Promise.all([
             run('concurrent-fence-activation', env.DB.prepare(`INSERT INTO rusty_public_action_authority_fence
-              (fence_id,generation,activated_at) VALUES (1,?,?)`).bind(generation, at)),
+              (fence_id,generation,activated_at) VALUES (1,?,?)`).bind(generation, at))
+              .then(value => ({ status: 'fulfilled', value, order: ++completionOrder }),
+                reason => ({ status: 'rejected', reason, order: ++completionOrder })),
             run('concurrent-submission-insert', env.DB.prepare(`INSERT INTO rusty_runtime_records
               (record_type,record_id,state,created_at,updated_at,payload_json)
               VALUES ('action_submission',?,'prepared',?,?,?)`)
               .bind(submissionId, at, at, JSON.stringify({ proof: 'concurrent' })))
+              .then(value => ({ status: 'fulfilled', value, order: ++completionOrder }),
+                reason => ({ status: 'rejected', reason, order: ++completionOrder }))
           ]);
           const fence = await env.DB.prepare(`SELECT generation FROM rusty_public_action_authority_fence
             WHERE fence_id=1`).first();
@@ -266,18 +271,23 @@ export default {
           const submissionRejectedByFence = submissionOutcome.status === 'rejected' &&
             /rusty-public-action-authority-fenced/u.test(submissionError ?? '');
           const submissionCommitted = submissionOutcome.status === 'fulfilled';
+          const fenceCommitted = fenceOutcome.status === 'fulfilled' && fence?.generation === generation;
+          const submissionOutcomeIsSeriallyConsistent = submissionCommitted
+            ? submissionOutcome.order < fenceOutcome.order &&
+              submission?.record_id === submissionId && submission?.state === 'prepared'
+            : submissionRejectedByFence && fenceOutcome.order < submissionOutcome.order && !submission;
           const checks = {
-            fenceCommitted: fenceOutcome.status === 'fulfilled' && fence?.generation === generation,
-            submissionOutcomeIsSeriallyConsistent:
-              (submissionCommitted && submission?.record_id === submissionId && submission?.state === 'prepared') ||
-              (submissionRejectedByFence && !submission)
+            fenceCommitted,
+            submissionOutcomeIsSeriallyConsistent
           };
           return Response.json({
             ok: Object.values(checks).every(Boolean),
             checks,
             outcomes: {
               fence: fenceOutcome.status,
+              fenceCompletionOrder: fenceOutcome.order,
               submission: submissionCommitted ? 'committed' : 'rejected',
+              submissionCompletionOrder: submissionOutcome.order,
               submissionError,
               submissionRejectedByFence
             },
