@@ -151,10 +151,11 @@ const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITH_CANDIDATES_SQL = `WITH joined_d
                  'lastDraftAttemptAt', json_extract(payload_json, '$.lastDraftAttemptAt'),
                  'submolt', json_extract(payload_json, '$.submolt'),
                  'joinDraftedAt', json_extract(payload_json, '$.joinDraftedAt'),
+                 'commentDraftedAt', json_extract(payload_json, '$.commentDraftedAt'),
                  'createdAt', json_extract(payload_json, '$.createdAt')
                ) AS item
                FROM discussion_candidate_window
-               WHERE json_extract(payload_json, '$.status') IN ('join-queued', 'ai-skipped', 'ai-deferred')
+               WHERE json_extract(payload_json, '$.status') IN ('join-queued', 'comment-queued', 'ai-skipped', 'ai-deferred')
                   OR json_type(payload_json, '$.terminalSkip') = 'true'
                ORDER BY created_at DESC, id DESC
              )
@@ -226,10 +227,11 @@ const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITHOUT_CANDIDATES_SQL = `WITH joine
                  'lastDraftAttemptAt', json_extract(payload_json, '$.lastDraftAttemptAt'),
                  'submolt', json_extract(payload_json, '$.submolt'),
                  'joinDraftedAt', json_extract(payload_json, '$.joinDraftedAt'),
+                 'commentDraftedAt', json_extract(payload_json, '$.commentDraftedAt'),
                  'createdAt', json_extract(payload_json, '$.createdAt')
                ) AS item
                FROM discussion_candidate_window
-               WHERE json_extract(payload_json, '$.status') IN ('join-queued', 'ai-skipped', 'ai-deferred')
+               WHERE json_extract(payload_json, '$.status') IN ('join-queued', 'comment-queued', 'ai-skipped', 'ai-deferred')
                   OR json_type(payload_json, '$.terminalSkip') = 'true'
                ORDER BY created_at DESC, id DESC
              )
@@ -452,7 +454,7 @@ const RESEARCH_NEXT_DISCUSSION_CANDIDATE_WORK_UNIT_SQL = `WITH candidate_window 
                THEN json_extract(payload_json, '$.firstDiscoveredAt')
              ELSE created_at
            END) >= julianday(?)
-           AND COALESCE(json_extract(payload_json, '$.status'), '') != 'join-queued'
+           AND COALESCE(json_extract(payload_json, '$.status'), '') NOT IN ('join-queued', 'comment-queued')
            AND NOT COALESCE(
              (
                (
@@ -1671,7 +1673,7 @@ export function createD1ResearchRepository(db, {
         return (result?.meta?.changes ?? result?.changes ?? 0) === 1;
       };
       const futureEligibilityAt = (record, evaluationNowMs) => {
-        if (record.status === 'join-queued' ||
+        if (record.status === 'join-queued' || record.status === 'comment-queued' ||
             isTerminallySkippedDiscussionCandidate(record) ||
             isDiscussionCandidateExpired(record, evaluationNowMs, maxAgeHours)) return null;
         const candidates = [];
