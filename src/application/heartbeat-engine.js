@@ -1447,8 +1447,7 @@ export async function submitPublicActionWorkUnit({
     const preparation = await storage.savePublicActionPreparation(
       intent.id,
       startedAt,
-      reservation?.id ?? null,
-      heartbeatId
+      reservation?.id ?? null
     );
     if (!preparation || ![
       'prepared', 'already-prepared', 'receipt-saved', 'readback-saved', 'already-started'
@@ -1459,7 +1458,8 @@ export async function submitPublicActionWorkUnit({
     const begun = await storage.beginPublicActionSubmission(
       intent.id,
       startedAt,
-      reservation?.id ?? null
+      reservation?.id ?? null,
+      heartbeatId
     );
     if (!begun || typeof begun.status !== 'string') {
       throw new TypeError('public action submission marker returned an invalid result');
