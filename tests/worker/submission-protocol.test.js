@@ -50,7 +50,7 @@ function durableObjectSqliteFixture() {
 
 const identity = Object.freeze({
   dayUtc: '2027-01-01', profile: 'a', actionId: 'action-1', jobId: 'job-1',
-  idempotencyKey: 'idem-1', kind: 'comment', targetId: 'post-1',
+  idempotencyKey: 'idem-1', kind: 'ordinary-comment', targetId: 'post-1',
   contentHash: 'a'.repeat(64), reservationId: 'reservation-1'
 });
 const at = '2027-01-01T10:00:00.000Z';
@@ -67,7 +67,11 @@ function claim(ctx, id = 'claim-1') {
 function receipt(ctx, outcome = 'accepted', id = 'receipt-1') {
   return ctx.protocol.apply(identity.actionId, command('record-transport', id, {
     transportOutcome: outcome,
-    receipt: outcome === 'accepted' ? { statusCode: 202, remoteId: 'remote-1', requestId: 'request-1' } : null
+    receipt: { transportOutcome: outcome, submissionResult: outcome === 'accepted'
+      ? { accepted: true, status: 202, remoteId: 'remote-1' }
+      : outcome === 'not-sent' ? { notSent: true }
+        : outcome === 'rejected' ? { accepted: false, status: 400 }
+          : outcome === 'disabled' ? { notSent: true, reason: 'public-actions-disabled' } : null }
   }));
 }
 function readback(ctx, visible = true, badge = false, id = 'readback-1') {
@@ -124,8 +128,11 @@ test('SQLite fixture: duplicate prepare is idempotent and immutable owner confli
   assert.equal(ctx.protocol.get(identity.actionId).status, 'prepared');
 });
 
-test('submission identity requires an exact reservation ID', () => {
-  assert.throws(() => createPreparedSubmission({ ...identity, reservationId: null }, { commandId: 'prepare-missing-reservation', at }), /invalid-reservation-id/);
+test('D1 action kinds require reservation identity only where D1 requires it', () => {
+  assert.throws(() => createPreparedSubmission({ ...identity, reservationId: null }, { commandId: 'prepare-missing-reservation', at }), /reservation-kind-mismatch/);
+  const post = { ...identity, actionId: 'post-action-1', jobId: 'post-job-1', kind: 'post', targetId: null, reservationId: null };
+  assert.equal(createPreparedSubmission(post, { commandId: 'prepare-post', at }).identity.reservationId, null);
+  assert.throws(() => createPreparedSubmission({ ...post, reservationId: 'unexpected-reservation' }, { commandId: 'prepare-post-reserved', at }), /reservation-kind-mismatch/);
 });
 
 test('durable claim is the one-way POST permit; a second claim cannot send again', () => {
@@ -162,15 +169,21 @@ test('crash after POST before receipt preserves started and recovery is GET-only
   assert.equal(simulatedPostCount, 1);
 });
 
-test('receipt is bounded, preserves transport class, and cannot reopen POST', () => {
+test('D1 transport receipt is sanitized, preserves transport class, and cannot reopen POST', () => {
   const ctx = prepared(); claim(ctx);
-  assert.throws(() => ctx.protocol.apply(identity.actionId, command('record-transport', 'receipt-bad', {
-    transportOutcome: 'accepted', receipt: { statusCode: 200, body: 'secret' }
-  })), /invalid-transport-receipt/);
-  receipt(ctx, 'unknown');
-  assert.equal(ctx.protocol.get(identity.actionId).transportOutcome, 'unknown');
-  assert.equal(ctx.protocol.get(identity.actionId).status, 'receipt-saved');
+  const saved = ctx.protocol.apply(identity.actionId, command('record-transport', 'receipt-sanitized', {
+    transportOutcome: 'accepted',
+    receipt: { transportOutcome: 'accepted', submissionResult: { accepted: true, status: 202, remoteId: 'remote-1', body: 'secret' } }
+  }));
+  assert.equal(saved.state.receipt.transportOutcome, 'accepted');
+  assert.equal(saved.state.receipt.submissionResult.remoteId, 'remote-1');
+  assert.equal(saved.state.receipt.submissionResult.body, undefined);
   assert.throws(() => claim(ctx, 'claim-replay'), /send-already-claimed/);
+
+  const recovery = prepared(); claim(recovery);
+  receipt(recovery, 'unknown-before-recovery');
+  assert.equal(recovery.protocol.get(identity.actionId).transportOutcome, 'unknown-before-recovery');
+  assert.equal(recovery.protocol.get(identity.actionId).status, 'receipt-saved');
 });
 
 test('crash after receipt before readback retains receipt-saved and never permits POST', () => {
@@ -224,7 +237,7 @@ test('not-sent or rejected plus authoritative not-visible releases only the slot
 });
 
 test('all transport outcomes remain distinct', () => {
-  for (const outcome of ['not-sent', 'rejected', 'accepted', 'timeout', 'unknown']) {
+  for (const outcome of ['not-sent', 'rejected', 'accepted', 'timeout', 'disabled', 'unknown-before-recovery']) {
     const ctx = prepared(); claim(ctx);
     receipt(ctx, outcome);
     assert.equal(ctx.protocol.get(identity.actionId).transportOutcome, outcome);
@@ -279,4 +292,23 @@ test('settlement replay is idempotent even with a new command ID and never dupli
   assert.equal(second.status, 'published');
   assert.equal(second.idempotent, true);
   assert.equal(ctx.protocol.get(identity.actionId).events.filter(event => event.type === 'settle').length, 1);
+});
+
+
+test('definitive not-sent original post keeps its daily attempt slot reserved', () => {
+  const post = { ...identity, actionId: 'post-action-1', jobId: 'post-job-1', kind: 'post', targetId: null, reservationId: null };
+  const protocol = createSubmissionProtocolStore(fixture());
+  protocol.prepare(post, { commandId: 'post-prepare', at });
+  protocol.apply(post.actionId, command('claim-send', 'post-claim', { sendPermit: 'post-permit' }));
+  protocol.apply(post.actionId, command('record-transport', 'post-receipt', {
+    transportOutcome: 'not-sent', receipt: { transportOutcome: 'not-sent', submissionResult: { notSent: true } }
+  }));
+  protocol.apply(post.actionId, command('record-readback', 'post-readback', {
+    proof: { source: 'authoritative-rendered-get', readbackStatusCode: 200, profile: 'a', kind: 'post',
+      targetId: null, contentHash: post.contentHash, visible: false, readbackAt: at }
+  }));
+  const result = protocol.apply(post.actionId, command('settle', 'post-settle'));
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.publication, 'not-visible');
+  assert.equal(result.slotReleased, false);
 });
