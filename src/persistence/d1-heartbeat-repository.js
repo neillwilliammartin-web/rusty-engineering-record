@@ -2459,7 +2459,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             jobId: row.job_id,
             intent: clone(record.intent),
             outcome: outcomeRecord ? clone(latestOutcome) : null,
-            outcomeHistory: outcomeRecord ? clone(_history ?? null) : [],
+            outcomeHistory: outcomeRecord && Array.isArray(_history)
+              ? _history.slice(0, 21).map(entry => ({
+                actionId: entry?.actionId ?? null,
+                idempotencyKey: entry?.idempotencyKey ?? null,
+                kind: entry?.kind ?? null,
+                transportOutcome: entry?.transportOutcome ?? null,
+                resolution: entry?.resolution && typeof entry.resolution === 'object'
+                  ? clone(entry.resolution) : null,
+                communityReservationReleased: entry?.communityReservationReleased === true,
+                recordedAt: entry?.recordedAt ?? null,
+                sequence: entry?.sequence ?? null
+              }))
+              : outcomeRecord ? null : [],
             submission: submissionRecord ? {
               ...clone(submissionRecord),
               recordId: row.submission_record_id,
