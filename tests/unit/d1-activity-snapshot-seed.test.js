@@ -406,7 +406,9 @@ test('composes the full D1-owned seed counts from one snapshot generation', asyn
   assert.equal(result.publicActionInventory.unknown, 0);
   assert.equal(result.seedArguments.fingerprint, snapshot.fingerprint);
   assert.deepEqual(result.seedArguments.manifests, []);
-  assert.equal(result.sourceReady, true);
+  assert.equal(result.sourceReady, false);
+  assert.equal(result.publicActionUsageCounts.sharedPending, 3);
+  assert.equal(result.publicActionUsageCounts.sharedUncertain, 4);
   assert.deepEqual(result.requiredExternalInputs, [
     'independent-account-wide-durable-object-budget-grant'
   ]);
@@ -451,5 +453,25 @@ test('counts a started public submission as unknown and blocks seed readiness', 
   assert.equal(result.publicActionInventory.unknown, 1);
   assert.equal(result.seedArguments.unknownPublicActions, 1);
   assert.equal(result.sourceReady, false);
+});
+
+test('marks the D1 source ready only when every D1-owned counter and action is resolved', async () => {
+  const snapshot = await snapshotFixture();
+  const runtimeRows = snapshot.runtimeRecords.pages[0].rows;
+  runtimeRows.push(runtimeRecord('heartbeat_state', 'singleton', {
+    postCountReadbackStatusByUtcDate: { [dayUtc]: 'available' },
+    postCountByUtcDate: { [dayUtc]: 2 }
+  }));
+  refreshSnapshot(snapshot);
+  snapshot.fingerprint = await fingerprintD1ActivitySnapshot(snapshot);
+
+  const result = await buildD1ActivitySeedFromVerifiedSnapshot({ snapshot, seededAt });
+
+  assert.equal(result.sourceReady, true);
+  assert.equal(result.dailyCounts.commentReplyCommitted, 0);
+  assert.equal(result.dailyCounts.joinedCommentCommitted, 0);
+  assert.equal(result.dailyCounts.postsCommitted, 2);
+  assert.equal(result.seedArguments.pendingPublicActions, 0);
+  assert.equal(result.seedArguments.unknownPublicActions, 0);
 });
 
