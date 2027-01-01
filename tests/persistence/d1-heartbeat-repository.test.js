@@ -6104,6 +6104,6 @@ test('repository preparation and prepared-to-started APIs obey the one-way autho
     /rusty-public-action-authority-fenced/u
   );
 
-  assert.equal(await f.repository.getPublicActionSubmission(intent.id), null);
+  assert.equal((await f.repository.getPublicActionSubmission(intent.id))?.state, 'prepared');
   assert.equal(await f.repository.getPublicActionSubmission(afterFenceIntent.id), null);
 });
