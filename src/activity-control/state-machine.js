@@ -6,6 +6,15 @@ const COMMENT_KINDS = new Set(['comment', 'reply', 'thread']);
 const ACTION_KINDS = new Set([...COMMENT_KINDS, 'post']);
 const MAX_MANIFESTS = 100;
 const MAX_COMMUNITY_RESERVATION_SEED = COMMUNITY_ACTION_LIMITS.ordinary_comment + COMMUNITY_ACTION_LIMITS.follow;
+const D1_SNAPSHOT_IMPORT_SECTIONS = Object.freeze([
+  'runtimeRecords', 'usageReservations', 'communityActionReservations', 'researchRecords',
+  'researchSchedules', 'learningRecords', 'researchScanCursors', 'researchHistoryGenerations'
+]);
+const RUSTY_PUBLIC_PROFILE_URL = 'https://www.moltbook.com/u/rustybollocks';
+const PUBLIC_PROFILE_READBACK_SOURCES = new Set([
+  'anonymous-rendered-public-profile-posts-tab-and-api',
+  'rendered-public-profile-posts-tab-and-api'
+]);
 
 const AI_BUCKET_PARENTS = Object.freeze({
   aiCommunityComments: 'aiCommunityWriting',
@@ -34,6 +43,87 @@ function isoTime(value, field) {
     throw new Error('invalid-' + field);
   }
   return time;
+}
+
+function validateSnapshotImport(snapshotImport, { dayUtc, fingerprint, seededAt, seededAtMs, dailyCounts }) {
+  if (snapshotImport == null) return null;
+  if (!snapshotImport || typeof snapshotImport !== 'object' || Array.isArray(snapshotImport)) {
+    throw new Error('invalid-snapshot-import-ack');
+  }
+  const allowedKeys = ['snapshotAt', 'fingerprint', 'sectionCounts', 'sourceRowCount', 'publicPostCountReadback'];
+  if (Object.keys(snapshotImport).sort().join('|') !== allowedKeys.sort().join('|')) {
+    throw new Error('invalid-snapshot-import-ack-fields');
+  }
+  if (snapshotImport.fingerprint !== fingerprint) {
+    throw new Error('snapshot-import-fingerprint-mismatch');
+  }
+  const snapshotAtMs = isoTime(snapshotImport.snapshotAt, 'snapshot-import-at');
+  if (snapshotImport.snapshotAt.slice(0, 10) !== dayUtc || snapshotAtMs > seededAtMs) {
+    throw new Error('snapshot-import-time-invalid');
+  }
+
+  const rawCounts = snapshotImport.sectionCounts;
+  if (!rawCounts || typeof rawCounts !== 'object' || Array.isArray(rawCounts) ||
+      Object.keys(rawCounts).sort().join('|') !== [...D1_SNAPSHOT_IMPORT_SECTIONS].sort().join('|')) {
+    throw new Error('snapshot-import-section-counts-incomplete');
+  }
+  const sectionCounts = Object.fromEntries(D1_SNAPSHOT_IMPORT_SECTIONS.map(section => {
+    const count = rawCounts[section];
+    if (!Number.isSafeInteger(count) || count < 0) {
+      throw new Error('snapshot-import-section-count-invalid');
+    }
+    return [section, count];
+  }));
+  const sourceRowCount = Object.values(sectionCounts).reduce((sum, count) => sum + count, 0);
+  if (!Number.isSafeInteger(snapshotImport.sourceRowCount) ||
+      snapshotImport.sourceRowCount !== sourceRowCount) {
+    throw new Error('snapshot-import-row-count-mismatch');
+  }
+
+  const readback = snapshotImport.publicPostCountReadback;
+  if (!readback || typeof readback !== 'object' || Array.isArray(readback) ||
+      Object.keys(readback).sort().join('|') !== [
+        'source', 'profileUrl', 'profileReadbackSource', 'dayUtc', 'observedAt', 'count', 'postIds'
+      ].sort().join('|') ||
+      readback.source !== 'moltbook-public-profile-feed' ||
+      readback.profileUrl !== RUSTY_PUBLIC_PROFILE_URL ||
+      !PUBLIC_PROFILE_READBACK_SOURCES.has(readback.profileReadbackSource) ||
+      readback.dayUtc !== dayUtc ||
+      dailyCounts?.postCountReadbackVerified !== true ||
+      !Number.isSafeInteger(readback.count) || readback.count < 0 || readback.count > 5 ||
+      readback.count !== Number(dailyCounts.postsCommitted) ||
+      !Array.isArray(readback.postIds) || readback.postIds.length !== readback.count) {
+    throw new Error('snapshot-import-public-post-readback-invalid');
+  }
+  const observedAtMs = isoTime(readback.observedAt, 'snapshot-import-public-readback-at');
+  if (readback.observedAt.slice(0, 10) !== dayUtc ||
+      observedAtMs < snapshotAtMs || observedAtMs > seededAtMs) {
+    throw new Error('snapshot-import-public-post-readback-time-invalid');
+  }
+  const postIds = [...readback.postIds];
+  if (postIds.some(id => typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/u.test(id)) ||
+      new Set(postIds).size !== postIds.length ||
+      postIds.slice().sort().some((id, index) => id !== postIds[index])) {
+    throw new Error('snapshot-import-public-post-readback-ids-invalid');
+  }
+
+  const canonicalReadback = {
+    source: readback.source,
+    profileUrl: readback.profileUrl,
+    profileReadbackSource: readback.profileReadbackSource,
+    dayUtc: readback.dayUtc,
+    observedAt: readback.observedAt,
+    count: readback.count,
+    postIds
+  };
+  return Object.freeze({
+    snapshotAt: snapshotImport.snapshotAt,
+    fingerprint,
+    sectionCountsJson: JSON.stringify(sectionCounts),
+    sourceRowCount,
+    publicPostCountReadbackJson: JSON.stringify(canonicalReadback),
+    acknowledgedAt: seededAt
+  });
 }
 
 function requiredString(value, field, max = 256) {
@@ -235,6 +325,9 @@ export class RustyActivityControlStateMachine {
     this.verifyBudgetGrant = verifyBudgetGrant;
     this.tokenFactory = tokenFactory;
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_day (singleton INTEGER PRIMARY KEY CHECK(singleton=1), day_utc TEXT NOT NULL, fingerprint TEXT NOT NULL, seeded_at TEXT NOT NULL, comment_reply_seeded INTEGER NOT NULL, joined_comment_seeded INTEGER NOT NULL DEFAULT 0, posts_seeded INTEGER NOT NULL, follow_seeded INTEGER NOT NULL DEFAULT 0, seed_last_public_action_at TEXT, last_post_attempt_at TEXT, seed_last_post_attempt_at TEXT, budget_grant_id TEXT NOT NULL, budget_grant_expires_at TEXT NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_snapshot_import_ack (singleton INTEGER PRIMARY KEY CHECK(singleton=1), day_utc TEXT NOT NULL, snapshot_at TEXT NOT NULL, fingerprint TEXT NOT NULL, section_counts_json TEXT NOT NULL, source_row_count INTEGER NOT NULL, public_post_count_readback_json TEXT NOT NULL, acknowledged_at TEXT NOT NULL)");
+    this.sql.exec("CREATE TRIGGER IF NOT EXISTS rusty_activity_snapshot_import_ack_immutable_update BEFORE UPDATE ON rusty_activity_snapshot_import_ack BEGIN SELECT RAISE(ABORT, 'snapshot-import-ack-immutable'); END");
+    this.sql.exec("CREATE TRIGGER IF NOT EXISTS rusty_activity_snapshot_import_ack_immutable_delete BEFORE DELETE ON rusty_activity_snapshot_import_ack BEGIN SELECT RAISE(ABORT, 'snapshot-import-ack-immutable'); END");
     const dayColumns = new Set(rows(this.sql, 'PRAGMA table_info(rusty_activity_day)').map(column => column.name));
     if (!dayColumns.has('joined_comment_seeded')) this.sql.exec('ALTER TABLE rusty_activity_day ADD COLUMN joined_comment_seeded INTEGER NOT NULL DEFAULT 0');
     const refreshedDayColumns = new Set(rows(this.sql, 'PRAGMA table_info(rusty_activity_day)').map(column => column.name));
@@ -298,7 +391,8 @@ export class RustyActivityControlStateMachine {
     communityReservations = [],
     lastPublicActionAt = null,
     lastPostAttemptAt = null,
-    budgetGrant
+    budgetGrant,
+    snapshotImport = null
   }) {
     if (!validDay(dayUtc)) throw new Error('invalid-day-utc');
     const seededAtMs = isoTime(seededAt, 'seeded-at');
@@ -323,6 +417,9 @@ export class RustyActivityControlStateMachine {
         !Number.isSafeInteger(followSeeded) || followSeeded < 0 || followSeeded > COMMUNITY_ACTION_LIMITS.follow) {
       throw new Error('daily-counts-out-of-range');
     }
+    const validatedSnapshotImport = validateSnapshotImport(snapshotImport, {
+      dayUtc, fingerprint, seededAt, seededAtMs, dailyCounts
+    });
     if (pendingPublicActions !== 0 || unknownPublicActions !== 0 ||
         pendingCommunityReservations !== 0 || uncertainCommunityReservations !== 0) {
       throw new Error('unresolved-public-actions-at-seed');
@@ -369,9 +466,21 @@ export class RustyActivityControlStateMachine {
 
     return this.storage.transactionSync(() => {
       const current = one(this.sql, 'SELECT * FROM rusty_activity_day WHERE singleton=1');
+      const existingSnapshotAck = one(this.sql, 'SELECT * FROM rusty_activity_snapshot_import_ack WHERE singleton=1');
       if (current) {
         if (current.day_utc !== dayUtc || current.fingerprint !== fingerprint) {
           throw new Error('conflicting-or-previous-day-seed');
+        }
+        if (validatedSnapshotImport) {
+          if (!existingSnapshotAck) throw new Error('snapshot-import-ack-missing');
+          if (existingSnapshotAck.day_utc !== dayUtc ||
+              existingSnapshotAck.snapshot_at !== validatedSnapshotImport.snapshotAt ||
+              existingSnapshotAck.fingerprint !== fingerprint ||
+              existingSnapshotAck.section_counts_json !== validatedSnapshotImport.sectionCountsJson ||
+              Number(existingSnapshotAck.source_row_count) !== validatedSnapshotImport.sourceRowCount ||
+              existingSnapshotAck.public_post_count_readback_json !== validatedSnapshotImport.publicPostCountReadbackJson) {
+            throw new Error('snapshot-import-ack-content-mismatch');
+          }
         }
         const existingHeartbeatCounts = rows(this.sql,
           'SELECT heartbeat_id, comment_reply_count FROM rusty_activity_heartbeat_counts WHERE day_utc=? ORDER BY heartbeat_id',
@@ -396,12 +505,14 @@ export class RustyActivityControlStateMachine {
           this.sql.exec('UPDATE rusty_activity_day SET budget_grant_id=?, budget_grant_expires_at=? WHERE singleton=1',
             grantId, budgetGrant.expiresAt);
         }
-        return {
+        const replayResult = {
           status: 'already-seeded',
           dayUtc,
           actionCount: existingActions.length,
           budgetGrantRefreshed: grantExpiresAtMs > Date.parse(current.budget_grant_expires_at)
         };
+        if (validatedSnapshotImport) replayResult.snapshotImportAcknowledged = true;
+        return replayResult;
       }
 
       this.sql.exec(
@@ -409,6 +520,15 @@ export class RustyActivityControlStateMachine {
         dayUtc, fingerprint, seededAt, commentReplySeeded, joinedCommentSeeded, postsSeeded, followSeeded,
         lastPublicActionAt, lastPostAttemptAt, lastPostAttemptAt, grantId, budgetGrant.expiresAt
       );
+      if (existingSnapshotAck) throw new Error('snapshot-import-ack-orphaned');
+      if (validatedSnapshotImport) {
+        this.sql.exec(
+          'INSERT INTO rusty_activity_snapshot_import_ack(singleton,day_utc,snapshot_at,fingerprint,section_counts_json,source_row_count,public_post_count_readback_json,acknowledged_at) VALUES(1,?,?,?,?,?,?,?)',
+          dayUtc, validatedSnapshotImport.snapshotAt, fingerprint,
+          validatedSnapshotImport.sectionCountsJson, validatedSnapshotImport.sourceRowCount,
+          validatedSnapshotImport.publicPostCountReadbackJson, seededAt
+        );
+      }
       if (lastPublicActionAt !== null) {
         this.sql.exec('INSERT INTO rusty_activity_pacing(singleton,last_started_at) VALUES(1,?)', lastPublicActionAt);
       }
@@ -431,7 +551,9 @@ export class RustyActivityControlStateMachine {
           item.contentHash, item.expiresAt, item.payloadJson
         );
       }
-      return { status: 'seeded', dayUtc, actionCount: validated.length };
+      const seedResult = { status: 'seeded', dayUtc, actionCount: validated.length };
+      if (validatedSnapshotImport) seedResult.snapshotImportAcknowledged = true;
+      return seedResult;
     });
   }
 
@@ -2611,6 +2733,29 @@ export class RustyActivityControlStateMachine {
         try { return JSON.parse(record.payload_json); }
         catch { throw new Error('notification-state-payload-corrupt'); }
       });
+  }
+
+  getSnapshotImportAcknowledgement() {
+    const ack = one(this.sql, 'SELECT * FROM rusty_activity_snapshot_import_ack WHERE singleton=1');
+    if (!ack) return { status: 'missing' };
+    let sectionCounts;
+    let publicPostCountReadback;
+    try {
+      sectionCounts = JSON.parse(ack.section_counts_json);
+      publicPostCountReadback = JSON.parse(ack.public_post_count_readback_json);
+    } catch {
+      throw new Error('snapshot-import-ack-payload-corrupt');
+    }
+    return {
+      status: 'acknowledged',
+      dayUtc: ack.day_utc,
+      snapshotAt: ack.snapshot_at,
+      fingerprint: ack.fingerprint,
+      sectionCounts,
+      sourceRowCount: Number(ack.source_row_count),
+      publicPostCountReadback,
+      acknowledgedAt: ack.acknowledged_at
+    };
   }
 
   getDayStatus() {
