@@ -353,3 +353,73 @@ test('proposed fence SQL blocks started inserts and record-type update aliases a
   ).bind('alias-to-submission').run(),
   /rusty-public-action-authority-fenced/u);
 });
+
+
+test('the proposed fence blocks REPLACE and UPSERT write aliases after activation', async () => {
+  const db = createD1();
+  db.exec(readFileSync(new URL('../../docs/evidence/proposed-0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
+  await insertSubmission(db, 'replace-prepared-submission', 'prepared');
+  await db.prepare(
+    'INSERT INTO rusty_runtime_records(record_type,record_id,state,created_at,updated_at,payload_json) ' +
+    "VALUES('job','upsert-public-job','queued',?,?,?)"
+  ).bind(at, at, JSON.stringify({ kind: 'ordinary-comment', payload: {} })).run();
+  await db.prepare(
+    'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
+  ).bind('generation-write-alias-check', at).run();
+
+  // INSERT OR REPLACE must not replace a pre-fence prepared marker with a
+  // started marker; the BEFORE INSERT fence fires before conflict handling.
+  await assert.rejects(db.prepare(
+    'INSERT OR REPLACE INTO rusty_runtime_records ' +
+    '(record_type,record_id,idempotency_key,parent_id,state,created_at,updated_at,payload_json) ' +
+    "VALUES('action_submission','replace-prepared-submission','idem-replace','job-replace','started',?,?,?)"
+  ).bind(at, at, JSON.stringify({ actionId: 'replace-prepared-submission', state: 'started' })).run(),
+  /rusty-public-action-authority-fenced/u);
+
+  // A queued insert row can reach the UPSERT update arm, but that arm must
+  // still be stopped when it changes the existing job to running/public.
+  await assert.rejects(db.prepare(
+    'INSERT INTO rusty_runtime_records(record_type,record_id,state,created_at,updated_at,payload_json) ' +
+    "VALUES('job','upsert-public-job','queued',?,?,?) " +
+    "ON CONFLICT(record_type,record_id) DO UPDATE SET state='running',payload_json=excluded.payload_json,updated_at=excluded.updated_at"
+  ).bind(at, at, JSON.stringify({ kind: 'ordinary-comment', payload: {} })).run(),
+  /rusty-public-action-authority-fenced-public-action/u);
+
+  // REPLACE of a public job already in running must also be rejected.
+  await assert.rejects(db.prepare(
+    'INSERT OR REPLACE INTO rusty_runtime_records(record_type,record_id,state,created_at,updated_at,payload_json) ' +
+    "VALUES('job','replace-public-job','running',?,?,?)"
+  ).bind(at, at, JSON.stringify({ kind: 'post', payload: {} })).run(),
+  /rusty-public-action-authority-fenced-public-action/u);
+
+  // The singleton fence itself cannot be reset via REPLACE or UPSERT.
+  await assert.rejects(db.prepare(
+    'INSERT OR REPLACE INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
+  ).bind('generation-replaced', at).run(),
+  /rusty-public-action-fence-already-activated/u);
+  await assert.rejects(db.prepare(
+    'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?) ' +
+    'ON CONFLICT(fence_id) DO UPDATE SET generation=excluded.generation,activated_at=excluded.activated_at'
+  ).bind('generation-upserted', at).run(),
+  /rusty-public-action-fence-already-activated|rusty-public-action-fence-immutable/u);
+});
+
+test('proposed fence schema and triggers roll back together on a failed migration transaction', async () => {
+  const db = createD1();
+  const sql = readFileSync(new URL('../../docs/evidence/proposed-0014_public_action_authority_fence.sql', import.meta.url), 'utf8');
+  db.exec('BEGIN');
+  try {
+    db.exec(sql);
+    assert.throws(() => db.prepare(
+      'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(2,?,?)'
+    ).bind('invalid-generation', at).run(), /CHECK constraint failed/u);
+    db.exec('ROLLBACK');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+  const table = await db.prepare(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name='rusty_public_action_authority_fence'"
+  ).first();
+  assert.equal(table, null, 'failed migration transaction must leave no fence table behind');
+});

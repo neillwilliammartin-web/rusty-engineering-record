@@ -140,3 +140,11 @@ No production D1/KV/DO/AI/Workflow resource, migration, fence activation, bindin
 - The generic public-action start trigger now also blocks a row that was already running as a non-public job and is relabelled into a public-action kind in the same update. It checks both old and new kind values, with null-safe handling for missing old kinds.
 - Actual-D1 coverage seeds an already-running `discovery` job and verifies it cannot be changed into a `post` job after activation. Existing pre-fence public-action jobs may still persist same-state drain progress; all such jobs must be drained/quarantined before activation.
 - This is still a proposed SQL draft outside `migrations/`; exact-head CI is pending and no production fence/migration was activated.
+
+
+## 2027-01-02T01:27:00Z UTC — SQLite write-alias and migration rollback tests added
+
+- Added offline actual-SQL tests for `INSERT OR REPLACE` against a pre-fence prepared submission, queued→running public-job UPSERT, already-running public-job REPLACE, and attempts to reset the activated fence by REPLACE or UPSERT.
+- Added a transaction test that installs the proposed table/triggers inside a SQLite transaction, forces a fence-table CHECK failure, rolls back, and verifies the table is absent. This is fixture-only SQLite rollback evidence, not proof of production D1 billing or migration runner behavior.
+- The tests have not yet run on the new candidate SHA. Keep Job 9 at **80% offline / 0% production** until exact-head validation passes. Provider billing attribution, full deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine and D1→DO parity remain open.
+- Proposed SQL remains under `docs/evidence/`; no production migration was created or applied.
