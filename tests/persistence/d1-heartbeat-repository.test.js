@@ -4564,7 +4564,7 @@ test('running jobs are due only while a durable public submission marker needs r
   const saveIntent = async item => {
     const intent = createPublicActionIntent({
       id: `intent-${item.id}`,
-      idempotencyKey: communityReservationId ?? `key-${item.id}`,
+      idempotencyKey: item.idempotencyKey,
       kind: item.kind,
       sourceId: item.sourceId,
       payload: item.payload,
@@ -6249,14 +6249,6 @@ test('actual D1 repository fence stops marker-backed community executor before d
     workProfile: 'a'
   });
   assert.ok(await f.repository.savePublicActionIntent(intent, owner.id, 1));
-  const reservation = await f.repository.reserveCommunityAction({
-    idempotencyKey: communityReservationKey,
-    actionType: owner.kind,
-    jobId: owner.id,
-    now
-  });
-  assert.equal(reservation.ok, true);
-
   f.db.database.exec(readFileSync(new URL('../fixtures/d1/public-action-authority-fence.sql', import.meta.url), 'utf8'));
   await f.db.prepare(
     'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
