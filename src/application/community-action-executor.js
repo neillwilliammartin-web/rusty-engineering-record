@@ -704,7 +704,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
 
   const communityReservationId = reserved.reservation.idempotencyKey;
   const durableHeartbeatId = typeof heartbeatId === 'string' &&
-    /^rusty-online-\\d{17}$/u.test(heartbeatId) ? heartbeatId : null;
+    /^rusty-online-\d{17}$/u.test(heartbeatId) ? heartbeatId : null;
 
   // Preparation is tied to an already-running owner job. Persist that owner
   // transition first; after the one-way D1 fence, the legacy community path is
