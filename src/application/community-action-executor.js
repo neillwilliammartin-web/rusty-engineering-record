@@ -549,7 +549,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     ? reservationKey(job, observedAt) : null;
   const { communityReservationKey: _reservationKey, communityActionIntentId: _communityActionIntentId,
     communityAttemptNumber: _communityAttemptNumber, ...publicPayload } = job.payload ?? {};
-  const legacyCommunityIntentId = communityActionKind && job.payload?.communityReservationKey
+  const legacyCommunityIntentId = communityActionKind && (readbackOnly || job.payload?.communityReservationKey)
     ? job.id : null;
   let intent = createPublicActionIntent({
     id: communityActionKind
@@ -676,7 +676,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
 
   let intentSaved = false;
   try {
-    if (communityActionKind && job.payload?.communityReservationKey &&
+    if (communityActionKind && (job.payload?.communityReservationKey || readbackOnly) &&
         typeof storage.getPublicActionIntent === 'function') {
       const savedIntentId = job.payload.communityActionIntentId ?? job.id;
       const savedIntent = await storage.getPublicActionIntent(savedIntentId);
