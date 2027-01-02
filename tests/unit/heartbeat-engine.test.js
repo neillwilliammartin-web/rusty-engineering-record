@@ -5012,7 +5012,7 @@ test('one held joined-thread recovery consumes at most the dedicated two-request
   assert.equal(result.readbackRecoveries[0].publicReadbackEvidence.readbackSource, 'public-thread-comments');
   assert.equal(result.readbackRecoveries[0].publicReadbackEvidence.readbackErrors.primary.errorCode, 'CONNECTION_FAILED');
   assert.equal(result.readbackRecoveries[0].publicReadbackEvidence.readbackErrors.primary.fallbackHostTried, true);
-  assert.deepEqual(readbackCalls, [ids[0]],
+  assert.deepEqual(readbackCalls, [intents.get(ids[0]).id],
     'one reservation may use both public thread and profile requests; the second waits for a later wake');
   assert.equal(recoveryRequestsUsed, 2);
   assert.equal(submitCalls, 0);
