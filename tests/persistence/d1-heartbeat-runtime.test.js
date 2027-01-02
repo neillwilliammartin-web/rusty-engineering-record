@@ -1335,6 +1335,72 @@ test('persistent thread replies use the shared ordinary-comment budget', async (
   assert.equal((await runtime.repository.getBudgetSnapshot('notificationReplies', clock.now())).used, 0);
 });
 
+test('definitely-unsent community retry gets a fresh durable intent and submission marker', async () => {
+  const clock = createFakeClock('2026-12-07T12:00:00.000Z');
+  let submits = 0;
+  const communityActions = {
+    async submit() {
+      submits += 1;
+      return submits === 1 ? { notSent: true } : { accepted: true };
+    },
+    async readback(intent) {
+      if (submits === 1) return { available: true, authoritative: true, visible: false };
+      return {
+        available: true, authoritative: true, visible: true, verified: true,
+        remoteId: 'community-retry-visible', threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        verificationStatus: 'verified', renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'test-rendered-public-post-page', commentId: 'community-retry-visible',
+          found: true, verified: true
+        }
+      };
+    }
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock,
+    platform: createFakePlatform(), communityActions
+  });
+  const job = createJob({
+    id: 'community-retry-thread', idempotencyKey: 'community-retry-thread-key',
+    priority: 2, reason: 'retry only after a confirmed no-send', kind: 'thread-participation',
+    sourceId: 'community-retry-post',
+    payload: {
+      threadId: 'community-retry-post',
+      commentText: 'A useful follow-up after a confirmed transport no-send.',
+      commentDraftEditorialReview: validCommentEditorialReview,
+      sourceCreatedAt: '2026-12-07T11:59:00.000Z'
+    },
+    createdAt: clock.now(), scheduledAt: clock.now()
+  });
+  await runtime.repository.saveJob(job);
+  const first = await runtime.run({ runId: 'community-retry-first', leaseMs: 60_000 });
+  assert.equal(first.job.state, 'deferred', JSON.stringify(first));
+  assert.equal(first.resolution.state, 'not-visible');
+  assert.equal(submits, 1);
+  const firstIntentId = 'community-retry-thread:community:1';
+  const firstIntent = await runtime.repository.getPublicActionIntent(firstIntentId);
+  assert.ok(firstIntent);
+  assert.equal((await runtime.repository.getPublicActionSubmission(firstIntentId)).state, 'readback-saved');
+  assert.equal((await runtime.repository.getPublicOutcome(firstIntentId)).resolution.state, 'not-visible');
+
+  clock.advanceBy(60_000);
+  const second = await runtime.run({ runId: 'community-retry-second', leaseMs: 60_000 });
+  assert.equal(second.job.state, 'completed', JSON.stringify(second));
+  assert.equal(second.resolution.state, 'visible');
+  assert.equal(submits, 2);
+  const secondIntentId = 'community-retry-thread:community:2';
+  const secondIntent = await runtime.repository.getPublicActionIntent(secondIntentId);
+  assert.ok(secondIntent);
+  assert.notEqual(firstIntent.idempotencyKey, secondIntent.idempotencyKey,
+    'a confirmed no-send retry must use a fresh attempt idempotency key');
+  assert.equal((await runtime.repository.getPublicActionSubmission(secondIntentId)).state, 'readback-saved');
+  assert.equal((await runtime.repository.getPublicOutcome(secondIntentId)).resolution.state, 'visible');
+  const savedJob = await runtime.repository.getJob(job.id);
+  assert.equal(savedJob.payload.communityAttemptNumber, 2);
+  assert.equal(savedJob.payload.communityActionIntentId, secondIntentId);
+});
+
 test('15 prior notification replies do not exhaust the shared 50/day publishing pool', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-19T20:15:00.000Z');
