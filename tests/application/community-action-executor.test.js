@@ -1,6 +1,49 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { executeCommunityActionJob } from '../../src/application/community-action-executor.js';
+import { executeCommunityActionJob as executeCommunityActionJobWithMarkers } from '../../src/application/community-action-executor.js';
+
+const testSubmissionMarkers = new WeakMap();
+async function executeCommunityActionJob(args) {
+  const originalStorage = args.storage;
+  if (!originalStorage || typeof originalStorage !== 'object') {
+    return executeCommunityActionJobWithMarkers(args);
+  }
+  let markers = testSubmissionMarkers.get(originalStorage);
+  if (!markers) {
+    markers = new Map();
+    testSubmissionMarkers.set(originalStorage, markers);
+  }
+  const storage = {
+    ...originalStorage,
+    async savePublicActionPreparation(actionId, preparedAt, usageReservationId, heartbeatId, communityReservationId) {
+      const current = markers.get(actionId);
+      if (current) return { status: current.state === 'prepared' ? 'already-prepared' : current.state };
+      markers.set(actionId, { state: 'prepared', preparedAt, usageReservationId, heartbeatId, communityReservationId });
+      return { status: 'prepared' };
+    },
+    async beginPublicActionSubmission(actionId) {
+      const marker = markers.get(actionId);
+      if (!marker || marker.state !== 'prepared') return { status: marker?.state ?? 'not-found' };
+      marker.state = 'started';
+      return { status: 'started' };
+    },
+    async savePublicActionSubmissionReceipt(actionId, receipt) {
+      const marker = markers.get(actionId);
+      if (!marker || marker.state !== 'started') return false;
+      marker.state = 'receipt-saved';
+      marker.receipt = structuredClone(receipt);
+      return true;
+    },
+    async completePublicActionSubmissionReadback(actionId, resolution) {
+      const marker = markers.get(actionId);
+      if (!marker || !['started', 'receipt-saved'].includes(marker.state)) return { status: 'conflict' };
+      if (resolution.state === 'uncertain') return { status: 'pending' };
+      marker.state = 'readback-saved';
+      return { status: 'completed' };
+    }
+  };
+  return executeCommunityActionJobWithMarkers({ ...args, storage });
+}
 import { saveConfirmedConversationRecord } from '../../src/application/conversation-record.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 import { createJob as createDomainJob } from '../../src/domain/jobs.js';
