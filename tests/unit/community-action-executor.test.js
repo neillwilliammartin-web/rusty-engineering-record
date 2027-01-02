@@ -359,7 +359,7 @@ test('readback-only thread recovery fails closed when its original reservation i
   });
   await saveOriginalIntent(ports.storage, job);
   ports.storage.outcomes.push({
-    actionId: job.id + ':community:1',
+    actionId: job.id,
     idempotencyKey: job.payload.communityReservationKey,
     transportOutcome: 'accepted',
     publicReadback: 'unavailable',
