@@ -4715,3 +4715,16 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Previous exact head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5` passed all five workflows. Intermediate head `805d974f6fcb2855034c378f0695d6eff9532fdb`: fast feedback `53226970474`, offline verification `53226970533`, first-pass writing `53226970459`, CPU profile `53226970515` passed; Source CI `53226970523` was cancelled before completion. Current PR head has no exact-head run set, so Job 1 is **90%**.
 - No production D1/KV/DO/AI/Workflow read/write, migration, fence activation, binding, seed, Worker deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
 - Next: complete the proposed trigger matrix and resolve the prepared-marker legacy bypass; then obtain all five checks on the exact current candidate head. Keep PR draft and production untouched.
+
+
+---
+
+## 2027-01-02T01:12:00Z UTC — duplicate migration lineage corrected; test guard added
+
+- Current PR #1675 head at this checkpoint: `3e0fda9fbd2ca067536252bd08441ae5eceba778`. PR remains open/draft/unmerged/undeployed.
+- Found and retired duplicate active migration files `0010_pending_action_submissions_index.sql` and `0011_recoverable_held_jobs_due_index.sql`. Their history/replacement is registered in `docs/evidence/2027-01-02-retired-duplicate-migration-candidates.md`; contents remain in Git history.
+- `tests/helpers/d1.js` now applies canonical migration files 0010–0013. Candidate and `main` blob SHAs match exactly for all four canonical files. Added `tests/persistence/migration-source-lineage.test.js` to guard unique IDs, canonical filenames, canonical helper paths and no unapproved 0014.
+- Job 15 remains **100% offline / 0% production change**. No migration ran. Job 1 is **90%** until current exact-head checks return. Job 9 remains **75% offline / 0% production**; the evidence-only fence SQL draft and its actual-D1 tests remain outside `migrations/`.
+- Current unresolved fence risk: a legacy community job can enter `running` when any linked prepared marker exists because current repository order requires job-running before prepared→started. Older deployed code that bypasses `beginPublicActionSubmission()` must be drained, or the order must be redesigned before activation.
+- Overall release remains **39% — BLOCKED**. No live D1 query, production migration, fence activation, binding, seed, Worker deployment, heartbeat, public action or Barry Onions resource was used or changed.
+- Next: complete current exact-head CI and the prepared-marker legacy bypass design review. Keep PR draft and production untouched.
