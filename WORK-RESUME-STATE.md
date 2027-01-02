@@ -4559,3 +4559,12 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Job 1 is 100% on the exact code SHA above. Overall production release remains **39% — BLOCKED**.
 - PR #1675 remains open/draft/unmerged/undeployed. No live Cloudflare resources, D1/KV/DO/AI/Workflow writes, migrations, fence activation, Worker deployment, natural heartbeat or public Moltbook action occurred. No paid resources or Barry Onions resources were used or changed.
 - **Next engineering task:** resume the D1→DO handoff audit and production fence requirements, specifically legacy Workflow entrypoints/retries, started-send drain/quarantine, immutable snapshot/import acknowledgement and runtime/action parity. Keep PR #1675 draft. No production integration or deployment without fresh, explicit approval.
+
+
+## 2027-01-02T00:02:00Z UTC — Job 9 legacy public-send bypass discovered
+
+- Source audit followed the normal heartbeat path into `executeCommunityActionJob`. The older D1-backed follow-agent/thread-participation branch bypasses the `action_submission` marker and calls `communityActions.submit(intent)` directly. The Activity-Control adapter is fail-closed when `claimAction` exists, but D1 storage lacks that method, so this legacy path remains reachable.
+- The local fence fixture protects marker-backed submissions only. It cannot stop this direct external POST. This is a genuine gap; Job 9 is corrected from **90% offline to 65% offline / 0% production** rather than carrying forward an invalid completion claim.
+- Audit saved at `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`.
+- Required fix: move follow-agent/thread-participation through the durable prepared→started→receipt→readback lifecycle (or fail closed until shared claim integration), then add actual D1 repository/fence regression coverage. Started-before-fence sends remain GET/readback-only; uncertain sends are quarantined, never replayed.
+- No production resources, migration, fence activation, Worker deployment, heartbeat or public action used. PR #1675 remains draft and undeployed.
