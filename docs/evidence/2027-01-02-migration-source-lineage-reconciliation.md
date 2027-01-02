@@ -17,6 +17,10 @@ The candidate branch is being aligned to the canonical `main` source for:
 
 Existing migration files 0001–0009 remain unchanged. The four canonical files are copied byte-for-byte from `main`; no SQL is executed by this work.
 
+## Duplicate candidate retirement
+
+Two branch-local files reused IDs 0010 and 0011 (`0010_pending_action_submissions_index.sql` and `0011_recoverable_held_jobs_due_index.sql`). They have now been removed from the active migration directory; the test helper applies the canonical 0010/0011 files from `main` instead. The removed candidates are registered in `docs/evidence/2027-01-02-retired-duplicate-migration-candidates.md`; their contents remain in Git history. Candidate and `main` blob SHAs for canonical 0010–0013 were checked and match exactly.
+
 ## Acceptance and boundaries
 
 - Source lineage: all migration IDs 0001–0013 have one canonical file in the candidate source tree.
