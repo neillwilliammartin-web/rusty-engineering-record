@@ -2910,3 +2910,11 @@ No live mutation, deploy, public POST, namespace deletion, billing change or Bar
 **Code commits:** `4d5bbf8da3b760e8b22c942fc45ac7d4b7723eb3`, `2367d7cb8ea976aa1857706b35cc4a53f8bb71d4`, `36271049361758b1f988044de20937c17810c645`, `b173b48156fb74539dd09c0e506bda842d6ea3c6`.
 
 No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-02T01:12:00Z UTC — migration source lineage corrected and guarded
+
+- Removed the branch-local duplicate files `migrations/0010_pending_action_submissions_index.sql` and `migrations/0011_recoverable_held_jobs_due_index.sql` from the active migration directory. The canonical files are `0010_d1_recovery_path_indexes.sql` and `0011_pending_action_submission_order_index.sql`; canonical 0012 and 0013 are also retained.
+- Verified candidate blob SHAs match `main` exactly for 0010, 0011, 0012 and 0013. Updated `tests/helpers/d1.js` to apply the canonical migration sequence 0001–0013. Added `tests/persistence/migration-source-lineage.test.js` to guard unique migration IDs, expected canonical filenames and the absence of an unapproved 0014.
+- Retired duplicate file names and replacement coverage are registered in `docs/evidence/2027-01-02-retired-duplicate-migration-candidates.md`; their prior content remains in Git history.
+- Job 15: **100% offline / 0% production change**. No production migration was executed or reapplied. Current exact-head CI is pending after the new source test; previous exact head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5` was fully green. Overall production release remains 39% blocked.
