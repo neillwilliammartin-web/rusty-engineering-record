@@ -454,7 +454,7 @@ test('heartbeat executes a self-checked discussion job with intent-before-send, 
   assert.equal(h.heartbeatState.lastPublicWriteAt, now);
 });
 
-test('publicly visible comments without a green badge stay held and consume a slot', async () => {
+test('publicly visible comments without a green badge complete and consume a slot', async () => {
   const h = createHarness({ now });
   const { ports, calls, repository } = communityPorts(h, {
     submit: async () => ({
@@ -489,7 +489,7 @@ test('publicly visible comments without a green badge stay held and consume a sl
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicVerificationStatus, 'unverified');
   assert.equal(result.resolution.state, 'visible');
-  assert.equal(result.resolution.reason, 'reused-reservation-publicly-visible');
+  assert.equal(result.resolution.reason, 'public-readback-confirmed');
   assert.equal(result.resolution.retryable, false);
   assert.equal(calls.submits.length, 1, 'the visible comment is never submitted again');
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
