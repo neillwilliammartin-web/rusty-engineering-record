@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createD1DailyGovernor, createInitialD1DailyGovernorState, createD1DailyGovernorQueryCatalogueEntries } from '../../src/persistence/d1-daily-governor.js';
+import { createD1DailyGovernor, createInitialD1DailyGovernorState, createD1DailyGovernorQueryCatalogueEntries, createD1SettlementFingerprint } from '../../src/persistence/d1-daily-governor.js';
 import { getD1QueryCostBound } from '../../src/persistence/d1-query-cost-policy.js';
 import { closeWorkflowFailure } from '../../src/worker/research-workflow-instance.js';
 import { createD1UsageMeter } from '../../src/persistence/d1-usage-meter.js';
@@ -68,13 +68,23 @@ test('case 6: a known catalogue cost-bound violation is not misclassified as unk
   assert.match(branch, /d1-query-cost-bound-violated/u);
 });
 
-test('case 7: failure-report failure cannot suppress settlement closure; duplicate same-slot admission remains deterministic', async () => {
-  const workflow = await readFile(workflowPath, 'utf8');
+test('case 7: executable failure closure attempts settlement after report failure and preserves the primary error', async () => {
+  const events = [];
+  const primaryWorkflowError = new Error('primary-workflow-failure');
+  const failureReportError = new Error('failure-report-failure');
+  const settlementError = new Error('settlement-failure');
+  const result = await closeWorkflowFailure({
+    primaryWorkflowError,
+    reportFailure: async () => { events.push('report'); throw failureReportError; },
+    settleReservation: async () => { events.push('settlement'); throw settlementError; }
+  });
+  assert.deepEqual(events, ['report', 'settlement']);
+  assert.equal(result.primaryWorkflowError, primaryWorkflowError);
+  assert.equal(result.failureReportError, failureReportError);
+  assert.equal(result.settlementError, settlementError);
+  assert.equal(primaryWorkflowError.failureReportError, failureReportError);
+  assert.equal(primaryWorkflowError.settlementError, settlementError);
   const scheduled = await readFile(scheduledPath, 'utf8');
-  const failureStart = workflow.indexOf('await runWorkflowHeartbeatFailureReportStep');
-  const settlementAfterFailure = workflow.indexOf('await settleD1GovernorReservation', failureStart);
-  assert.notEqual(failureStart, -1, 'failure-report path must be present');
-  assert.notEqual(settlementAfterFailure, -1, 'settlement must still be attempted after best-effort failure reporting');
   assert.match(scheduled, /rusty-online-/u);
   assert.match(scheduled, /already_exists|already-exists|instance\.already_exists/u);
 });
@@ -253,7 +263,7 @@ test('behaviour: replaying an already committed settlement does not double-charg
   const governor = createD1DailyGovernor(db);
   const first = await governor.settleHeartbeat({
     reservation, usageSnapshot: completeUsage, settledAt: '2027-01-03T00:01:00.000Z',
-    settlementId: reservation.settlementId, settlementFingerprint: 'sha256:known-usage-10-2'
+    settlementId: reservation.settlementId
   });
   const afterFirstCurrent = db.payload('d1_daily_governor', reservation.dayUtc).primaryRowsRead;
   const afterFirstNext = db.payload('d1_daily_governor', '2027-01-03').primaryRowsRead;
@@ -282,7 +292,7 @@ test('behaviour: a changed fingerprint for an existing settlement identity is re
     usageSnapshot: { ...completeUsage, rowsRead: 11 },
     settledAt: '2027-01-02T00:21:00.000Z',
     settlementId: reservation.settlementId,
-    settlementFingerprint: 'sha256:known-usage-11-2'
+    settlementFingerprint: createD1SettlementFingerprint({ reservation, usageSnapshot: { ...completeUsage, rowsRead: 11 } })
   }), error => error?.code === 'd1-governor-settlement-conflict');
   assert.deepEqual(db.payload('d1_daily_governor', reservation.dayUtc), before);
 });
@@ -301,7 +311,11 @@ test('behaviour: unknown-to-settled requires an authorised, versioned reconcilia
     reservation,
     usageSnapshot: completeUsage,
     settlementId: reservation.settlementId,
-    settlementFingerprint: 'sha256:known-usage-10-2',
+    settlementFingerprint: createD1SettlementFingerprint({ reservation, usageSnapshot: completeUsage, reconciliation: {
+      reconciliationId: 'issue-1676-reconciliation-2', reconciliationRevision: 1,
+      authorisedBy: 'Neill', authorisedAt: '2027-01-02T00:30:00.000Z', changeReference: 'issue-1676-reconciliation-2'
+    } }),
+    reconciliationId: 'issue-1676-reconciliation-1',
     authorisedBy: 'Neill',
     authorisedAt: '2027-01-02T00:30:00.000Z',
     changeReference: 'issue-1676-reconciliation-1',
@@ -442,7 +456,6 @@ test('behaviour: positively rejected Workflow creation settles persisted preflig
     },
     usageSnapshot: { status: 'complete', rowsRead: 7, rowsWritten: 2, queryCount: 2, unknownMetadataCount: 0 },
     settlementId: reservation.settlementId,
-    settlementFingerprint: 'd1-settlement-fp:v1:preflight-7-2',
     settledAt: '2027-01-02T00:20:00.000Z'
   });
   assert.equal(result.status, 'settled');
@@ -519,11 +532,11 @@ test('behaviour: active, waiting, paused, waitingForPause, unknown and absent Wo
 
 test('behaviour: snapshot catch-up and next-slot admission count reconciled usage exactly once', async () => {
   const db = new FakeD1();
-  const reservation = seedPendingSettlement(db, { nextDay: false });
+  const reservation = seedPendingSettlement(db, { nextDay: false, reservedRowsRead: 100, reservedRowsWritten: 100 });
   const governor = createD1DailyGovernor(db);
   const reconciled = await governor.settleHeartbeat({
     reservation, usageSnapshot: completeUsage, settledAt: '2027-01-02T00:20:00.000Z',
-    settlementId: reservation.settlementId, settlementFingerprint: 'd1-settlement-fp:v1:known-10-2'
+    settlementId: reservation.settlementId
   });
   assert.equal(reconciled.status, 'settled');
   const snapshot = {
@@ -602,7 +615,7 @@ test('behaviour: closure bypass performs no snapshot read and actual catalogue c
   db.failNext('daily-governor-update-state-cas', values => values[3] === reservation.dayUtc, 'conflict');
   const result = await createD1DailyGovernor(db).settleHeartbeat({
     reservation, usageSnapshot: completeUsage, settledAt: '2027-01-02T00:20:00.000Z',
-    settlementId: reservation.settlementId, settlementFingerprint: 'd1-settlement-fp:v1:known-10-2'
+    settlementId: reservation.settlementId
   });
   assert.equal(result.status, 'settled');
   const counts = db.operations.reduce((total, item) => {
