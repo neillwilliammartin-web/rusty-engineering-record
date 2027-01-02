@@ -24,6 +24,10 @@ async function executeCommunityActionJob(args) {
       markers.set(actionId, { state: 'prepared', preparedAt, usageReservationId, heartbeatId, communityReservationId });
       return { status: 'prepared' };
     },
+    async getPublicActionSubmission(actionId) {
+      const marker = markers.get(actionId);
+      return marker ? structuredClone(marker) : null;
+    },
     async beginPublicActionSubmission(actionId) {
       const marker = markers.get(actionId);
       if (!marker || marker.state !== 'prepared') return { status: marker?.state ?? 'not-found' };
