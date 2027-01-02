@@ -137,7 +137,6 @@ export function createFakeStorage() {
       }
       const intent = [...intents].reverse().find(item => item.id === actionId);
       if (!intent) return { status: 'not-found', submission: null };
-      const owner = [...jobs].reverse().find(item => item.id === actionId);
       const submission = {
         actionId,
         jobId: actionId,
