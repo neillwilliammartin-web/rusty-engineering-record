@@ -4907,28 +4907,40 @@ test('one held joined-thread recovery consumes at most the dedicated two-request
   const outcomes = new Map();
   const jobs = ids.map((id, index) => {
     const queued = job(id, 'thread-participation', index + 1, now);
+    const communityReservationKey = queued.idempotencyKey + ':community:' + now.slice(0, 10) + ':first-attempt';
+    const actionIntentId = id + ':community:1';
+    const { communityReservationKey: _reservationKey, communityActionIntentId: _intentId,
+      communityAttemptNumber: _attemptNumber, ...publicPayload } = queued.payload;
     const intent = createPublicActionIntent({
-      id,
-      idempotencyKey: queued.idempotencyKey,
+      id: actionIntentId,
+      idempotencyKey: communityReservationKey,
       kind: 'thread-participation',
       sourceId: 'post-' + id,
-      payload: queued.payload,
+      payload: publicPayload,
       createdAt: now
     });
     intents.set(id, intent);
+    intents.set(actionIntentId, intent);
     h.storage.intents.push(intent);
     const outcome = {
-      actionId: id,
-      idempotencyKey: queued.idempotencyKey,
+      actionId: actionIntentId,
+      idempotencyKey: communityReservationKey,
       transportOutcome: 'timeout',
       publicReadback: 'unavailable',
       submissionEvidence: { accepted: false, remoteId: 'remote-' + id, submittedAt: now },
       resolution: { state: 'uncertain', retryable: false, reason: 'reused-reservation-readback-unavailable-or-not-authoritative' }
     };
     outcomes.set(id, outcome);
+    outcomes.set(actionIntentId, outcome);
     h.storage.outcomes.push(outcome);
     return createJob({
       ...queued,
+      payload: {
+        ...queued.payload,
+        communityReservationKey,
+        communityActionIntentId: actionIntentId,
+        communityAttemptNumber: 1
+      },
       state: 'held',
       reason: 'reused-reservation-readback-unavailable-or-not-authoritative',
       nextAttemptAt: '2026-12-17T15:45:00.000Z'
