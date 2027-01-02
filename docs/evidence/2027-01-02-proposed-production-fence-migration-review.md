@@ -156,3 +156,13 @@ No production D1/KV/DO/AI/Workflow resource, migration, fence activation, bindin
 - New actual-SQL tests passed for submission/job/fence `REPLACE` and `UPSERT` aliases, and rollback of the proposed fence schema/triggers when a forced constraint failure occurs inside the fixture transaction.
 - Proposed fence now requires a prepared→readback terminal outcome to carry `transportOutcome` of `not-sent` or `disabled`. A matching `not-visible` resolution alone is insufficient; an accepted or ambiguous transport cannot be reclassified as no-send.
 - Job 9 is **85% offline / 0% production**. Still open: append-only provenance/integrity for mutable `action_outcome` history, provider D1 billing attribution, deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine, immutable snapshot/import acknowledgement and D1→DO target parity. No production resource or public action was used.
+
+
+## 2027-01-02T01:36:00Z UTC — action_outcome provenance hardening added to the draft
+
+- Identified that the submission fence trusted a matching `action_outcome` row but did not protect that row from later replacement, deletion or top-level mutation. A prepared marker could therefore be paired with a forged `not-sent` outcome unless outcome history itself was constrained.
+- Proposed SQL now allows a new outcome only when it belongs to a pre-fence submission marker in an eligible state. A prepared marker may receive only a `not-sent` or `disabled` / `not-visible` outcome. New outcome payloads must contain one history entry whose top-level fields match exactly.
+- Existing outcome updates must append exactly one history entry, preserve every prior entry and match the new top-level outcome to the appended entry. SQL identity/owner fields are immutable. Existing outcomes cannot be replaced through INSERT OR REPLACE / UPSERT or deleted after activation.
+- Added offline actual-SQL tests for valid append-only recovery updates, direct top-level rewrite, previous-history tampering, delete, REPLACE and orphan outcome insertion. The tests have not yet run on the new candidate SHA.
+- Legacy outcome rows without an append-only `_history` array will fail closed on post-fence update; these must be classified and drained/quarantined before activation. This is a cutover precondition, not an invitation to fabricate history.
+- Keep Job 9 at **85% offline / 0% production** until exact-head tests pass. No production migration or fence activation is involved.

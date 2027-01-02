@@ -126,21 +126,20 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
     "WHERE record_type='action_submission' AND record_id=?"
   ).bind(at, at, 'already-started').run();
 
-  // A prepared marker must not be closed as no-send when the durable
-  // outcome says the transport was accepted (or otherwise may have sent).
-  await db.prepare(
+  // A prepared marker cannot be paired with an accepted outcome after the
+  // fence; that would falsely authorise a no-send closure.
+  const acceptedEntry = {
+    actionId: 'prepared-accepted-outcome',
+    transportOutcome: 'accepted',
+    resolution: { state: 'not-visible', retryable: false },
+    recordedAt: at,
+    sequence: 1
+  };
+  await assert.rejects(db.prepare(
     "INSERT INTO rusty_runtime_records(record_type,record_id,created_at,updated_at,payload_json) " +
     "VALUES('action_outcome','prepared-accepted-outcome',?,?,?)"
-  ).bind(at, at, JSON.stringify({
-    actionId: 'prepared-accepted-outcome', transportOutcome: 'accepted',
-    resolution: { state: 'not-visible', retryable: false }
-  })).run();
-  await assert.rejects(db.prepare(
-    "UPDATE rusty_runtime_records SET state='readback-saved',updated_at=?, " +
-    "payload_json=json_set(payload_json,'$.state','readback-saved', " +
-    "'$.resolutionState','not-visible','$.completedAt',?) " +
-    "WHERE record_type='action_submission' AND record_id='prepared-accepted-outcome' AND state='prepared'"
-  ).bind(at, at).run(), /rusty-public-action-submission-transition-protected/u);
+  ).bind(at, at, JSON.stringify({ ...acceptedEntry, _history: [acceptedEntry] })).run(),
+  /rusty-public-action-outcome-not-authorised/u);
 
   // A prepared marker may close without a POST only through the explicit
   // no-send/readback terminal state. The repository separately requires a
@@ -160,11 +159,18 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
   ).bind(at, at).run();
   assert.equal(noSend.meta.changes, 1);
 
-  // Outcome evidence remains writable so already-started work can be drained.
+  // New outcome evidence is accepted only when it belongs to a pre-fence
+  // started submission and carries a single consistent history entry.
+  const startedOutcomeEntry = {
+    actionId: 'already-started',
+    resolution: { state: 'visible', retryable: false },
+    recordedAt: at,
+    sequence: 1
+  };
   await db.prepare(
     "INSERT INTO rusty_runtime_records(record_type,record_id,created_at,updated_at,payload_json) " +
     "VALUES('action_outcome','outcome-1',?,?,?)"
-  ).bind(at, at, JSON.stringify({ actionId: 'already-started' })).run();
+  ).bind(at, at, JSON.stringify({ ...startedOutcomeEntry, _history: [startedOutcomeEntry] })).run();
 });
 
 test('one-way fence blocks every legacy public-action job start while allowing terminal GET-only recovery writes', async () => {
@@ -439,4 +445,97 @@ test('proposed fence schema and triggers roll back together on a failed migratio
     "SELECT name FROM sqlite_master WHERE type='table' AND name='rusty_public_action_authority_fence'"
   ).first();
   assert.equal(table, null, 'failed migration transaction must leave no fence table behind');
+});
+
+
+test('action outcomes require pre-fence submission ownership and append-only history after activation', async () => {
+  const db = createD1();
+  db.exec(readFileSync(new URL('../../docs/evidence/proposed-0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
+  await insertSubmission(db, 'outcome-started', 'started');
+  await insertSubmission(db, 'outcome-no-marker', 'prepared');
+
+  const firstEntry = {
+    actionId: 'outcome-started',
+    transportOutcome: 'unknown-before-recovery',
+    resolution: { state: 'uncertain', retryable: false },
+    recordedAt: at,
+    sequence: 1
+  };
+  await db.prepare(
+    "INSERT INTO rusty_runtime_records(record_type,record_id,created_at,updated_at,payload_json) " +
+    "VALUES('action_outcome','outcome-started',?,?,?)"
+  ).bind(at, at, JSON.stringify({ ...firstEntry, _history: [firstEntry] })).run();
+
+  await db.prepare(
+    'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
+  ).bind('generation-outcome-history', at).run();
+
+  const secondEntry = {
+    actionId: 'outcome-started',
+    transportOutcome: 'accepted',
+    resolution: { state: 'visible', retryable: false },
+    recordedAt: '2027-01-01T19:06:00.000Z',
+    sequence: 2
+  };
+  const appended = { ...secondEntry, _history: [firstEntry, secondEntry] };
+  const update = await db.prepare(
+    "UPDATE rusty_runtime_records SET updated_at=?,payload_json=? " +
+    "WHERE record_type='action_outcome' AND record_id='outcome-started'"
+  ).bind(secondEntry.recordedAt, JSON.stringify(appended)).run();
+  assert.equal(update.meta.changes, 1);
+
+  // A direct top-level rewrite without appending a matching history entry is rejected.
+  await assert.rejects(db.prepare(
+    "UPDATE rusty_runtime_records SET payload_json=? " +
+    "WHERE record_type='action_outcome' AND record_id='outcome-started'"
+  ).bind(JSON.stringify({
+    actionId: 'outcome-started',
+    transportOutcome: 'not-sent',
+    resolution: { state: 'not-visible', retryable: true },
+    recordedAt: '2027-01-01T19:07:00.000Z',
+    sequence: 3,
+    _history: [firstEntry, secondEntry]
+  })).run(), /rusty-public-action-outcome-history-protected/u);
+
+  // Previous history entries cannot be rewritten while appending a new one.
+  const tamperedFirst = { ...firstEntry, transportOutcome: 'not-sent' };
+  const thirdEntry = {
+    actionId: 'outcome-started',
+    transportOutcome: 'not-sent',
+    resolution: { state: 'not-visible', retryable: true },
+    recordedAt: '2027-01-01T19:07:00.000Z',
+    sequence: 3
+  };
+  await assert.rejects(db.prepare(
+    "UPDATE rusty_runtime_records SET payload_json=? " +
+    "WHERE record_type='action_outcome' AND record_id='outcome-started'"
+  ).bind(JSON.stringify({
+    ...thirdEntry,
+    _history: [tamperedFirst, secondEntry, thirdEntry]
+  })).run(), /rusty-public-action-outcome-history-protected/u);
+
+  await assert.rejects(db.prepare(
+    "DELETE FROM rusty_runtime_records WHERE record_type='action_outcome' AND record_id='outcome-started'"
+  ).run(), /rusty-public-action-outcome-protected/u);
+
+  await assert.rejects(db.prepare(
+    "INSERT OR REPLACE INTO rusty_runtime_records(record_type,record_id,created_at,updated_at,payload_json) " +
+    "VALUES('action_outcome','outcome-started',?,?,?)"
+  ).bind(at, at, JSON.stringify({ ...firstEntry, _history: [firstEntry] })).run(),
+  /rusty-public-action-outcome-not-authorised/u);
+
+  // A new outcome without a matching pre-fence submission marker is not
+  // independent evidence and cannot be used to settle a public action.
+  const orphanEntry = {
+    actionId: 'outcome-no-marker',
+    transportOutcome: 'not-sent',
+    resolution: { state: 'not-visible', retryable: true },
+    recordedAt: at,
+    sequence: 1
+  };
+  await assert.rejects(db.prepare(
+    "INSERT INTO rusty_runtime_records(record_type,record_id,created_at,updated_at,payload_json) " +
+    "VALUES('action_outcome','orphan-outcome',?,?,?)"
+  ).bind(at, at, JSON.stringify({ ...orphanEntry, _history: [orphanEntry] })).run(),
+  /rusty-public-action-outcome-not-authorised/u);
 });

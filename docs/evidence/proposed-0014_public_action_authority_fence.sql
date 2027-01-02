@@ -109,6 +109,157 @@ BEGIN
 END;
 
 
+
+-- An outcome is not independent send authority. After activation it may be
+-- created only for a pre-fence submission marker, and an existing outcome
+-- cannot be replaced through INSERT OR REPLACE / UPSERT.
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_authorise_action_outcome_insert
+BEFORE INSERT ON rusty_runtime_records
+WHEN NEW.record_type = 'action_outcome'
+  AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
+  AND (
+    EXISTS (
+      SELECT 1 FROM rusty_runtime_records AS existing
+      WHERE existing.record_type = 'action_outcome'
+        AND existing.record_id = NEW.record_id
+    )
+    OR json_valid(NEW.payload_json) <> 1
+    OR json_type(NEW.payload_json) IS NOT 'object'
+    OR json_type(NEW.payload_json, '$._history') IS NOT 'array'
+    OR json_array_length(NEW.payload_json, '$._history') <> 1
+    OR json_extract(NEW.payload_json, '$._history[0].sequence') IS NOT 1
+    OR json_extract(NEW.payload_json, '$._history[0].recordedAt') IS NULL
+    OR NOT EXISTS (
+      SELECT 1 FROM rusty_runtime_records AS submission
+      WHERE submission.record_type = 'action_submission'
+        AND submission.record_id = NEW.record_id
+        AND (
+          submission.state IN ('started', 'receipt-saved')
+          OR (
+            submission.state = 'prepared'
+            AND json_extract(NEW.payload_json, '$.transportOutcome') IN ('not-sent', 'disabled')
+            AND json_extract(NEW.payload_json, '$.resolution.state') = 'not-visible'
+          )
+        )
+    )
+    OR EXISTS (
+      SELECT 1 FROM json_each(NEW.payload_json) AS current
+      WHERE current.key <> '_history'
+        AND NOT EXISTS (
+          SELECT 1
+          FROM json_each(NEW.payload_json, '$._history[0]') AS latest
+          WHERE latest.key = current.key
+            AND latest.value IS current.value
+        )
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM json_each(NEW.payload_json, '$._history[0]') AS latest
+      WHERE NOT EXISTS (
+        SELECT 1 FROM json_each(NEW.payload_json) AS current
+        WHERE current.key <> '_history'
+          AND current.key = latest.key
+          AND current.value IS latest.value
+      )
+    )
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'rusty-public-action-outcome-not-authorised');
+END;
+
+-- Outcome history may only grow by one exact append, preserving every
+-- previously recorded entry. The current top-level outcome must equal the
+-- appended final history entry. This prevents rewriting a previous accepted
+-- or uncertain transport as not-sent to unlock a prepared no-send closure.
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_preserve_action_outcome_history
+BEFORE UPDATE ON rusty_runtime_records
+WHEN OLD.record_type = 'action_outcome'
+  AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
+  AND (
+    NEW.record_type IS NOT OLD.record_type
+    OR NEW.record_id IS NOT OLD.record_id
+    OR NEW.idempotency_key IS NOT OLD.idempotency_key
+    OR NEW.parent_id IS NOT OLD.parent_id
+    OR NEW.secondary_key IS NOT OLD.secondary_key
+    OR NEW.tertiary_key IS NOT OLD.tertiary_key
+    OR NEW.attempt_number IS NOT OLD.attempt_number
+    OR NEW.state IS NOT OLD.state
+    OR NEW.priority IS NOT OLD.priority
+    OR NEW.scheduled_at IS NOT OLD.scheduled_at
+    OR NEW.next_attempt_at IS NOT OLD.next_attempt_at
+    OR NEW.day_utc IS NOT OLD.day_utc
+    OR NEW.bucket IS NOT OLD.bucket
+    OR NEW.amount IS NOT OLD.amount
+    OR NEW.created_at IS NOT OLD.created_at
+    OR json_valid(OLD.payload_json) <> 1
+    OR json_valid(NEW.payload_json) <> 1
+    OR json_type(OLD.payload_json, '$._history') IS NOT 'array'
+    OR json_type(NEW.payload_json, '$._history') IS NOT 'array'
+    OR json_array_length(NEW.payload_json, '$._history') <>
+       json_array_length(OLD.payload_json, '$._history') + 1
+    OR json_extract(NEW.payload_json, '$._history[' ||
+       (json_array_length(NEW.payload_json, '$._history') - 1) || '].sequence') IS NOT
+       (json_array_length(OLD.payload_json, '$._history') + 1)
+    OR json_extract(NEW.payload_json, '$._history[' ||
+       (json_array_length(NEW.payload_json, '$._history') - 1) || '].recordedAt') IS NULL
+    OR EXISTS (
+      SELECT 1
+      FROM json_each(OLD.payload_json, '$._history') AS previous
+      WHERE json_extract(NEW.payload_json, '$._history[' || previous.key || ']') IS NOT previous.value
+    )
+    OR EXISTS (
+      SELECT 1 FROM json_each(NEW.payload_json) AS current
+      WHERE current.key <> '_history'
+        AND NOT EXISTS (
+          SELECT 1
+          FROM json_each(NEW.payload_json, '$._history[' ||
+            (json_array_length(NEW.payload_json, '$._history') - 1) || ']') AS latest
+          WHERE latest.key = current.key
+            AND latest.value IS current.value
+        )
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM json_each(NEW.payload_json, '$._history[' ||
+        (json_array_length(NEW.payload_json, '$._history') - 1) || ']') AS latest
+      WHERE NOT EXISTS (
+        SELECT 1 FROM json_each(NEW.payload_json) AS current
+        WHERE current.key <> '_history'
+          AND current.key = latest.key
+          AND current.value IS latest.value
+      )
+    )
+    OR NOT EXISTS (
+      SELECT 1 FROM rusty_runtime_records AS submission
+      WHERE submission.record_type = 'action_submission'
+        AND submission.record_id = OLD.record_id
+        AND (
+          submission.state IN ('started', 'receipt-saved')
+          OR (
+            submission.state = 'prepared'
+            AND json_extract(NEW.payload_json, '$.transportOutcome') IN ('not-sent', 'disabled')
+            AND json_extract(NEW.payload_json, '$.resolution.state') = 'not-visible'
+          )
+          OR (
+            submission.state = 'readback-saved'
+            AND json_extract(submission.payload_json, '$.resolutionState') =
+                json_extract(NEW.payload_json, '$.resolution.state')
+          )
+        )
+    )
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'rusty-public-action-outcome-history-protected');
+END;
+
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_preserve_action_outcome
+BEFORE DELETE ON rusty_runtime_records
+WHEN OLD.record_type = 'action_outcome'
+  AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
+BEGIN
+  SELECT RAISE(ABORT, 'rusty-public-action-outcome-protected');
+END;
+
 CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_reject_replacement
 BEFORE INSERT ON rusty_public_action_authority_fence
 WHEN EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
