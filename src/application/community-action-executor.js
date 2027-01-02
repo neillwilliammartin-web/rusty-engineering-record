@@ -305,6 +305,21 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     publicReadbackEvidence: readback,
     submissionEvidence: previousOutcome?.submissionEvidence ?? null
   });
+  let submissionMarkerCompleted = true;
+  let submissionMarkerPending = false;
+  if (typeof storage.getPublicActionSubmission === 'function') {
+    const existingSubmission = await storage.getPublicActionSubmission(intent.id);
+    if (existingSubmission) {
+      if (resolution.state === 'uncertain') {
+        submissionMarkerPending = true;
+      } else {
+        const completed = await storage.completePublicActionSubmissionReadback(
+          intent.id, resolution, now
+        );
+        submissionMarkerCompleted = ['completed', 'already-completed'].includes(completed?.status);
+      }
+    }
+  }
   let conversationSaved = true;
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
     try { await saveConfirmedConversationRecord({ job, now, readback, storage, preserveExisting: true }); }
@@ -365,6 +380,10 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   let updated;
   if (!conversationSaved) updated = transitionJob(running, 'held', { reason: 'conversation-record-save-not-confirmed', nextAttemptAt: nextRecoveryCheck(now) });
   else if (!followedRecordSaved) updated = transitionJob(running, 'held', { reason: 'followed-agent-record-save-not-confirmed', nextAttemptAt: nextRecoveryCheck(now) });
+  else if (!submissionMarkerCompleted) updated = transitionJob(running, 'held', {
+    reason: 'community-action-submission-readback-marker-not-confirmed',
+    nextAttemptAt: nextRecoveryCheck(now)
+  });
   else if (resolution.state === 'visible') updated = transitionJob(running, 'completed', { reason: resolution.reason });
   else if (resolution.state === 'not-visible' && safeToRetry) {
     const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
@@ -401,6 +420,8 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     verificationStatus: submissionEvidence?.verificationStatus ?? 'unknown',
     verificationReason: submissionEvidence?.verificationReason ?? null,
     publicVerificationStatus,
+    submissionMarkerCompleted,
+    submissionMarkerPending,
     publicWrites: 0,
     ordinaryCommentsSent: 0,
     reconciledExistingReservation: true,
