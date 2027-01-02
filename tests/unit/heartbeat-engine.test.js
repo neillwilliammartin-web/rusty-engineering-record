@@ -221,6 +221,7 @@ test('ordinary comment submission refuses mismatched or empty source-post eviden
   ]) {
     let submissions = 0;
     const result = await engine.submitPublicActionWorkUnit({
+      storage: durableSubmissionMarkerFixture(),
       platform: {
         async readSourcePost() { return sourcePost; },
         async submit() { submissions += 1; return { accepted: true }; }
