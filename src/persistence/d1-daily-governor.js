@@ -672,6 +672,16 @@ function recordArray(state, key) {
   return state[key];
 }
 
+function clearResolvedSettlementUnknown(state) {
+  const unresolved = [...(state.reservations ?? []), ...(state.carryoverReservations ?? [])]
+    .some(item => item.status === 'unknown');
+  if (!unresolved && ['settlement-usage-unknown', 'legacy-settlement-identity-missing'].includes(state.unknownReason)) {
+    state.unknown = false;
+    delete state.unknownReason;
+    if (!state.overdrawn) state.status = 'active';
+  }
+}
+
 function resultChanges(result) {
   const value = result?.meta?.changes ?? result?.changes;
   return Number.isSafeInteger(value) ? value : 0;
@@ -920,6 +930,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
           currentReservation.unknownAt = currentReservation.unknownAt ?? at;
           currentReservation.unknownReason = 'legacy-settlement-identity-missing';
           currentState.unknown = true;
+          currentState.unknownReason = 'legacy-settlement-identity-missing';
           currentState.status = 'unknown';
           currentChanged = true;
         } else {
@@ -975,6 +986,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
           currentState.overdrawn = true;
           currentState.status = 'overdrawn';
         }
+        clearResolvedSettlementUnknown(currentState);
         currentChanged = true;
       } else if (currentReservation.status === 'pending') {
         currentReservation.settlementFingerprint = fingerprint;
@@ -984,6 +996,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
           currentReservation.unknownAt = at;
           currentReservation.unknownReason = 'usage-metadata-incomplete';
           currentState.unknown = true;
+          currentState.unknownReason = 'settlement-usage-unknown';
           currentState.status = 'unknown';
         } else {
           currentReservation.status = 'settled';
@@ -1086,6 +1099,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
           carryover.reconciliationId = currentReservation.reconciliationId;
           carryover.reconciliationRevision = currentReservation.reconciliationRevision;
         }
+        clearResolvedSettlementUnknown(nextState);
         try {
           if (!await saveState(nextDayUtc, rows.nextRaw, nextState, at)) continue;
         } catch (error) {
