@@ -159,9 +159,12 @@ test('non-duplicate Workflow creation errors stop the wake without falling back 
     RUSTY_RESEARCH_WORKFLOW: { async create() { throw new Error('Cloudflare network unavailable'); }, async get() { getCalls += 1; throw new Error('must not look up'); } }
   });
   assert.equal(runtimeCreated, false);
-  assert.equal(getCalls, 0);
+  // A create transport failure is ambiguous: the platform may have committed
+  // the deterministic Workflow ID before the acknowledgement was lost. The
+  // handler must attempt one readback and fail closed if that readback fails.
+  assert.equal(getCalls, 1);
   assert.equal(result.heartbeatStatus, 'failed');
-  assert.equal(result.reason, 'workflow-create-failed');
+  assert.equal(result.reason, 'workflow-create-ambiguous');
 });
 
 test('one Cron wake can run the bounded saved-step batch with a full 21-second gap after public writes', async () => {

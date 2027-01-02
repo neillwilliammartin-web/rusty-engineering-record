@@ -322,21 +322,45 @@ async function startScheduledWorkflow({ controller, env, scheduledTime, logger, 
   try {
     instance = await binding.create({ id: payload.heartbeatId, params: payload });
   } catch (error) {
-    if (!isExistingWorkflowInstanceError(error)) {
-      const details = recordScheduledError(logger, error, 'workflow-create');
-      return failedWakeResult(details, 'workflow-create-failed');
-    }
-    duplicate = true;
-    try {
-      instance = await binding.get(payload.heartbeatId);
-      if (!instance || instance.id !== payload.heartbeatId || typeof instance.status !== 'function') {
-        throw new TypeError('existing Rusty Workflow instance could not be verified');
+    const existingInstance = isExistingWorkflowInstanceError(error);
+    if (!existingInstance) {
+      // A create timeout or transport error can occur after the platform has
+      // committed the deterministic Workflow ID. Read it back once before
+      // deciding whether this wake is ambiguous; never release the reservation.
+      try {
+        instance = await binding.get(payload.heartbeatId);
+      } catch (readbackError) {
+        readbackError.workflowCreateError = error;
+        const details = recordScheduledError(logger, readbackError, 'workflow-create-readback');
+        return failedWakeResult(details, 'workflow-create-ambiguous');
       }
+      if (!instance) {
+        const details = recordScheduledError(logger, error, 'workflow-create-ambiguous');
+        return failedWakeResult(details, 'workflow-create-ambiguous');
+      }
+    } else {
+      duplicate = true;
+      try {
+        instance = await binding.get(payload.heartbeatId);
+      } catch (getError) {
+        const details = recordScheduledError(logger, getError, 'workflow-existing-instance');
+        return failedWakeResult(details, 'workflow-existing-instance-unavailable');
+      }
+    }
+    if (!instance || instance.id !== payload.heartbeatId || typeof instance.status !== 'function') {
+      const details = recordScheduledError(logger,
+        new TypeError('existing Rusty Workflow instance could not be verified'),
+        existingInstance ? 'workflow-existing-instance' : 'workflow-create-readback');
+      return failedWakeResult(details, existingInstance
+        ? 'workflow-existing-instance-unavailable' : 'workflow-create-ambiguous');
+    }
+    if (existingInstance) {
       const status = await instance.status();
       workflowStatus = typeof status?.status === 'string' ? status.status : 'unknown';
-    } catch (getError) {
-      const details = recordScheduledError(logger, getError, 'workflow-existing-instance');
-      return failedWakeResult(details, 'workflow-existing-instance-unavailable');
+    } else {
+      duplicate = true;
+      const status = await instance.status();
+      workflowStatus = typeof status?.status === 'string' ? status.status : 'unknown';
     }
   }
   if (!instance || instance.id !== payload.heartbeatId) {

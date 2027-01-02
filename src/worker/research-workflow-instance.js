@@ -17,6 +17,7 @@ import {
   D1DailyGovernorError,
   createD1DailyGovernor,
   createD1DailyGovernorQueryCatalogueEntries,
+  createD1SettlementFingerprint,
   d1GovernorSlotIndex,
   d1StepClassForName,
   evaluateD1StepBudget
@@ -28,7 +29,28 @@ export const createMeteredD1GovernorDatabase = (db, meter) =>
     )
   });
 
-import { createD1MeteredWorkflowStep } from './d1-metered-workflow-step.js';
+export async function closeWorkflowFailure({ primaryWorkflowError, reportFailure, settleReservation } = {}) {
+  let failureReportError = null;
+  let settlementError = null;
+  if (typeof reportFailure === 'function') {
+    try { await reportFailure(); } catch (error) { failureReportError = error; }
+  }
+  if (typeof settleReservation === 'function') {
+    try { await settleReservation(); } catch (error) { settlementError = error; }
+  }
+  if (primaryWorkflowError !== null &&
+      (typeof primaryWorkflowError === 'object' || typeof primaryWorkflowError === 'function')) {
+    if (failureReportError) {
+      try { Object.defineProperty(primaryWorkflowError, 'failureReportError', { value: failureReportError, enumerable: false, configurable: true }); } catch {}
+    }
+    if (settlementError) {
+      try { Object.defineProperty(primaryWorkflowError, 'settlementError', { value: settlementError, enumerable: false, configurable: true }); } catch {}
+    }
+  }
+  return Object.freeze({ primaryWorkflowError, failureReportError, settlementError });
+}
+
+import { createD1MeteredWorkflowStep, isD1SettlementClosureStep } from './d1-metered-workflow-step.js';
 import { mergeWorkflowPublicActionHeartbeatState } from '../domain/workflow-heartbeat-state.js';
 import {
   advanceHeartbeatWorkflowEnvelope,
@@ -2290,11 +2312,16 @@ async function runWorkflowHeartbeatFailureReportStep({
   );
 }
 
-async function settleD1GovernorReservation({ step, env, reservation, usageSnapshot, stepMeter } = {}) {
+async function settleD1GovernorReservation({
+  step, env, reservation, usageSnapshot, stepMeter,
+  executionTerminalAt = new Date().toISOString()
+} = {}) {
   if (!reservation) return null;
   if (!env?.DB || !step || typeof step.do !== 'function') {
     throw new D1DailyGovernorError('d1-governor-settlement-unavailable', 'The D1 governor settlement binding is unavailable.');
   }
+  const settlementId = reservation.settlementId ?? 'd1-settlement:v1:' + reservation.heartbeatId;
+  const settlementFingerprint = createD1SettlementFingerprint({ reservation, usageSnapshot });
   const result = await step.do(
     'rusty-d1-governor-settle-v1',
     getHeartbeatWorkflowStepOptions(),
@@ -2303,6 +2330,9 @@ async function settleD1GovernorReservation({ step, env, reservation, usageSnapsh
       return createD1DailyGovernor(meteredDb).settleHeartbeat({
         reservation,
         usageSnapshot,
+        settlementId,
+        settlementFingerprint,
+        executionTerminalAt,
         settledAt: new Date().toISOString()
       });
     }
@@ -2330,6 +2360,13 @@ export async function runResearchWorkflowInstance(input = {}) {
   else heartbeatUsageMeter.recordUnknown();
   const beforeStep = payload.preflightD1Reservation
     ? async ({ stepName, stepMeter, aggregateMeter }) => {
+        if (isD1SettlementClosureStep(stepName)) {
+          stepMeter.setCostBudget({
+            maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve,
+            maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve
+          });
+          return;
+        }
         if (!input.env?.DB) {
           throw new D1DailyGovernorError(
             'd1-governor-usage-unknown',
@@ -2435,30 +2472,27 @@ export async function runResearchWorkflowInstance(input = {}) {
       executedSteps: result.executedSteps + 1 + (d1GovernorSettlement ? 1 : 0)
     });
   } catch (error) {
-    try {
-      await runWorkflowHeartbeatFailureReportStep({
+    const executionTerminalAt = new Date().toISOString();
+    const closure = await closeWorkflowFailure({
+      primaryWorkflowError: error,
+      reportFailure: async () => runWorkflowHeartbeatFailureReportStep({
         step: meteredStep,
         event: { payload },
         env: input.env,
         runtimeFactory: meteredRuntimeFactory,
         error
-      });
-    } catch {
-      // Failure reporting is best-effort; preserve the original Workflow error.
-    }
-    if (payload.preflightD1Reservation) {
-      try {
-        await settleD1GovernorReservation({
-          step: meteredStep,
-          env: input.env,
-          reservation: payload.preflightD1Reservation,
-          usageSnapshot: heartbeatUsageMeter.snapshot(),
-          stepMeter: stepUsageMeter
-        });
-      } catch {
-        // Keep the reservation fail-closed when settlement cannot be confirmed.
-      }
-    }
+      }),
+      settleReservation: payload.preflightD1Reservation
+        ? async () => settleD1GovernorReservation({
+            step: meteredStep,
+            env: input.env,
+            reservation: payload.preflightD1Reservation,
+            usageSnapshot: heartbeatUsageMeter.snapshot(),
+            stepMeter: stepUsageMeter,
+            executionTerminalAt
+          })
+        : null
+    });
     if (error !== null && (typeof error === 'object' || typeof error === 'function')) {
       try {
         Object.defineProperty(error, 'd1UsageSnapshot', {
@@ -2470,6 +2504,6 @@ export async function runResearchWorkflowInstance(input = {}) {
         // Some platform errors are non-extensible; keep the original error.
       }
     }
-    throw error;
+    throw closure.primaryWorkflowError;
   }
 }

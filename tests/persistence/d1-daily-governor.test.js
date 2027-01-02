@@ -262,7 +262,7 @@ test('D1 governor admits the complete worst-case initialization, work, finalizat
     { stepClass: 'initialization', rowsRead: 200, rowsWritten: 12 },
     { stepClass: 'work-unit', rowsRead: 150_200, rowsWritten: 7_012 },
     { stepClass: 'finalization', rowsRead: 165_200, rowsWritten: 7_812 },
-    { stepClass: 'settlement', rowsRead: 175_100, rowsWritten: 18_435 }
+    { stepClass: 'settlement', rowsRead: 175_100, rowsWritten: 18_432 }
   ];
   for (const step of steps) {
     const checked = evaluateD1StepBudget({
@@ -511,15 +511,15 @@ test('D1 governor repairs next-day carryover after current-day settlement succee
   const nextDay = db.get('d1_daily_governor', '2026-12-31');
   const carryover = nextDay.carryoverReservations.find(item => item.heartbeatId === reservation.heartbeatId);
   assert.equal(carryover.status, 'settled');
-  assert.equal(carryover.actualRowsRead, 1100);
-  assert.equal(nextDay.primaryRowsRead, 1100);
+  assert.equal(carryover.actualRowsRead, 1013);
+  assert.equal(nextDay.primaryRowsRead, 1013);
 
   await governor.settleHeartbeat({
     reservation,
     usageSnapshot: usage,
     settledAt: '2026-12-31T00:06:00.000Z'
   });
-  assert.equal(db.get('d1_daily_governor', '2026-12-31').primaryRowsRead, 1100);
+  assert.equal(db.get('d1_daily_governor', '2026-12-31').primaryRowsRead, 1013);
 });
 
 test('D1 governor releases a 23:15 carryover when that heartbeat settles before midnight', async () => {

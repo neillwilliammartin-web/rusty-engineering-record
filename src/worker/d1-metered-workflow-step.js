@@ -1,3 +1,7 @@
+export function isD1SettlementClosureStep(stepName) {
+  return stepName === 'rusty-d1-governor-settle-v1';
+}
+
 const ENVELOPE_KIND = 'rusty-d1-usage-step-result';
 const ENVELOPE_VERSION = 1;
 
