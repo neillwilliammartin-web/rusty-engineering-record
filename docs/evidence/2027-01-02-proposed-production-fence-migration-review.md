@@ -28,11 +28,11 @@ A production migration must implement one atomic, one-way fence generation and t
    - Reject every transition into `started` unless it was already started before the fence. In particular, `prepared → started` is forbidden.
    - Cover both insert and update aliases, including attempts to change `record_type` into `action_submission` or to mutate a prepared row through a different update statement.
 
-3. **Block legacy community direct-send starts**
-   - Reject inserting a community job already in `running` when it has a community reservation identity.
-   - Reject any update that moves such a job to `running` when no submission marker is linked to that exact job.
-   - Evaluate both old and new payload locations for the reservation key so stripping or relocating the key in the same update cannot bypass the trigger.
-   - A marker-backed community job may be persisted as running only if the same job has an immutable linked marker; the marker's prepared→started transition remains blocked after activation.
+3. **Block every legacy D1 public-action job start**
+   - Reject inserting any public-action job already in `running` after activation: `post`, `ordinary-comment`, `notification-reply`, `follow-agent` and `thread-participation`.
+   - Reject any update that moves a non-running row into `running` for those job kinds, regardless of whether the old sender uses an `action_submission` marker or a community reservation key.
+   - Evaluate both old and new payload kinds so stripping or relabelling the job in the same update cannot bypass the trigger.
+   - A prepared marker is not a send permit. All D1-backed public-action starts are blocked after activation; any pre-fence running jobs and started sends must be drained/quarantined before activation. Same-state progress on already-running rows remains possible only for drain/readback evidence.
 
 4. **Preserve pre-fence evidence**
    - Never delete an `action_submission` row or change its record identity after activation.
@@ -68,11 +68,13 @@ A production migration must implement one atomic, one-way fence generation and t
 | Complete a pre-fence started marker by authoritative readback | Allow |
 | Close a prepared marker with definitive not-sent/no-visible evidence | Allow only through the explicit no-send transition |
 | Delete or relabel action_submission after fence | Abort |
-| Insert legacy community job already running with reservation key | Abort |
-| Update queued community job to running with reservation key | Abort |
-| Strip or move reservation key in the same running update | Abort |
-| Start marker-backed community job but transition prepared marker to started | Abort |
-| Persist GET-only terminal recovery of a pre-fence started community job | Allow |
+| Insert any public-action job already running after fence | Abort |
+| Update queued/held/deferred public-action job to running | Abort |
+| Start legacy post/comment/reply without any submission marker | Abort |
+| Start marker-backed community job with a prepared marker | Abort |
+| Strip or relabel job kind in the same running update | Abort |
+| Persist same-state progress for an already-running pre-fence job | Allow only for drain evidence |
+| Persist GET-only terminal recovery of a pre-fence started action | Allow |
 | Crash during migration before fence singleton insertion | Entire migration rolls back; fence is not partially active |
 | Exact migration replay / already-applied migration ID | Migration runner must not reapply it |
 
@@ -87,8 +89,9 @@ Offline tests now cover: new prepared and already-started inserts after activati
 
 **Still-open design review risks:**
 
-- The legacy-community start trigger allows a job to enter `running` when any linked `action_submission` marker exists, because the current repository's required order is job-running first, then atomic prepared→started marker transition. A pre-fence old code version that creates a prepared marker but bypasses `beginPublicActionSubmission()` could therefore still be unsafe. The deployed-version/Workflow drain must prove no such code remains, or the marker/job ordering must be redesigned so the database can require a started marker atomically.
-- The current SQL draft does not prove all possible SQLite write aliases, trigger ordering, migration transaction rollback, D1 billed read/write attribution, or authoritative provenance of an `action_outcome`. These remain mandatory review/test items; the draft is not approved.
+- The draft now blocks every transition into `running` for all five public-action job kinds, even when a prepared marker exists or a legacy sender omits markers entirely. The actual-D1 tests cover community reservation-key stripping/relabel attempts, prepared-marker starts, already-running same-state drain progress, direct post/comment/reply job starts and GET-only terminal updates.
+- A job already `running` before activation is not stopped by the fence; same-state progress is deliberately allowed. All such jobs and active Workflow instances must be drained/quarantined before activation. The fence cannot cancel an in-flight POST.
+- The current SQL draft still does not prove all possible SQLite write aliases, trigger ordering, migration transaction rollback, D1 billed read/write attribution, or authoritative provenance of an `action_outcome`. These remain mandatory review/test items; the draft is not approved.
 - The SQL file remains under `docs/evidence/`, not `migrations/`. No migration was created or applied and no fence singleton row was inserted in production.
 
 ## Explicit non-goals
@@ -122,3 +125,11 @@ No production D1/KV/DO/AI/Workflow resource, migration, fence activation, bindin
 - Draft SQL is retained at `docs/evidence/proposed-0014_public_action_authority_fence.sql`, not under `migrations/`. It creates the singleton table and dormant triggers but inserts no activation row.
 - Offline D1 tests now apply this proposed SQL directly, rather than the earlier local-only fixture. This validates the draft's trigger behaviour while keeping the migration unnumbered/unapplied and outside the production migration sequence.
 - The draft is not approved for production. It still needs full migration review, test-matrix completion, schema/billing analysis and cutover preconditions. No migration was executed, no fence was activated and no production resource was accessed.
+
+
+## 2027-01-02T01:15:00Z UTC — generic public-action start fence tightened
+
+- The proposed SQL now blocks all five D1 public-action job kinds (`post`, `ordinary-comment`, `notification-reply`, `follow-agent`, `thread-participation`) from entering `running` after activation. The guard no longer depends on a community reservation key or the existence of a prepared marker, closing the prepared-marker and unmarked legacy-send bypasses at the job-start boundary.
+- The guard also blocks inserting an already-running public-action job. Same-state progress on a job already running before activation remains possible for drain/readback evidence; this is why all active Workflows and started sends must be drained or quarantined first.
+- The community executor now catches the fence error, persists a held state and returns zero public writes. Actual-D1 tests cover the prepared-marker bypass and no-marker post/comment/reply starts.
+- This is still evidence-only SQL under `docs/evidence/`; no production migration was created or applied and no fence was activated.
