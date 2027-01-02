@@ -121,10 +121,11 @@ export function createFakeStorage() {
     outcomes,
     heartbeatEvents,
     submissions,
-    async savePublicActionPreparation(actionId, preparedAt, usageReservationId = null, heartbeatId = null) {
+    async savePublicActionPreparation(actionId, preparedAt, usageReservationId = null, heartbeatId = null, communityReservationId = null) {
       const existing = submissions.get(actionId);
       if (existing) {
         if (existing.usageReservationId !== usageReservationId ||
+            (existing.communityReservationId ?? null) !== communityReservationId ||
             (heartbeatId && existing.heartbeatId && existing.heartbeatId !== heartbeatId)) {
           return { status: 'conflict', submission: structuredClone(existing) };
         }
@@ -147,15 +148,17 @@ export function createFakeStorage() {
         receipt: null,
         receiptSavedAt: null,
         usageReservationId,
+        ...(communityReservationId ? { communityReservationId } : {}),
         ...(heartbeatId ? { heartbeatId } : {})
       };
       submissions.set(actionId, submission);
       return { status: 'prepared', submission: structuredClone(submission) };
     },
-    async beginPublicActionSubmission(actionId, startedAt, usageReservationId = null, heartbeatId = null) {
+    async beginPublicActionSubmission(actionId, startedAt, usageReservationId = null, heartbeatId = null, communityReservationId = null) {
       const existing = submissions.get(actionId);
       if (!existing) return { status: 'not-prepared', submission: null };
       if (existing.usageReservationId !== usageReservationId ||
+          (existing.communityReservationId ?? null) !== communityReservationId ||
           (heartbeatId && existing.heartbeatId && existing.heartbeatId !== heartbeatId)) {
         return { status: 'conflict', submission: structuredClone(existing) };
       }
