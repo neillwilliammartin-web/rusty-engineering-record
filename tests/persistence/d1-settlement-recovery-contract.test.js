@@ -567,11 +567,13 @@ test('behaviour: snapshot catch-up and next-slot admission count reconciled usag
 test('behaviour: fingerprint conflict after a partial two-day commit changes neither day on replay', async () => {
   const db = new FakeD1();
   const reservation = seedPendingSettlement(db);
-  db.failNext('daily-governor-update-state-cas', values => values[3] === '2027-01-03', 'conflict');
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    db.failNext('daily-governor-update-state-cas', values => values[3] === '2027-01-03', 'conflict');
+  }
   const governor = createD1DailyGovernor(db);
   await assert.rejects(governor.settleHeartbeat({
     reservation, usageSnapshot: completeUsage, settledAt: '2027-01-03T00:01:00.000Z',
-    settlementId: reservation.settlementId, settlementFingerprint: 'sha256:known-usage-10-2'
+    settlementId: reservation.settlementId
   }));
   const beforeCurrent = db.payload('d1_daily_governor', '2027-01-02');
   const beforeNext = db.payload('d1_daily_governor', '2027-01-03');
