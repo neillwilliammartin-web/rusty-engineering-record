@@ -1804,7 +1804,7 @@ async function completePublicSubmissionMarker(storage, intent, resolution, compl
   const result = await storage.completePublicActionSubmissionReadback(
     intent.id, resolution, completedAt
   );
-  if (!result || !['not-found', 'pending', 'completed', 'already-completed'].includes(result.status)) {
+  if (!result || !['not-found', 'pending', 'outcome-not-confirmed', 'completed', 'already-completed'].includes(result.status)) {
     throw new Error('public-action-submission-readback-marker-not-confirmed');
   }
   return result;
