@@ -63,6 +63,12 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
 
   // Existing started work may advance only through the receipt/readback
   // evidence transitions; its immutable owner/action identity cannot change.
+  await db.prepare(
+    "UPDATE rusty_runtime_records SET state='receipt-saved',updated_at=?, " +
+    "payload_json=json_set(payload_json,'$.state','receipt-saved', " +
+    "'$.receipt',json_object('transportOutcome','accepted'),'$.receiptSavedAt',?) " +
+    "WHERE record_type='action_submission' AND record_id='already-started'"
+  ).bind(at, at).run();
   await assert.rejects(db.prepare(
     "UPDATE rusty_runtime_records SET state='receipt-saved',idempotency_key=? " +
     "WHERE record_type='action_submission' AND record_id=?"
@@ -72,7 +78,8 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
     "UPDATE rusty_runtime_records SET state='receipt-saved',payload_json=? " +
     "WHERE record_type='action_submission' AND record_id=?"
   ).bind(JSON.stringify({
-    actionId: 'different-action', idempotencyKey: 'idem-already-started', state: 'receipt-saved'
+    actionId: 'different-action', idempotencyKey: 'idem-already-started', state: 'receipt-saved',
+    receipt: { transportOutcome: 'accepted' }, receiptSavedAt: at
   }), 'already-started').run(),
   /rusty-public-action-submission-transition-protected/u);
 
@@ -105,10 +112,6 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
 
   // A send already marked started before the fence may still save its receipt
   // and rendered readback; the separate drain proof must account for it.
-  await db.prepare(
-    "UPDATE rusty_runtime_records SET state='receipt-saved',updated_at=? " +
-    "WHERE record_type='action_submission' AND record_id=?"
-  ).bind(at, 'already-started').run();
   await db.prepare(
     "INSERT INTO rusty_runtime_records(record_type,record_id,created_at,updated_at,payload_json) " +
     "VALUES('action_outcome','already-started',?,?,?)"
