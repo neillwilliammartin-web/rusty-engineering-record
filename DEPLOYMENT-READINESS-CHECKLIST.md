@@ -1,9 +1,9 @@
 # MASTER DEPLOYMENT READINESS — live progress dashboard
 
-**Last reconciled:** 2027-01-02 01:16 UTC  
+**Last reconciled:** 2027-01-02 01:18 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Latest fully green exact PR head:** `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5`; **current PR head:** `1745bc8b5479bcdc6a33cd21d70966d2393e136d`.  
+**Latest fully green exact PR head:** `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5`; **current PR head:** `0da202eaf64b1dde6d8fab3cc93e5edebdec6675`.  
 **Candidate state:** open, draft, unmerged, undeployed.  
 **Overall production-release progress:** **39% — BLOCKED** (production blockers unchanged; offline CI does not substitute for production proof).
 
@@ -15,7 +15,7 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 
 | # | Deployment job | Complete | Exit condition |
 |---:|---|---:|---|
-| 1 | Exact-head CI and reproducible candidate build | **90%** | Previous exact head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5` passed all five workflows. Current test/source changes still need all required checks on exact head `5c198f98c29fa1c46fdecebdaa124f3a59175b15`; Source CI on intermediate head `805d974f6fcb2855034c378f0695d6eff9532fdb` was cancelled, not failed. |
+| 1 | Exact-head CI and reproducible candidate build | **90%** | Previous exact head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5` passed all five workflows. Current test/source changes still need all required checks on exact head `0da202eaf64b1dde6d8fab3cc93e5edebdec6675`; Source CI on intermediate head `805d974f6fcb2855034c378f0695d6eff9532fdb` was cancelled, not failed. |
 | 2 | D1 stale-estimate admission and safe status-only reporting logic | **85%** | Finish edge-case/source audit; estimator metadata, 90/95-minute age bounds, x2 full-gap estimate and 75% ceilings remain fail-closed. |
 | 3 | Natural stale-D1/status-only heartbeat proof | **0%** | A naturally scheduled production heartbeat proves stale/D1-denied status-only reporting with attributable Worker and Workflow evidence. No synthetic heartbeat. |
 | 4 | Complete D1 snapshot and source-row classification | **65%** | All eight sections, counts, cursors, overflow sentinels and fingerprint are complete; every row has an explicit exact/lossless, unsupported or conflicting classification. |
@@ -33,7 +33,7 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 
 **Exact-head verification (00:57 UTC):** All five required workflows passed on `fb9f184ce166ac57bc934c9f3df0dafa5d559eff`: Source CI `53225937570`, fast PR feedback `53225937588`, offline verification `53225937618`, first-pass writing `53225937635`, offline CPU profile `53225937589`. Source CI passed the full offline suite, one-day AI workload replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs. No production deployment occurred.
 
-**Current focus:** Job 9 — the Worker/Workflow entrypoint map is documented. The evidence-only fence SQL now blocks all five public-action job kinds (`post`, `ordinary-comment`, `notification-reply`, `follow-agent`, `thread-participation`) from entering `running` after activation, even if an old sender omits markers or a prepared marker exists. The executor fails closed to held/zero-public-write on the fence error. Actual-D1 tests cover marker-backed and unmarked legacy starts, key stripping, reason spoofing, and GET-only terminal recovery. This latest source/test set still needs exact-head CI, so Job 9 stays 75% offline / 0% production. Job 15 migration lineage is reconciled: duplicate 0010/0011 files are retired, the helper applies canonical 0010–0013, blob SHAs match `main`, and a regression test guards unique IDs. Job 15 is 100% offline / 0% production change. Job 1 remains 90% until required checks pass on current head `1745bc8b5479bcdc6a33cd21d70966d2393e136d`. Overall release remains 39% — BLOCKED.
+**Current focus:** Job 9 — the Worker/Workflow entrypoint map is documented. The evidence-only fence SQL blocks all five public-action job kinds from entering `running` after activation, whether a sender uses markers or not. It also blocks relabelling an already-running non-public job into a public-action kind. Same-state progress on pre-fence running jobs remains possible only for drain/readback evidence; all such jobs and active Workflow instances must be drained/quarantined before activation. The executor fails closed to held/zero-public-write on the fence error. Actual-D1 tests cover marker-backed and unmarked legacy starts, key stripping, reason spoofing, relabel bypass and GET-only terminal recovery. Exact-head CI for these latest source/test changes is still outstanding, so Job 9 stays 75% offline / 0% production. Job 15 migration lineage is reconciled: duplicate 0010/0011 files are retired, the helper applies canonical 0010–0013, blob SHAs match `main`, and a regression test guards unique IDs. Job 15 is 100% offline / 0% production change. Job 1 remains 90% until required checks pass on current head `0da202eaf64b1dde6d8fab3cc93e5edebdec6675`. Overall release remains 39% — BLOCKED.
 
 ## All remaining work before deployment
 
@@ -522,3 +522,11 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Community executor catches the fence error, persists a held state and returns zero public writes. Actual-D1 regressions cover marker-backed community start, missing-marker post/comment/reply starts, reservation-key stripping, reason spoofing, running inserts and GET-only terminal recovery.
 - This resolves the prepared-marker bypass in the draft, but the latest source/test changes still need exact-head CI. Job 9 remains **75% offline / 0% production**. Job 15 remains **100% offline / 0% production change**. Job 1 remains **90%**. Overall release remains **39% — BLOCKED**.
 - The draft remains under `docs/evidence/`, not `migrations/`. No production migration, fence activation, D1 query/write, Worker deployment, heartbeat or public action was performed.
+
+
+## 2027-01-02T01:18:00Z UTC — public-action relabel bypass closed in proposed fence
+
+- The proposed fence update trigger now blocks an already-running non-public job from being relabelled into any of the five public-action kinds while remaining running. The old/new kind check is null-safe. An actual-D1 regression covers `discovery`→`post` relabelling after activation.
+- The fence also blocks all new public-action job starts/inserts regardless of marker presence. Same-state progress on pre-fence running jobs is still permitted for drain evidence; all active instances and started sends must be drained/quarantined before activation.
+- `executeCommunityActionJob` catches the fence error, saves a held job and returns zero public writes. The latest source/test changes still await exact-head CI. Job 9 remains **75% offline / 0% production**; Job 15 **100% offline / 0% production change**; Job 1 **90%**. Overall release **39% — BLOCKED**.
+- PR remains draft/open/unmerged/undeployed. The fence SQL remains evidence-only under `docs/evidence/`; no live D1 or public action occurred.
