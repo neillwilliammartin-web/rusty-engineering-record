@@ -967,6 +967,11 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
       } else if (currentReservation.status === 'unknown' && !reconciliation) {
         // Legacy reservations and incomplete measurements stay quarantined until
         // an explicit, separately identified operator reconciliation is supplied.
+        if (currentReservation.settlementFingerprint &&
+            currentReservation.settlementFingerprint !== fingerprint) {
+          throw new D1DailyGovernorError('d1-governor-settlement-conflict',
+            'An unresolved settlement was replayed with changed usage evidence.');
+        }
       } else if (currentReservation.status === 'unknown' && reconciliation) {
         if (currentReservation.settlementId !== settlementId ||
             reconciliation.reconciliationRevision <= Number(currentReservation.reconciliationRevision ?? 0)) {
@@ -976,6 +981,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
           throw new D1DailyGovernorError('d1-governor-usage-unknown', 'Reconciliation cannot settle incomplete usage metadata.');
         }
         currentReservation.status = 'settled';
+        currentReservation.previousSettlementFingerprint = currentReservation.settlementFingerprint ?? null;
         currentReservation.actualRowsRead = usageSnapshot.rowsRead + D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve;
         currentReservation.actualRowsWritten = usageSnapshot.rowsWritten + D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve;
         currentReservation.settlementFingerprint = fingerprint;
