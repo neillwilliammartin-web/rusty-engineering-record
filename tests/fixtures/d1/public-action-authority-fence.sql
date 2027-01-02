@@ -122,7 +122,7 @@ CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_legacy_community_st
 BEFORE UPDATE OF state, payload_json ON rusty_runtime_records
 WHEN NEW.record_type = 'job'
   AND NEW.state = 'running'
-  AND COALESCE(json_extract(NEW.payload_json, '$.payload.communityReservationKey'), json_extract(NEW.payload_json, '$.communityReservationKey')) IS NOT NULL
+  AND COALESCE(json_extract(OLD.payload_json, '$.payload.communityReservationKey'), json_extract(OLD.payload_json, '$.communityReservationKey'), json_extract(NEW.payload_json, '$.payload.communityReservationKey'), json_extract(NEW.payload_json, '$.communityReservationKey')) IS NOT NULL
   AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
 BEGIN
   SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced-legacy-community-executor');
