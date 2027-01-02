@@ -4808,3 +4808,12 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 
 - PR #1675 current head `fd5171f4e8211252130f4eac42b1dfedbe027064` is documentation-only. Latest validated code/test head remains `1931b07f6af6c0b4a4cc918316023ef38eb10c16`, with all five workflows green and 3,305/3,305 tests passing.
 - Job 1 100%; Job 9 90% offline / 0% production; Job 15 100% offline / 0% production change; overall release 39% blocked. No production resources changed.
+
+
+## 2027-01-02T01:42:00Z UTC — Job 10 atomic Activity-Control gap mapped
+
+- RustyActivityControlStateMachine.claimAction() already uses one SQLite transaction for heartbeat lease ownership, seeded day/grant, daily and per-heartbeat caps, profile pacing, global spacing and action start; thread reservation start is included and read back inside the same transaction.
+- But reserveCommunityAction() is separate and does not check heartbeat lease; submissionProtocol.prepare() and .apply() each use separate transactions; wrapper methods are exposed independently; action claim does not atomically transition submission prepared→started. Thread reservation linkage is stronger than ordinary-comment/notification-reply linkage.
+- Production config has no Activity-Control DO binding; Worker exports only retired RustyCoordination, while src/activity-control/index.js is a plain class with default 404 and is not wired into runtime-factory.js. Budget verifier is hard-coded false, so seedDay cannot pass. No binding or seed was added.
+- Job 10 stays 20% until a single transaction atomically verifies lease/caps/owner, consumes reservation, claims action, writes submission send permit and transitions prepared→started. Add crash/replay and legacy-bypass tests; keep production binding absent and verifier closed.
+- Job 9 remains 90% offline / 0% production; Job 1 100%; Job 15 100% offline / 0% production change; overall release 39% blocked.

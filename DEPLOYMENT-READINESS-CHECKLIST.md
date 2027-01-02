@@ -1,9 +1,9 @@
 # MASTER DEPLOYMENT READINESS — live progress dashboard
 
-**Last reconciled:** 2027-01-02 01:40 UTC  
+**Last reconciled:** 2027-01-02 01:42 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Latest fully green exact code/test head:** `1931b07f6af6c0b4a4cc918316023ef38eb10c16`; **current PR head:** `fd5171f4e8211252130f4eac42b1dfedbe027064` (docs-only follow-up).  
+**Latest fully green exact code/test head:** `1931b07f6af6c0b4a4cc918316023ef38eb10c16`; **current PR head:** `70a06d5d49aa68a26528e13d7c5b0839c5e08578` (docs-only follow-up).  
 **Candidate state:** open, draft, unmerged, undeployed.  
 **Overall production-release progress:** **39% — BLOCKED** (production blockers unchanged; offline CI does not substitute for production proof).
 
@@ -33,7 +33,7 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 
 **Exact-head verification (00:57 UTC):** All five required workflows passed on `fb9f184ce166ac57bc934c9f3df0dafa5d559eff`: Source CI `53225937570`, fast PR feedback `53225937588`, offline verification `53225937618`, first-pass writing `53225937635`, offline CPU profile `53225937589`. Source CI passed the full offline suite, one-day AI workload replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs. No production deployment occurred.
 
-**Current focus:** Job 9 — the evidence-only public-action fence blocks all five public-action kinds from entering `running` after activation, blocks running-job relabels and protects the submission lifecycle. Actual-D1 tests now cover marker-backed/unmarked starts, record-type aliases, SQLite `REPLACE`/`UPSERT` aliases, schema rollback, prepared no-send validation and `action_outcome` append-only provenance (including orphan insert, top-level rewrite, history tampering, delete and replacement rejection). All five required workflows passed on exact head `1931b07f6af6c0b4a4cc918316023ef38eb10c16`; Source CI passed 3,305/3,305 tests and reproducible build/isolated proof stages. Job 9 is **90% offline / 0% production**. Remaining: D1 provider billing attribution and production cutover evidence (deployed Worker/Workflow inventory, started-send drain/quarantine, immutable snapshot/import acknowledgement and D1→DO parity). Job 1 is **100%**; Job 15 is **100% offline / 0% production change**. Overall production release remains **39% — BLOCKED**.
+**Current focus:** Job 10 — audit and implement the single atomic Activity-Control claim path. Existing DO state-machine code atomically checks heartbeat lease, day/grant, daily and per-heartbeat caps, profile pacing and shared spacing while claiming an action; thread reservation start is in that transaction. However, ordinary community reservation creation and submission-protocol prepared→started each use separate transactions, and the Worker production config has no Activity-Control Durable Object binding/export. The wrapper exposes those operations separately. Next: link the same owner identity across job, intent, reservation, action and submission; atomically claim the action, consume its reservation, write the send permit and transition the submission to started; prove rollback/replay and remove legacy bypasses. Job 10 remains **20%** because this audit identifies the gap but no integrated atomic port is implemented. Job 9 remains **90% offline / 0% production**; Job 1 **100%**; Job 15 **100% offline / 0% production change**. Overall release remains **39% — BLOCKED**.
 
 ## All remaining work before deployment
 
@@ -590,3 +590,12 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - The current PR head is `fd5171f4e8211252130f4eac42b1dfedbe027064`, a documentation-only follow-up to exact code/test head `1931b07f6af6c0b4a4cc918316023ef38eb10c16`.
 - All five workflows remain green on the unchanged code/test head `1931b07f6af6c0b4a4cc918316023ef38eb10c16`: Source CI `53230407635`, fast feedback `53230407611`, offline verification `53230407627`, first-pass writing `53230407640`, CPU profile `53230407598`. Full suite 3,305/3,305.
 - Job 1 remains 100%; Job 9 90% offline / 0% production; Job 15 100% offline / 0% production change; overall production release remains 39% blocked.
+
+
+## 2027-01-02T01:42:00Z UTC — Job 10 Activity-Control atomicity audit
+
+- Source audit confirms the current RustyActivityControlStateMachine.claimAction() is internally transactional for heartbeat-lease ownership, seeded day/budget grant, daily caps, per-heartbeat cap, profile pacing, shared public-action spacing and action start. For thread actions it also transitions the linked community reservation to started and verifies budget parity inside that same transaction.
+- The surrounding port is not yet one atomic authority: reserveCommunityAction() is a separate transaction and does not itself require a heartbeat lease; submissionProtocol.prepare() and .apply() each open their own transaction; the wrapper exposes claimAction, prepareSubmission and applySubmission separately. claimAction() does not transition the submission protocol to started in the same transaction. The thread-specific reservation linkage does not yet prove ordinary-comment and notification-reply reservation ownership is consumed atomically.
+- Production config wrangler.production-live.jsonc has D1, AI and Workflow bindings but no Activity-Control Durable Object binding. src/activity-control/index.js exports a plain class whose default fetch returns 404; src/worker/index.js exports only the retired RustyCoordination class (410). runtime-factory.js has no Activity-Control port binding. This is deliberate while budget/headroom proof is incomplete.
+- The DO seed gate is permanently closed in production: RustyActivityControl passes verifyBudgetGrant: () => false; seedDay() therefore rejects with account-wide-durable-object-budget-unverified. No seed, namespace binding or live DO call can occur through the current production Worker.
+- Job 10 remains 20%. The next source implementation is a single transaction covering lease check, action claim, community reservation start, submission prepared→started transition and send-permit persistence, with exact owner identity binding and crash/replay tests. Keep the production binding absent and verifier closed until the account-wide resource proof and explicit approval.
