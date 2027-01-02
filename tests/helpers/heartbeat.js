@@ -66,6 +66,35 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
   };
 
   const storage = createFakeStorage();
+  const submissionMarkers = new Map();
+  storage.savePublicActionPreparation = async (actionId, preparedAt, usageReservationId = null, heartbeatId = null, communityReservationId = null) => {
+    const current = submissionMarkers.get(actionId);
+    if (current) return { status: current.state === 'prepared' ? 'already-prepared' : current.state, submission: structuredClone(current) };
+    const marker = { actionId, preparedAt, usageReservationId, heartbeatId, communityReservationId, state: 'prepared' };
+    submissionMarkers.set(actionId, marker);
+    return { status: 'prepared', submission: structuredClone(marker) };
+  };
+  storage.beginPublicActionSubmission = async (actionId) => {
+    const marker = submissionMarkers.get(actionId);
+    if (!marker || marker.state !== 'prepared') return { status: marker?.state ?? 'not-found' };
+    marker.state = 'started';
+    return { status: 'started', submission: structuredClone(marker) };
+  };
+  storage.savePublicActionSubmissionReceipt = async (actionId, receipt) => {
+    const marker = submissionMarkers.get(actionId);
+    if (!marker || marker.state !== 'started') return false;
+    marker.state = 'receipt-saved';
+    marker.receipt = structuredClone(receipt);
+    return true;
+  };
+  storage.completePublicActionSubmissionReadback = async (actionId, resolution) => {
+    const marker = submissionMarkers.get(actionId);
+    if (!marker || !['started', 'receipt-saved'].includes(marker.state)) return { status: 'conflict' };
+    if (resolution.state === 'uncertain') return { status: 'pending', submission: structuredClone(marker) };
+    marker.state = 'readback-saved';
+    marker.resolutionState = resolution.state;
+    return { status: 'completed', submission: structuredClone(marker) };
+  };
   storage.getNotificationCommentPageState = async () => null;
   const save = storage.saveIntent.bind(storage);
   const record = storage.recordOutcome.bind(storage);
