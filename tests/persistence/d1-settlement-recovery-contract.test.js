@@ -378,3 +378,19 @@ test('behaviour: finalisation leaves exactly the 13/8 settlement reserve inside 
   assert.equal(limits.finalizationStepRowsRead + limits.settlementRowsReadReserve, limits.finalizationReserveRowsRead);
   assert.equal(limits.finalizationStepRowsWritten + limits.settlementRowsWrittenReserve, limits.finalizationReserveRowsWritten);
 });
+
+
+// Explicitly deferred behavioural cases. These are TODOs, not passing evidence.
+// They remain release blockers for the relevant behaviour until converted into
+// executable fault-injection tests against the real persistence/Workflow ports.
+test.todo('deferred: next-day carryover insert commits then loses acknowledgement; readback must prevent duplicate carryover');
+test.todo('deferred: concurrent same-slot Cron deliveries interleave admission reads and still create one deterministic Workflow');
+test.todo('deferred: reserved-but-never-created Workflow is reconciled by deterministic ID without releasing or charging twice');
+test.todo('deferred: ambiguous Workflow create initially reads not-found, later appears, and must never issue a second create');
+test.todo('deferred: failure-report denial, D1 failure, cost-bound violation and unknown metadata preserve primary/report/settlement errors independently');
+test.todo('deferred: terminal Workflow status is distinguished from active, waiting, paused and unknown before reservation release');
+test.todo('deferred: snapshot catch-up after authorised reconciliation does not count previously unmetered usage twice');
+test.todo('deferred: conflicting fingerprint after partial current/next-day commit leaves both day records unchanged');
+test.todo('deferred: finalisation high-water is measured through guard, retry and cleanup branches, not inferred from arithmetic partition');
+test.todo('deferred: legacy persisted JSON without settlement identity/fingerprint fields is interpreted conservatively');
+test.todo('deferred: settlement query catalogue binding order and 13/8 cost reserve are verified, including no snapshot guard read in the exact settlement lane');
