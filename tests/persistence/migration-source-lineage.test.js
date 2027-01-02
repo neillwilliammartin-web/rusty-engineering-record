@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
 const migrationFiles = readdirSync(new URL('../../migrations/', import.meta.url))
-  .filter(name => /^\\d{4}_[a-z0-9_-]+\\.sql$/u.test(name));
+  .filter(name => /^\d{4}_[a-z0-9_-]+\.sql$/u.test(name));
 const migrationIds = migrationFiles.map(name => name.slice(0, 4));
 
  test('candidate migration directory has one canonical file per migration ID', () => {
