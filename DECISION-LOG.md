@@ -7498,3 +7498,12 @@ PR #1675 remains draft/open/unmerged/undeployed. No production resources, deploy
 **Change:** Corrected the test expectation to `released`. This is a fixture consistency correction only; the verifier and lifecycle rules remain unchanged.
 
 **After:** Commit `79610da68d462cc18c643dc948b9ffe8f51d1608`. No exact-head CI runs had appeared at the checkpoint. Earlier CI results belong to their respective older heads only. PR #1675 remains draft/open/unmerged/undeployed; no production resources or public actions touched.
+
+
+## 2027-01-02T00:11:00Z UTC — Decision: community public POST must be marker-backed before cutover
+
+**Before:** follow-agent/thread-participation used a D1 community reservation but called `communityActions.submit()` without the shared `action_submission` authority marker. The one-way fixture fence therefore did not protect that network POST.
+
+**Decision and change:** route this sender through the durable prepared→started→receipt→readback lifecycle. Persist preparation bound to the exact community reservation while the job is queued; move the job to running; require atomic start status `started`; only then call the community POST adapter. Save a bounded receipt and close the marker only after persisted definitive readback. Uncertain actions remain GET-only. Update the fixture fence to reject legacy unmarked community starts while allowing marker-backed job state transition; the action_submission fence still blocks new start after activation.
+
+**After:** candidate implementation commits culminate at `4c146926cc64e1a338b262ffb0b692a10950223a`; audit note is `docs/evidence/2027-01-02-community-action-submission-marker-integration.md`. Exact-head CI has not returned, so no percentage increase is claimed. Job 9 remains 65% offline / 0% production; Job 1 is 90% pending exact-head validation. PR #1675 remains draft/open/unmerged/undeployed. No production resource, migration, fence activation, Worker deployment, heartbeat or public action occurred.
