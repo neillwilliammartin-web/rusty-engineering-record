@@ -3,7 +3,7 @@
 **Last reconciled:** 2027-01-02 00:11 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Last fully green code head:** `6f5dbc988250daf9aa0b122173ab8f98689f74e9`; **current candidate head awaiting CI:** `4c146926cc64e1a338b262ffb0b692a10950223a`  
+**Last fully green code head:** `6f5dbc988250daf9aa0b122173ab8f98689f74e9`; **current candidate head awaiting CI:** `47157fed0a541f30c43ee0ee47f5ee53ab2bb8f8`  
 **Candidate state:** open, draft, unmerged, undeployed.  
 **Overall production-release progress:** **39% — BLOCKED** (existing tracked baseline; not increased by offline-only tests).
 
@@ -30,7 +30,7 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 | 13 | Provider request-level AI attribution and account-wide resource/billing proof | **20%** | Obtain independently verifiable provider request IDs and exact reservation joins; prove current D1, AI and all five DO dimensions within 75% ceilings; close remaining D1 trigger-cost attribution. |
 | 14 | Final release governance and separately approved cutover | **20%** | Recheck Workflow drain, migration ledger, dependency policy and final exact-head CI; align audit docs; obtain separate explicit approval for merge, migration/fence, DO binding/seed, deployment and live validation. |
 
-**Current focus:** Job 9 — the D1 community executor now writes a reservation-bound prepared marker before moving the job to running, requires the atomic started result before POST, saves a bounded receipt, and closes the marker only after a definitive saved outcome/readback. The local fence fixture allows a marker-backed job transition but still blocks the prepared→started transition after activation; legacy unmarked community starts remain blocked. Code and test-double changes are recorded in `docs/evidence/2027-01-02-community-action-submission-marker-integration.md`. Exact-head CI has not yet returned, so Job 9 stays 65% offline / 0% production. Job 7 remains 50% offline / 0% production. Job 1 is reduced to 90% pending exact-head CI on current candidate `4c146926cc64e1a338b262ffb0b692a10950223a`; last fully green code head remains `6f5dbc988250daf9aa0b122173ab8f98689f74e9`.
+**Current focus:** Job 9 — the direct follow-agent/thread-participation sender now uses reservation-bound prepared→started→receipt→readback markers. Confirmed no-send retries now receive a fresh per-attempt intent ID and idempotency key; previous intent/outcome/submission records remain immutable. Readback-only recovery uses the saved legacy intent when an old job has no attempt ID. The community-specific D1 start query now has an explicit 4-read/2-write cost bound. The exact candidate still needs full Source CI and fast-feedback proof: on the previous head `b14e1be...`, CPU profiling passed 154/155 tests and exposed one legacy readback-only recovery fixture issue, now corrected in candidate `47157fed...`; Source CI was cancelled during dependency/test run when the branch advanced. Job 9 remains 65% offline / 0% production; Job 7 remains 50% offline / 0% production; Job 1 remains 90% pending exact-head proof.
 
 ## All remaining work before deployment
 
@@ -418,3 +418,14 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Unit, application and D1 fence tests were updated. These changes are **not yet validated**: no workflow run or combined commit status was returned for current candidate SHA `4c146926...`. Job 9 remains 65% offline / 0% production. Job 1 is 90% until exact-head CI/build proof is restored.
 - Audit details: `docs/evidence/2027-01-02-community-action-submission-marker-integration.md`.
 - PR #1675 remains open/draft/unmerged/undeployed. No live Cloudflare resource, production migration/fence, Worker deployment, heartbeat, public Moltbook action or paid resource was used. No Barry Onions resource was touched.
+
+
+## 2027-01-02T00:21:00Z UTC — retry identity and community D1 start cost bound added; latest candidate awaits CI
+
+- Latest candidate code SHA: `47157fed0a541f30c43ee0ee47f5ee53ab2bb8f8`. Last fully green code SHA remains `6f5dbc988250daf9aa0b122173ab8f98689f74e9`.
+- Previous exact candidate `b14e1be1365c97b7346f429ce76285d38ce3980a`: offline CPU profile failed one test (154/155 passed), a readback-only recovery fixture without a stored community intent pointer. The implementation now falls back to the existing legacy intent ID during readback-only recovery. Fast feedback is still running on that previous head; Source CI was cancelled as the branch advanced.
+- Added per-attempt community intent identity. Attempt 1 and a confirmed no-send retry use distinct action-intent IDs and idempotency keys; the job stores the current intent ID, reservation key and attempt number. Earlier marker/receipt/outcome history is not overwritten. Readback-only recovery loads the stored attempt intent rather than creating a fresh one.
+- Added a D1 runtime regression for a confirmed no-send followed by a retry, asserting distinct attempt keys and separate readback-saved markers.
+- The D1 community start SQL uses query ID `heartbeat-public-action-community-submission-start-write`; it previously had no explicit cost-policy entry and therefore threw before authorising POST. Added a reviewed provisional bound of **4 rows read / 2 rows written**, matching its bounded owner/outcome/reservation guards and submission-row/state-index update. Exact-head Source CI and local metering proof remain required.
+- No percentage increase: Job 9 remains **65% offline / 0% production**; Job 1 remains **90%** until all five required workflows and build proof pass on the current exact SHA. Overall production release remains **39% — BLOCKED**.
+- No live production resources or public actions used; PR #1675 remains draft/open/unmerged/undeployed.
