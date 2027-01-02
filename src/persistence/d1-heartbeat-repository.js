@@ -2227,7 +2227,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const job = await get('job', intentRecord.jobId);
       if (!job) return { status: 'not-found', submission: null };
       if (job.kind !== intentRecord.intent.kind) return { status: 'kind-mismatch', submission: null };
-      if (!['queued', 'deferred', 'running'].includes(job.state)) return { status: 'job-not-preparable', submission: null };
+      const dueDeferredJob = job.state === 'deferred' &&
+        Number.isFinite(Date.parse(job.nextAttemptAt ?? '')) &&
+        Date.parse(job.nextAttemptAt) <= Date.parse(at);
+      if (!['queued', 'running'].includes(job.state) && !dueDeferredJob) {
+        return { status: 'job-not-preparable', submission: null };
+      }
       const expectedBucket = job.kind === 'ordinary-comment' ? 'ordinaryComments'
         : job.kind === 'notification-reply' ? 'notificationReplies' : null;
       if ((expectedBucket !== null) !== (reservationId !== null)) {
