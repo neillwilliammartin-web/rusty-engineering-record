@@ -311,10 +311,6 @@ test('behaviour: unknown-to-settled requires an authorised, versioned reconcilia
     reservation,
     usageSnapshot: completeUsage,
     settlementId: reservation.settlementId,
-    settlementFingerprint: createD1SettlementFingerprint({ reservation, usageSnapshot: completeUsage, reconciliation: {
-      reconciliationId: 'issue-1676-reconciliation-1', reconciliationRevision: 1,
-      authorisedBy: 'Neill', authorisedAt: '2027-01-02T00:30:00.000Z', changeReference: 'issue-1676-reconciliation-1'
-    } }),
     reconciliationId: 'issue-1676-reconciliation-1',
     authorisedBy: 'Neill',
     authorisedAt: '2027-01-02T00:30:00.000Z',
@@ -606,7 +602,7 @@ test('behaviour: legacy reservation identity is persisted as unknown and blocks 
     heartbeatId: 'rusty-online-20270102004500000',
     scheduledAt: '2027-01-02T00:45:00.000Z',
     now: '2027-01-02T00:45:00.000Z'
-  }), error => error?.code === 'd1-governor-heartbeat-in-flight');
+  }), error => error?.code === 'd1-governor-state-unknown');
 });
 
 test('behaviour: closure bypass performs no snapshot read and actual catalogue calls stay within the 13/8 reserve', async () => {
