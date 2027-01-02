@@ -4752,3 +4752,14 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Job 9 remains **75% offline / 0% production** until exact-head CI validates the latest source/test changes and the remaining full trigger/rollback/billing/cutover proof is complete. Job 15 remains **100% offline / 0% production change**; canonical migrations 0010–0013 match `main`, helper uses them, and the unique-ID regression is added. Job 1 remains **90%** until current exact-head CI/build proof.
 - The proposed fence SQL remains under `docs/evidence/`, not `migrations/`; no production migration or activation. No live D1, Worker, heartbeat, public action or Barry Onions resource was used.
 - Next: complete exact-head CI, then close the remaining trigger/rollback/billing matrix and separately authorised deployed Worker/Workflow drain and snapshot/import parity evidence. Keep PR draft and production untouched.
+
+
+---
+
+## 2027-01-02T01:19:00Z UTC — latest exact candidate checkpoint
+
+- Current PR #1675 head: `403ab6c5acf49fa9b6abf22a01881693cacaaacd`. No workflow runs have been returned for this exact SHA. Last fully green exact SHA remains `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5`.
+- The current fence draft blocks all five public-action job kinds from entering running, regardless of marker presence, and blocks relabelling a running non-public job into a public-action kind. Executor fails closed to held/zero-public-write. Actual-D1 tests cover those paths. Job 9 remains 75% offline / 0% production pending exact-head CI and remaining full review.
+- Job 15 remains 100% offline / 0% production change: unique migration IDs, canonical 0010–0013 blob matches, canonical D1 helper, and a source-lineage regression test.
+- Job 1 remains 90%; overall release remains 39% blocked. No production resources, migration, fence activation, deployment, heartbeat, public action or Barry Onions resource used or changed.
+- Next: obtain all required checks on the current exact head, then complete the remaining trigger rollback/billing matrix and production cutover prerequisites. Keep PR draft and production untouched.
