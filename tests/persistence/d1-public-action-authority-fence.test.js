@@ -187,7 +187,7 @@ test('one-way fence blocks every legacy community POST start while allowing term
     payload: { communityReservationKey: 'community:legacy-community-fresh' },
     reason: 'community-action-intent-and-budget-saved'
   }), 'legacy-community-fresh').run(),
-  /rusty-public-action-authority-fenced-legacy-community-executor/u);
+  /rusty-public-action-authority-fenced-public-action/u);
 
   // A caller cannot bypass the fence by changing the descriptive reason to
   // the GET-only recovery label. The DB fence protects the send-start state,
@@ -200,7 +200,7 @@ test('one-way fence blocks every legacy community POST start while allowing term
     payload: { communityReservationKey: 'community:legacy-community-readback' },
     reason: 'readback-only-recovery-requeued'
   }), 'legacy-community-readback').run(),
-  /rusty-public-action-authority-fenced-legacy-community-executor/u);
+  /rusty-public-action-authority-fenced-public-action/u);
 
   // Removing the reservation key in the same UPDATE cannot hide a send start;
   // the trigger checks both the pre-update and post-update persisted payload.
@@ -212,12 +212,12 @@ test('one-way fence blocks every legacy community POST start while allowing term
     payload: {},
     reason: 'legacy-start-with-key-stripped'
   }), 'legacy-community-reused-reservation').run(),
-  /rusty-public-action-authority-fenced-legacy-community-executor/u);
+  /rusty-public-action-authority-fenced-public-action/u);
 
   // Inserting an already-running community job is also not a permitted
   // alternate entrypoint after the one-way fence.
   await assert.rejects(insertJob('legacy-community-inserted-running', 'running'),
-    /rusty-public-action-authority-fenced-legacy-community-executor/u);
+    /rusty-public-action-authority-fenced-public-action/u);
 
   // A prepared marker does not make a new job-running transition safe: an
   // older Worker may ignore the marker and send directly. Block it before
@@ -226,12 +226,27 @@ test('one-way fence blocks every legacy community POST start while allowing term
     "UPDATE rusty_runtime_records SET state='running',updated_at=? " +
     "WHERE record_type='job' AND record_id=?"
   ).bind(at, 'marker-backed-community').run(),
-  /rusty-public-action-authority-fenced-legacy-community-executor/u);
+  /rusty-public-action-authority-fenced-public-action/u);
   await assert.rejects(db.prepare(
     "UPDATE rusty_runtime_records SET state='started',updated_at=? " +
     "WHERE record_type='action_submission' AND record_id=?"
   ).bind(at, 'marker-backed-submission').run(),
   /rusty-public-action-authority-fenced/u);
+
+  // The same fence covers public-action job kinds that do not carry a
+  // community reservation key; an older direct sender cannot bypass it by
+  // avoiding action_submission markers entirely.
+  for (const kind of ['post', 'ordinary-comment', 'notification-reply']) {
+    const id = 'legacy-' + kind + '-start';
+    await db.prepare(
+      'INSERT INTO rusty_runtime_records(record_type,record_id,state,created_at,updated_at,payload_json) ' +
+      "VALUES('job',?,'queued',?,?,?)"
+    ).bind(id, at, at, JSON.stringify({ kind, payload: {} })).run();
+    await assert.rejects(db.prepare(
+      "UPDATE rusty_runtime_records SET state='running',updated_at=? " +
+      "WHERE record_type='job' AND record_id=?"
+    ).bind(at, id).run(), /rusty-public-action-authority-fenced-public-action/u, kind);
+  }
 
   // A job already running before activation may persist same-state progress,
   // but its outstanding send must be drained/quarantined before cutover.
