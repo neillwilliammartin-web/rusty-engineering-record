@@ -152,6 +152,17 @@ function reservationKey(job, now) {
   return `${job.idempotencyKey}:community:${now.slice(0, 10)}:${attempt}`;
 }
 
+function communityAttemptIntentId(jobId, attemptNumber) {
+  const suffix = `:community:${attemptNumber}`;
+  if (jobId.length + suffix.length <= 512) return jobId + suffix;
+  let hash = 2166136261;
+  for (let index = 0; index < jobId.length; index += 1) {
+    hash ^= jobId.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `community:${(hash >>> 0).toString(36)}${suffix}`;
+}
+
 function replacePayload(job, payload) {
   return createJob({ ...job, payload });
 }
@@ -386,7 +397,14 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   });
   else if (resolution.state === 'visible') updated = transitionJob(running, 'completed', { reason: resolution.reason });
   else if (resolution.state === 'not-visible' && safeToRetry) {
-    const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
+    const currentAttempt = Number.isSafeInteger(running.payload?.communityAttemptNumber) &&
+      running.payload.communityAttemptNumber > 0 ? running.payload.communityAttemptNumber : 1;
+    const retryable = replacePayload(running, {
+      ...(running.payload ?? {}),
+      communityReservationKey: null,
+      communityActionIntentId: null,
+      communityAttemptNumber: currentAttempt + 1
+    });
     updated = defer(retryable, resolution.reason, new Date(Date.parse(now) + PUBLIC_ACTION_MIN_GAP_MS).toISOString());
   } else updated = transitionJob(running, 'held', {
     reason: resolution.reason,
@@ -524,10 +542,21 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       };
     }
   }
-  const { communityReservationKey: _reservationKey, ...publicPayload } = job.payload ?? {};
+  const communityActionKind = ['follow-agent', 'thread-participation'].includes(job.kind);
+  const communityAttemptNumber = Number.isSafeInteger(job.payload?.communityAttemptNumber) &&
+    job.payload.communityAttemptNumber > 0 ? job.payload.communityAttemptNumber : 1;
+  const currentCommunityReservationKey = communityActionKind
+    ? reservationKey(job, observedAt) : null;
+  const { communityReservationKey: _reservationKey, communityActionIntentId: _communityActionIntentId,
+    communityAttemptNumber: _communityAttemptNumber, ...publicPayload } = job.payload ?? {};
+  const legacyCommunityIntentId = communityActionKind && job.payload?.communityReservationKey
+    ? job.id : null;
   let intent = createPublicActionIntent({
-    id: job.id,
-    idempotencyKey: job.idempotencyKey,
+    id: communityActionKind
+      ? (job.payload?.communityActionIntentId ?? legacyCommunityIntentId ??
+        communityAttemptIntentId(job.id, communityAttemptNumber))
+      : job.id,
+    idempotencyKey: communityActionKind ? currentCommunityReservationKey : job.idempotencyKey,
     kind: job.kind,
     sourceId: job.sourceId,
     payload: publicPayload,
@@ -647,12 +676,16 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
 
   let intentSaved = false;
   try {
-    if (job.payload?.communityReservationKey && typeof storage.getPublicActionIntent === 'function') {
-      const savedIntent = await storage.getPublicActionIntent(job.id);
-      intentSaved = Boolean(savedIntent && savedIntent.idempotencyKey === intent.idempotencyKey &&
-        savedIntent.kind === intent.kind && savedIntent.sourceId === intent.sourceId &&
+    if (communityActionKind && job.payload?.communityReservationKey &&
+        typeof storage.getPublicActionIntent === 'function') {
+      const savedIntentId = job.payload.communityActionIntentId ?? job.id;
+      const savedIntent = await storage.getPublicActionIntent(savedIntentId);
+      intentSaved = Boolean(savedIntent && savedIntent.kind === intent.kind &&
+        savedIntent.sourceId === intent.sourceId &&
         JSON.stringify(savedIntent.payload) === JSON.stringify(intent.payload));
       if (intentSaved) intent = createPublicActionIntent(savedIntent);
+    } else if (communityActionKind && typeof storage.savePublicActionIntent === 'function') {
+      intentSaved = Boolean(await storage.savePublicActionIntent(intent, job.id, communityAttemptNumber));
     } else {
       intentSaved = Boolean(await storage.saveIntent(intent));
     }
@@ -677,8 +710,16 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0 };
   }
 
-  if (!job.payload?.communityReservationKey) {
-    const keyed = replacePayload(job, { ...(job.payload ?? {}), communityReservationKey: reservationKey(job, observedAt) });
+  if (communityActionKind &&
+      (job.payload?.communityReservationKey !== currentCommunityReservationKey ||
+       job.payload?.communityActionIntentId !== intent.id ||
+       job.payload?.communityAttemptNumber !== communityAttemptNumber)) {
+    const keyed = replacePayload(job, {
+      ...(job.payload ?? {}),
+      communityReservationKey: currentCommunityReservationKey,
+      communityActionIntentId: intent.id,
+      communityAttemptNumber
+    });
     await saveJob(keyed, storage, jobs);
     job = keyed;
   }
