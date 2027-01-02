@@ -5005,7 +5005,7 @@ test('one held joined-thread recovery consumes at most the dedicated two-request
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.readbackOnlyRecovery, true, JSON.stringify(result));
   assert.equal(result.job.id, ids[0]);
   assert.equal(result.job.state, 'held');
   assert.equal(result.readbackRecoveries.length, 1);
