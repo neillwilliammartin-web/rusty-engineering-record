@@ -125,7 +125,7 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
       calls.readbackSubmissions.push(structuredClone(submission));
       calls.readbackOptions.push(structuredClone(options));
       if (readback) return readback(intent, submission, options);
-      const parentJobId = intent.id.replace(/:community:\\d+$/u, '');
+      const parentJobId = intent.id.replace(/:community:\d+$/u, '');
       const isVisible = visibleIds.has(intent.id) || visibleIds.has(parentJobId);
       const remoteId = submission?.remoteId ?? intent.id;
       return {
