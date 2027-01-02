@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createD1DailyGovernor, createInitialD1DailyGovernorState } from '../../src/persistence/d1-daily-governor.js';
+import { createD1DailyGovernor, createInitialD1DailyGovernorState, createD1DailyGovernorQueryCatalogueEntries } from '../../src/persistence/d1-daily-governor.js';
+import { getD1QueryCostBound } from '../../src/persistence/d1-query-cost-policy.js';
+import { closeWorkflowFailure } from '../../src/worker/research-workflow-instance.js';
 import { createD1UsageMeter } from '../../src/persistence/d1-usage-meter.js';
 import { createScheduledHandler } from '../../src/worker/scheduled-handler.js';
 
@@ -111,6 +113,9 @@ class FakeD1 {
 
   prepareAdmitted(queryId, ...values) {
     const db = this;
+    const catalogueEntry = createD1DailyGovernorQueryCatalogueEntries().find(entry => entry.id === queryId);
+    assert.ok(catalogueEntry, 'query must exist in the production D1 catalogue: ' + queryId);
+    assert.equal(catalogueEntry.validateBindings(values), true, 'production catalogue binding order must be exact: ' + queryId);
     return {
       async all() {
         db.operations.push({ operation: 'all', queryId, values });
@@ -175,6 +180,7 @@ function seedPendingSettlement(db, {
     reservedRowsRead,
     reservedRowsWritten,
     reserveNextDayCarryover: true,
+    settlementId: 'd1-settlement:v1:' + heartbeatId,
     snapshotRetrievedAt: dayUtc + 'T00:10:00.000Z',
     snapshotWindowTo: dayUtc + 'T00:05:00.000Z',
     snapshotAccountWideRowsRead: 0,
@@ -422,18 +428,40 @@ test('behaviour: concurrent interleaved same-slot Cron deliveries create one det
   assert.equal(results.every(result => result.workflowInstanceId === 'rusty-online-20270102001500000'), true);
 });
 
-test('behaviour: reservation with no Workflow instance is reconciled without charging measured work', async () => {
-  const governor = createD1DailyGovernor(new FakeD1());
-  assert.equal(typeof governor.reconcileUnstartedWorkflowReservation, 'function');
+test('behaviour: positively rejected Workflow creation settles persisted preflight usage and cross-day carryover', async () => {
+  const db = new FakeD1();
+  const reservation = seedPendingSettlement(db, { nextDay: false });
+  const governor = createD1DailyGovernor(db);
   const result = await governor.reconcileUnstartedWorkflowReservation({
-    heartbeatId: 'rusty-online-20270102001500000',
-    dayUtc: '2027-01-02',
-    workflowStatus: 'not-found',
-    observedAt: '2027-01-02T00:20:00.000Z'
+    reservation,
+    workflowEvidence: {
+      instanceId: reservation.heartbeatId,
+      status: 'not-created',
+      createOutcome: 'rejected-before-commit',
+      observedAt: '2027-01-02T00:20:00.000Z'
+    },
+    usageSnapshot: { status: 'complete', rowsRead: 7, rowsWritten: 2, queryCount: 2, unknownMetadataCount: 0 },
+    settlementId: reservation.settlementId,
+    settlementFingerprint: 'd1-settlement-fp:v1:preflight-7-2',
+    settledAt: '2027-01-02T00:20:00.000Z'
   });
-  assert.equal(result.status, 'released');
-  assert.equal(result.actualRowsRead, 0);
-  assert.equal(result.actualRowsWritten, 0);
+  assert.equal(result.status, 'settled');
+  assert.equal(result.actualRowsRead, 20);
+  assert.equal(result.actualRowsWritten, 10);
+  const current = db.payload('d1_daily_governor', reservation.dayUtc);
+  assert.equal(current.reservations[0].status, 'settled');
+  assert.equal(current.reservations[0].terminalEvidence.createOutcome, 'rejected-before-commit');
+  const next = db.payload('d1_daily_governor', '2027-01-03');
+  assert.equal(next.carryoverReservations[0].status, 'released');
+  assert.equal(next.primaryRowsRead, 0);
+  assert.equal(next.primaryRowsWritten, 0);
+  await assert.rejects(governor.reconcileUnstartedWorkflowReservation({
+    reservation,
+    workflowEvidence: { instanceId: reservation.heartbeatId, status: 'not-found', observedAt: '2027-01-02T00:21:00.000Z' },
+    usageSnapshot: { status: 'complete', rowsRead: 0, rowsWritten: 0, queryCount: 0, unknownMetadataCount: 0 },
+    settlementId: reservation.settlementId,
+    settlementFingerprint: 'd1-settlement-fp:v1:empty'
+  }), error => error?.code === 'd1-governor-workflow-absence-unproven');
 });
 
 test('behaviour: Workflow initially not-found then visible is recovered without a second create', async () => {
@@ -456,51 +484,69 @@ test('behaviour: Workflow initially not-found then visible is recovered without 
   assert.equal(getCalls, 2);
 });
 
-test('behaviour: failure-report and settlement errors remain separately observable while primary error is preserved', async () => {
-  const workflow = await readFile(workflowPath, 'utf8');
-  assert.match(workflow, /primaryWorkflowError/u);
-  assert.match(workflow, /failureReportError/u);
-  assert.match(workflow, /settlementError/u);
-  assert.match(workflow, /throw primaryWorkflowError/u);
+test('behaviour: failure-report and settlement errors are both attached while the original failure is rethrown', async () => {
+  const primaryWorkflowError = new Error('primary-workflow-failure');
+  const failureReportError = new Error('failure-report-failure');
+  const settlementError = new Error('settlement-failure');
+  await assert.rejects(closeWorkflowFailure({
+    primaryWorkflowError,
+    reportFailure: async () => { throw failureReportError; },
+    settleReservation: async () => { throw settlementError; }
+  }), error => error === primaryWorkflowError);
+  assert.equal(primaryWorkflowError.failureReportError, failureReportError);
+  assert.equal(primaryWorkflowError.settlementError, settlementError);
 });
 
-test('behaviour: only terminal Workflow states permit missing-instance reservation reconciliation', async () => {
-  const governor = createD1DailyGovernor(new FakeD1());
-  assert.equal(typeof governor.classifyWorkflowReservationState, 'function');
-  assert.equal(governor.classifyWorkflowReservationState('complete'), 'terminal');
-  assert.equal(governor.classifyWorkflowReservationState('errored'), 'terminal');
-  assert.equal(governor.classifyWorkflowReservationState('terminated'), 'terminal');
-  for (const status of ['running', 'queued', 'waiting', 'paused', 'unknown']) {
-    assert.notEqual(governor.classifyWorkflowReservationState(status), 'terminal');
-  }
-});
-
-test('behaviour: snapshot catch-up after authorised reconciliation does not count usage twice', async () => {
+test('behaviour: active, waiting, paused, waitingForPause, unknown and absent Workflow states cannot release a reservation', async () => {
   const db = new FakeD1();
   const reservation = seedPendingSettlement(db, { nextDay: false });
   const governor = createD1DailyGovernor(db);
-  await governor.settleHeartbeat({
-    reservation,
-    usageSnapshot: { status: 'unknown', rowsRead: 0, rowsWritten: 0, queryCount: 1, unknownMetadataCount: 1 },
-    settledAt: '2027-01-02T00:20:00.000Z'
-  });
-  assert.equal(typeof governor.reconcileUnknownSettlement, 'function');
-  const reconciled = await governor.reconcileUnknownSettlement({
-    reservation, usageSnapshot: completeUsage,
-    settlementId: 'slot-settlement-1', settlementFingerprint: 'sha256:known-usage-10-2',
-    authorisedBy: 'Neill', authorisedAt: '2027-01-02T00:30:00.000Z',
-    changeReference: 'issue-1676-reconciliation-2', reconciliationRevision: 1
+  assert.equal(governor.classifyWorkflowReservationState('complete'), 'terminal');
+  assert.equal(governor.classifyWorkflowReservationState('errored'), 'terminal');
+  assert.equal(governor.classifyWorkflowReservationState('terminated'), 'terminal');
+  for (const status of ['running', 'queued', 'waiting', 'paused', 'waitingForPause', 'unknown', 'not-found']) {
+    assert.notEqual(governor.classifyWorkflowReservationState(status), 'terminal');
+    await assert.rejects(governor.reconcileUnstartedWorkflowReservation({
+      reservation,
+      workflowEvidence: { instanceId: reservation.heartbeatId, status, observedAt: '2027-01-02T00:20:00.000Z' },
+      usageSnapshot: completeUsage,
+      settlementId: reservation.settlementId,
+      settlementFingerprint: 'd1-settlement-fp:v1:blocked-' + status
+    }), error => error?.code === 'd1-governor-workflow-absence-unproven');
+    assert.equal(db.payload('d1_daily_governor', reservation.dayUtc).reservations[0].status, 'pending');
+  }
+});
+
+test('behaviour: snapshot catch-up and next-slot admission count reconciled usage exactly once', async () => {
+  const db = new FakeD1();
+  const reservation = seedPendingSettlement(db, { nextDay: false });
+  const governor = createD1DailyGovernor(db);
+  const reconciled = await governor.settleHeartbeat({
+    reservation, usageSnapshot: completeUsage, settledAt: '2027-01-02T00:20:00.000Z',
+    settlementId: reservation.settlementId, settlementFingerprint: 'd1-settlement-fp:v1:known-10-2'
   });
   assert.equal(reconciled.status, 'settled');
-  const beforeCatchup = db.payload('d1_daily_governor', reservation.dayUtc).primaryRowsRead;
-  const caughtUp = await governor.reconcileUnknownSettlement({
-    reservation, usageSnapshot: completeUsage,
-    settlementId: 'slot-settlement-1', settlementFingerprint: 'sha256:known-usage-10-2',
-    authorisedBy: 'Neill', authorisedAt: '2027-01-02T00:31:00.000Z',
-    changeReference: 'issue-1676-reconciliation-2', reconciliationRevision: 1
+  const snapshot = {
+    version: 1, status: 'complete', completenessStatus: 'verified', dayUtc: '2027-01-02',
+    snapshotRegression: false, retrievedAt: '2027-01-02T00:40:00.000Z',
+    completenessWatermark: '2027-01-02T00:35:00.000Z',
+    queryWindow: { from: '2027-01-02T00:00:00.000Z', to: '2027-01-02T00:35:00.000Z' },
+    accountWideRowsRead: 23, accountWideRowsWritten: 10,
+    primaryRowsRead: 23, primaryRowsWritten: 10,
+    otherDbRowsRead: 0, otherDbRowsWritten: 0,
+    pollerCallsToday: 1, databaseCountWithUsage: 1
+  };
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot);
+  const next = await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20270102004500000',
+    scheduledAt: '2027-01-02T00:45:00.000Z',
+    now: '2027-01-02T00:45:00.000Z'
   });
-  assert.deepEqual(caughtUp, reconciled);
-  assert.equal(db.payload('d1_daily_governor', reservation.dayUtc).primaryRowsRead, beforeCatchup);
+  assert.equal(next.status, 'reserved');
+  assert.equal(next.reservation.estimatedRowsRead, 123);
+  assert.equal(next.reservation.estimatedRowsWritten, 15);
+  assert.equal(db.payload('d1_daily_governor', '2027-01-02').primaryRowsRead, 23);
+  assert.equal(db.payload('d1_daily_governor', '2027-01-02').primaryRowsWritten, 10);
 });
 
 test('behaviour: fingerprint conflict after a partial two-day commit changes neither day on replay', async () => {
@@ -522,26 +568,56 @@ test('behaviour: fingerprint conflict after a partial two-day commit changes nei
   assert.deepEqual(db.payload('d1_daily_governor', '2027-01-03'), beforeNext);
 });
 
-test('behaviour: legacy reservation JSON without settlement identity is quarantined, never guessed settled', async () => {
+test('behaviour: legacy reservation identity is persisted as unknown and blocks later-slot admission', async () => {
   const db = new FakeD1();
-  const reservation = seedPendingSettlement(db, { nextDay: false });
+  const reservation = seedPendingSettlement(db, { nextDay: true });
   const legacy = db.payload('d1_daily_governor', reservation.dayUtc);
   delete legacy.reservations[0].settlementId;
-  delete legacy.reservations[0].settlementFingerprint;
   db.seed('d1_daily_governor', reservation.dayUtc, legacy);
   const result = await createD1DailyGovernor(db).settleHeartbeat({
     reservation, usageSnapshot: completeUsage, settledAt: '2027-01-02T00:20:00.000Z'
   });
   assert.equal(result.status, 'unknown');
-  assert.equal(db.payload('d1_daily_governor', reservation.dayUtc).primaryRowsRead, 0);
+  const current = db.payload('d1_daily_governor', reservation.dayUtc);
+  const next = db.payload('d1_daily_governor', '2027-01-03');
+  assert.equal(current.unknown, true);
+  assert.equal(current.reservations[0].status, 'unknown');
+  assert.equal(current.reservations[0].unknownReason, 'legacy-settlement-identity-missing');
+  assert.equal(next.unknown, true);
+  assert.equal(next.carryoverReservations[0].status, 'unknown');
+  await assert.rejects(createD1DailyGovernor(db).reserveHeartbeat({
+    heartbeatId: 'rusty-online-20270102004500000',
+    scheduledAt: '2027-01-02T00:45:00.000Z',
+    now: '2027-01-02T00:45:00.000Z'
+  }), error => error?.code === 'd1-governor-heartbeat-in-flight');
 });
 
-test('behaviour: settlement closure step bypasses snapshot guard and catalogue binding order is exact', async () => {
+test('behaviour: closure bypass performs no snapshot read and actual catalogue calls stay within the 13/8 reserve', async () => {
   const stepModule = await import('../../src/worker/d1-metered-workflow-step.js');
-  assert.equal(typeof stepModule.isD1SettlementClosureStep, 'function');
   assert.equal(stepModule.isD1SettlementClosureStep('rusty-d1-governor-settle-v1'), true);
   assert.equal(stepModule.isD1SettlementClosureStep('rusty-heartbeat-report-v1'), false);
-  const source = await readFile(governorPath, 'utf8');
-  assert.match(source, /daily-governor-read-records[\s\S]*?daily-governor-update-state-cas/u);
-  assert.match(source, /daily-governor-insert-state[\s\S]*?daily-governor-update-state-cas/u);
+  const db = new FakeD1();
+  const reservation = seedPendingSettlement(db, { nextDay: false });
+  db.failNext('daily-governor-update-state-cas', values => values[3] === reservation.dayUtc, 'conflict');
+  db.failNext('daily-governor-update-state-cas', values => values[3] === reservation.dayUtc, 'conflict');
+  const result = await createD1DailyGovernor(db).settleHeartbeat({
+    reservation, usageSnapshot: completeUsage, settledAt: '2027-01-02T00:20:00.000Z',
+    settlementId: reservation.settlementId, settlementFingerprint: 'd1-settlement-fp:v1:known-10-2'
+  });
+  assert.equal(result.status, 'settled');
+  const counts = db.operations.reduce((total, item) => {
+    const cost = getD1QueryCostBound(item.queryId);
+    assert.ok(cost, 'every settlement query must have a reviewed catalogue bound');
+    total.rowsRead += cost.rowsRead;
+    total.rowsWritten += cost.rowsWritten;
+    return total;
+  }, { rowsRead: 0, rowsWritten: 0 });
+  assert.deepEqual(counts, { rowsRead: 13, rowsWritten: 8 });
+  assert.equal(db.operations.some(item => item.queryId === 'daily-governor-read-latest-snapshot'), false);
+  assert.deepEqual(db.operations.map(item => item.queryId), [
+    'daily-governor-read-records', 'daily-governor-update-state-cas',
+    'daily-governor-read-records', 'daily-governor-update-state-cas',
+    'daily-governor-read-records', 'daily-governor-update-state-cas',
+    'daily-governor-insert-state'
+  ]);
 });
