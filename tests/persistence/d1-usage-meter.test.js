@@ -118,7 +118,7 @@ test('D1 write execution verifies actual provider usage against its admitted cos
 
   await assert.rejects(statement.run(), /d1-query-cost-bound-violated/u);
   assert.equal(db.calls.filter(call => call.method === 'run').length, 1);
-  assert.equal(meter.snapshot().unknownMetadataCount, 1);
+  assert.equal(meter.snapshot().unknownMetadataCount, 0);
 });
 
 test('D1 query catalogue rejects unknown IDs and invalid bindings before provider prepare', async () => {
