@@ -4612,3 +4612,12 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Job 9 remains 65% offline / 0% production; Job 1 remains 90%; overall release remains 39% blocked. Do not increase percentages until exact-head checks pass.
 - Next: confirm fresh exact-head Source CI, CPU profile and fast feedback; inspect failures, then continue complete direct-sender/Workflow bypass and fence migration proof. PR #1675 remains draft and undeployed.
 - No live Cloudflare resources, production D1/KV/DO/AI/Workflow, heartbeats or Moltbook actions were used.
+
+
+## 2027-01-02T00:33:00Z UTC — public-card visibility policy clarification
+
+- The strict-thread-only source change from 00:31 was superseded. Exact rendered public target-post comment-card evidence is accepted as publication visibility when the expected comment ID, author and content have been matched by the platform readback. It does not claim a green Verified badge.
+- Exact thread listing or a confirmed profile-parent relation also remains valid. Badge status is separate metadata; no badge is required for publication PASS.
+- Regression coverage now asserts that page-card-only positive visibility settles the community reservation and completes the job without any POST during stale recovery.
+- Source-policy correction: 4c8687c0a8b1ac4944aa551ea93e5a947ee43f80. Evidence detail is in docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md.
+- Exact-head CI remains pending. Job 9 remains 65% offline / 0% production; Job 1 90%; overall release 39% blocked. No production resources or public actions used.
