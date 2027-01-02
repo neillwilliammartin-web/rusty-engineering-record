@@ -981,7 +981,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   } else {
     const reason = !budgetSaved ? 'community-action-budget-transition-not-confirmed'
       : !outcomeSaved ? 'community-action-outcome-save-not-confirmed'
-        : !submissionMarkerCompleted ? 'community-action-submission-readback-marker-not-confirmed'
+        : !submissionMarkerCompleted && resolution.state !== 'uncertain' ? 'community-action-submission-readback-marker-not-confirmed'
           : !conversationSaved ? 'conversation-record-save-not-confirmed'
             : !followedRecordSaved ? 'followed-agent-record-save-not-confirmed' : resolution.reason;
     updated = transitionJob(running, 'held', { reason, nextAttemptAt: nextRecoveryCheck(observedAt) });
