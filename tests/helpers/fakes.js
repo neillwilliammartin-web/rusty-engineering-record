@@ -192,7 +192,11 @@ export function createFakeStorage() {
       if (!existing) return { status: 'not-found' };
       if (existing.state === 'readback-saved') return { status: 'already-completed' };
       if (resolution?.state === 'uncertain') return { status: 'pending' };
-      if (!['started', 'receipt-saved'].includes(existing.state)) return { status: 'conflict' };
+      if (!['prepared', 'started', 'receipt-saved'].includes(existing.state)) return { status: 'conflict' };
+      const outcome = [...outcomes].reverse().find(item => item.actionId === actionId);
+      if (!outcome || outcome.resolution?.state !== resolution?.state) {
+        return { status: 'outcome-not-confirmed' };
+      }
       existing.state = 'readback-saved';
       existing.resolutionState = resolution?.state ?? 'unknown';
       return { status: 'completed' };
