@@ -51,6 +51,7 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
   const repository = createInMemoryRepository({ clock: h.clock, limits });
   const events = h.events;
   const conversationRecords = [];
+  const submissionMarkers = new Map();
   const storage = {
     ...h.ports.storage,
     async saveResearchRecord(record) { conversationRecords.push(structuredClone(record)); return record; },
@@ -63,7 +64,35 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
     markCommunityActionUncertain: repository.markCommunityActionUncertain,
     settleCommunityAction: repository.settleCommunityAction,
     releaseCommunityAction: repository.releaseCommunityAction,
-    getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot
+    getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot,
+    async savePublicActionPreparation(actionId, preparedAt, usageReservationId, heartbeatId, communityReservationId) {
+      const current = submissionMarkers.get(actionId);
+      if (current) return { status: current.state === 'prepared' ? 'already-prepared' : current.state, submission: structuredClone(current) };
+      const marker = { actionId, preparedAt, usageReservationId, heartbeatId, communityReservationId, state: 'prepared' };
+      submissionMarkers.set(actionId, marker);
+      return { status: 'prepared', submission: structuredClone(marker) };
+    },
+    async beginPublicActionSubmission(actionId) {
+      const marker = submissionMarkers.get(actionId);
+      if (!marker || marker.state !== 'prepared') return { status: marker?.state ?? 'not-found' };
+      marker.state = 'started';
+      return { status: 'started', submission: structuredClone(marker) };
+    },
+    async savePublicActionSubmissionReceipt(actionId, receipt) {
+      const marker = submissionMarkers.get(actionId);
+      if (!marker || marker.state !== 'started') return false;
+      marker.state = 'receipt-saved';
+      marker.receipt = structuredClone(receipt);
+      return true;
+    },
+    async completePublicActionSubmissionReadback(actionId, resolution) {
+      const marker = submissionMarkers.get(actionId);
+      if (!marker || !['started', 'receipt-saved'].includes(marker.state)) return { status: 'conflict' };
+      if (resolution.state === 'uncertain') return { status: 'pending' };
+      marker.state = 'readback-saved';
+      marker.resolutionState = resolution.state;
+      return { status: 'completed' };
+    }
   };
   const visibleIds = new Set(visible);
   const calls = { submits: [], readbacks: [], readbackSubmissions: [], readbackOptions: [] };
