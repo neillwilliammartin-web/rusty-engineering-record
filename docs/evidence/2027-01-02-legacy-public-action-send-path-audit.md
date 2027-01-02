@@ -91,3 +91,13 @@ The `storage.claimAction` guard remains relevant to the separate Activity-Contro
 - Existing actual-D1 thread-participation regression remains in place. Both community action kinds now have direct executor/fence regression coverage in the fixture suite; this is not production migration evidence.
 - Exact candidate code commit containing the new test: `4fd3015eb92a64ae1f8c7b7c40e6f7dbd145653e`. Exact-head CI has not yet returned for this commit.
 - No percentage increase: Job 9 remains **65% offline / 0% production** pending test validation and remaining all-entrypoint, migration, started-send drain and production-parity proof.
+
+
+## 2027-01-02T00:54:26Z UTC — follow-agent actual-D1 fence regression passed
+
+- Candidate code commit: `4fd3015eb92a64ae1f8c7b7c40e6f7dbd145653e`.
+- Added the matching actual-D1 repository/executor fence regression for `follow-agent`, complementing the existing `thread-participation` case. Both seed an immutable attempt intent, activate the local one-way fence, invoke the real community executor and assert held-before-POST, zero public writes, zero submit calls and no new submission marker.
+- On this exact code commit, first-pass writing, offline verification, isolated CPU profile and fast PR feedback all passed. Fast PR feedback selected the full offline test suite and reported **3,299 passed, 0 failed**. This includes the new follow-agent fence regression.
+- Source CI run `53225364897` was cancelled before completing its release build/proof stages. The cancellation is not recorded as a test failure; Source CI remains outstanding. No five-of-five exact-head pass is claimed.
+- Job 9 offline acceptance evidence therefore advances **65% → 70%**; production remains **0%**. The remaining Job 9 work is production fence migration/activation approval, deployed legacy Worker/Workflow inventory, immutable pre-fence started-send drain/quarantine, and target parity. Overall production release remains **39% — BLOCKED**.
+- All checks were offline/fixture-only. No live D1, KV, Durable Object, AI, Workflow, Worker, heartbeat, public Moltbook action, migration or paid resource was used.
