@@ -1221,7 +1221,7 @@ test('community follow actions use the persistent budget and verified readback p
   });
   await runtime.repository.saveJob(follow);
   const result = await runtime.run({ runId: 'community-run', leaseMs: 60000 });
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'processed', JSON.stringify(result));
   assert.equal(result.followsSent, 1);
   assert.deepEqual(calls.map((item) => item.type), ['submit', 'readback']);
   assert.equal((await runtime.repository.getJob('follow-agent-1')).state, 'completed');
@@ -1327,7 +1327,7 @@ test('persistent thread replies use the shared ordinary-comment budget', async (
   });
   await runtime.repository.saveJob(comment);
   const result = await runtime.run({ runId: 'thread-comment-run', leaseMs: 60000 });
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'processed', JSON.stringify(result));
   assert.equal(result.ordinaryCommentsSent, 1);
   assert.deepEqual(calls, ['thread-participation']);
   const community = await runtime.repository.getCommunityActionBudgetSnapshot(clock.now());
@@ -2797,7 +2797,7 @@ test('uncertain community reply is rechecked after restart without a second publ
   }));
 
   const first = await runtime.run({ runId: 'uncertain-reply-first-attempt', leaseMs: 60_000 });
-  assert.equal(first.job.state, 'held');
+  assert.equal(first.job.state, 'held', JSON.stringify(first));
   assert.equal(submissions, 1);
   assert.equal(reads, 1);
   const held = await runtime.repository.getJob('uncertain-conversation-reply');
