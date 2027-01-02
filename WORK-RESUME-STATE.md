@@ -4642,3 +4642,14 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Tracker: Job 9 remains **65% offline / 0% production**; Job 1 **90%**; overall production release **39% — BLOCKED**. No percentage increased from fixture-only work.
 - Next: inspect fresh workflow runs for the latest PR head, confirm the follow-agent test, complete Source CI and all five checks; then continue the all-entrypoint/Workflow audit, production fence migration design, immutable started-send drain and D1→DO parity.
 - No production D1/KV/DO/AI/Workflow operation, migration, fence activation, binding, seed, deployment, heartbeat, public action, paid resource or Barry Onions resource was used.
+
+
+## 2027-01-02T00:54:26Z UTC — Job 9 follow-agent fence proof passed
+
+- Candidate code commit: `4fd3015eb92a64ae1f8c7b7c40e6f7dbd145653e`; latest documentation checkpoint is being appended after this code commit.
+- Actual-D1 repository/executor fence regression now covers both follow-agent and thread-participation. Each case activates the fixture fence and asserts the executor is held before external submit, with zero public writes and no submission marker.
+- Four candidate checks passed on the exact code commit: first-pass writing, offline verification, fast PR feedback and isolated CPU profile. Fast feedback ran the full offline suite: **3,299 passed, 0 failed**.
+- Source CI run `53225364897` was cancelled before release build/proof completion. It is not a test failure, but is not a pass. Job 1 remains 90%; overall release remains 39% blocked.
+- Job 9 advances **65% → 70% offline / 0% production** because both legacy community action kinds now have actual-D1 fence regressions passing the full offline suite. Remaining: production fence migration and separately approved activation, deployed old Worker/Workflow inventory, pre-fence started-send immutable drain/quarantine, and production target parity.
+- Updated the master dashboard and evidence note. PR #1675 remains draft/open/unmerged/undeployed. No live Cloudflare resources, migration, heartbeat, AI inference, public Moltbook action, paid resource or Barry Onions resource was used.
+- Next: investigate why Source CI attempts are being cancelled during PR progression; obtain a completed Source CI build/proof run without changing production. Then continue production migration design and started-send drain evidence.
