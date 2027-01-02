@@ -125,6 +125,23 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
     "WHERE record_type='action_submission' AND record_id=?"
   ).bind(at, at, 'already-started').run();
 
+  // A prepared marker must not be closed as no-send when the durable
+  // outcome says the transport was accepted (or otherwise may have sent).
+  await insertSubmission(db, 'prepared-accepted-outcome', 'prepared');
+  await db.prepare(
+    "INSERT INTO rusty_runtime_records(record_type,record_id,created_at,updated_at,payload_json) " +
+    "VALUES('action_outcome','prepared-accepted-outcome',?,?,?)"
+  ).bind(at, at, JSON.stringify({
+    actionId: 'prepared-accepted-outcome', transportOutcome: 'accepted',
+    resolution: { state: 'not-visible', retryable: false }
+  })).run();
+  await assert.rejects(db.prepare(
+    "UPDATE rusty_runtime_records SET state='readback-saved',updated_at=?, " +
+    "payload_json=json_set(payload_json,'$.state','readback-saved', " +
+    "'$.resolutionState','not-visible','$.completedAt',?) " +
+    "WHERE record_type='action_submission' AND record_id='prepared-accepted-outcome' AND state='prepared'"
+  ).bind(at, at).run(), /rusty-public-action-submission-transition-protected/u);
+
   // A prepared marker may close without a POST only through the explicit
   // no-send/readback terminal state. The repository separately requires a
   // durable matching action_outcome before invoking this transition.

@@ -91,6 +91,10 @@ WHEN OLD.record_type = 'action_submission'
             AND outcome.record_id = NEW.record_id
             AND json_extract(outcome.payload_json, '$.resolution.state') =
                 json_extract(NEW.payload_json, '$.resolutionState')
+            AND (
+              OLD.state <> 'prepared'
+              OR json_extract(outcome.payload_json, '$.transportOutcome') IN ('not-sent', 'disabled')
+            )
         )
       )
     )
