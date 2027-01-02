@@ -258,6 +258,13 @@ test('one-way fence blocks every legacy public-action job start while allowing t
     "WHERE record_type='job' AND record_id='legacy-discovery-already-running' AND state='running'"
   ).bind(at).run(), /rusty-public-action-authority-fenced-public-action/u);
 
+  // A pre-fence running public job cannot be relabelled into a different
+  // public action while retaining the same running state.
+  await assert.rejects(db.prepare(
+    "UPDATE rusty_runtime_records SET payload_json=json_set(payload_json,'$.kind','ordinary-comment'),updated_at=? " +
+    "WHERE record_type='job' AND record_id='legacy-community-already-running' AND state='running'"
+  ).bind(at).run(), /rusty-public-action-authority-fenced-public-action/u);
+
   // A job already running before activation may persist same-state progress,
   // but its outstanding send must be drained/quarantined before cutover.
   const existingRunningReadback = await db.prepare(
