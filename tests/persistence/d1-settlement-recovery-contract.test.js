@@ -253,13 +253,13 @@ test('behaviour: replaying an already committed settlement does not double-charg
   const governor = createD1DailyGovernor(db);
   const first = await governor.settleHeartbeat({
     reservation, usageSnapshot: completeUsage, settledAt: '2027-01-03T00:01:00.000Z',
-    settlementId: 'slot-settlement-1', settlementFingerprint: 'sha256:known-usage-10-2'
+    settlementId: reservation.settlementId, settlementFingerprint: 'sha256:known-usage-10-2'
   });
   const afterFirstCurrent = db.payload('d1_daily_governor', reservation.dayUtc).primaryRowsRead;
   const afterFirstNext = db.payload('d1_daily_governor', '2027-01-03').primaryRowsRead;
   const second = await governor.settleHeartbeat({
     reservation, usageSnapshot: completeUsage, settledAt: '2027-01-03T00:01:00.000Z',
-    settlementId: 'slot-settlement-1', settlementFingerprint: 'sha256:known-usage-10-2'
+    settlementId: reservation.settlementId, settlementFingerprint: 'sha256:known-usage-10-2'
   });
   assert.deepEqual(second, first);
   assert.equal(db.payload('d1_daily_governor', reservation.dayUtc).primaryRowsRead, afterFirstCurrent);
@@ -274,14 +274,14 @@ test('behaviour: a changed fingerprint for an existing settlement identity is re
   const governor = createD1DailyGovernor(db);
   await governor.settleHeartbeat({
     reservation, usageSnapshot: completeUsage, settledAt: '2027-01-02T00:20:00.000Z',
-    settlementId: 'slot-settlement-1', settlementFingerprint: 'sha256:known-usage-10-2'
+    settlementId: reservation.settlementId, settlementFingerprint: 'sha256:known-usage-10-2'
   });
   const before = db.payload('d1_daily_governor', reservation.dayUtc);
   await assert.rejects(governor.settleHeartbeat({
     reservation,
     usageSnapshot: { ...completeUsage, rowsRead: 11 },
     settledAt: '2027-01-02T00:21:00.000Z',
-    settlementId: 'slot-settlement-1',
+    settlementId: reservation.settlementId,
     settlementFingerprint: 'sha256:known-usage-11-2'
   }), error => error?.code === 'd1-governor-settlement-conflict');
   assert.deepEqual(db.payload('d1_daily_governor', reservation.dayUtc), before);
@@ -300,7 +300,7 @@ test('behaviour: unknown-to-settled requires an authorised, versioned reconcilia
   const result = await reconcile({
     reservation,
     usageSnapshot: completeUsage,
-    settlementId: 'slot-settlement-1',
+    settlementId: reservation.settlementId,
     settlementFingerprint: 'sha256:known-usage-10-2',
     authorisedBy: 'Neill',
     authorisedAt: '2027-01-02T00:30:00.000Z',
@@ -556,13 +556,13 @@ test('behaviour: fingerprint conflict after a partial two-day commit changes nei
   const governor = createD1DailyGovernor(db);
   await assert.rejects(governor.settleHeartbeat({
     reservation, usageSnapshot: completeUsage, settledAt: '2027-01-03T00:01:00.000Z',
-    settlementId: 'slot-settlement-1', settlementFingerprint: 'sha256:known-usage-10-2'
+    settlementId: reservation.settlementId, settlementFingerprint: 'sha256:known-usage-10-2'
   }));
   const beforeCurrent = db.payload('d1_daily_governor', '2027-01-02');
   const beforeNext = db.payload('d1_daily_governor', '2027-01-03');
   await assert.rejects(governor.settleHeartbeat({
     reservation, usageSnapshot: { ...completeUsage, rowsRead: 11 }, settledAt: '2027-01-03T00:01:00.000Z',
-    settlementId: 'slot-settlement-1', settlementFingerprint: 'sha256:known-usage-11-2'
+    settlementId: reservation.settlementId, settlementFingerprint: 'sha256:known-usage-11-2'
   }), error => error?.code === 'd1-governor-settlement-conflict');
   assert.deepEqual(db.payload('d1_daily_governor', '2027-01-02'), beforeCurrent);
   assert.deepEqual(db.payload('d1_daily_governor', '2027-01-03'), beforeNext);
