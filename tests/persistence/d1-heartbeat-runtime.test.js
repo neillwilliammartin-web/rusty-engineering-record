@@ -3420,7 +3420,7 @@ test('stale recovery holds legacy visible flags without exact public listing evi
   }, job.id, 1);
   const key = job.idempotencyKey + ':community:' + clock.now().slice(0, 10) + ':first-attempt';
   const reserved = await runtime.repository.reserveCommunityAction({
-    idempotencyKey: key, actionType: 'thread-participation', now: clock.now()
+    idempotencyKey: key, actionType: 'thread-participation', jobId: job.id, now: clock.now()
   });
   assert.equal(reserved.ok, true);
   await runtime.repository.markCommunityActionUncertain(key, clock.now());
