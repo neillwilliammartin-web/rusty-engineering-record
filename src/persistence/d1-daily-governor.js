@@ -1146,11 +1146,12 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
   async function reconcileUnknownSettlement({
     reservation, usageSnapshot, settlementId, settlementFingerprint,
     reconciliationId, reconciliationRevision, authorisedBy, authorisedAt,
-    changeReference, settledAt = new Date().toISOString(), executionTerminalAt = settledAt
+    changeReference, allowLegacyIdentityMigration = false,
+    settledAt = new Date().toISOString(), executionTerminalAt = settledAt
   } = {}) {
     return settleHeartbeat({
       reservation, usageSnapshot, settlementId, settlementFingerprint, settledAt, executionTerminalAt,
-      reconciliation: { reconciliationId, reconciliationRevision, authorisedBy, authorisedAt, changeReference }
+      reconciliation: { reconciliationId, reconciliationRevision, authorisedBy, authorisedAt, changeReference, allowLegacyIdentityMigration }
     });
   }
 
