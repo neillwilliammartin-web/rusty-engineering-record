@@ -619,7 +619,6 @@ export function createRustyWorkerRuntime(env, {
     combineDiscussionDiscoverySourceResults: researchDiscoverySources.combineDiscussionDiscoverySourceResults,
     getFreshDiscussionComments: researchThreadReadSources.getDiscussionComments,
     readFeed: createRssFeedReader({ fetchImpl: researchOptionalFetch }),
-    vote: communityActions ? input => communityActions.vote(input) : null
   };
   // The same interest list must reach both discovery and ranking. Without this,
   // every fresh open question is treated as a generic community prompt.
