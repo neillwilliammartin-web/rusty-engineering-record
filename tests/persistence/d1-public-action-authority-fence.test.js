@@ -150,7 +150,7 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
   ).bind(at, at, JSON.stringify({ actionId: 'already-started' })).run();
 });
 
-test('one-way fence blocks every legacy community POST start while allowing terminal GET-only recovery writes', async () => {
+test('one-way fence blocks every legacy public-action job start while allowing terminal GET-only recovery writes', async () => {
   const db = createD1();
   db.exec(readFileSync(new URL('../../docs/evidence/proposed-0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
   const insertJob = async (id, state = 'queued', reason = 'queued-before-reserve') => db.prepare(
