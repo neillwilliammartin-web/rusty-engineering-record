@@ -16,6 +16,9 @@ async function executeCommunityActionJob(args) {
   const storage = {
     ...originalStorage,
     async savePublicActionPreparation(actionId, preparedAt, usageReservationId, heartbeatId, communityReservationId) {
+      if (typeof originalStorage.savePublicActionPreparation === 'function') {
+        return originalStorage.savePublicActionPreparation(actionId, preparedAt, usageReservationId, heartbeatId, communityReservationId);
+      }
       const current = markers.get(actionId);
       if (current) return { status: current.state === 'prepared' ? 'already-prepared' : current.state };
       markers.set(actionId, { state: 'prepared', preparedAt, usageReservationId, heartbeatId, communityReservationId });
@@ -143,11 +146,9 @@ test('legacy D1 community executor is stopped by the one-way fence before its di
   const storage = {
     async saveIntent() { return true; },
     async recordOutcome() { return true; },
-    async updateJob(updated) {
-      if (updated.state === 'running' && updated.payload?.communityReservationKey) {
-        throw new Error('rusty-public-action-authority-fenced-legacy-community-executor');
-      }
-      return true;
+    async updateJob() { return true; },
+    async savePublicActionPreparation() {
+      throw new Error('rusty-public-action-authority-fenced');
     },
     async reserveCommunityAction({ idempotencyKey }) {
       return { ok: true, reservation: { idempotencyKey, status: 'pending' } };
@@ -165,7 +166,7 @@ test('legacy D1 community executor is stopped by the one-way fence before its di
       } } };
     }
   };
-  await assert.rejects(executeCommunityActionJob({
+  const result = await executeCommunityActionJob({
     job,
     now,
     storage,
@@ -174,7 +175,10 @@ test('legacy D1 community executor is stopped by the one-way fence before its di
       async readback() { throw new Error('readback must not start before the fenced POST'); }
     },
     jobs: [job]
-  }), /rusty-public-action-authority-fenced-legacy-community-executor/u);
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.reason, 'community-action-submission-preparation-not-confirmed');
+  assert.equal(result.publicWrites, 0);
   assert.equal(submissions, 0);
 });
 
