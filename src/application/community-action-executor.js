@@ -440,6 +440,19 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   if (!job || !['follow-agent', 'thread-participation'].includes(job.kind)) {
     throw new TypeError('follow or thread participation job required');
   }
+  if (!readbackOnly && job.state === 'deferred') {
+    const retryAt = Date.parse(job.nextAttemptAt ?? '');
+    if (Number.isFinite(retryAt) && retryAt > Date.parse(observedAt)) {
+      return { status: 'deferred', job, reason: job.reason, nextAttemptAt: job.nextAttemptAt,
+        publicWrites: 0, ordinaryCommentsSent: 0 };
+    }
+    const queued = transitionJob(job, 'queued', {
+      reason: 'community-action-retry-due',
+      nextAttemptAt: null
+    });
+    await saveJob(queued, storage, jobs);
+    job = queued;
+  }
   const requiredMethods = ['saveIntent', 'recordOutcome', 'updateJob', 'reserveCommunityAction',
     'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction',
     'savePublicActionPreparation', 'beginPublicActionSubmission',
