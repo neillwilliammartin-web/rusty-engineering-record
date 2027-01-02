@@ -128,7 +128,7 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
       };
     }
   };
-  return { ports: { ...h.ports, storage, communityActions }, repository, calls, conversationRecords };
+  return { ports: { ...h.ports, storage, communityActions }, repository, calls, conversationRecords, submissionMarkers };
 }
 
 test('natural :45 Profile B blocks follows but can publish joined-thread comments', async () => {
@@ -172,6 +172,25 @@ test('natural :45 Profile B blocks follows but can publish joined-thread comment
   }, ports);
   assert.equal(result.publicWrites, 1, 'Profile B may publish joined-thread comments');
   assert.equal(calls.submits.length, 1);
+  assert.equal(submissionMarkers.get(thread.id)?.state, 'readback-saved',
+    'community POST must pass through the durable prepared→started→receipt→readback marker');
+});
+
+test('community action fails closed when durable submission-start authority is missing', async () => {
+  const h = createHarness({ now, saveIntent: true });
+  const { ports, calls } = communityPorts(h);
+  delete ports.storage.beginPublicActionSubmission;
+  const job = makeJob('thread-participation', 'community-no-marker');
+  const result = await runHeartbeat({
+    runId: 'community-no-marker',
+    logicalHeartbeatId: 'community-no-marker',
+    leaseMs: 60_000,
+    jobs: [job],
+    heartbeatState: h.heartbeatState
+  }, ports);
+  assert.equal(calls.submits.length, 0);
+  assert.equal(result.publicWrites, 0);
+  assert.match(result.reason ?? '', /beginPublicActionSubmission/);
 });
 
 test('follow-agent readback-only recovery reuses its saved reservation and never submits', async () => {
