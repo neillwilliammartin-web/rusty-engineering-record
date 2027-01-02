@@ -20,7 +20,7 @@ The `storage.claimAction` guard remains relevant to the separate Activity-Contro
 
 - The one-way fixture blocks new submission markers and prepared→started transitions after activation; it preserves already-started evidence for terminal receipt/readback handling and prevents forged transitions or deletion.
 - The actual D1 repository/executor regression proves a marker-backed `thread-participation` action is held before the external submit call when the fence is active.
-- A second actual-D1 regression has now been added for `follow-agent`, using the same repository methods and fixture. It asserts a held result, zero public writes and zero calls to `communityActions.submit`. This new test is not yet validated by exact-head CI.
+- A second actual-D1 regression has now been added for `follow-agent`, using the same repository methods and fixture. It asserts a held result, zero public writes and zero calls to `communityActions.submit`. The regression passed in the exact-head Source CI suite (3,299 offline tests, 0 failures).
 - Application-level tests separately prove the DO-backed follow route fails closed while atomic Activity-Control claims are unavailable.
 
 ## Remaining correction and cutover proof
@@ -48,7 +48,7 @@ The `storage.claimAction` guard remains relevant to the separate Activity-Contro
 
 - Legacy direct-send route identified: **PASS**.
 - Existing fence fixture protects marker-backed submissions: **PASS**.
-- Legacy follow/thread route covered by marker-backed fence: **FAIL / outstanding**.
+- Legacy follow/thread route covered by marker-backed fence: **PASS in offline fixture tests on exact PR head**.
 - Production migration, fence activation, started-send drain and production parity: **NOT RUN**.
 
 
@@ -101,3 +101,12 @@ The `storage.claimAction` guard remains relevant to the separate Activity-Contro
 - Source CI run `53225364897` was cancelled before completing its release build/proof stages. The cancellation is not recorded as a test failure; Source CI remains outstanding. No five-of-five exact-head pass is claimed.
 - Job 9 offline acceptance evidence therefore advances **65% → 70%**; production remains **0%**. The remaining Job 9 work is production fence migration/activation approval, deployed legacy Worker/Workflow inventory, immutable pre-fence started-send drain/quarantine, and target parity. Overall production release remains **39% — BLOCKED**.
 - All checks were offline/fixture-only. No live D1, KV, Durable Object, AI, Workflow, Worker, heartbeat, public Moltbook action, migration or paid resource was used.
+
+
+## 2027-01-02T00:57:00Z UTC — exact-head CI and production build proof complete
+
+- Exact PR head `fb9f184ce166ac57bc934c9f3df0dafa5d559eff` passed all five required workflows: Source CI `53225937570`, fast PR feedback `53225937588`, offline verification `53225937618`, first-pass writing `53225937635`, offline CPU profile `53225937589`.
+- Source CI passed the complete offline suite (including the actual-D1 follow-agent and thread-participation fence regressions), one-day AI workload replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs.
+- The two community POST routes are the only two explicit POST transport implementations found in the reviewed candidate clients: `moltbook-community-action-client.js` and `moltbook-heartbeat-platform.js`. The community route is called through `executeCommunityActionJob`; the heartbeat route is called through `submitPublicActionWorkUnit`, shared by Cron/heartbeat and Workflow coordinator. Both require durable prepared/started submission markers before transport. This remains source-level inventory, not a complete deployed old-version inventory.
+- Job 1 is **100%**. Job 9 is **70% offline / 0% production**. Remaining Job 9 work: deployed Worker/Workflow and retry inventory; production fence migration design/review and separately approved activation; immutable pre-fence started-send drain/quarantine; D1→DO import acknowledgement, durable restart/readback and target parity. Overall production release remains **39% — BLOCKED**.
+- No production resources, migrations, fence activation, deployment, heartbeat, public Moltbook action or Barry Onions resource was used or changed.
