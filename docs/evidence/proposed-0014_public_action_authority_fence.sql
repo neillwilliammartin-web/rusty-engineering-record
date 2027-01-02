@@ -145,7 +145,18 @@ END;
 CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_public_action_start
 BEFORE UPDATE OF record_type, state, payload_json ON rusty_runtime_records
 WHEN NEW.record_type = 'job'
-  AND (OLD.record_type IS NOT 'job' OR OLD.state IS NOT 'running')
+  AND (
+    OLD.record_type IS NOT 'job'
+    OR OLD.state IS NOT 'running'
+    OR (
+      COALESCE(json_extract(OLD.payload_json, '$.kind'), '') NOT IN (
+        'post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation'
+      )
+      AND json_extract(NEW.payload_json, '$.kind') IN (
+        'post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation'
+      )
+    )
+  )
   AND NEW.state = 'running'
   AND (
     json_extract(OLD.payload_json, '$.kind') IN (
