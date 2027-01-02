@@ -2926,3 +2926,9 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Added/updated actual-D1 regressions for marker-backed community start denial, reservation-key stripping, reason spoofing, running-job insertion, non-community direct starts, same-state pre-fence progress and GET-only terminal updates. The community executor now catches the fence error, persists a held state and returns zero public writes.
 - This resolves the prepared-marker bypass in the proposed draft, but exact-head CI for the new source/test changes is not yet available. Job 9 remains **75% offline / 0% production** until validated. Remaining: full trigger/alias/rollback/billing matrix, deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine, immutable snapshot/import acknowledgement and D1→DO parity.
 - No production migration or fence activation was created/performed; PR #1675 remains draft/open/unmerged/undeployed.
+
+
+## 2027-01-02T01:17:00Z UTC — running-job relabel bypass regression
+
+- Added null-safe old/new payload-kind checks to the evidence-only fence so an already-running non-public job cannot be relabelled into a public-action kind after activation.
+- Added an actual-D1 regression for an already-running `discovery` job relabelled to `post`; the transition is expected to abort. Exact-head CI remains pending. Job 9 remains 75% offline / 0% production; no live resource was touched.
