@@ -4676,3 +4676,15 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Previous exact head `fb9f184ce166ac57bc934c9f3df0dafa5d559eff` passed all five required workflows: Source CI `53225937570`, fast feedback `53225937588`, offline verification `53225937618`, first-pass writing `53225937635`, CPU profile `53225937589`. Source CI passed 3,299/3,299 tests, one-day AI replay, exact-SHA proof, reproducible build and isolated dry-runs; artifact retained.
 - Source alignment changes the candidate SHA, so Job 1 is **90%** pending all five checks on the new exact head. Job 9 remains 70% offline / 0% production; overall release remains 39% blocked. PR #1675 remains draft/open/unmerged/undeployed.
 - No production resource, migration, fence activation, binding, seed, deployment, heartbeat, public action, paid resource or Barry Onions resource was used.
+
+
+---
+
+## 2027-01-02T01:02:00Z UTC — migration lineage job closed; exact-head CI green
+
+- New Job 15 was added because candidate migrations 0010–0013 did not match canonical production-applied source history. Candidate files now match the main branch blobs exactly: 0010 `dccb85ea0dc0a33b87e2302dfb4c29a990b40a3f`, 0011 `ab8188ff7a1c94e1c1c042e5da0444473d2d923a`, 0012 `70b27786d4cef55c77d436bf4f7a4347fba162c9`, 0013 `510d0639d306983a2a4daec706bfd81016bb4161`. The compare shows 0001–0009 unchanged in this reconciliation. No migration was executed.
+- Exact PR head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5` passed all five workflows: Source CI `53226443294`, fast feedback `53226443236`, offline verification `53226443275`, first-pass writing `53226443304`, offline CPU profile `53226443260`.
+- Source CI passed 3,299 tests with 0 failures, one-day AI replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs.
+- Job 15: **100% offline / 0% production change**. Job 1: **100%** on exact PR head above. Job 9 remains **70% offline / 0% production**. Overall production release remains **39% — BLOCKED**.
+- PR #1675 remains draft/open/unmerged/undeployed. No production migration, D1/KV/DO/AI/Workflow operation, binding, Worker deployment, heartbeat, public Moltbook action or Barry Onions resource was changed.
+- Next: continue Job 9 cutover proof. The current source config and entrypoints are mapped; still missing are the deployed Worker-version/config inventory, existing Workflow instance inventory, immutable started-send drain/quarantine, production fence migration review and target D1→DO parity. Keep production untouched pending separate explicit authorisation.
