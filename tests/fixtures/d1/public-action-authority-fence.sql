@@ -102,3 +102,20 @@ BEFORE DELETE ON rusty_public_action_authority_fence
 BEGIN
   SELECT RAISE(ABORT, 'rusty-public-action-fence-immutable');
 END;
+
+-- The legacy community executor writes its reservation key to the job and
+-- transitions that job to running immediately before its direct community
+-- POST. It does not create an action_submission marker. Fence that old path at
+-- its pre-POST D1 write, while preserving separately identified GET-only
+-- recovery transitions for already-started work.
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_legacy_community_start
+BEFORE UPDATE OF state, payload_json ON rusty_runtime_records
+WHEN NEW.record_type = 'job'
+  AND NEW.state = 'running'
+  AND json_extract(NEW.payload_json, '$.communityReservationKey') IS NOT NULL
+  AND json_extract(NEW.payload_json, '$.reason') = 'community-action-intent-and-budget-saved'
+  AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
+BEGIN
+  SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced-legacy-community-executor');
+END;
+
