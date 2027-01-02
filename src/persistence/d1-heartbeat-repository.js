@@ -204,6 +204,23 @@ const HEARTBEAT_PUBLIC_ACTION_SUBMISSION_START_SQL = `UPDATE rusty_runtime_recor
                  SELECT 1 FROM rusty_usage_reservations AS reservation
                  WHERE reservation.id=? AND reservation.job_id=? AND reservation.bucket=? AND reservation.status='pending'
                ))`;
+const HEARTBEAT_PUBLIC_ACTION_COMMUNITY_SUBMISSION_START_SQL = `UPDATE rusty_runtime_records
+             SET state=?,updated_at=?,payload_json=?
+             WHERE record_type=? AND record_id=? AND state=?
+               AND EXISTS (
+                 SELECT 1 FROM rusty_runtime_records AS owner
+                 WHERE owner.record_type='job' AND owner.record_id=? AND owner.state='running'
+                   AND json_extract(owner.payload_json,'$.payload.communityReservationKey')=?
+               )
+               AND NOT EXISTS (
+                 SELECT 1 FROM rusty_runtime_records AS outcome
+                 WHERE outcome.record_type='action_outcome' AND outcome.record_id=?
+               )
+               AND EXISTS (
+                 SELECT 1 FROM rusty_community_action_reservations AS reservation
+                 WHERE reservation.idempotency_key=? AND reservation.day_utc=?
+                   AND reservation.action_type=? AND reservation.status='pending'
+               )`;
 const HEARTBEAT_LEASE_ACQUIRE_SQL = `UPDATE rusty_runtime_records SET payload_json=?,updated_at=?
           WHERE record_type='heartbeat_state' AND record_id='singleton'
           AND json_extract(payload_json,'$.activeRun') IS NULL`;
@@ -867,6 +884,23 @@ const validPublicActionSubmissionStartBindings = values => {
       (submission.usageReservationId ?? null) === values[8];
   } catch { return false; }
 };
+const validPublicActionCommunitySubmissionStartBindings = values => {
+  if (values.length !== 12 || values[0] !== 'started' ||
+      !validTimestamp(values[1]) || !validCheckpointPayload(values[2]) ||
+      values[3] !== 'action_submission' || !validRuntimeRecordId(values[4]) ||
+      values[5] !== 'prepared' || !validRuntimeRecordId(values[6]) ||
+      values[7] !== values[4] ||
+      !validRuntimeRecordId(values[8]) || values[9] !== values[8] ||
+      !validUtcDay(values[10]) || values[10] !== values[1].slice(0, 10) ||
+      !['follow-agent', 'thread-participation'].includes(values[11])) return false;
+  try {
+    const submission = JSON.parse(values[2]);
+    return submission.state === 'started' && submission.actionId === values[4] &&
+      submission.jobId === values[6] && submission.startedAt === values[1] &&
+      submission.usageReservationId === null &&
+      submission.communityReservationId === values[8];
+  } catch { return false; }
+};
 const validHeartbeatLeaseAcquireBindings = values => {
   if (values.length !== 2 || !validTimestamp(values[1]) || !validCheckpointPayload(values[0])) return false;
   try {
@@ -1084,6 +1118,8 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
       validateBindings: values => values.length === 2 && validTimestamp(values[0]) && validUtcDay(values[1]) },
     { id: 'heartbeat-public-action-submission-start-write', sql: HEARTBEAT_PUBLIC_ACTION_SUBMISSION_START_SQL,
       validateBindings: validPublicActionSubmissionStartBindings },
+    { id: 'heartbeat-public-action-community-submission-start-write', sql: HEARTBEAT_PUBLIC_ACTION_COMMUNITY_SUBMISSION_START_SQL,
+      validateBindings: validPublicActionCommunitySubmissionStartBindings },
     { id: 'heartbeat-lease-acquire-write', sql: HEARTBEAT_LEASE_ACQUIRE_SQL,
       validateBindings: validHeartbeatLeaseAcquireBindings },
     { id: 'heartbeat-lease-complete-write', sql: HEARTBEAT_LEASE_COMPLETE_SQL,
@@ -2174,10 +2210,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return jobs.slice(0, bounded).map(item => item.job);
     },
     savePublicActionIntent, recordPublicOutcome,
-    async savePublicActionPreparation(actionId, preparedAt, usageReservationId = null, heartbeatId = null) {
+    async savePublicActionPreparation(actionId, preparedAt, usageReservationId = null, heartbeatId = null, communityReservationId = null) {
       const id = text(actionId, 'actionId');
       const at = iso(preparedAt, 'preparedAt');
       const reservationId = usageReservationId === null ? null : text(usageReservationId, 'usageReservationId');
+      const communityReservationKey = communityReservationId === null ? null : text(communityReservationId, 'communityReservationId');
       const attemptHeartbeatId = heartbeatId === null ? null : text(heartbeatId, 'heartbeatId');
       if (attemptHeartbeatId !== null && attemptHeartbeatId.length > 128) {
         return { status: 'invalid-heartbeat-id', submission: null };
@@ -2193,6 +2230,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if ((expectedBucket !== null) !== (reservationId !== null)) {
         return { status: 'reservation-mismatch', submission: null };
       }
+      const communityActionKind = ['follow-agent', 'thread-participation'].includes(job.kind);
+      if (communityActionKind !== (communityReservationKey !== null) ||
+          (communityReservationKey !== null && (reservationId !== null ||
+            job.payload?.communityReservationKey !== communityReservationKey))) {
+        return { status: 'community-reservation-mismatch', submission: null };
+      }
+      if (communityReservationKey !== null) {
+        const communityReservation = await community.getCommunityActionReservation(communityReservationKey);
+        if (!communityReservation || communityReservation.actionType !== job.kind ||
+            communityReservation.dayUtc !== at.slice(0, 10) || communityReservation.status !== 'pending') {
+          return { status: 'community-reservation-not-pending', submission: null };
+        }
+      }
       if (reservationId) {
         const reservation = await firstAdmitted('heartbeat-usage-reservation-for-action-read', reservationId);
         if (!reservation || reservation.job_id !== job.id || reservation.bucket !== expectedBucket ||
@@ -2206,6 +2256,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
             existing.actionId !== id ||
             (existing.usageReservationId ?? null) !== reservationId ||
+            (existing.communityReservationId ?? null) !== communityReservationKey ||
             (attemptHeartbeatId !== null && existing.heartbeatId !== undefined &&
               existing.heartbeatId !== null && existing.heartbeatId !== attemptHeartbeatId) ||
             (attemptHeartbeatId !== null && existing.state !== 'prepared' &&
@@ -2229,6 +2280,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         receipt: null,
         receiptSavedAt: null,
         usageReservationId: reservationId,
+        ...(communityReservationKey ? { communityReservationId: communityReservationKey } : {}),
         ...(attemptHeartbeatId ? { heartbeatId: attemptHeartbeatId } : {}),
         resolutionState: null,
         completedAt: null
@@ -2242,15 +2294,17 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (inserted === 1) return { status: 'prepared', submission: clone(record) };
       const winner = await get('action_submission', id);
       if (!winner || winner.jobId !== record.jobId || winner.idempotencyKey !== record.idempotencyKey ||
-          winner.actionId !== id || (winner.usageReservationId ?? null) !== reservationId) {
+          winner.actionId !== id || (winner.usageReservationId ?? null) !== reservationId ||
+          (winner.communityReservationId ?? null) !== communityReservationKey) {
         return { status: 'conflict', submission: null };
       }
       return { status: winner.state === 'prepared' ? 'already-prepared' : 'already-started', submission: clone(winner) };
     },
-    async beginPublicActionSubmission(actionId, startedAt, usageReservationId = null, heartbeatId = null) {
+    async beginPublicActionSubmission(actionId, startedAt, usageReservationId = null, heartbeatId = null, communityReservationId = null) {
       const id = text(actionId, 'actionId');
       const at = iso(startedAt, 'startedAt');
       const reservationId = usageReservationId === null ? null : text(usageReservationId, 'usageReservationId');
+      const communityReservationKey = communityReservationId === null ? null : text(communityReservationId, 'communityReservationId');
       const attemptHeartbeatId = heartbeatId === null ? null : text(heartbeatId, 'heartbeatId');
       if (attemptHeartbeatId !== null) {
         const digits = attemptHeartbeatId.slice('rusty-online-'.length);
@@ -2269,6 +2323,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
             existing.actionId !== id ||
             (reservationId && existing.usageReservationId && existing.usageReservationId !== reservationId) ||
+            (existing.communityReservationId ?? null) !== communityReservationKey ||
             (attemptHeartbeatId !== null && existing.heartbeatId !== undefined &&
               existing.heartbeatId !== null && existing.heartbeatId !== attemptHeartbeatId) ||
             (attemptHeartbeatId !== null && existing.state !== 'prepared' &&
@@ -2276,7 +2331,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           return { status: 'conflict', submission: null };
         }
         if (existing.state === 'prepared') {
-          if ((existing.usageReservationId ?? null) !== reservationId) {
+          if ((existing.usageReservationId ?? null) !== reservationId ||
+              (existing.communityReservationId ?? null) !== communityReservationKey) {
             return { status: 'conflict', submission: clone(existing) };
           }
           if (job.kind !== intentRecord.intent.kind) {
@@ -2286,6 +2342,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             : job.kind === 'notification-reply' ? 'notificationReplies' : null;
           if ((expectedBucket !== null) !== (reservationId !== null)) {
             return { status: 'reservation-mismatch', submission: clone(existing) };
+          }
+          const communityActionKind = ['follow-agent', 'thread-participation'].includes(job.kind);
+          if (communityActionKind !== (communityReservationKey !== null) ||
+              (communityReservationKey !== null && (reservationId !== null ||
+                job.payload?.communityReservationKey !== communityReservationKey))) {
+            return { status: 'community-reservation-mismatch', submission: clone(existing) };
+          }
+          if (communityReservationKey !== null) {
+            const communityReservation = await community.getCommunityActionReservation(communityReservationKey);
+            if (!communityReservation || communityReservation.actionType !== job.kind ||
+                communityReservation.dayUtc !== at.slice(0, 10) || communityReservation.status !== 'pending') {
+              return { status: 'community-reservation-not-pending', submission: clone(existing) };
+            }
           }
           if (reservationId) {
             const reservation = await firstAdmitted('heartbeat-pending-usage-reservation-for-action-read',
@@ -2299,11 +2368,18 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           // owning job, terminal outcome and reservation in the same SQL UPDATE
           // so a concurrent recovery/settlement cannot slip between preflight
           // reads and the external POST authorisation.
-          const result = await runAdmitted(
-            'heartbeat-public-action-submission-start-write',
-            'started', at, JSON.stringify(started), 'action_submission', id, 'prepared',
-            job.id, id, reservationId, reservationId, job.id, expectedBucket
-          );
+          const result = communityReservationKey !== null
+            ? await runAdmitted(
+              'heartbeat-public-action-community-submission-start-write',
+              'started', at, JSON.stringify({ ...started, communityReservationId: communityReservationKey }),
+              'action_submission', id, 'prepared', job.id, id,
+              communityReservationKey, communityReservationKey, at.slice(0, 10), job.kind
+            )
+            : await runAdmitted(
+              'heartbeat-public-action-submission-start-write',
+              'started', at, JSON.stringify(started), 'action_submission', id, 'prepared',
+              job.id, id, reservationId, reservationId, job.id, expectedBucket
+            );
           const changes = result.meta?.changes ?? result.changes ?? 0;
           if (changes === 1) return { status: 'started', submission: clone(started) };
           if (await get('action_outcome', id)) return { status: 'outcome-exists', submission: clone(existing) };
@@ -2311,7 +2387,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           if (!latest || latest.jobId !== intentRecord.jobId ||
               latest.idempotencyKey !== intentRecord.intent.idempotencyKey ||
               latest.actionId !== id ||
-              (latest.usageReservationId ?? null) !== reservationId) {
+              (latest.usageReservationId ?? null) !== reservationId ||
+              (latest.communityReservationId ?? null) !== communityReservationKey) {
             return { status: 'conflict', submission: null };
           }
           const latestJob = await get('job', intentRecord.jobId);
@@ -2357,6 +2434,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         receipt,
         receiptSavedAt: previousOutcome?.recordedAt ?? null,
         usageReservationId: previousOutcome?.submissionEvidence?.usageReservationId ?? reservationId,
+        ...(communityReservationKey ? { communityReservationId: communityReservationKey } : {}),
         ...(previousOutcome
           ? (previousOutcome.submissionEvidence?.heartbeatId
             ? { heartbeatId: previousOutcome.submissionEvidence.heartbeatId } : {})
@@ -2374,7 +2452,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const winner = await get('action_submission', id);
       if (!winner || winner.jobId !== record.jobId ||
           winner.idempotencyKey !== record.idempotencyKey || winner.actionId !== id ||
-          (reservationId && winner.usageReservationId && winner.usageReservationId !== reservationId)) {
+          (reservationId && winner.usageReservationId && winner.usageReservationId !== reservationId) ||
+          (winner.communityReservationId ?? null) !== communityReservationKey) {
         return { status: 'conflict', submission: null };
       }
       return {
