@@ -5970,6 +5970,7 @@ test('a failed scheduled-post first pass is terminal and yields to a notificatio
   await Promise.all([post, notification].map(item => h.ports.storage.saveJob(item)));
   const ports = {
     ...h.ports,
+    storage: { ...h.ports.storage, ...durableSubmissionMarkerFixture() },
     firstPassOnly: true,
     ideaRepository,
     ideaCards,
@@ -6103,6 +6104,10 @@ test('a shared comment budget snapshot is not attached to an unrelated original-
     }
   };
 
+  const ports = {
+    ...h.ports,
+    storage: { ...h.ports.storage, ...durableSubmissionMarkerFixture() }
+  };
   const result = await runHeartbeat({
     runId: 'stale-discussion-budget-must-not-cross-to-post',
     leaseMs: 60_000,
@@ -6110,7 +6115,7 @@ test('a shared comment budget snapshot is not attached to an unrelated original-
     heartbeatState: h.heartbeatState,
     resourceBudgetDiagnostics: staleDiscussionBudget,
     utcDateCount: 0
-  }, h.ports);
+  }, ports);
 
   assert.equal(result.status, 'processed');
   assert.equal(result.job.kind, 'post');
@@ -6603,13 +6608,17 @@ test('normal confirmed not-sent submission is held for a fresh intent instead of
     throw new Error('confirmed no-send must not perform a GET');
   };
   const jobs = [job('post-not-sent-normal', 'post', 1, now, now)];
+  const ports = {
+    ...h.ports,
+    storage: { ...h.ports.storage, ...durableSubmissionMarkerFixture() }
+  };
   const result = await runHeartbeat({
     runId: 'run-public-action-not-sent',
     leaseMs: 60_000,
     jobs,
     heartbeatState: h.heartbeatState,
     utcDateCount: 0
-  }, h.ports);
+  }, ports);
 
   assert.equal(result.transportOutcome, 'not-sent');
   assert.deepEqual(result.resolution, {
