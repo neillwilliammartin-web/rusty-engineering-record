@@ -4792,3 +4792,13 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Offline fence test matrix now passes REPLACE/UPSERT alias attempts and rollback of the proposed schema/triggers after a forced constraint failure. Prepared→readback no-send closure now requires the matching outcome transport field to be `not-sent` or `disabled`; an accepted outcome cannot be misrepresented as no-send.
 - Job 1 is **100%**. Job 9 is **85% offline / 0% production**. Job 15 is **100% offline / 0% production change**. Overall release remains **39% — BLOCKED**.
 - Next Job 9 work: action_outcome append-only provenance and D1 trigger billing attribution, then separately authorised deployed Worker/Workflow inventory, started-send drain/quarantine and D1→DO target parity. No production operation occurred.
+
+
+## 2027-01-02T01:39:00Z UTC — outcome provenance protected; exact-head checks green
+
+- Current PR #1675 head `1931b07f6af6c0b4a4cc918316023ef38eb10c16`; PR remains draft/open/unmerged/undeployed.
+- All five required exact-head workflows passed: Source CI `53230407635`, fast feedback `53230407611`, offline verification `53230407627`, first-pass writing `53230407640`, offline CPU profile `53230407598`.
+- Source CI passed 3,305/3,305 tests, one-day AI replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs. Artifact `rusty-production-candidate-1931b07f6af6c0b4a4cc918316023ef38eb10c16` retained (3,164,829 bytes).
+- Proposed fence protects `action_outcome`: inserts require a matching pre-fence submission; prepared markers accept only explicit not-sent/disabled outcomes; updates must append exactly one history entry, preserve previous entries and keep top-level fields equal to the appended entry; delete and replacement are blocked. Tests cover valid append, top-level rewrite, history tampering, delete, replacement and orphan outcome insertion.
+- Job 1 is **100%**. Job 9 is **90% offline / 0% production**. Job 15 is **100% offline / 0% production change**. Overall release remains **39% — BLOCKED**.
+- Next: D1 provider billing attribution, then separately authorised deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine, immutable snapshot/import acknowledgement and D1→DO target parity. Legacy outcome rows without append-only history must be classified and drained/quarantined before activation. No production operation occurred.

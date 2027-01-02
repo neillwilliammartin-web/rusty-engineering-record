@@ -166,3 +166,11 @@ No production D1/KV/DO/AI/Workflow resource, migration, fence activation, bindin
 - Added offline actual-SQL tests for valid append-only recovery updates, direct top-level rewrite, previous-history tampering, delete, REPLACE and orphan outcome insertion. The tests have not yet run on the new candidate SHA.
 - Legacy outcome rows without an append-only `_history` array will fail closed on post-fence update; these must be classified and drained/quarantined before activation. This is a cutover precondition, not an invitation to fabricate history.
 - Keep Job 9 at **85% offline / 0% production** until exact-head tests pass. No production migration or fence activation is involved.
+
+
+## 2027-01-02T01:39:00Z UTC — action_outcome append-only provenance test matrix passed
+
+- Proposed SQL now blocks new `action_outcome` rows unless a matching pre-fence submission marker exists. Prepared markers accept only explicit not-sent/disabled outcomes with not-visible resolution.
+- Existing outcome rows can be updated only by appending exactly one history entry, preserving all prior entries and keeping top-level fields identical to the latest history entry. SQL identity fields are immutable; delete and replacement are blocked. This closes the forged-outcome route where an accepted/uncertain transport could be rewritten to not-sent.
+- Actual-SQL tests pass for valid append-only update, top-level rewrite, previous-history tampering, delete, REPLACE and orphan insert. Exact-head CI passed all five workflows on `1931b07f6af6c0b4a4cc918316023ef38eb10c16`; Source CI full suite 3,305/3,305.
+- Remaining: provider D1 billing attribution, and production cutover preconditions. Legacy outcome rows without `_history` must be classified and drained/quarantined before activation. No production migration/fence activation was performed.
