@@ -3451,6 +3451,7 @@ test('stale recovery accepts an exact rendered public comment card without a gre
         verificationStatus: 'pending',
         renderedVerificationStatus: 'unverified',
         remoteId: 'stale-comment-visible-without-badge',
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
         threadListed: false,
         profileListed: false,
         renderedBadgeEvidence: {
