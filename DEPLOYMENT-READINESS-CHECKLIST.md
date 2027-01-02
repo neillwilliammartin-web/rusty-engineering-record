@@ -1,6 +1,6 @@
 # MASTER DEPLOYMENT READINESS — live progress dashboard
 
-**Last reconciled:** 2027-01-01 23:54 UTC  
+**Last reconciled:** 2027-01-02 00:02 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
 **Exact code head checked:** `6f5dbc988250daf9aa0b122173ab8f98689f74e9`  
@@ -23,14 +23,14 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 | 6 | Usage/community reservation history and operational lifecycle parity | **90% offline / 0% operational** | Preserve both history families exactly, then prove owner, chain, claim/settle/release and restart semantics in the target without turning history into authority. |
 | 7 | One-generation snapshot → seed builder → DO import acknowledgement | **50% offline / 0% production** | Prove one fingerprinted generation end-to-end in fixtures; then repeat against the verified production D1 snapshot and authorised DO target with independent budget evidence. |
 | 8 | Public-action inventory and uncertain-outcome reconciliation | **75%** | Resolve remaining uncertain/not-visible actions using GET/readback only; no POST replay. Preserve positive visibility and legacy evidence. |
-| 9 | D1 authority fence, legacy Workflow bypass audit and started-send drain | **90% offline / 0% production** | Prove atomic production INSERT/UPDATE fence, block every old entrypoint/retry, preserve immutable evidence, and drain or quarantine every already-started send. |
+| 9 | D1 authority fence, legacy Workflow bypass audit and started-send drain | **65% offline / 0% production** | Marker-backed post/reply path has fixture fence coverage, but the older heartbeat executor still sends follow-agent/thread-participation directly without an action_submission marker. Route it through the durable submission lifecycle or fail closed; then prove all entrypoints/retries, immutable evidence, and started-send drain. |
 | 10 | Atomic shared Activity-Control authority and live reservation/claim ports | **20%** | One atomic authority owns lease, profile/daily/heartbeat caps, pacing, resource reservations and submission claims; no legacy route can bypass it. |
 | 11 | Complete D1-independent stale-D1 activity runtime | **20%** | Bounded discovery, notifications, thread reads, Gemma drafting, comments/replies, thread participation and posts all work with the same authority and lifecycle as the normal path. |
 | 12 | Production AI reservation authority at every call site | **0%** | Durable independent AI reserve/settle is integrated into every provider call site; production grants remain closed until budget proof passes. |
 | 13 | Provider request-level AI attribution and account-wide resource/billing proof | **20%** | Obtain independently verifiable provider request IDs and exact reservation joins; prove current D1, AI and all five DO dimensions within 75% ceilings; close remaining D1 trigger-cost attribution. |
 | 14 | Final release governance and separately approved cutover | **20%** | Recheck Workflow drain, migration ledger, dependency policy and final exact-head CI; align audit docs; obtain separate explicit approval for merge, migration/fence, DO binding/seed, deployment and live validation. |
 
-**Current focus:** Job 7 — one verified snapshot generation now runs end-to-end through fixture staging, page-digest/fingerprint reconstruction, D1 seed building, atomic fixture Activity-Control import and exact DO-side acknowledgement/readback. Heartbeat counts are reconstructed across all 48 daily slots; a 49th slot is rejected. The action-manifest inventory is explicitly empty and fingerprint-bound in the fixture handoff. Crash-before-commit, crash-after-commit, restart, exact replay, same-day fingerprint conflict and stored-field tamper are covered. Still outstanding: actual production D1 snapshot evidence, real public-profile feed readback, independently verified account-wide DO grant and production DO/fence/runtime integration. Job 1 is complete on exact code head `6f5dbc988250daf9aa0b122173ab8f98689f74e9`.
+**Current focus:** Job 9 — source audit found a legacy bypass: the heartbeat engine still calls `executeCommunityActionJob` for follow-agent/thread-participation, whose D1-backed branch reaches `communityActions.submit(intent)` without creating an `action_submission` marker. The fixture fence cannot block a network POST that never crosses its marker table. Audit evidence is recorded in `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`. Route this path through the same prepared→started→receipt→readback lifecycle or fail closed, then add an actual-repository regression test. Job 7 remains 50% offline / 0% production; its manifest inventory is fingerprint-bound and explicitly empty. Job 1 remains complete on exact code head `6f5dbc988250daf9aa0b122173ab8f98689f74e9`.
 
 ## All remaining work before deployment
 
