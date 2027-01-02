@@ -34,38 +34,62 @@ test('case 2: only the exact settlement closure step bypasses snapshot admission
 });
 
 test('case 3: settlement replay with the same stable identity and fingerprint is idempotent', async () => {
-  const governorSource = await readFile(governorPath, 'utf8');
-  assert.match(governorSource, /settlementId/u);
-  assert.match(governorSource, /settlementFingerprint/u);
-  assert.match(governorSource, /settlementCommittedAt/u);
-  assert.match(governorSource, /same.*fingerprint|fingerprint.*same/isu);
+  const db = new FakeD1();
+  const reservation = seedPendingSettlement(db, { nextDay: false, reservedRowsRead: 100, reservedRowsWritten: 100 });
+  const governor = createD1DailyGovernor(db);
+  const first = await governor.settleHeartbeat({ reservation, usageSnapshot: completeUsage, settledAt: '2027-01-02T00:20:00.000Z' });
+  const second = await governor.settleHeartbeat({ reservation, usageSnapshot: completeUsage, settledAt: '2027-01-02T00:21:00.000Z' });
+  assert.deepEqual(second, first);
+  assert.equal(db.payload('d1_daily_governor', reservation.dayUtc).primaryRowsRead, 23);
+  assert.equal(db.payload('d1_daily_governor', reservation.dayUtc).primaryRowsWritten, 10);
 });
 
-test('case 4: reusing a settlement identity with changed amounts or basis is a hard conflict', async () => {
-  const governorSource = await readFile(governorPath, 'utf8');
-  assert.match(governorSource, /d1-governor-settlement-conflict/u);
-  assert.match(governorSource, /fingerprint/u);
-  assert.match(governorSource, /actualRowsRead/u);
-  assert.match(governorSource, /actualRowsWritten/u);
+test('case 4: reusing a settlement identity with changed measured amounts is a hard conflict', async () => {
+  const db = new FakeD1();
+  const reservation = seedPendingSettlement(db, { nextDay: false, reservedRowsRead: 100, reservedRowsWritten: 100 });
+  const governor = createD1DailyGovernor(db);
+  await governor.settleHeartbeat({ reservation, usageSnapshot: completeUsage, settledAt: '2027-01-02T00:20:00.000Z' });
+  const before = db.payload('d1_daily_governor', reservation.dayUtc);
+  await assert.rejects(governor.settleHeartbeat({
+    reservation, usageSnapshot: { ...completeUsage, rowsRead: 11 },
+    settledAt: '2027-01-02T00:21:00.000Z'
+  }), error => error?.code === 'd1-governor-settlement-conflict');
+  assert.deepEqual(db.payload('d1_daily_governor', reservation.dayUtc), before);
 });
 
 test('case 5: unknown-to-settled requires a separately identified, authorised reconciliation revision', async () => {
-  const governorSource = await readFile(governorPath, 'utf8');
-  assert.match(governorSource, /reconcileUnknownSettlement/u);
-  assert.match(governorSource, /authorisedBy/u);
-  assert.match(governorSource, /authorisedAt/u);
-  assert.match(governorSource, /changeReference/u);
-  assert.match(governorSource, /reconciliationRevision/u);
+  const db = new FakeD1();
+  const reservation = seedPendingSettlement(db, { nextDay: false, reservedRowsRead: 100, reservedRowsWritten: 100 });
+  const governor = createD1DailyGovernor(db);
+  await governor.settleHeartbeat({
+    reservation,
+    usageSnapshot: { status: 'unknown', rowsRead: 0, rowsWritten: 0, queryCount: 1, unknownMetadataCount: 1 },
+    settledAt: '2027-01-02T00:20:00.000Z'
+  });
+  const result = await governor.reconcileUnknownSettlement({
+    reservation, usageSnapshot: completeUsage, settlementId: reservation.settlementId,
+    reconciliationId: 'case-5-reconciliation-1', reconciliationRevision: 1,
+    authorisedBy: 'Neill', authorisedAt: '2027-01-02T00:30:00.000Z',
+    changeReference: 'issue-1676-case-5'
+  });
+  assert.equal(result.status, 'settled');
+  const state = db.payload('d1_daily_governor', reservation.dayUtc);
+  assert.equal(state.reservations[0].reconciliationId, 'case-5-reconciliation-1');
+  assert.equal(state.reservations[0].reconciliationRevision, 1);
+  assert.equal(state.unknown, false);
 });
 
-test('case 6: a known catalogue cost-bound violation is not misclassified as unknown usage metadata', async () => {
-  const meterSource = await readFile(meterPath, 'utf8');
-  const violation = meterSource.indexOf("if (costBound && (meta.rows_read > costBound.rowsRead");
-  assert.notEqual(violation, -1, 'known cost-bound violation branch must exist');
-  const end = meterSource.indexOf('return snapshot();', violation);
-  const branch = meterSource.slice(violation, end);
-  assert.doesNotMatch(branch, /unknownMetadataCount\s*\+=/u);
-  assert.match(branch, /d1-query-cost-bound-violated/u);
+test('case 6: a known catalogue cost-bound violation retains measured usage without unknown metadata', async () => {
+  const meter = createD1UsageMeter();
+  assert.throws(() => meter.recordResult(
+    { meta: { rows_read: 7, rows_written: 2 } },
+    { queryId: 'fixture-known-bound', rowsRead: 6, rowsWritten: 2, basis: 'fixture' }
+  ), error => error?.code === 'd1-query-cost-bound-violated');
+  const snapshot = meter.snapshot();
+  assert.deepEqual(
+    { rowsRead: snapshot.rowsRead, rowsWritten: snapshot.rowsWritten, unknownMetadataCount: snapshot.unknownMetadataCount, status: snapshot.status },
+    { rowsRead: 7, rowsWritten: 2, unknownMetadataCount: 0, status: 'complete' }
+  );
 });
 
 test('case 7: executable failure closure attempts settlement after report failure and preserves the primary error', async () => {
