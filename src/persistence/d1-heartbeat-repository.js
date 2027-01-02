@@ -207,10 +207,12 @@ const HEARTBEAT_PUBLIC_ACTION_SUBMISSION_START_SQL = `UPDATE rusty_runtime_recor
 const HEARTBEAT_PUBLIC_ACTION_COMMUNITY_SUBMISSION_START_SQL = `UPDATE rusty_runtime_records
              SET state=?,updated_at=?,payload_json=?
              WHERE record_type=? AND record_id=? AND state=?
+               AND json_extract(payload_json,'$.communityReservationId')=?
                AND EXISTS (
                  SELECT 1 FROM rusty_runtime_records AS owner
                  WHERE owner.record_type='job' AND owner.record_id=? AND owner.state='running'
                    AND json_extract(owner.payload_json,'$.payload.communityReservationKey')=?
+                   AND json_extract(owner.payload_json,'$.kind')=?
                )
                AND NOT EXISTS (
                  SELECT 1 FROM rusty_runtime_records AS outcome
@@ -885,20 +887,21 @@ const validPublicActionSubmissionStartBindings = values => {
   } catch { return false; }
 };
 const validPublicActionCommunitySubmissionStartBindings = values => {
-  if (values.length !== 12 || values[0] !== 'started' ||
+  if (values.length !== 14 || values[0] !== 'started' ||
       !validTimestamp(values[1]) || !validCheckpointPayload(values[2]) ||
       values[3] !== 'action_submission' || !validRuntimeRecordId(values[4]) ||
       values[5] !== 'prepared' || !validRuntimeRecordId(values[6]) ||
-      values[7] !== values[4] ||
-      !validRuntimeRecordId(values[8]) || values[9] !== values[8] ||
-      !validUtcDay(values[10]) || values[10] !== values[1].slice(0, 10) ||
-      !['follow-agent', 'thread-participation'].includes(values[11])) return false;
+      !validRuntimeRecordId(values[7]) || values[8] !== values[7] ||
+      !['follow-agent', 'thread-participation'].includes(values[9]) ||
+      values[10] !== values[4] || values[11] !== values[7] ||
+      !validUtcDay(values[12]) || values[12] !== values[1].slice(0, 10) ||
+      values[13] !== values[9]) return false;
   try {
     const submission = JSON.parse(values[2]);
     return submission.state === 'started' && submission.actionId === values[4] &&
       submission.jobId === values[6] && submission.startedAt === values[1] &&
       submission.usageReservationId === null &&
-      submission.communityReservationId === values[8];
+      submission.communityReservationId === values[7];
   } catch { return false; }
 };
 const validHeartbeatLeaseAcquireBindings = values => {
@@ -2372,8 +2375,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             ? await runAdmitted(
               'heartbeat-public-action-community-submission-start-write',
               'started', at, JSON.stringify({ ...started, communityReservationId: communityReservationKey }),
-              'action_submission', id, 'prepared', job.id, id,
-              communityReservationKey, communityReservationKey, at.slice(0, 10), job.kind
+              'action_submission', id, 'prepared', communityReservationKey,
+              job.id, communityReservationKey, job.kind, id,
+              communityReservationKey, at.slice(0, 10), job.kind
             )
             : await runAdmitted(
               'heartbeat-public-action-submission-start-write',
