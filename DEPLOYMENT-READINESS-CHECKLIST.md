@@ -1,9 +1,9 @@
 # MASTER DEPLOYMENT READINESS — live progress dashboard
 
-**Last reconciled:** 2027-01-02 00:32 UTC  
+**Last reconciled:** 2027-01-02 00:34 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Last fully green code head:** `6f5dbc988250daf9aa0b122173ab8f98689f74e9`; **current source-fix head:** `ecce4bf957479d81a325bb24044d308c79eab832`; **latest PR head:** `c2de6b0afcd3f8c60da9da6c87c5a31bbd8add49`  
+**Last fully green code head:** `6f5dbc988250daf9aa0b122173ab8f98689f74e9`; **current source-policy head:** `4c8687c0a8b1ac4944aa551ea93e5a947ee43f80`; **latest PR head:** `729e6841bfe8946d1eb36e59a2feae28b90e1089`  
 **Candidate state:** open, draft, unmerged, undeployed.  
 **Overall production-release progress:** **39% — BLOCKED** (existing tracked baseline; not increased by offline-only tests).
 
