@@ -48,3 +48,11 @@ Two branch-local files reused IDs 0010 and 0011 (`0010_pending_action_submission
 ## Safety
 
 No production D1/KV/DO/AI/Workflow resource, migration, fence activation, binding, seed, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was changed.
+
+
+## 2027-01-02T01:12:00Z UTC — duplicate migration IDs retired and guard added
+
+- Two branch-local files that reused migration IDs 0010 and 0011 were removed from the active `migrations/` directory: `0010_pending_action_submissions_index.sql` and `0011_recoverable_held_jobs_due_index.sql`. Their names and replacement coverage are registered in `docs/evidence/2027-01-02-retired-duplicate-migration-candidates.md`; prior contents remain in Git history.
+- `tests/helpers/d1.js` now applies canonical migrations 0010, 0011, 0012 and 0013 in order. The canonical candidate blob SHAs were compared directly with `main` and matched exactly for all four files.
+- Added `tests/persistence/migration-source-lineage.test.js` to fail if duplicate numeric IDs return, canonical filenames change unexpectedly, the D1 helper reverts to retired candidates, or an unapproved 0014 enters the active migration directory.
+- Job 15 remains **100% offline / 0% production change**. This is source/test-only; no production migration or D1 query was run. Exact-head CI after the guard test remains pending.
