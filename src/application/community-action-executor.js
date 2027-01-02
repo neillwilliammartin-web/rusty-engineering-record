@@ -2,6 +2,7 @@ import { createJob, transitionJob } from '../domain/jobs.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { saveConfirmedConversationRecord } from './conversation-record.js';
 import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
+import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 import { getProfileCommentPacingHold } from '../domain/profile-comment-pacing.js';
 import { sanitiseCommentDraftEditorialReview } from '../content/writing-quality-spec.js';
@@ -415,7 +416,9 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     throw new TypeError('follow or thread participation job required');
   }
   const requiredMethods = ['saveIntent', 'recordOutcome', 'updateJob', 'reserveCommunityAction',
-    'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction'];
+    'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction',
+    'savePublicActionPreparation', 'beginPublicActionSubmission',
+    'savePublicActionSubmissionReceipt', 'completePublicActionSubmissionReadback'];
   if (job.kind === 'thread-participation') {
     requiredMethods.push('getCommunityActionReservation', 'getBudgetSnapshot', 'getCommunityActionBudgetSnapshot');
   } else if (readbackOnly && job.kind === 'follow-agent') {
@@ -699,7 +702,28 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     }
   }
 
-  const running = transitionJob(job, 'running', { reason: 'community-action-intent-and-budget-saved' });
+  const communityReservationId = reserved.reservation.idempotencyKey;
+  const durableHeartbeatId = typeof heartbeatId === 'string' &&
+    /^rusty-online-\\d{17}$/u.test(heartbeatId) ? heartbeatId : null;
+  let preparation;
+  try {
+    preparation = await storage.savePublicActionPreparation(
+      intent.id, observedAt, null, durableHeartbeatId, communityReservationId
+    );
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    preparation = null;
+  }
+  if (!preparation || !['prepared', 'already-prepared'].includes(preparation.status)) {
+    const held = transitionJob(job, 'held', {
+      reason: 'community-action-submission-preparation-not-confirmed',
+      nextAttemptAt: nextRecoveryCheck(observedAt)
+    });
+    await saveJob(held, storage, jobs);
+    return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0 };
+  }
+
+  const running = transitionJob(job, 'running', { reason: 'community-action-submission-prepared' });
   const validAttemptHeartbeatId = typeof heartbeatId === 'string' &&
     heartbeatId.trim().length > 0 && heartbeatId.length <= 128;
   const runningWithHeartbeat = job.kind === 'thread-participation' && validAttemptHeartbeatId
@@ -710,6 +734,25 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     : running;
   await saveJob(runningWithHeartbeat, storage, jobs);
   job = runningWithHeartbeat;
+
+  let begun;
+  try {
+    begun = await storage.beginPublicActionSubmission(
+      intent.id, observedAt, null, durableHeartbeatId, communityReservationId
+    );
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    begun = null;
+  }
+  if (!begun || begun.status !== 'started') {
+    const held = transitionJob(job, 'held', {
+      reason: 'community-action-submission-start-not-authorised',
+      nextAttemptAt: nextRecoveryCheck(observedAt)
+    });
+    await saveJob(held, storage, jobs);
+    return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0,
+      submissionMarkerStatus: begun?.status ?? 'unavailable' };
+  }
 
   let transportOutcome;
   let submitResponse = null;
@@ -725,6 +768,20 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       : error?.notSent === true ? 'not-sent'
         : error?.code === 'TIMEOUT' || ['TimeoutError', 'AbortError'].includes(error?.name)
           ? 'timeout' : 'unknown-before-recovery';
+  }
+  const submissionReceipt = createPublicActionSubmissionReceipt({
+    transportOutcome,
+    submissionResult: submitResponse
+  });
+  let submissionReceiptSaved = false;
+  try {
+    submissionReceiptSaved = await storage.savePublicActionSubmissionReceipt(
+      intent.id, submissionReceipt, observedAt
+    ) === true;
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    // The started marker still prevents another POST; leave the receipt
+    // incomplete for GET-only recovery rather than replaying the action.
   }
 
   let readback = null;
@@ -823,6 +880,18 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
           outcomeSaved = false;
         }
 
+  let submissionMarkerCompleted = false;
+  if (outcomeSaved && resolution.state !== 'uncertain') {
+    try {
+      const completed = await storage.completePublicActionSubmissionReadback(
+        intent.id, resolution, observedAt
+      );
+      submissionMarkerCompleted = ['completed', 'already-completed'].includes(completed?.status);
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+    }
+  }
+
   const alreadyFollowingNoOp = job.kind === 'follow-agent' && submitResponse?.alreadyFollowing === true;
   let budgetSaved = true;
   try {
@@ -901,16 +970,17 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   }
 
   let updated;
-  if (resolution.state === 'visible' && budgetSaved && outcomeSaved && conversationSaved && followedRecordSaved) {
+  if (resolution.state === 'visible' && budgetSaved && outcomeSaved && submissionMarkerCompleted && conversationSaved && followedRecordSaved) {
     updated = transitionJob(running, 'completed', { reason: resolution.reason });
-  } else if (resolution.state === 'not-visible' && resolution.retryable && budgetSaved && outcomeSaved) {
+  } else if (resolution.state === 'not-visible' && resolution.retryable && budgetSaved && outcomeSaved && submissionMarkerCompleted) {
     const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
     updated = defer(retryable, resolution.reason, new Date(Date.parse(observedAt) + PUBLIC_ACTION_MIN_GAP_MS).toISOString());
   } else {
     const reason = !budgetSaved ? 'community-action-budget-transition-not-confirmed'
       : !outcomeSaved ? 'community-action-outcome-save-not-confirmed'
-        : !conversationSaved ? 'conversation-record-save-not-confirmed'
-          : !followedRecordSaved ? 'followed-agent-record-save-not-confirmed' : resolution.reason;
+        : !submissionMarkerCompleted ? 'community-action-submission-readback-marker-not-confirmed'
+          : !conversationSaved ? 'conversation-record-save-not-confirmed'
+            : !followedRecordSaved ? 'followed-agent-record-save-not-confirmed' : resolution.reason;
     updated = transitionJob(running, 'held', { reason, nextAttemptAt: nextRecoveryCheck(observedAt) });
   }
   await saveJob(updated, storage, jobs);
@@ -921,7 +991,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     // uncertain states until authoritative readback completes recovery.
     status: updated.state === 'held' ? 'held'
       : updated.state === 'deferred' ? 'deferred'
-        : budgetSaved && outcomeSaved && conversationSaved && followedRecordSaved ? 'processed' : 'partial',
+        : budgetSaved && outcomeSaved && submissionMarkerCompleted && conversationSaved && followedRecordSaved ? 'processed' : 'partial',
     job: updated,
     resolution,
     transportOutcome,
@@ -942,6 +1012,8 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     followsSent: job.kind === 'follow-agent' && attempted ? 1 : 0,
     budgetSaved,
     outcomeSaved,
+    submissionMarkerCompleted,
+    submissionReceiptSaved,
     conversationSaved,
     followedRecordSaved,
     followStateSaved
