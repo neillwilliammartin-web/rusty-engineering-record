@@ -6267,7 +6267,7 @@ test('actual D1 repository fence stops marker-backed community executor before d
     workProfile: 'a'
   });
   assert.equal(result.status, 'held');
-  assert.equal(result.reason, 'community-action-submission-preparation-not-confirmed');
+  assert.equal(result.job.reason, 'community-action-submission-preparation-not-confirmed');
   assert.equal(result.publicWrites, 0);
   assert.equal(submissions, 0);
   const savedSubmission = await f.repository.getPublicActionSubmission(attemptIntentId);
