@@ -125,7 +125,8 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
       calls.readbackSubmissions.push(structuredClone(submission));
       calls.readbackOptions.push(structuredClone(options));
       if (readback) return readback(intent, submission, options);
-      const isVisible = visibleIds.has(intent.id);
+      const parentJobId = intent.id.replace(/:community:\\d+$/u, '');
+      const isVisible = visibleIds.has(intent.id) || visibleIds.has(parentJobId);
       const remoteId = submission?.remoteId ?? intent.id;
       return {
         available: true,
@@ -189,7 +190,7 @@ test('natural :45 Profile B blocks follows but can publish joined-thread comment
   }, ports);
   assert.equal(result.publicWrites, 1, 'Profile B may publish joined-thread comments');
   assert.equal(calls.submits.length, 1);
-  assert.equal(submissionMarkers.get(thread.id)?.state, 'readback-saved',
+  assert.equal(submissionMarkers.get(thread.id + ':community:1')?.state, 'readback-saved',
     'community POST must pass through the durable prepared→started→receipt→readback marker');
 });
 
