@@ -5017,7 +5017,7 @@ test('one held joined-thread recovery consumes at most the dedicated two-request
   assert.equal(recoveryRequestsUsed, 2);
   assert.equal(submitCalls, 0);
   assert.equal(jobs.find(candidate => candidate.id === ids[1]).state, 'held');
-  assert.equal(h.storage.outcomes.filter(outcome => outcome.actionId === ids[1]).length, 1,
+  assert.equal(h.storage.outcomes.filter(outcome => outcome.actionId === ids[1] + ':community:1').length, 1,
     'the second held reservation must not receive a failed budget-exhaustion outcome');
 });
 
