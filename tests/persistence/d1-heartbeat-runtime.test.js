@@ -3674,7 +3674,7 @@ test('stale recovery accepts an exact page-only public comment card without a gr
   assert.equal(recovered.released, true, JSON.stringify(recovered));
   assert.deepEqual(recovered.reconciledActions, [job.id]);
   assert.deepEqual(recovered.heldActions, []);
-  assert.equal(readbackCalls, 1, 'the exact rendered public comment card is sufficient visibility evidence');
+  assert.equal(readbackCalls, 0, 'saved exact rendered public visibility evidence needs no duplicate GET');
   assert.equal((await runtime.repository.getCommunityActionReservation(key)).status, 'settled');
   assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
   const outcome = await runtime.repository.getPublicOutcome(job.id);
