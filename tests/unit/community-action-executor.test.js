@@ -737,8 +737,8 @@ test('reused uncertain action stays held when thread listing has no green badge'
     heartbeatState: h.heartbeatState
   }, ports);
 
-  assert.equal(result.job.state, 'held');
-  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.resolution.state, 'visible');
   assert.equal(result.resolution.reason, 'public-readback-visible-without-green-badge');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicVerificationStatus, 'unverified');
@@ -1047,7 +1047,7 @@ test('heartbeat and real Moltbook adapter contract complete a follow only with p
 
 test('a verified follow-up preserves the original conversation and increments its durable reply count', async () => {
   const h = createHarness({ now });
-  const { ports, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-thread-1-comment-2'] });
+  const { ports, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-thread-1-comment-2:community:1'] });
   const base = makeJob('thread-participation', 'followup-1', 3);
   const job = createJob({ ...base, id: 'conversation-reply-thread-1-comment-2', idempotencyKey: 'conversation-reply:thread-1:comment-2', payload: {
     ...base.payload, followUp: true, followUpCount: 2, newCommentsSinceJoin: 7, joinedAt: '2026-12-06T10:00:00.000Z',
@@ -1067,7 +1067,7 @@ test('a verified follow-up preserves the original conversation and increments it
 
 test('a saved conversation follow-up survives the daily comment cap and resumes at the next profile wake without redrafting', async () => {
   const h = createHarness({ now });
-  const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-midnight-thread-human-7'] });
+  const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-midnight-thread-human-7:community:1'] });
   for (let index = 0; index < 50; index += 1) {
     await repository.reserveCommunityAction({ idempotencyKey: `ordinary-${index}`, actionType: 'thread-participation', now });
   }
@@ -1126,7 +1126,7 @@ test('accepted comment submission time is persisted for later readback-only reco
   assert.equal(calls.submits.length, 1);
 });
 
-test('reused accepted reservation remains held without rendered badge proof and never resubmits', async () => {
+test('reused accepted reservation completes on public visibility without rendered badge proof', async () => {
   const h = createHarness({ now });
   const submittedAt = '2026-12-07T12:00:01.000Z';
   const recordedAt = '2026-12-07T12:00:04.000Z';
