@@ -4740,3 +4740,15 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - The prepared-marker bypass is now closed in the proposed draft. Job 9 remains **75% offline / 0% production** until exact-head test proof and remaining migration/rollback/billing/deployed-inventory evidence. Job 15 remains **100% offline / 0% production change**; duplicate migration IDs are retired, helper applies canonical 0010–0013, blob SHAs match `main`, and a regression test guards unique IDs. Job 1 remains **90%** until current exact-head CI/build proof.
 - The proposed fence SQL remains under `docs/evidence/`, not `migrations/`; no production migration or fence activation occurred. No live D1 query/write, binding, seed, Worker deployment, heartbeat, public action, paid resource or Barry Onions resource was used.
 - Next: complete current exact-head CI, then finish trigger/alias/rollback/billing review and production old-Worker/Workflow drain evidence. Keep PR draft and production untouched.
+
+
+---
+
+## 2027-01-02T01:18:00Z UTC — generic public-action fence and relabel guard
+
+- Current PR #1675 head: `4b03498682f105ef91845fd532f8bd54c0f8f9b6`. PR remains open/draft/unmerged/undeployed.
+- Evidence-only fence draft blocks insert/transition into `running` for all five public-action job kinds after activation, whether markers are present or not. It also blocks an already-running non-public job being relabelled into a public-action kind while remaining running, with null-safe old/new kind checks.
+- Actual-D1 tests cover marker-backed community starts, unmarked post/comment/reply starts, key stripping, reason spoofing, running-job insert, discovery→post relabel, same-state progress for pre-fence running jobs and GET-only terminal recovery. `executeCommunityActionJob` catches the fence error, persists held state and returns zero public writes.
+- Job 9 remains **75% offline / 0% production** until exact-head CI validates the latest source/test changes and the remaining full trigger/rollback/billing/cutover proof is complete. Job 15 remains **100% offline / 0% production change**; canonical migrations 0010–0013 match `main`, helper uses them, and the unique-ID regression is added. Job 1 remains **90%** until current exact-head CI/build proof.
+- The proposed fence SQL remains under `docs/evidence/`, not `migrations/`; no production migration or activation. No live D1, Worker, heartbeat, public action or Barry Onions resource was used.
+- Next: complete exact-head CI, then close the remaining trigger/rollback/billing matrix and separately authorised deployed Worker/Workflow drain and snapshot/import parity evidence. Keep PR draft and production untouched.
