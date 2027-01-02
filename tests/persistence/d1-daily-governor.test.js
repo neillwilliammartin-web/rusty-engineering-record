@@ -432,7 +432,7 @@ test('D1 governor repairs next-day carryover after current-day settlement succee
     usageSnapshot: usage,
     settledAt: '2026-12-31T00:06:00.000Z'
   });
-  assert.equal(db.get('d1_daily_governor', '2026-12-31').primaryRowsRead, 1100);
+  assert.equal(db.get('d1_daily_governor', '2026-12-31').primaryRowsRead, 1013);
 });
 
 test('D1 governor releases a 23:15 carryover when that heartbeat settles before midnight', async () => {
