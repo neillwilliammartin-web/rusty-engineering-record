@@ -181,7 +181,7 @@ test('legacy D1 community executor is stopped by the one-way fence before its di
     jobs: [job]
   });
   assert.equal(result.status, 'held');
-  assert.equal(result.reason, 'community-action-submission-preparation-not-confirmed');
+  assert.equal(result.reason, 'public-action-authority-fenced');
   assert.equal(result.publicWrites, 0);
   assert.equal(submissions, 0);
 });
