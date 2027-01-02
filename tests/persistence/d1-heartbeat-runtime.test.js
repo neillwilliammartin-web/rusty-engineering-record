@@ -1383,7 +1383,9 @@ test('definitely-unsent community retry gets a fresh durable intent and submissi
   const firstIntent = await runtime.repository.getPublicActionIntent(firstIntentId);
   assert.ok(firstIntent);
   assert.equal((await runtime.repository.getPublicActionSubmission(firstIntentId)).state, 'readback-saved');
-  assert.equal((await runtime.repository.getPublicOutcome(firstIntentId)).resolution.state, 'not-visible');
+  const firstOutcome = await runtime.repository.getPublicOutcome(firstIntentId);
+  assert.equal(firstOutcome.resolution.state, 'not-visible');
+  assert.equal(firstOutcome.resolution.retryable, true, JSON.stringify(firstOutcome));
 
   clock.advanceBy(60_000);
   const second = await runtime.run({ runId: 'community-retry-second', leaseMs: 60_000 });
