@@ -891,17 +891,17 @@ const validPublicActionCommunitySubmissionStartBindings = values => {
       !validTimestamp(values[1]) || !validCheckpointPayload(values[2]) ||
       values[3] !== 'action_submission' || !validRuntimeRecordId(values[4]) ||
       values[5] !== 'prepared' || !validRuntimeRecordId(values[6]) ||
-      !validRuntimeRecordId(values[7]) || values[8] !== values[7] ||
+      !validRuntimeRecordId(values[7]) || values[8] !== values[6] ||
       !['follow-agent', 'thread-participation'].includes(values[9]) ||
-      values[10] !== values[4] || values[11] !== values[7] ||
+      values[10] !== values[4] || values[11] !== values[6] ||
       !validUtcDay(values[12]) || values[12] !== values[1].slice(0, 10) ||
       values[13] !== values[9]) return false;
   try {
     const submission = JSON.parse(values[2]);
     return submission.state === 'started' && submission.actionId === values[4] &&
-      submission.jobId === values[6] && submission.startedAt === values[1] &&
+      submission.jobId === values[7] && submission.startedAt === values[1] &&
       submission.usageReservationId === null &&
-      submission.communityReservationId === values[7];
+      submission.communityReservationId === values[6];
   } catch { return false; }
 };
 const validHeartbeatLeaseAcquireBindings = values => {
