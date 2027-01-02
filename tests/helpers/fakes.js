@@ -187,6 +187,16 @@ export function createFakeStorage() {
       const existing = submissions.get(actionId);
       return existing ? structuredClone(existing) : null;
     },
+    async completePublicActionSubmissionReadback(actionId, resolution) {
+      const existing = submissions.get(actionId);
+      if (!existing) return { status: 'not-found' };
+      if (existing.state === 'readback-saved') return { status: 'already-completed' };
+      if (resolution?.state === 'uncertain') return { status: 'pending' };
+      if (!['started', 'receipt-saved'].includes(existing.state)) return { status: 'conflict' };
+      existing.state = 'readback-saved';
+      existing.resolutionState = resolution?.state ?? 'unknown';
+      return { status: 'completed' };
+    },
     async recordHeartbeatEvent(event) {
       heartbeatEvents.push(structuredClone(event));
       return true;
