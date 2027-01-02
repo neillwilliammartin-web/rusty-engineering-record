@@ -4580,3 +4580,14 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Job 9 remains **65% offline / 0% production** until exact-head tests prove the implementation. Job 1 is **90%** pending exact-head CI/build; overall release remains **39% — BLOCKED**.
 - PR #1675 remains draft/open/unmerged/undeployed. No live Cloudflare resources, production migration/fence, Worker deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was touched.
 - **Next:** obtain exact-head Source CI and fast feedback for the current candidate; fix any failures, then audit every community sender and retry path, including vote POST, and add any newly discovered work to the 14-job master list. Keep the PR draft.
+
+
+## 2027-01-02T00:21:00Z UTC — community retries now have separate durable intent identities
+
+- Current candidate SHA: `47157fed0a541f30c43ee0ee47f5ee53ab2bb8f8`; last fully green SHA remains `6f5dbc988250daf9aa0b122173ab8f98689f74e9`.
+- Community follow/thread attempts now use unique intent IDs and idempotency keys per attempt. The job stores `communityActionIntentId`, `communityReservationKey` and `communityAttemptNumber`; confirmed no-send retry increments the attempt number and clears the previous pointer without overwriting old action-intent, submission-marker or outcome records.
+- Readback-only recovery loads the saved current intent ID, with a legacy fallback to the original job ID when older jobs lack the pointer.
+- Added D1 runtime retry regression coverage. Added explicit cost bound 4 reads / 2 writes for `heartbeat-public-action-community-submission-start-write`, which previously had no policy entry and caused the atomic start to fail closed.
+- Previous head `b14e1be...` CPU profile passed 154/155 tests; the remaining failure was legacy readback-only recovery without the saved intent pointer. Fixed in current candidate. Source CI on previous head was cancelled during the branch advance; current SHA has not yet returned exact-head workflow evidence.
+- Job 9 remains 65% offline / 0% production; Job 1 90%; overall release 39% blocked. No production action/resource used.
+- Next: validate the new exact candidate, fix any remaining failures, then rerun the sender/Workflow bypass audit. Keep PR #1675 draft.
