@@ -4625,7 +4625,7 @@ test('pending public submission selector waits for the saved retry time and skip
     let communityReservationId = null;
     if (item.kind === 'notification-reply') {
       const reservation = await repository.reserveUsage(
-        'notificationReplies', 1, item.idempotencyKey, startedAt
+        'notificationReplies', 1, item.id, startedAt
       );
       assert.equal(reservation.ok, true);
       usageReservationId = reservation.reservation.id;
@@ -6227,17 +6227,35 @@ test('actual D1 repository fence stops marker-backed community executor before d
     scheduledAt: now,
     createdAt: now
   });
-  await f.repository.saveJob(owner);
+  const communityReservationKey = owner.idempotencyKey + ':community:' + now.slice(0, 10) + ':first-attempt';
+  const attemptIntentId = owner.id + ':community:1';
+  const markerBackedOwner = createJob({
+    ...owner,
+    payload: {
+      ...owner.payload,
+      communityReservationKey,
+      communityActionIntentId: attemptIntentId,
+      communityAttemptNumber: 1
+    }
+  });
+  await f.repository.saveJob(markerBackedOwner);
   const intent = createPublicActionIntent({
-    id: owner.id,
-    idempotencyKey: owner.idempotencyKey,
+    id: attemptIntentId,
+    idempotencyKey: communityReservationKey,
     kind: owner.kind,
     sourceId: owner.sourceId,
     payload: owner.payload,
     createdAt: owner.createdAt,
     workProfile: 'a'
   });
-  assert.equal(await f.repository.saveIntent(intent), true);
+  assert.ok(await f.repository.savePublicActionIntent(intent, owner.id, 1));
+  const reservation = await f.repository.reserveCommunityAction({
+    idempotencyKey: communityReservationKey,
+    actionType: owner.kind,
+    jobId: owner.id,
+    now
+  });
+  assert.equal(reservation.ok, true);
 
   f.db.database.exec(readFileSync(new URL('../fixtures/d1/public-action-authority-fence.sql', import.meta.url), 'utf8'));
   await f.db.prepare(
@@ -6246,7 +6264,7 @@ test('actual D1 repository fence stops marker-backed community executor before d
 
   let submissions = 0;
   const result = await executeCommunityActionJob({
-    job: owner,
+    job: markerBackedOwner,
     now,
     storage: f.repository,
     communityActions: {
@@ -6260,7 +6278,7 @@ test('actual D1 repository fence stops marker-backed community executor before d
   assert.equal(result.reason, 'community-action-submission-preparation-not-confirmed');
   assert.equal(result.publicWrites, 0);
   assert.equal(submissions, 0);
-  const savedSubmission = await f.repository.getPublicActionSubmission(owner.id);
+  const savedSubmission = await f.repository.getPublicActionSubmission(attemptIntentId);
   assert.equal(savedSubmission, null, 'fenced preparation must not create a marker or reach the external POST');
 });
 
