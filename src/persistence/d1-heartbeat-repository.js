@@ -900,7 +900,7 @@ const validPublicActionCommunitySubmissionStartBindings = values => {
     const submission = JSON.parse(values[2]);
     return submission.state === 'started' && submission.actionId === values[4] &&
       submission.jobId === values[7] && submission.startedAt === values[1] &&
-      submission.usageReservationId === null &&
+      (submission.usageReservationId ?? null) === null &&
       submission.communityReservationId === values[6];
   } catch { return false; }
 };
