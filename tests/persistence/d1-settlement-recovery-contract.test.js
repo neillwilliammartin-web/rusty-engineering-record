@@ -512,11 +512,31 @@ test('behaviour: active, waiting, paused, waitingForPause, unknown and absent Wo
   const db = new FakeD1();
   const reservation = seedPendingSettlement(db, { nextDay: false });
   const governor = createD1DailyGovernor(db);
-  assert.equal(governor.classifyWorkflowReservationState('complete'), 'terminal');
-  assert.equal(governor.classifyWorkflowReservationState('errored'), 'terminal');
-  assert.equal(governor.classifyWorkflowReservationState('terminated'), 'terminal');
+  for (const status of ['complete', 'errored', 'terminated']) {
+    assert.equal(governor.classifyWorkflowReservationState(status), 'terminal');
+    const terminalDb = new FakeD1();
+    const terminalReservation = seedPendingSettlement(terminalDb, { nextDay: false, reservedRowsRead: 100, reservedRowsWritten: 100 });
+    const terminalResult = await createD1DailyGovernor(terminalDb).settleTerminalWorkflowReservation({
+      reservation: terminalReservation,
+      workflowEvidence: {
+        instanceId: terminalReservation.heartbeatId,
+        status,
+        observedAt: '2027-01-02T00:20:00.000Z'
+      },
+      usageSnapshot: completeUsage,
+      settlementId: terminalReservation.settlementId
+    });
+    assert.equal(terminalResult.status, 'settled');
+    assert.equal(terminalDb.payload('d1_daily_governor', terminalReservation.dayUtc).reservations[0].terminalEvidence.status, status);
+  }
   for (const status of ['running', 'queued', 'waiting', 'paused', 'waitingForPause', 'unknown', 'not-found']) {
     assert.notEqual(governor.classifyWorkflowReservationState(status), 'terminal');
+    await assert.rejects(governor.settleTerminalWorkflowReservation({
+      reservation,
+      workflowEvidence: { instanceId: reservation.heartbeatId, status, observedAt: '2027-01-02T00:20:00.000Z' },
+      usageSnapshot: completeUsage,
+      settlementId: reservation.settlementId
+    }), error => error?.code === 'd1-governor-workflow-not-terminal');
     await assert.rejects(governor.reconcileUnstartedWorkflowReservation({
       reservation,
       workflowEvidence: { instanceId: reservation.heartbeatId, status, observedAt: '2027-01-02T00:20:00.000Z' },
