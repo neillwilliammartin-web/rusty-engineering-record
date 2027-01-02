@@ -4602,3 +4602,13 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Fixed readback-only legacy recovery to load the saved original intent ID when no per-attempt pointer exists.
 - Corrected the publication rule: authoritative public visibility is PASS even when the green Verified badge is absent; badge status remains separate metadata. This is required to avoid holding publicly visible comments.
 - Current exact-head CI has not yet returned. Job 9 remains 65% offline / 0% production; Job 1 90%; overall release 39% blocked.
+
+
+## 2027-01-02T00:32:00Z UTC — latest stale-comment visibility regression
+
+- Current branch work corrected a false-positive publication proof: a rendered badge/card on a post page is not enough to prove a comment is visible in its exact thread. The proof now requires an authoritative thread listing, or a profile listing with explicit parent-relation confirmation.
+- The previous CPU-profile run 53223130798 exposed this issue in the existing page-only badge regression. The source correction is committed but exact-head CI has not yet confirmed it.
+- Current source-fix commit: ecce4bf957479d81a325bb24044d308c79eab832. Evidence note is in docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md.
+- Job 9 remains 65% offline / 0% production; Job 1 remains 90%; overall release remains 39% blocked. Do not increase percentages until exact-head checks pass.
+- Next: confirm fresh exact-head Source CI, CPU profile and fast feedback; inspect failures, then continue complete direct-sender/Workflow bypass and fence migration proof. PR #1675 remains draft and undeployed.
+- No live Cloudflare resources, production D1/KV/DO/AI/Workflow, heartbeats or Moltbook actions were used.
