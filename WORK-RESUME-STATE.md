@@ -4666,3 +4666,13 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Documentation reconciliation commits: dashboard `72b87b2834e67acaf726ccd63f29bb1ad0b26e74`; public-action audit `cbdc99be680060f8915807d891722a3454c87953`. PR remains draft/open/unmerged/undeployed.
 - No production D1/KV/DO/AI/Workflow operation, migration, binding, Worker deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was changed.
 - Next: continue Job 9 by mapping every currently deployed Worker/Workflow entrypoint and retry path to the guarded call sites; then specify the one-way production fence migration and pre-fence started-send reconciliation. Keep the PR draft and production untouched.
+
+
+## 2027-01-02T00:59:00Z UTC — Job 15 migration source lineage reconciliation
+
+- Identified that candidate branch migration 0010/0011 definitions differed from canonical `main` versions even though prior read-only evidence records production migration ledger IDs 1–13 applied.
+- Restored exact canonical `main` contents for `0010_d1_recovery_path_indexes.sql`, `0011_pending_action_submission_order_index.sql`, `0012_research_scan_cursors_and_generations.sql` and `0013_rusty_terminal_job_updated_index.sql`. Existing migrations 0001–0009 remain unchanged. No migration was executed or applied.
+- Added Job 15 to the dashboard: migration source lineage reconciliation, **100% offline / 0% production change** after exact file-content verification. New authority-fence migration must be numbered after 0013 and remains separate under Job 9.
+- Previous exact head `fb9f184ce166ac57bc934c9f3df0dafa5d559eff` passed all five required workflows: Source CI `53225937570`, fast feedback `53225937588`, offline verification `53225937618`, first-pass writing `53225937635`, CPU profile `53225937589`. Source CI passed 3,299/3,299 tests, one-day AI replay, exact-SHA proof, reproducible build and isolated dry-runs; artifact retained.
+- Source alignment changes the candidate SHA, so Job 1 is **90%** pending all five checks on the new exact head. Job 9 remains 70% offline / 0% production; overall release remains 39% blocked. PR #1675 remains draft/open/unmerged/undeployed.
+- No production resource, migration, fence activation, binding, seed, deployment, heartbeat, public action, paid resource or Barry Onions resource was used.
