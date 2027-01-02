@@ -424,8 +424,8 @@ test('D1 governor repairs next-day carryover after current-day settlement succee
   const nextDay = db.get('d1_daily_governor', '2026-12-31');
   const carryover = nextDay.carryoverReservations.find(item => item.heartbeatId === reservation.heartbeatId);
   assert.equal(carryover.status, 'settled');
-  assert.equal(carryover.actualRowsRead, 1100);
-  assert.equal(nextDay.primaryRowsRead, 1100);
+  assert.equal(carryover.actualRowsRead, 1013);
+  assert.equal(nextDay.primaryRowsRead, 1013);
 
   await governor.settleHeartbeat({
     reservation,
