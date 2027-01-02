@@ -124,11 +124,12 @@ BEGIN
   SELECT RAISE(ABORT, 'rusty-public-action-fence-immutable');
 END;
 
--- The legacy community executor writes its reservation key to the job and
--- transitions that job to running immediately before its direct community
--- POST. It does not create an action_submission marker. Fence that old path at
--- its pre-POST D1 write, while preserving separately identified GET-only
--- recovery transitions for already-started work.
+-- Every transition of a community-reserved job into running is blocked after
+-- fence activation, even when a prepared action_submission marker exists. The
+-- current executor persists running before attempting prepared->started, and
+-- an old Worker may ignore that marker and POST. Already-running jobs may still
+-- persist same-state readback progress; they must be drained or quarantined
+-- before activation because this trigger cannot cancel a send already in flight.
 CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_legacy_community_insert
 BEFORE INSERT ON rusty_runtime_records
 WHEN NEW.record_type = 'job'
@@ -142,13 +143,9 @@ END;
 CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_legacy_community_start
 BEFORE UPDATE OF state, payload_json ON rusty_runtime_records
 WHEN NEW.record_type = 'job'
+  AND OLD.state IS NOT 'running'
   AND NEW.state = 'running'
   AND COALESCE(json_extract(OLD.payload_json, '$.payload.communityReservationKey'), json_extract(OLD.payload_json, '$.communityReservationKey'), json_extract(NEW.payload_json, '$.payload.communityReservationKey'), json_extract(NEW.payload_json, '$.communityReservationKey')) IS NOT NULL
-  AND NOT EXISTS (
-    SELECT 1 FROM rusty_runtime_records AS submission
-    WHERE submission.record_type = 'action_submission'
-      AND submission.parent_id = NEW.record_id
-  )
   AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
 BEGIN
   SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced-legacy-community-executor');
