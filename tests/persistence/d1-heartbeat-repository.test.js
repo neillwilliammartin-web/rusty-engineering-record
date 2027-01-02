@@ -4646,7 +4646,7 @@ test('pending public submission selector waits for the saved retry time and skip
     }
     const intent = createPublicActionIntent({
       id: `intent-${item.id}`,
-      idempotencyKey: communityReservationId ?? `key-${item.id}`,
+      idempotencyKey: item.idempotencyKey,
       kind: item.kind,
       sourceId: item.sourceId,
       payload: item.payload,
