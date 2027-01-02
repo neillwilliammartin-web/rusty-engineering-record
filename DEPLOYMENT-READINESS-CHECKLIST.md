@@ -1,6 +1,6 @@
 # MASTER DEPLOYMENT READINESS — live progress dashboard
 
-**Last reconciled:** 2027-01-02 01:26 UTC  
+**Last reconciled:** 2027-01-02 01:31 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
 **Latest fully green exact PR head:** `28ad177b2eab3e2b5be49eb46b5c9b4ae839c927`; **current PR head:** `28ad177b2eab3e2b5be49eb46b5c9b4ae839c927`.  
@@ -15,7 +15,7 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 
 | # | Deployment job | Complete | Exit condition |
 |---:|---|---:|---|
-| 1 | Exact-head CI and reproducible candidate build | **100%** | All five required workflows passed on exact PR head `28ad177b2eab3e2b5be49eb46b5c9b4ae839c927`: Source CI `53228992403`, fast feedback `53228992368`, offline verification `53228992369`, first-pass writing `53228992388`, CPU profile `53228992411`. Full suite 3,302/3,302; reproducible build, exact prebuilt dry-run, proof/manifest and isolated D1/KV/DO-host dry-runs passed. |
+| 1 | Exact-head CI and reproducible candidate build | **90%** | Previous fully green exact head `28ad177b2eab3e2b5be49eb46b5c9b4ae839c927` passed all five workflows. Current head `fabe92d24cfa6f9c6bd3ab15ba388d8c11487000` has three passes and Source CI failed 1/3,304 due to a fence test inserting its prepared marker after activation; correct fixture ordering and rerun all five. |
 | 2 | D1 stale-estimate admission and safe status-only reporting logic | **85%** | Finish edge-case/source audit; estimator metadata, 90/95-minute age bounds, x2 full-gap estimate and 75% ceilings remain fail-closed. |
 | 3 | Natural stale-D1/status-only heartbeat proof | **0%** | A naturally scheduled production heartbeat proves stale/D1-denied status-only reporting with attributable Worker and Workflow evidence. No synthetic heartbeat. |
 | 4 | Complete D1 snapshot and source-row classification | **65%** | All eight sections, counts, cursors, overflow sentinels and fingerprint are complete; every row has an explicit exact/lossless, unsupported or conflicting classification. |
@@ -33,7 +33,7 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 
 **Exact-head verification (00:57 UTC):** All five required workflows passed on `fb9f184ce166ac57bc934c9f3df0dafa5d559eff`: Source CI `53225937570`, fast PR feedback `53225937588`, offline verification `53225937618`, first-pass writing `53225937635`, offline CPU profile `53225937589`. Source CI passed the full offline suite, one-day AI workload replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs. No production deployment occurred.
 
-**Current focus:** Job 9 — the generic public-action fence now blocks all five public-action kinds from entering `running` after activation, regardless of marker presence, and blocks relabelling a running non-public job into a public-action kind. The community executor now recognises both fence error families and holds denied preparation with `public-action-authority-fenced`, zero public writes and no submission marker. The repository test reflects that a post-fence job start is rejected before preparation. All five required workflows passed on exact head `28ad177b2eab3e2b5be49eb46b5c9b4ae839c927`; Source CI passed 3,302/3,302 tests, one-day AI workload replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs. Job 9 is **80% offline / 0% production**; remaining are the full trigger/alias/rollback/billing matrix and production cutover evidence. Job 15 is **100% offline / 0% production change**. Overall production release remains **39% — BLOCKED**.
+**Current focus:** Job 9 — the generic public-action fence blocks all five public-action job kinds from entering running after activation, regardless of marker presence, and blocks relabelling a running non-public job into a public-action kind. The community executor holds denied preparation with `public-action-authority-fenced`, zero public writes and no submission marker. The current Source CI run on `fabe92d24cfa6f9c6bd3ab15ba388d8c11487000` found one test-fixture ordering error (3,303/3,304 passed): the accepted-outcome prepared marker was being inserted after the fence had already blocked new submissions. The regression setup is being corrected to create that pre-fence row before activation, then rerun exact-head CI. Job 9 remains 80% offline / 0% production; Job 15 100% offline / 0% production change; overall production release 39% — BLOCKED.
 
 ## All remaining work before deployment
 
@@ -553,3 +553,11 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - The fast lane first exposed three fence-related test failures. The executor's fence matcher was broadened to recognise both submission-insert and public-job-start fence errors; denied preparation now returns held / `public-action-authority-fenced` / zero public writes. The repository test now expects the generic fence to reject queued→running before a new marker can be prepared. The application expectation was updated to the explicit fence reason. All three regressions now pass in the 3,302-test exact-head suite.
 - Job 1 advances **90% → 100%**. Job 9 advances **75% → 80% offline / remains 0% production**. Job 15 remains **100% offline / 0% production change**. Overall production release remains **39% — BLOCKED** because live snapshot, resource headroom, deployed Worker/Workflow inventory, started-send drain, production fence, target parity and explicit approvals remain outstanding.
 - No production D1/KV/DO/AI/Workflow operation, migration, fence activation, binding, seed, Worker deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-02T01:31:00Z UTC — fence regression test fixture ordering correction
+
+- Exact current candidate `fabe92d24cfa6f9c6bd3ab15ba388d8c11487000` Source CI completed with 3,303/3,304 tests passing. The one failure was in `tests/persistence/d1-public-action-authority-fence.test.js`: the accepted-outcome prepared marker was inserted after the fence activation, correctly rejected by the new submission-insert trigger before the intended no-send transition assertion could run.
+- Correct the fixture order by inserting the prepared marker and its accepted transport outcome before fence activation, then retain the post-activation assertion that a prepared marker with accepted transport outcome cannot be closed as a no-send readback. This is a test setup correction, not a relaxation of the fence.
+- Current-head fast feedback `53229519424` is still running; Source CI `53229519317` failed due to this one test setup error; offline verification `53229519295`, CPU profile `53229519287` and first-pass writing `53229519284` passed. Job 1 remains **90%** until all five workflows pass on the corrected exact SHA. Job 9 remains **80% offline / 0% production**; Job 15 **100% offline / 0% production change**; overall release **39% — BLOCKED**.
+- No production D1/KV/DO/AI/Workflow operation, migration, fence activation, binding, seed, deployment, heartbeat, public action or Barry Onions resource was used.

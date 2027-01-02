@@ -4773,3 +4773,12 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Fast lane initially exposed three failures: stale repository test expected post-fence queued→running to succeed, and both actual-D1 community executor tests expected the wrong preparation-denied reason. The fence now blocks job start before marker preparation, the executor recognises both fence error families and returns held with `public-action-authority-fenced`, zero public writes and no marker. The application test expects that explicit reason. All tests pass on the exact current head.
 - Job 1 is **100%**. Job 9 is **80% offline / 0% production**. Job 15 is **100% offline / 0% production change**. Overall release remains **39% — BLOCKED**. The next Job 9 slice is full trigger/SQL alias/rollback/billing validation, followed by separately authorised deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine and D1→DO target parity.
 - No live production resource, migration, fence activation, binding, seed, deployment, heartbeat, public action, paid resource or Barry Onions resource was used.
+
+
+## 2027-01-02T01:31:00Z UTC — fence test fixture ordering fix
+
+- Current exact head `fabe92d24cfa6f9c6bd3ab15ba388d8c11487000` Source CI: 3,303/3,304 passed. Failure was test setup: the new accepted-outcome prepared marker was inserted after fence activation, so the correct submission-insert trigger blocked it before the intended transition assertion.
+- Moved the test marker and accepted transport outcome setup before fence activation. The test still asserts the prepared marker cannot be closed as a no-send readback when the durable outcome says transport was accepted. No trigger is weakened.
+- Previous green head `28ad177b2eab3e2b5be49eb46b5c9b4ae839c927` had all five workflows green. Current head has offline verification, CPU profile and first-pass writing green; Source CI failed one test; fast feedback was still running at last check. Rerun all five on the new correction before Job 1 is 100%.
+- Job 9 remains 80% offline / 0% production; Job 15 100% offline / 0% production change; overall release 39% blocked. PR #1675 remains draft/open/unmerged/undeployed.
+- No production resource, migration, fence activation, binding, seed, deployment, heartbeat, public action or Barry Onions resource was used.
