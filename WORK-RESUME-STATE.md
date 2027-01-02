@@ -4817,3 +4817,12 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Production config has no Activity-Control DO binding; Worker exports only retired RustyCoordination, while src/activity-control/index.js is a plain class with default 404 and is not wired into runtime-factory.js. Budget verifier is hard-coded false, so seedDay cannot pass. No binding or seed was added.
 - Job 10 stays 20% until a single transaction atomically verifies lease/caps/owner, consumes reservation, claims action, writes submission send permit and transitions prepared→started. Add crash/replay and legacy-bypass tests; keep production binding absent and verifier closed.
 - Job 9 remains 90% offline / 0% production; Job 1 100%; Job 15 100% offline / 0% production change; overall release 39% blocked.
+
+
+## 2027-01-02T01:47:00Z UTC — transaction-internal submission primitive green
+
+- Current PR #1675 head `865a3d5aed03bb9f5fdf6578adff9dbd28e5269e`; PR remains draft/open/unmerged/undeployed.
+- All five exact-head workflows passed: Source CI `53231314859`, fast feedback `53231314776`, offline verification `53231314769`, first-pass writing `53231314761`, offline CPU profile `53231314824`.
+- Source CI passed 3,306/3,306 tests, one-day AI replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs. Artifact `rusty-production-candidate-865a3d5aed03bb9f5fdf6578adff9dbd28e5269e` retained (3,164,828 bytes).
+- Submission store now exposes transaction-internal read/apply primitives and its public methods delegate to them. Test proves the prepared→started write rolls back with an outer transaction crash and exact replay returns no second POST permit.
+- Job 10 is **25%**. The combined atomic claim remains to be implemented. Job 9 90% offline / 0% production; Job 1 100%; Job 15 100% offline / 0% production change; overall release 39% blocked.

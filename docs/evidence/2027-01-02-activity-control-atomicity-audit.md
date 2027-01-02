@@ -75,3 +75,11 @@ Job 10 remains 20%. The audit identifies the existing atomic sub-transaction and
 - Refactored the submission protocol store to expose read/apply primitives that operate inside an existing SQLite transaction without opening a nested transaction. The public store methods retain their own transaction wrapper and delegate to the same primitive.
 - Added a DO-SQLite test that calls the new primitive inside an outer transaction, injects a pre-commit crash, confirms the submission remains prepared, then commits the prepared→started transition and verifies exact replay returns postAllowed=false.
 - This is the first reusable building block for the cross-record Activity-Control transaction. It does not yet integrate action claim, reservation start and submission start into one operation; Job 10 remains 20% pending that combined method and full crash matrix.
+
+
+## 2027-01-02T01:47:00Z UTC — transaction-internal primitive passed exact-head CI
+
+- Exported readSubmissionInTransaction() and applySubmissionInTransaction() so the submission protocol can be read or transitioned inside a caller-owned DO SQLite transaction without nesting transactionSync(). Existing public store get/apply methods wrap and delegate to these same primitives.
+- Added a crash-injection test: apply prepared→started inside an outer transaction, throw before commit, and confirm state remains prepared; then commit the same transition and confirm exact replay is idempotent and returns postAllowed=false.
+- All five required workflows passed on exact head `865a3d5aed03bb9f5fdf6578adff9dbd28e5269e`; Source CI 3,306/3,306 passed. Artifact retained. This is a tested building block only; no combined claim/send authority or live DO binding exists yet.
+- Job 10 advances to **25%**. The production budget verifier remains closed and no production resource was used.
