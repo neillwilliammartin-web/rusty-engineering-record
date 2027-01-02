@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createD1DailyGovernor, createInitialD1DailyGovernorState } from '../../src/persistence/d1-daily-governor.js';
+import { createD1UsageMeter } from '../../src/persistence/d1-usage-meter.js';
+import { createScheduledHandler } from '../../src/worker/scheduled-handler.js';
 
 const governorPath = new URL('../../src/persistence/d1-daily-governor.js', import.meta.url);
 const workflowPath = new URL('../../src/worker/research-workflow-instance.js', import.meta.url);
@@ -171,7 +174,7 @@ function seedPendingSettlement(db, {
     slotIndex: 0,
     reservedRowsRead,
     reservedRowsWritten,
-    reserveNextDayCarryover: nextDay,
+    reserveNextDayCarryover: true,
     snapshotRetrievedAt: dayUtc + 'T00:10:00.000Z',
     snapshotWindowTo: dayUtc + 'T00:05:00.000Z',
     snapshotAccountWideRowsRead: 0,
