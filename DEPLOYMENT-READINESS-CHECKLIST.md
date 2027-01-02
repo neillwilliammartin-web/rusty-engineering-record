@@ -1,9 +1,9 @@
 # MASTER DEPLOYMENT READINESS — live progress dashboard
 
-**Last reconciled:** 2027-01-02 00:02 UTC  
+**Last reconciled:** 2027-01-02 00:11 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Exact code head checked:** `6f5dbc988250daf9aa0b122173ab8f98689f74e9`  
+**Last fully green code head:** `6f5dbc988250daf9aa0b122173ab8f98689f74e9`; **current candidate head awaiting CI:** `4c146926cc64e1a338b262ffb0b692a10950223a`  
 **Candidate state:** open, draft, unmerged, undeployed.  
 **Overall production-release progress:** **39% — BLOCKED** (existing tracked baseline; not increased by offline-only tests).
 
@@ -15,7 +15,7 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 
 | # | Deployment job | Complete | Exit condition |
 |---:|---|---:|---|
-| 1 | Exact-head CI and reproducible candidate build | **100%** | All five required workflows pass on the final exact candidate SHA; production build is reproducible and its deployable-asset manifest is tied to that SHA. |
+| 1 | Exact-head CI and reproducible candidate build | **90%** | All five required workflows pass on the final exact candidate SHA; production build is reproducible and its deployable-asset manifest is tied to that SHA. |
 | 2 | D1 stale-estimate admission and safe status-only reporting logic | **85%** | Finish edge-case/source audit; estimator metadata, 90/95-minute age bounds, x2 full-gap estimate and 75% ceilings remain fail-closed. |
 | 3 | Natural stale-D1/status-only heartbeat proof | **0%** | A naturally scheduled production heartbeat proves stale/D1-denied status-only reporting with attributable Worker and Workflow evidence. No synthetic heartbeat. |
 | 4 | Complete D1 snapshot and source-row classification | **65%** | All eight sections, counts, cursors, overflow sentinels and fingerprint are complete; every row has an explicit exact/lossless, unsupported or conflicting classification. |
@@ -23,20 +23,20 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 | 6 | Usage/community reservation history and operational lifecycle parity | **90% offline / 0% operational** | Preserve both history families exactly, then prove owner, chain, claim/settle/release and restart semantics in the target without turning history into authority. |
 | 7 | One-generation snapshot → seed builder → DO import acknowledgement | **50% offline / 0% production** | Prove one fingerprinted generation end-to-end in fixtures; then repeat against the verified production D1 snapshot and authorised DO target with independent budget evidence. |
 | 8 | Public-action inventory and uncertain-outcome reconciliation | **75%** | Resolve remaining uncertain/not-visible actions using GET/readback only; no POST replay. Preserve positive visibility and legacy evidence. |
-| 9 | D1 authority fence, legacy Workflow bypass audit and started-send drain | **65% offline / 0% production** | Marker-backed post/reply path has fixture fence coverage, but the older heartbeat executor still sends follow-agent/thread-participation directly without an action_submission marker. Route it through the durable submission lifecycle or fail closed; then prove all entrypoints/retries, immutable evidence, and started-send drain. |
+| 9 | D1 authority fence, legacy Workflow bypass audit and started-send drain | **65% offline / 0% production** | The direct community sender has now been changed to require prepared→started→receipt→readback markers bound to its community reservation. The local fence fixture distinguishes this marker-backed route from legacy unmarked job starts. Exact-head tests have not yet run; after they pass, re-audit every entrypoint/retry and prove production fence migration, started-send drain and immutable evidence. |
 | 10 | Atomic shared Activity-Control authority and live reservation/claim ports | **20%** | One atomic authority owns lease, profile/daily/heartbeat caps, pacing, resource reservations and submission claims; no legacy route can bypass it. |
 | 11 | Complete D1-independent stale-D1 activity runtime | **20%** | Bounded discovery, notifications, thread reads, Gemma drafting, comments/replies, thread participation and posts all work with the same authority and lifecycle as the normal path. |
 | 12 | Production AI reservation authority at every call site | **0%** | Durable independent AI reserve/settle is integrated into every provider call site; production grants remain closed until budget proof passes. |
 | 13 | Provider request-level AI attribution and account-wide resource/billing proof | **20%** | Obtain independently verifiable provider request IDs and exact reservation joins; prove current D1, AI and all five DO dimensions within 75% ceilings; close remaining D1 trigger-cost attribution. |
 | 14 | Final release governance and separately approved cutover | **20%** | Recheck Workflow drain, migration ledger, dependency policy and final exact-head CI; align audit docs; obtain separate explicit approval for merge, migration/fence, DO binding/seed, deployment and live validation. |
 
-**Current focus:** Job 9 — source audit found a legacy bypass: the heartbeat engine still calls `executeCommunityActionJob` for follow-agent/thread-participation, whose D1-backed branch reaches `communityActions.submit(intent)` without creating an `action_submission` marker. The fixture fence cannot block a network POST that never crosses its marker table. Audit evidence is recorded in `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`. Route this path through the same prepared→started→receipt→readback lifecycle or fail closed, then add an actual-repository regression test. Job 7 remains 50% offline / 0% production; its manifest inventory is fingerprint-bound and explicitly empty. Job 1 remains complete on exact code head `6f5dbc988250daf9aa0b122173ab8f98689f74e9`.
+**Current focus:** Job 9 — the D1 community executor now writes a reservation-bound prepared marker before moving the job to running, requires the atomic started result before POST, saves a bounded receipt, and closes the marker only after a definitive saved outcome/readback. The local fence fixture allows a marker-backed job transition but still blocks the prepared→started transition after activation; legacy unmarked community starts remain blocked. Code and test-double changes are recorded in `docs/evidence/2027-01-02-community-action-submission-marker-integration.md`. Exact-head CI has not yet returned, so Job 9 stays 65% offline / 0% production. Job 7 remains 50% offline / 0% production. Job 1 is reduced to 90% pending exact-head CI on current candidate `4c146926cc64e1a338b262ffb0b692a10950223a`; last fully green code head remains `6f5dbc988250daf9aa0b122173ab8f98689f74e9`.
 
 ## All remaining work before deployment
 
 | Workstream / acceptance requirement | Complete | Remaining / exit condition |
 |---|---:|---|
-| Exact-head CI and candidate build proof | **100%** | All five required workflows passed on exact code head `6f5dbc988250daf9aa0b122173ab8f98689f74e9`: Source CI `53218917936`, fast PR feedback `53218917891`, offline verification `53218917919`, first-pass writing `53218917896`, offline CPU profile `53218918004`. Source CI passed all 3,291 offline tests (0 failures), one-day AI replay, exact-commit acceptance proof, reproducible production build, deployable-asset hashing/archive, exact prebuilt upload dry-run, proof attachment, manifest upload, and isolated D1/KV/DO-host dry-runs. Repeat on any later candidate code head. |
+| Exact-head CI and candidate build proof | **90%** | The previous exact code head `6f5dbc988250daf9aa0b122173ab8f98689f74e9` passed all five required workflows:  Source CI `53218917936`, fast PR feedback `53218917891`, offline verification `53218917919`, first-pass writing `53218917896`, offline CPU profile `53218918004`. Source CI passed all 3,291 offline tests (0 failures), one-day AI replay, exact-commit acceptance proof, reproducible production build, deployable-asset hashing/archive, exact prebuilt upload dry-run, proof attachment, manifest upload, and isolated D1/KV/DO-host dry-runs. Repeat on any later candidate code head. |
 | D1 stale-estimate admission logic | **85%** | Candidate validates persisted estimator, 90-minute retrieval age / 95-minute reporting-window bound, full-gap x2 estimate and 75% working ceiling. Finish remaining edge-case/source audit; fail closed. Estimate-only data must never be called provider-verified. |
 | Natural stale-D1 / status-only proof | **0%** | No synthetic heartbeat. Observe a naturally scheduled production heartbeat proving D1-denied/stale path persists and reports status-only correctly, with attributable Worker/Workflow evidence. |
 | Full D1-independent public-activity runtime | **20%** | Implement and prove D1-free discovery, notification state, thread reads, drafting, comments/replies, thread participation and original posts. Normal and stale paths must share authority, caps, pacing and submission lifecycle. |
@@ -408,3 +408,13 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Job 7 moves from **40% offline to 50% offline / 0% production**. The offline end-to-end path is now proven. Remaining: production D1 snapshot/readback, real public-profile feed evidence, independently verified account-wide DO grant, production fence/target integration, and exact production-side readback/restart parity.
 - Job 1 is **100%** on the exact SHA above. Overall production-release progress remains **39% — BLOCKED**; fixture success does not clear production gates.
 - PR #1675 remains open/draft/unmerged/undeployed. No production D1/KV/DO/AI/Workflow operation, migration, fence activation, Worker deployment, heartbeat or public Moltbook action occurred. No paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-02T00:11:00Z UTC — Job 9 community sender moved behind durable submission markers; validation pending
+
+- Current candidate code head: `4c146926cc64e1a338b262ffb0b692a10950223a`. Last fully green exact code head remains `6f5dbc988250daf9aa0b122173ab8f98689f74e9`.
+- The follow-agent/thread-participation executor now requires preparation, atomic start, receipt save and definitive readback completion markers before reporting a completed action. The prepared marker is bound to the community reservation key; it is written while the job is queued, then the job is moved to running, then start is claimed. The network adapter is called only after a `started` result.
+- The D1 repository permits preparation from queued or running state, while `beginPublicActionSubmission` remains running-only. The local fixture's legacy-job trigger now permits a running transition only if an action_submission marker already exists for that job; the one-way marker fence still blocks prepared→started after activation.
+- Unit, application and D1 fence tests were updated. These changes are **not yet validated**: no workflow run or combined commit status was returned for current candidate SHA `4c146926...`. Job 9 remains 65% offline / 0% production. Job 1 is 90% until exact-head CI/build proof is restored.
+- Audit details: `docs/evidence/2027-01-02-community-action-submission-marker-integration.md`.
+- PR #1675 remains open/draft/unmerged/undeployed. No live Cloudflare resource, production migration/fence, Worker deployment, heartbeat, public Moltbook action or paid resource was used. No Barry Onions resource was touched.
