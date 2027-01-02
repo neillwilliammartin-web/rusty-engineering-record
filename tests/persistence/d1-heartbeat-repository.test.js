@@ -4564,7 +4564,7 @@ test('running jobs are due only while a durable public submission marker needs r
   const saveIntent = async item => {
     const intent = createPublicActionIntent({
       id: `intent-${item.id}`,
-      idempotencyKey: `key-${item.id}`,
+      idempotencyKey: communityReservationId ?? `key-${item.id}`,
       kind: item.kind,
       sourceId: item.sourceId,
       payload: item.payload,
