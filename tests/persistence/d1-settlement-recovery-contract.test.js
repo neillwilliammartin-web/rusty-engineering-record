@@ -73,3 +73,305 @@ test('case 7: failure-report failure cannot suppress settlement closure; duplica
   assert.match(scheduled, /rusty-online-/u);
   assert.match(scheduled, /already_exists|already-exists|instance\.already_exists/u);
 });
+
+
+// Behavioural fault-injection harness. These tests execute the real governor and
+// scheduled handler against an in-memory D1/Workflow double; no network or live
+// Cloudflare binding is involved.
+class FakeD1 {
+  constructor() {
+    this.records = new Map();
+    this.operations = [];
+    this.faults = [];
+  }
+
+  key(type, id) { return type + ':' + id; }
+
+  seed(type, id, payload) {
+    this.records.set(this.key(type, id), {
+      record_type: type,
+      record_id: id,
+      created_at: payload.createdAt,
+      updated_at: payload.updatedAt,
+      payload_json: JSON.stringify(payload)
+    });
+  }
+
+  payload(type, id) {
+    const row = this.records.get(this.key(type, id));
+    return row ? JSON.parse(row.payload_json) : null;
+  }
+
+  failNext(operation, predicate, mode = 'conflict') {
+    this.faults.push({ operation, predicate, mode });
+  }
+
+  prepareAdmitted(queryId, ...values) {
+    const db = this;
+    return {
+      async all() {
+        db.operations.push({ operation: 'all', queryId, values });
+        if (queryId === 'daily-governor-read-records') {
+          const [snapshotType, snapshotId, stateType, day, nextType, nextDay] = values;
+          return { results: [
+            db.records.get(db.key(snapshotType, snapshotId)),
+            db.records.get(db.key(stateType, day)),
+            db.records.get(db.key(nextType, nextDay))
+          ].filter(Boolean) };
+        }
+        if (queryId === 'daily-governor-read-latest-snapshot') {
+          const row = db.records.get(db.key(values[0], values[1]));
+          return { results: row ? [{ payload_json: row.payload_json }] : [] };
+        }
+        throw new Error('Unexpected fake D1 read: ' + queryId);
+      },
+      async run() {
+        db.operations.push({ operation: 'run', queryId, values });
+        const faultIndex = db.faults.findIndex(fault =>
+          fault.operation === queryId && fault.predicate(values));
+        const fault = faultIndex >= 0 ? db.faults.splice(faultIndex, 1)[0] : null;
+        if (fault?.mode === 'conflict') return { meta: { changes: 0 } };
+
+        if (queryId === 'daily-governor-insert-state') {
+          const [type, id, createdAt, updatedAt, payloadJson] = values;
+          const key = db.key(type, id);
+          if (db.records.has(key)) return { meta: { changes: 0 } };
+          db.records.set(key, { record_type: type, record_id: id, created_at: createdAt, updated_at: updatedAt, payload_json: payloadJson });
+          if (fault?.mode === 'commit-then-timeout') throw new Error('injected acknowledgement timeout after insert commit');
+          return { meta: { changes: 1 } };
+        }
+        if (queryId === 'daily-governor-update-state-cas') {
+          const [updatedAt, payloadJson, type, id, expectedRaw] = values;
+          const key = db.key(type, id);
+          const existing = db.records.get(key);
+          if (!existing || existing.payload_json !== expectedRaw) return { meta: { changes: 0 } };
+          existing.updated_at = updatedAt;
+          existing.payload_json = payloadJson;
+          if (fault?.mode === 'commit-then-timeout') throw new Error('injected acknowledgement timeout after CAS commit');
+          return { meta: { changes: 1 } };
+        }
+        throw new Error('Unexpected fake D1 write: ' + queryId);
+      }
+    };
+  }
+}
+
+function seedPendingSettlement(db, {
+  dayUtc = '2027-01-02',
+  heartbeatId = 'rusty-online-20270102001500000',
+  nextDay = true,
+  reservedRowsRead = 13,
+  reservedRowsWritten = 8
+} = {}) {
+  const state = createInitialD1DailyGovernorState(dayUtc, dayUtc + 'T00:10:00.000Z');
+  const reservation = {
+    version: 1,
+    heartbeatId,
+    dayUtc,
+    slotIndex: 0,
+    reservedRowsRead,
+    reservedRowsWritten,
+    reserveNextDayCarryover: nextDay,
+    snapshotRetrievedAt: dayUtc + 'T00:10:00.000Z',
+    snapshotWindowTo: dayUtc + 'T00:05:00.000Z',
+    snapshotAccountWideRowsRead: 0,
+    snapshotAccountWideRowsWritten: 0,
+    estimatedRowsRead: 0,
+    estimatedRowsWritten: 0,
+    status: 'pending',
+    createdAt: dayUtc + 'T00:15:00.000Z'
+  };
+  state.reservations.push({ ...reservation });
+  db.seed('d1_daily_governor', dayUtc, state);
+  if (nextDay) {
+    const next = createInitialD1DailyGovernorState('2027-01-03', dayUtc + 'T00:10:00.000Z');
+    next.carryoverReservations.push({
+      heartbeatId,
+      status: 'pending',
+      reservedRowsRead,
+      reservedRowsWritten,
+      createdAt: reservation.createdAt
+    });
+    db.seed('d1_daily_governor', '2027-01-03', next);
+  }
+  return reservation;
+}
+
+const completeUsage = Object.freeze({
+  status: 'complete',
+  rowsRead: 10,
+  rowsWritten: 2,
+  queryCount: 4,
+  unknownMetadataCount: 0
+});
+
+test('behaviour: CAS commit followed by lost acknowledgement is read back and retried without double charge', async () => {
+  const db = new FakeD1();
+  const reservation = seedPendingSettlement(db);
+  db.failNext('daily-governor-update-state-cas',
+    values => values[3] === reservation.dayUtc, 'commit-then-timeout');
+  const governor = createD1DailyGovernor(db);
+  const result = await governor.settleHeartbeat({
+    reservation, usageSnapshot: completeUsage, settledAt: '2027-01-02T00:20:00.000Z'
+  });
+  assert.equal(result.status, 'settled');
+  const state = db.payload('d1_daily_governor', reservation.dayUtc);
+  assert.equal(state.reservations[0].status, 'settled');
+  assert.equal(state.primaryRowsRead, 23);
+  assert.equal(state.primaryRowsWritten, 10);
+  assert.equal(db.operations.filter(item => item.queryId === 'daily-governor-update-state-cas').length, 2);
+});
+
+test('behaviour: partial current-day settlement recovers a failed next-day carryover insert', async () => {
+  const db = new FakeD1();
+  const reservation = seedPendingSettlement(db, { nextDay: false });
+  db.failNext('daily-governor-insert-state',
+    values => values[1] === '2027-01-03', 'conflict');
+  const governor = createD1DailyGovernor(db);
+  const result = await governor.settleHeartbeat({
+    reservation, usageSnapshot: completeUsage, settledAt: '2027-01-02T23:59:00.000Z'
+  });
+  assert.equal(result.status, 'settled');
+  assert.equal(db.payload('d1_daily_governor', reservation.dayUtc).primaryRowsRead, 23);
+  const next = db.payload('d1_daily_governor', '2027-01-03');
+  assert.equal(next.carryoverReservations[0].status, 'released');
+  assert.equal(next.primaryRowsRead, 0);
+});
+
+test('behaviour: replaying an already committed settlement does not double-charge either UTC day', async () => {
+  const db = new FakeD1();
+  const reservation = seedPendingSettlement(db);
+  const governor = createD1DailyGovernor(db);
+  const first = await governor.settleHeartbeat({
+    reservation, usageSnapshot: completeUsage, settledAt: '2027-01-03T00:01:00.000Z',
+    settlementId: 'slot-settlement-1', settlementFingerprint: 'sha256:known-usage-10-2'
+  });
+  const afterFirstCurrent = db.payload('d1_daily_governor', reservation.dayUtc).primaryRowsRead;
+  const afterFirstNext = db.payload('d1_daily_governor', '2027-01-03').primaryRowsRead;
+  const second = await governor.settleHeartbeat({
+    reservation, usageSnapshot: completeUsage, settledAt: '2027-01-03T00:01:00.000Z',
+    settlementId: 'slot-settlement-1', settlementFingerprint: 'sha256:known-usage-10-2'
+  });
+  assert.deepEqual(second, first);
+  assert.equal(db.payload('d1_daily_governor', reservation.dayUtc).primaryRowsRead, afterFirstCurrent);
+  assert.equal(db.payload('d1_daily_governor', '2027-01-03').primaryRowsRead, afterFirstNext);
+  assert.equal(afterFirstCurrent, 23);
+  assert.equal(afterFirstNext, 23);
+});
+
+test('behaviour: a changed fingerprint for an existing settlement identity is rejected without mutation', async () => {
+  const db = new FakeD1();
+  const reservation = seedPendingSettlement(db, { nextDay: false });
+  const governor = createD1DailyGovernor(db);
+  await governor.settleHeartbeat({
+    reservation, usageSnapshot: completeUsage, settledAt: '2027-01-02T00:20:00.000Z',
+    settlementId: 'slot-settlement-1', settlementFingerprint: 'sha256:known-usage-10-2'
+  });
+  const before = db.payload('d1_daily_governor', reservation.dayUtc);
+  await assert.rejects(governor.settleHeartbeat({
+    reservation,
+    usageSnapshot: { ...completeUsage, rowsRead: 11 },
+    settledAt: '2027-01-02T00:21:00.000Z',
+    settlementId: 'slot-settlement-1',
+    settlementFingerprint: 'sha256:known-usage-11-2'
+  }), error => error?.code === 'd1-governor-settlement-conflict');
+  assert.deepEqual(db.payload('d1_daily_governor', reservation.dayUtc), before);
+});
+
+test('behaviour: unknown-to-settled requires an authorised, versioned reconciliation and counts once', async () => {
+  const db = new FakeD1();
+  const reservation = seedPendingSettlement(db, { nextDay: false });
+  const governor = createD1DailyGovernor(db);
+  await governor.settleHeartbeat({
+    reservation, usageSnapshot: { status: 'unknown', rowsRead: 0, rowsWritten: 0, queryCount: 1, unknownMetadataCount: 1 },
+    settledAt: '2027-01-02T00:20:00.000Z'
+  });
+  const reconcile = governor.reconcileUnknownSettlement;
+  assert.equal(typeof reconcile, 'function');
+  const result = await reconcile({
+    reservation,
+    usageSnapshot: completeUsage,
+    settlementId: 'slot-settlement-1',
+    settlementFingerprint: 'sha256:known-usage-10-2',
+    authorisedBy: 'Neill',
+    authorisedAt: '2027-01-02T00:30:00.000Z',
+    changeReference: 'issue-1676-reconciliation-1',
+    reconciliationRevision: 1
+  });
+  assert.equal(result.status, 'settled');
+  const state = db.payload('d1_daily_governor', reservation.dayUtc);
+  assert.equal(state.primaryRowsRead, 23);
+  assert.equal(state.reservations[0].status, 'settled');
+  assert.equal(state.reservations[0].reconciliationRevision, 1);
+});
+
+test('behaviour: known cost-bound violation retains measured usage without labelling metadata unknown', async () => {
+  const meter = createD1UsageMeter();
+  assert.throws(() => meter.recordResult(
+    { meta: { rows_read: 7, rows_written: 2 } },
+    { queryId: 'fixture-known-bound', rowsRead: 6, rowsWritten: 2, basis: 'fixture' }
+  ), error => error?.code === 'd1-query-cost-bound-violated');
+  const snapshot = meter.snapshot();
+  assert.equal(snapshot.rowsRead, 7);
+  assert.equal(snapshot.rowsWritten, 2);
+  assert.equal(snapshot.unknownMetadataCount, 0);
+  assert.equal(snapshot.status, 'complete');
+});
+
+test('behaviour: duplicate same-slot Cron resolves one deterministic Workflow instance', async () => {
+  const handler = createScheduledHandler({ createRuntime: async () => { throw new Error('runtime must not be created'); }, logger: null });
+  const instances = new Map();
+  const createdIds = [];
+  const binding = {
+    async create({ id }) {
+      createdIds.push(id);
+      if (instances.has(id)) throw new Error('workflow instance already exists (instance.already_exists)');
+      const instance = { id, status: async () => ({ status: 'running' }) };
+      instances.set(id, instance);
+      return instance;
+    },
+    async get(id) { return instances.get(id) ?? null; }
+  };
+  const controller = { cron: '15,45 * * * *', scheduledTime: Date.parse('2027-01-02T00:15:00.000Z') };
+  const env = { RUSTY_WORKFLOW_REQUIRED: 'true', RUSTY_RESEARCH_WORKFLOW: binding };
+  const first = await handler(controller, env);
+  const duplicate = await handler(controller, env);
+  assert.equal(first.logicalHeartbeatId, 'rusty-online-20270102001500000');
+  assert.equal(duplicate.logicalHeartbeatId, first.logicalHeartbeatId);
+  assert.equal(instances.size, 1);
+  assert.equal(createdIds.length, 2);
+});
+
+test('behaviour: ambiguous Workflow create timeout is resolved by deterministic-ID readback', async () => {
+  const handler = createScheduledHandler({ createRuntime: async () => { throw new Error('runtime must not be created'); }, logger: null });
+  const instances = new Map();
+  let createCalls = 0;
+  let getCalls = 0;
+  const binding = {
+    async create({ id }) {
+      createCalls += 1;
+      instances.set(id, { id, status: async () => ({ status: 'running' }) });
+      throw new Error('injected timeout after Workflow create commit');
+    },
+    async get(id) { getCalls += 1; return instances.get(id) ?? null; }
+  };
+  const result = await handler(
+    { cron: '15,45 * * * *', scheduledTime: Date.parse('2027-01-02T00:15:00.000Z') },
+    { RUSTY_WORKFLOW_REQUIRED: 'true', RUSTY_RESEARCH_WORKFLOW: binding }
+  );
+  assert.equal(createCalls, 1);
+  assert.equal(getCalls, 1);
+  assert.equal(result.logicalHeartbeatId, 'rusty-online-20270102001500000');
+  assert.equal(result.workflowInstanceId, result.logicalHeartbeatId);
+  assert.equal(result.workflowDuplicate, true);
+});
+
+test('behaviour: finalisation leaves exactly the 13/8 settlement reserve inside the 10,000/10,628 envelope', async () => {
+  const { D1_DAILY_GOVERNOR_LIMITS: limits } = await import('../../src/persistence/d1-daily-governor.js');
+  assert.equal(limits.settlementRowsReadReserve, 13);
+  assert.equal(limits.settlementRowsWrittenReserve, 8);
+  assert.equal(limits.finalizationStepRowsRead, 9_987);
+  assert.equal(limits.finalizationStepRowsWritten, 10_620);
+  assert.equal(limits.finalizationStepRowsRead + limits.settlementRowsReadReserve, limits.finalizationReserveRowsRead);
+  assert.equal(limits.finalizationStepRowsWritten + limits.settlementRowsWrittenReserve, limits.finalizationReserveRowsWritten);
+});
