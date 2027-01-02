@@ -183,10 +183,25 @@ test('ordinary comment submission requires an exact source-post GET before trans
       return { accepted: true, status: 201, remoteId: 'remote-source-comment' };
     }
   };
-  const result = await engine.submitPublicActionWorkUnit({ platform, intent });
+  const result = await engine.submitPublicActionWorkUnit({ platform, intent, storage: durableSubmissionMarkerFixture() });
   assert.equal(result.transportOutcome, 'accepted');
   assert.deepEqual(events, [['source-get', 'source-post-1'], ['submit']]);
   assert.equal(submissions, 1);
+});
+
+test('public submission fails closed when durable submission marker storage is missing', async () => {
+  let submissions = 0;
+  await assert.rejects(engine.submitPublicActionWorkUnit({
+    platform: { async submit() { submissions += 1; return { accepted: true }; } },
+    intent: {
+      id: 'markerless-public-action',
+      idempotencyKey: 'markerless-public-action-key',
+      kind: 'post',
+      sourceId: 'markerless-slot',
+      payload: { text: 'Must remain unsent without durable authority.' }
+    }
+  }), /durable preparation and start markers/u);
+  assert.equal(submissions, 0);
 });
 
 test('ordinary comment submission refuses mismatched or empty source-post evidence', async () => {
@@ -217,6 +232,7 @@ test('ordinary comment submission refuses mismatched or empty source-post eviden
 test('ordinary comment submission refuses transport when the protected source-read lane fails', async () => {
   let submissions = 0;
   const result = await engine.submitPublicActionWorkUnit({
+    storage: durableSubmissionMarkerFixture(),
     platform: {
       async readSourcePost() { throw new Error('protected source read unavailable'); },
       async submit() { submissions += 1; return { accepted: true }; }
@@ -458,7 +474,7 @@ test('public submission and API readback are independent bounded work units', as
     }
   };
 
-  const submitted = await engine.submitPublicActionWorkUnit({ platform, intent });
+  const submitted = await engine.submitPublicActionWorkUnit({ platform, intent, storage: durableSubmissionMarkerFixture() });
   assert.equal(submitted.transportOutcome, 'accepted');
   assert.equal(submitted.submissionResult.remoteId, 'remote-comment-1');
   assert.equal(submissions, 1);
@@ -838,7 +854,7 @@ test('disabled public action readback is a no-network terminal observation', asy
       throw new Error('disabled action must not be read back');
     }
   };
-  const submitted = await engine.submitPublicActionWorkUnit({ platform, intent });
+  const submitted = await engine.submitPublicActionWorkUnit({ platform, intent, storage: durableSubmissionMarkerFixture() });
   assert.equal(submitted.transportOutcome, 'disabled');
   const observed = await engine.readPublicActionWorkUnit({
     platform, intent,
