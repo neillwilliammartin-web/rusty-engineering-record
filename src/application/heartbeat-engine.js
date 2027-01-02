@@ -2243,11 +2243,20 @@ export async function runHeartbeat(input, ports) {
   // accidentally make an old reservation look like fresh work.
   const heldReadbackRecoveryIds = new Set();
   const readbackRecoveryCheckCache = new Map();
+  const staleRunRecoveredActionIds = new Set(
+    Array.isArray(input.staleRunRecoveredActionIds)
+      ? input.staleRunRecoveredActionIds.filter(id => typeof id === 'string') : []
+  );
+  const wasRecoveredByStaleRun = candidate =>
+    staleRunRecoveredActionIds.has(candidate.id) ||
+    (typeof candidate.payload?.communityActionIntentId === 'string' &&
+      staleRunRecoveredActionIds.has(candidate.payload.communityActionIntentId));
   const refreshReadbackRecoveryIds = async () => {
     heldReadbackRecoveryIds.clear();
     const candidates = input.jobs.filter(candidate =>
       ['queued', 'deferred', 'running', 'held', 'completed'].includes(candidate.state) &&
       PUBLIC_ACTION_KINDS.has(candidate.kind) &&
+      !wasRecoveredByStaleRun(candidate) &&
       isDue({ ...candidate, state: 'queued' }, nowMs));
     const unchecked = candidates.filter(candidate => !readbackRecoveryCheckCache.has(candidate.id));
     if (unchecked.length) {
