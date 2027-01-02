@@ -1,36 +1,38 @@
 # 2027-01-02 — legacy public-action send-path audit
 
-## Result
+## Current result
 
-**Job 9 is not complete.** The current local D1 authority-fence fixture protects rows of type `action_submission`, but one legacy public-write path does not create or advance such a row before sending.
+**The previously suspected unmarked D1 community POST path is no longer present in the current candidate source.** The earlier finding below is retained as history but is superseded by the marker lifecycle implementation and actual-D1 fence regressions.
 
-This is an offline source audit only. No production resources were read or changed.
+This is an offline source and fixture audit only. No production resources were read or changed.
 
-## Proven call path
+## Current proven call path
 
-1. `src/application/heartbeat-engine.js` imports `executeCommunityActionJob` from `src/application/community-action-executor.js`.
-2. The heartbeat engine invokes it for:
-   - GET-only thread readback recovery (around line 2325), with `readbackOnly: true`.
-   - Normal `follow-agent` and `thread-participation` work (around line 2943), with `readbackOnly` only for Profile B recovery.
-3. `src/application/community-action-executor.js` checks `storage.claimAction` around lines 429–442. If that method exists, it returns `safe-work-pending` because the reservation-to-claim handoff is not integrated.
-4. The D1-backed repository does not expose `claimAction`, so the guard is skipped for that adapter.
-5. After saving the intent, reservation and running job, the executor calls `communityActions.submit(intent)` directly around line 718.
-6. It later performs readback and persists the public outcome, but there is no durable `action_submission` prepared/started marker before the external write.
+1. The heartbeat engine invokes `executeCommunityActionJob` for normal `follow-agent` / `thread-participation` work and GET-only recovery.
+2. The executor requires durable preparation, receipt and readback repository methods. It saves the immutable intent and reservation, persists the running job, and requires `beginPublicActionSubmission(...)` to return `started` before calling `communityActions.submit(intent)`.
+3. If preparation or start is denied, the executor holds the job and returns zero public writes. Reused/started work goes through the GET-only recovery path; it is not POSTed again.
+4. The central heartbeat/Cron and Workflow path uses `submitPublicActionWorkUnit`, which requires the same durable marker methods and a newly authorised started marker before calling the platform submit adapter. An already-started marker is not a second POST permit.
+5. The platform community-action client contains the HTTP write implementation; callers reach it through the guarded executor or shared submission work unit.
 
-## Why the current D1 fence does not cover it
+The `storage.claimAction` guard remains relevant to the separate Activity-Control/DO adapter: that adapter fails closed until its atomic claim lifecycle is integrated. It is not evidence that the D1 adapter bypasses the D1 submission marker.
 
-The fixture fence in `tests/fixtures/d1/public-action-authority-fence.sql` blocks new `action_submission` inserts and prepared-to-started transitions after the singleton fence is activated. It cannot block an external POST that is issued without creating that submission marker.
+## D1 fixture evidence
 
-Therefore a production migration that merely installs the existing trigger set would protect the central post/notification-reply submission path, but would not by itself close this legacy follow/thread-participation path.
+- The one-way fixture blocks new submission markers and prepared→started transitions after activation; it preserves already-started evidence for terminal receipt/readback handling and prevents forged transitions or deletion.
+- The actual D1 repository/executor regression proves a marker-backed `thread-participation` action is held before the external submit call when the fence is active.
+- A second actual-D1 regression has now been added for `follow-agent`, using the same repository methods and fixture. It asserts a held result, zero public writes and zero calls to `communityActions.submit`. This new test is not yet validated by exact-head CI.
+- Application-level tests separately prove the DO-backed follow route fails closed while atomic Activity-Control claims are unavailable.
 
-## Required correction before Job 9 can pass
+## Remaining correction and cutover proof
 
-- Route follow-agent and thread-participation sends through the same durable prepared → started → receipt → GET-readback lifecycle as other public actions, with the D1 fence trigger as the atomic final gate; or remove the legacy direct-send path and fail closed until the shared Activity-Control claim lifecycle is integrated.
-- Ensure an already-started marker can only be reconciled by GET/readback and never POSTed again.
-- Prove all direct public network writes have one guarded entrypoint. Include the normal Cron/heartbeat path, Workflow path, retries, recovery and any old scheduled entrypoint.
-- Add a regression test using the actual D1 repository methods and the fence fixture: when the fence is active, follow-agent and thread-participation cannot reach `communityActions.submit`; when a marker was started before activation, only receipt/readback reconciliation is permitted.
-- Reconcile all pre-fence started sends from immutable snapshot evidence; quarantine any ambiguous send and do not replay POSTs.
-- Only after offline proof, design the production migration and obtain the separate explicit approval required for activation.
+- Complete the direct network-write inventory across normal Cron/heartbeat, Workflow, retry, recovery, and legacy scheduled entrypoints; confirm there is no second caller or alternate transport path.
+- Prove exact no-send retry identity and that an already-started action can only be reconciled by GET/readback.
+- Run the actual-D1 follow-agent and thread-participation fence regressions on the final exact candidate SHA.
+- Design and review the production fence migration, including atomic trigger coverage for every submission state transition and all relevant write aliases.
+- Reconcile pre-fence started sends from immutable snapshot evidence; quarantine ambiguous outcomes and never replay POSTs.
+- Prove target D1→DO import parity, durable restart/readback, old Workflow drain and no post-fence write bypass.
+- Production migration, fence activation and live validation require separate explicit authorisation.
+
 
 ## Source files reviewed
 
@@ -80,3 +82,12 @@ Therefore a production migration that merely installs the existing trigger set w
 - Exact candidate SHA at this checkpoint: `210cf52f3771749cb304f419d47e8e7086ee45b8`. First-pass writing, offline verification, fast PR feedback and isolated CPU profile passed on this SHA. Full Source CI was queued/running and had not yet returned; no all-five exact-head pass is claimed.
 - This closes the offline call-path review slice but does not close Job 9. The production migration, production D1 fence activation, full deployed old Worker/Workflow inventory, pre-fence started-send drain/quarantine, immutable production snapshot/import acknowledgement and production parity remain outstanding. No live resources or public actions were used.
 - Job 9 remains **65% offline / 0% production** pending exact-head Source CI and remaining cutover evidence. Overall release remains **39% — BLOCKED**.
+
+
+## 2027-01-02T00:50:00Z UTC — actual-D1 follow-agent fence regression added
+
+- Added `actual D1 repository fence stops follow-agent executor before direct POST` to `tests/persistence/d1-heartbeat-repository.test.js`.
+- The test persists a follow-agent job and immutable per-attempt intent using the actual D1 repository, activates the local one-way fence fixture, then calls the real community executor. Acceptance: held at preparation, zero public writes, zero `communityActions.submit` calls, and no submission marker created.
+- Existing actual-D1 thread-participation regression remains in place. Both community action kinds now have direct executor/fence regression coverage in the fixture suite; this is not production migration evidence.
+- Exact candidate code commit containing the new test: `4fd3015eb92a64ae1f8c7b7c40e6f7dbd145653e`. Exact-head CI has not yet returned for this commit.
+- No percentage increase: Job 9 remains **65% offline / 0% production** pending test validation and remaining all-entrypoint, migration, started-send drain and production-parity proof.
