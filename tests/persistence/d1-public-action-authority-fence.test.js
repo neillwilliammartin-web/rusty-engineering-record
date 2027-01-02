@@ -168,6 +168,10 @@ test('one-way fence blocks every legacy public-action job start while allowing t
   await insertJob('marker-backed-community');
   await insertJob('legacy-community-already-running', 'running');
   await db.prepare(
+    'INSERT INTO rusty_runtime_records(record_type,record_id,state,created_at,updated_at,payload_json) ' +
+    "VALUES('job','legacy-discovery-already-running','running',?,?,?)"
+  ).bind(at, at, JSON.stringify({ kind: 'discovery', payload: {} })).run();
+  await db.prepare(
     'INSERT INTO rusty_runtime_records(record_type,record_id,idempotency_key,parent_id,state,created_at,updated_at,payload_json) ' +
     "VALUES('action_submission',?,?,?,?,?,?,?)"
   ).bind(
@@ -247,6 +251,12 @@ test('one-way fence blocks every legacy public-action job start while allowing t
       "WHERE record_type='job' AND record_id=?"
     ).bind(at, id).run(), /rusty-public-action-authority-fenced-public-action/u, kind);
   }
+
+  // An already-running non-public job cannot be relabelled into a public action.
+  await assert.rejects(db.prepare(
+    "UPDATE rusty_runtime_records SET payload_json=json_set(payload_json,'$.kind','post'),updated_at=? " +
+    "WHERE record_type='job' AND record_id='legacy-discovery-already-running' AND state='running'"
+  ).bind(at).run(), /rusty-public-action-authority-fenced-public-action/u);
 
   // A job already running before activation may persist same-state progress,
   // but its outstanding send must be drained/quarantined before cutover.
