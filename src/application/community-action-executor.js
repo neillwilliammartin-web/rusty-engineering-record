@@ -237,6 +237,11 @@ function nextRecoveryCheck(now) {
   return new Date(Date.parse(now) + 30 * 60_000).toISOString();
 }
 
+function isPublicActionAuthorityFenced(error) {
+  const message = typeof error?.message === 'string' ? error.message : String(error ?? '');
+  return message.includes('rusty-public-action-authority-fenced-public-action');
+}
+
 async function saveJob(job, storage, jobs) {
   if (Array.isArray(jobs)) {
     const index = jobs.findIndex(item => item.id === job.id);
@@ -806,7 +811,19 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
         payload: Object.freeze({ ...(running.payload ?? {}), lastAttemptHeartbeatId: heartbeatId })
       })
     : running;
-  await saveJob(runningWithHeartbeat, storage, jobs);
+  try {
+    await saveJob(runningWithHeartbeat, storage, jobs);
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    if (!isPublicActionAuthorityFenced(error)) throw error;
+    const held = transitionJob(job, 'held', { reason: 'public-action-authority-fenced' });
+    await saveJob(held, storage, jobs);
+    return {
+      status: 'held', job: held, reason: held.reason,
+      publicWrites: 0, ordinaryCommentsSent: 0,
+      submissionMarkerStatus: 'fenced'
+    };
+  }
   job = runningWithHeartbeat;
 
   let begun;
