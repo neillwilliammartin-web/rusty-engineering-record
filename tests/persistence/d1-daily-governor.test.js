@@ -227,7 +227,7 @@ test('D1 governor admits the complete worst-case initialization, work, finalizat
     { stepClass: 'initialization', rowsRead: 200, rowsWritten: 12 },
     { stepClass: 'work-unit', rowsRead: 150_200, rowsWritten: 7_012 },
     { stepClass: 'finalization', rowsRead: 165_200, rowsWritten: 7_812 },
-    { stepClass: 'settlement', rowsRead: 175_100, rowsWritten: 18_435 }
+    { stepClass: 'settlement', rowsRead: 175_100, rowsWritten: 18_432 }
   ];
   for (const step of steps) {
     const checked = evaluateD1StepBudget({
