@@ -7527,3 +7527,12 @@ PR #1675 remains draft/open/unmerged/undeployed. No production resources, deploy
 **Decision and change:** remove the badge-based hold in both fresh submission and readback-only recovery. Resolve exact public visibility as visible/PASS; retain `publicVerificationStatus` separately for badge/challenge reporting. The same candidate also includes per-attempt immutable community intent/marker identities, the missing community start query cost bound, and legacy readback recovery fallback.
 
 **Validation status:** previous candidate `b14e1be...` fast feedback had 15 failures (3,282/3,297 passed) and CPU profile had one failure (154/155 passed); the identified causes have been corrected in candidate `b4d1845...`. Current exact-head workflows are pending. No percentage increase or production action is claimed.
+
+
+## 2027-01-02T01:12:00Z UTC — Decision: retire duplicate migration IDs and test canonical lineage
+
+**Finding:** the candidate had four active migration files for IDs 0010 and 0011. The extra branch-local files `0010_pending_action_submissions_index.sql` and `0011_recoverable_held_jobs_due_index.sql` duplicated index work already represented by the canonical production lineage on `main`. Leaving them active would make migration numbering ambiguous and could cause the D1 helper to test a different schema from the production source sequence.
+
+**Decision and change:** retain only canonical migration files 0010–0013 in `migrations/`; remove the duplicate 0010/0011 files from the active migration directory; update `tests/helpers/d1.js` to apply canonical 0010–0013 in order; register the retired file names and their replacement coverage in `docs/evidence/2027-01-02-retired-duplicate-migration-candidates.md`. Verify candidate/main blob SHA equality for all four canonical files. Add `tests/persistence/migration-source-lineage.test.js` to prevent duplicate numeric IDs and non-canonical helper paths returning.
+
+**Boundary:** no production migration was executed, no live D1 query was made, and no fence was activated. Job 15 remains **100% offline / 0% production change**. Job 1 is **90%** pending all required checks on the latest exact candidate head. PR #1675 remains draft/open/unmerged/undeployed.
