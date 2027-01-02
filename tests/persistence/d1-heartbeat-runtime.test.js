@@ -3613,12 +3613,12 @@ test('stale recovery accepts an exact page-only public comment card without a gr
     async readback() {
       readbackCalls += 1;
       return {
-        available: true, authoritative: true, visible: true, verified: true,
-        verificationStatus: 'verified',
-        renderedVerificationStatus: 'verified',
+        available: true, authoritative: true, visible: true, verified: false,
+        verificationStatus: 'unknown',
+        renderedVerificationStatus: 'unverified',
         remoteId: 'exact-page-only-comment-123',
         renderedBadgeEvidence: {
-          source: 'public-post-page-html', found: true, verified: true,
+          source: 'public-post-page-html', found: true, verified: false,
           commentId: 'exact-page-only-comment-123'
         },
         readbackSource: 'public-post-page-html',
@@ -3655,8 +3655,8 @@ test('stale recovery accepts an exact page-only public comment card without a gr
     transportOutcome: 'unknown-before-recovery',
     publicReadback: 'visible',
     publicReadbackEvidence: {
-      available: true, visible: true, verified: true, verificationStatus: 'verified',
-      renderedVerificationStatus: 'verified',
+      available: true, visible: true, verified: false, verificationStatus: 'unknown',
+      renderedVerificationStatus: 'unverified',
       remoteId: 'exact-page-only-comment-123',
       renderedBadgeEvidence: {
         source: 'public-post-page-html', found: true, verified: true,
@@ -3665,7 +3665,7 @@ test('stale recovery accepts an exact page-only public comment card without a gr
       readbackSource: 'public-post-page-html',
       threadListed: false
     },
-    resolution: { state: 'visible', retryable: false, reason: 'legacy-page-only-badge' }
+    resolution: { state: 'visible', retryable: false, reason: 'legacy-page-only-exact-comment-card' }
   });
   assert.equal(await runtime.repository.updateJob({ ...job, state: 'completed' }), true);
   clock.advanceBy(120000);
@@ -3680,6 +3680,8 @@ test('stale recovery accepts an exact page-only public comment card without a gr
   const outcome = await runtime.repository.getPublicOutcome(job.id);
   assert.equal(outcome.resolution.state, 'visible');
   assert.equal(outcome.publicReadback, 'visible');
+  assert.equal(outcome.publicReadbackEvidence.verified, false,
+    'public visibility passes independently of green Verified badge metadata');
   assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
 });
 
