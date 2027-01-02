@@ -720,7 +720,8 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       nextAttemptAt: nextRecoveryCheck(observedAt)
     });
     await saveJob(held, storage, jobs);
-    return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0 };
+    return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0,
+      submissionMarkerStatus: preparation?.status ?? 'unavailable' };
   }
 
   // The D1 preparation method accepts a queued owner; the atomic start method
