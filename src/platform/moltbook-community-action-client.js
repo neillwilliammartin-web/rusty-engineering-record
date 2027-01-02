@@ -560,25 +560,6 @@ export function createMoltbookCommunityActionClient({
     };
   }
 
-  async function vote({ targetType, targetId, direction } = {}) {
-    const id = safeSegment(targetId, 'targetId');
-    if (!['post', 'comment'].includes(targetType) || !['up', 'down'].includes(direction) ||
-        (targetType === 'comment' && direction === 'down')) {
-      throw new TypeError('Comment downvotes are not supported; only post upvote/downvote and comment upvote are available');
-    }
-    const route = targetType === 'post'
-      ? '/posts/' + id + '/' + (direction === 'up' ? 'upvote' : 'downvote')
-      : '/comments/' + id + '/upvote';
-    const result = await post(route);
-    return {
-      ...result,
-      targetType,
-      targetId: id,
-      direction,
-      voteAccepted: result.accepted === true && result.alreadyVoted !== true,
-      verificationStatus: 'not-required'
-    };
-  }
 
   async function readback(intent, submission = null, { recovery = false } = {}) {
     const activeReadClient = recovery ? recoveryReadClient : readClient;
@@ -964,7 +945,7 @@ export function createMoltbookCommunityActionClient({
     }
   }
 
-  return Object.freeze({ submit, readback, vote });
+  return Object.freeze({ submit, readback });
 }
 
 export const MOLTBOOK_COMMUNITY_ACTION_CAPABILITIES = Object.freeze({
