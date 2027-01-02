@@ -1,0 +1,97 @@
+# 2027-01-02 — proposed production public-action fence migration review
+
+**Status: DESIGN ONLY — NOT A MIGRATION.** This document specifies review and acceptance requirements for a possible next migration after canonical migration 0013. It must not be copied into the production migrations directory or applied without separate review and explicit authorisation.
+
+## Why this migration is needed
+
+The candidate's local-only fixture proves that a one-way D1 authority fence can prevent new submission markers, prepared→started transitions and the legacy community sender's pre-POST running transition. The fixture is not production enforcement. Production needs the same invariant in a separately numbered migration, after the canonical 0010–0013 source lineage.
+
+The candidate currently has two explicit POST transport implementations:
+
+- Community action client: called by `executeCommunityActionJob` for follow-agent and thread-participation.
+- Heartbeat platform client: called only by `submitPublicActionWorkUnit` after the durable submission start marker is authorised.
+
+The scheduled Worker config in the repository requires the durable Workflow, but the source retains a direct scheduled fallback when `RUSTY_WORKFLOW_REQUIRED` is false. Deployed versions and existing Workflow instances must be inventoried before cutover.
+
+## Required fence semantics
+
+A production migration must implement one atomic, one-way fence generation and the following rules.
+
+1. **Fence singleton**
+   - One row only, with a non-empty immutable generation and activation timestamp.
+   - Insert exactly once as the final activation step in the migration transaction.
+   - Reject duplicate insert, update and delete. Never provide a normal application API to clear or replace it.
+
+2. **Block new submissions**
+   - Reject every new `action_submission` insert after activation.
+   - Reject every transition into `started` unless it was already started before the fence. In particular, `prepared → started` is forbidden.
+   - Cover both insert and update aliases, including attempts to change `record_type` into `action_submission` or to mutate a prepared row through a different update statement.
+
+3. **Block legacy community direct-send starts**
+   - Reject inserting a community job already in `running` when it has a community reservation identity.
+   - Reject any update that moves such a job to `running` when no submission marker is linked to that exact job.
+   - Evaluate both old and new payload locations for the reservation key so stripping or relocating the key in the same update cannot bypass the trigger.
+   - A marker-backed community job may be persisted as running only if the same job has an immutable linked marker; the marker's prepared→started transition remains blocked after activation.
+
+4. **Preserve pre-fence evidence**
+   - Never delete an `action_submission` row or change its record identity after activation.
+   - Allow only the explicitly required terminal receipt/readback/no-send transitions for already-started or already-prepared records.
+   - Preserve immutable owner, intent, idempotency, reservation, attempt, profile, scheduling, day and creation fields.
+   - Allow mutable receipt/readback fields only; reject any other payload mutation.
+
+5. **Keep readback separate from send authority**
+   - Existing `started`, `receipt-saved` and `readback-saved` markers may be reconciled by GET/readback only.
+   - An `already-started` result must never authorise a second POST.
+   - A definitive pre-send no-send result may be closed through the narrowly defined no-send/readback transition; it must not become a new send permit.
+
+## Cutover preconditions — all must pass before activation
+
+- Canonical migration source 0001–0013 is verified and the production ledger is independently confirmed to have 0010–0013 applied. The current candidate source files 0010–0013 match canonical `main` blobs exactly; no SQL was run during this reconciliation.
+- A complete, immutable, fingerprinted D1 snapshot is captured and all relevant action-submission, intent, job, outcome, reservation and owner rows are classified. Unknown, malformed, truncated or conflicting rows block activation.
+- Every pre-fence `started` submission is reconciled by GET/readback or explicitly quarantined with immutable evidence. Unknown transport outcomes are never POST-replayed.
+- Every deployed Worker version/configuration and every active Workflow instance is enumerated. Old code paths that can send without the new marker are drained, stopped or quarantined. A repository config file is not evidence of the deployed version.
+- The new shared Activity-Control authority and D1→DO target parity are independently proven, including durable import acknowledgement, restart/readback, ownership, reservation chain and all relevant runtime types.
+- Current account-wide D1, AI and all five Durable Object quota dimensions are proven within the 75% working ceilings, retaining the 25% reserve.
+- The exact migration is reviewed offline against the real production schema and trigger-order behaviour. Trigger errors, transaction rollback, D1 billing bounds and permitted terminal updates are tested in a disposable fixture matching the production schema.
+
+## Required offline test matrix
+
+| Case | Expected result |
+|---|---|
+| Insert new action_submission after fence | Abort |
+| Insert action_submission already started | Abort |
+| Update prepared marker to started | Abort |
+| Change another record_type to action_submission | Abort |
+| Change prepared marker's owner/intent/reservation/attempt/profile/schedule fields | Abort |
+| Change only approved receipt/readback fields on a pre-fence started marker | Allow |
+| Complete a pre-fence started marker by authoritative readback | Allow |
+| Close a prepared marker with definitive not-sent/no-visible evidence | Allow only through the explicit no-send transition |
+| Delete or relabel action_submission after fence | Abort |
+| Insert legacy community job already running with reservation key | Abort |
+| Update queued community job to running with reservation key | Abort |
+| Strip or move reservation key in the same running update | Abort |
+| Start marker-backed community job but transition prepared marker to started | Abort |
+| Persist GET-only terminal recovery of a pre-fence started community job | Allow |
+| Crash during migration before fence singleton insertion | Entire migration rolls back; fence is not partially active |
+| Exact migration replay / already-applied migration ID | Migration runner must not reapply it |
+
+## Explicit non-goals
+
+- The fence does not stop a POST that an old Worker has already authorised by persisting a started marker before activation. Those sends must be drained or quarantined before activation.
+- The fence does not prove that a deployed Worker is running the candidate code.
+- The fence does not create a Durable Object binding, seed an Activity-Control object, prove provider AI usage, or establish quota headroom.
+- The fence is not a substitute for production D1→DO import acknowledgement or old Workflow drain.
+
+## Decision
+
+**Do not create or apply the production migration yet.** First finish the deployed Worker/Workflow inventory and started-send reconciliation, prove target authority parity and complete the full review/test matrix. The eventual migration should be numbered after 0013 only after the production ledger and source lineage are reverified. Production migration, fence activation, binding/seed and deployment each require separate explicit authorisation.
+
+## Evidence links within the candidate
+
+- Local-only fence fixture: `tests/fixtures/d1/public-action-authority-fence.sql`
+- Fixture trigger tests: `tests/persistence/d1-public-action-authority-fence.test.js`
+- Actual-D1 repository/executor regressions: `tests/persistence/d1-heartbeat-repository.test.js`
+- Current sender-path and Worker/Workflow entrypoint audit: `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`
+- Canonical migration source lineage: `docs/evidence/2027-01-02-migration-source-lineage-reconciliation.md`
+
+No production D1/KV/DO/AI/Workflow resource, migration, fence activation, binding, seed, deployment, heartbeat or public Moltbook action was used or changed. Barry Onions remains untouched.
