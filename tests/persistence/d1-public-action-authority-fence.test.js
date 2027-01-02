@@ -90,6 +90,14 @@ test('one-way fence blocks every legacy community POST start while allowing term
   await insertJob('legacy-community-fresh');
   await insertJob('legacy-community-readback');
   await insertJob('legacy-community-reused-reservation');
+  await insertJob('marker-backed-community');
+  await db.prepare(
+    'INSERT INTO rusty_runtime_records(record_type,record_id,idempotency_key,parent_id,state,created_at,updated_at,payload_json) ' +
+    "VALUES('action_submission',?,?,?,?,?,?,?)"
+  ).bind(
+    'marker-backed-submission', 'idem-marker-backed', 'marker-backed-community', 'prepared', at, at,
+    JSON.stringify({ actionId: 'marker-backed-submission', idempotencyKey: 'idem-marker-backed', state: 'prepared' })
+  ).run();
   await db.prepare(
     'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
   ).bind('generation-legacy-community', at).run();
@@ -134,6 +142,20 @@ test('one-way fence blocks every legacy community POST start while allowing term
   // alternate entrypoint after the one-way fence.
   await assert.rejects(insertJob('legacy-community-inserted-running', 'running'),
     /rusty-public-action-authority-fenced-legacy-community-executor/u);
+
+  // A community job with a pre-existing durable submission marker is not
+  // mistaken for the legacy direct-POST path. The one-way action_submission
+  // fence still blocks its prepared→started transition, so it cannot POST.
+  const markerBackedStart = await db.prepare(
+    "UPDATE rusty_runtime_records SET state='running',updated_at=? " +
+    "WHERE record_type='job' AND record_id=?"
+  ).bind(at, 'marker-backed-community').run();
+  assert.equal(markerBackedStart.meta.changes, 1);
+  await assert.rejects(db.prepare(
+    "UPDATE rusty_runtime_records SET state='started',updated_at=? " +
+    "WHERE record_type='action_submission' AND record_id=?"
+  ).bind(at, 'marker-backed-submission').run(),
+  /rusty-public-action-authority-fenced/u);
 
   // GET-only reconciliation persists its terminal observation directly; it
   // does not need to persist a running/send-start transition.
