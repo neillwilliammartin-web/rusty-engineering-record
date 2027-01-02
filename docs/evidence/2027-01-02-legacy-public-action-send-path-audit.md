@@ -170,3 +170,10 @@ The `storage.claimAction` guard remains relevant to the separate Activity-Contro
 - `executeCommunityActionJob` now catches the fence error, persists a held state and returns zero public writes. Actual-D1 regressions cover marker-backed community start denial, reservation-key stripping, caller-controlled reason changes, insertion of already-running community jobs, and unmarked `post` / `ordinary-comment` / `notification-reply` starts.
 - This closes the previously recorded prepared-marker bypass in the proposed draft. Job 9 advances **75% → 80% offline / remains 0% production**. Remaining: full SQL alias/rollback/billing matrix, deployed Worker/Workflow inventory, pre-fence started-send drain, immutable snapshot/import acknowledgement and D1→DO target parity.
 - No production migration, fence activation, live D1 operation, Worker deployment, heartbeat or public Moltbook action occurred. PR remains draft/open/unmerged/undeployed; Barry Onions untouched.
+
+
+## 2027-01-02T01:17:00Z UTC — public-job relabel alias covered
+
+- The proposed fence's update trigger now blocks a non-public job already in `running` from being relabelled into any public-action kind while remaining in `running`. It checks both old and new payload kinds and handles a missing old kind safely.
+- Actual-D1 regression adds an already-running `discovery` row and proves a same-state relabel to `post` is rejected. The fence therefore covers unmarked starts, marker-backed starts, and this in-place job-kind alias.
+- Job 9 remains **75% offline / 0% production** until exact-head CI validates the new trigger/test. No live D1 or public action occurred.
