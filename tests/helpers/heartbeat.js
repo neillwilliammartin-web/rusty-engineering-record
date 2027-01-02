@@ -74,6 +74,10 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
     submissionMarkers.set(actionId, marker);
     return { status: 'prepared', submission: structuredClone(marker) };
   };
+  storage.getPublicActionSubmission = async actionId => {
+    const marker = submissionMarkers.get(actionId);
+    return marker ? structuredClone(marker) : null;
+  };
   storage.beginPublicActionSubmission = async (actionId) => {
     const marker = submissionMarkers.get(actionId);
     if (!marker || marker.state !== 'prepared') return { status: marker?.state ?? 'not-found' };
