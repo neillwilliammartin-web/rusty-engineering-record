@@ -74,6 +74,68 @@ test('thread executor fails closed when Activity-Control claim is not atomically
 });
 
 
+test('legacy D1 community executor is stopped by the one-way fence before its direct POST', async () => {
+  const now = '2027-01-01T23:56:00.000Z';
+  const job = createJob({
+    id: 'legacy-community-fence-start',
+    idempotencyKey: 'legacy-community-fence-start-key',
+    priority: 2,
+    state: 'queued',
+    reason: 'fresh legacy community action',
+    kind: 'thread-participation',
+    sourceId: 'legacy-community-fence-thread',
+    payload: {
+      threadId: 'legacy-community-fence-thread',
+      commentText: 'This write must be blocked at the D1 fence.',
+      commentDraftEditorialReview: validCommentEditorialReview,
+      threadTitle: 'Fence test discussion',
+      submolt: 'technology',
+      threadAuthorId: 'fence-author',
+      threadAuthorName: 'FenceAuthor'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  let submissions = 0;
+  const storage = {
+    async saveIntent() { return true; },
+    async recordOutcome() { return true; },
+    async updateJob(updated) {
+      if (updated.state === 'running' &&
+          updated.reason === 'community-action-intent-and-budget-saved') {
+        throw new Error('rusty-public-action-authority-fenced-legacy-community-executor');
+      }
+      return true;
+    },
+    async reserveCommunityAction({ idempotencyKey }) {
+      return { ok: true, reservation: { idempotencyKey, status: 'pending' } };
+    },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async getCommunityActionReservation() { return null; },
+    async getBudgetSnapshot() {
+      return { status: 'available', committed: 0, used: 0, pending: 0, uncertain: 0, limit: 50, remaining: 50 };
+    },
+    async getCommunityActionBudgetSnapshot() {
+      return { status: 'available', buckets: { ordinary_comment: {
+        committed: 0, used: 0, pending: 0, uncertain: 0, remaining: 50
+      } } };
+    }
+  };
+  await assert.rejects(executeCommunityActionJob({
+    job,
+    now,
+    storage,
+    communityActions: {
+      async submit() { submissions += 1; return { accepted: true }; },
+      async readback() { throw new Error('readback must not start before the fenced POST'); }
+    },
+    jobs: [job]
+  }), /rusty-public-action-authority-fenced-legacy-community-executor/u);
+  assert.equal(submissions, 0);
+});
+
 test('DO-backed follow-agent stays held until an atomic follow claim lifecycle exists', async () => {
   const now = '2026-12-14T22:15:00.000Z';
   const job = createJob({
