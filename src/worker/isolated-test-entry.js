@@ -402,14 +402,25 @@ export default {
             (fence_id,generation,activated_at) VALUES (1,?,?)`).bind(prefix + ':replacement', at)));
 
         // Evidence-only transitions for a pre-fence started action stay writable.
+        // The proposed fence validates the receipt/readback payload as well as
+        // the state column, so this local proof must exercise the full contract.
         await run('started-to-receipt-saved', env.DB.prepare(`UPDATE rusty_runtime_records
-          SET state='receipt-saved',updated_at=?
+          SET state='receipt-saved',updated_at=?,
+              payload_json=json_set(payload_json,'$.state','receipt-saved',
+                '$.receipt',json_object('accepted',1,'remoteId','local-proof-receipt'),
+                '$.receiptSavedAt',?)
           WHERE record_type='action_submission' AND record_id=? AND state='started'`)
-          .bind(at, prefix + ':started'));
+          .bind(at, at, prefix + ':started'));
+        await run('pre-fence-action-outcome-insert', env.DB.prepare(`INSERT INTO rusty_runtime_records
+          (record_type,record_id,state,created_at,updated_at,payload_json)
+          VALUES ('action_outcome',?,'completed',?,?,json_object('resolution',json_object('state','visible')))`)
+          .bind(prefix + ':started', at, at));
         await run('receipt-saved-to-readback-saved', env.DB.prepare(`UPDATE rusty_runtime_records
-          SET state='readback-saved',updated_at=?
+          SET state='readback-saved',updated_at=?,
+              payload_json=json_set(payload_json,'$.state','readback-saved',
+                '$.resolutionState','visible','$.completedAt',?)
           WHERE record_type='action_submission' AND record_id=? AND state='receipt-saved'`)
-          .bind(at, prefix + ':started'));
+          .bind(at, at, prefix + ':started'));
 
         const rows = await env.DB.prepare(`SELECT record_id,state FROM rusty_runtime_records
           WHERE record_type='action_submission' AND record_id IN (?,?)
