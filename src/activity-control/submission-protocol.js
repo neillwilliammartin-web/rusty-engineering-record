@@ -268,6 +268,26 @@ export function createPreparedSubmission(identity, { commandId, at } = {}) {
   };
 }
 
+export function readSubmissionInTransaction(storage, actionId) {
+  const id = required(actionId, 'action-id', 128);
+  const row = queryOne(storage, 'SELECT record_json FROM rusty_activity_submissions WHERE action_id=?', id);
+  return row ? clone(JSON.parse(row.record_json)) : null;
+}
+
+export function applySubmissionInTransaction(storage, actionId, command) {
+  const id = required(actionId, 'action-id', 128);
+  const current = readSubmissionInTransaction(storage, id);
+  if (!current) throw new Error('submission-not-found');
+  const transitioned = transitionSubmission(current, command);
+  if (transitioned.state !== current) {
+    storage.sql.exec(
+      'UPDATE rusty_activity_submissions SET status=?,record_json=? WHERE action_id=?',
+      transitioned.state.status, JSON.stringify(transitioned.state), id
+    );
+  }
+  return { ...transitioned.result, state: clone(transitioned.state) };
+}
+
 function queryRows(storage, statement, ...bindings) {
   return Array.from(storage.sql.exec(statement, ...bindings));
 }
@@ -308,27 +328,10 @@ export function createSubmissionProtocolStore(storage) {
       });
     },
     get(actionId) {
-      const id = required(actionId, 'action-id', 128);
-      return storage.transactionSync(() => {
-        const row = queryOne(storage, 'SELECT record_json FROM rusty_activity_submissions WHERE action_id=?', id);
-        return row ? clone(JSON.parse(row.record_json)) : null;
-      });
+      return storage.transactionSync(() => readSubmissionInTransaction(storage, actionId));
     },
     apply(actionId, command) {
-      const id = required(actionId, 'action-id', 128);
-      return storage.transactionSync(() => {
-        const row = queryOne(storage, 'SELECT record_json FROM rusty_activity_submissions WHERE action_id=?', id);
-        if (!row) throw new Error('submission-not-found');
-        const current = JSON.parse(row.record_json);
-        const transitioned = transitionSubmission(current, command);
-        if (transitioned.state !== current) {
-          storage.sql.exec(
-            'UPDATE rusty_activity_submissions SET status=?,record_json=? WHERE action_id=?',
-            transitioned.state.status, JSON.stringify(transitioned.state), id
-          );
-        }
-        return { ...transitioned.result, state: clone(transitioned.state) };
-      });
+      return storage.transactionSync(() => applySubmissionInTransaction(storage, actionId, command));
     }
   });
 }

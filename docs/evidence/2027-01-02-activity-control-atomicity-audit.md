@@ -68,3 +68,10 @@ There is no combined transaction that starts the action, changes the community r
 ## Progress
 
 Job 10 remains 20%. The audit identifies the existing atomic sub-transaction and the missing cross-record transaction; implementation and crash/replay proof are still required.
+
+
+## 2027-01-02T01:45:00Z UTC — transaction-internal submission primitive
+
+- Refactored the submission protocol store to expose read/apply primitives that operate inside an existing SQLite transaction without opening a nested transaction. The public store methods retain their own transaction wrapper and delegate to the same primitive.
+- Added a DO-SQLite test that calls the new primitive inside an outer transaction, injects a pre-commit crash, confirms the submission remains prepared, then commits the prepared→started transition and verifies exact replay returns postAllowed=false.
+- This is the first reusable building block for the cross-record Activity-Control transaction. It does not yet integrate action claim, reservation start and submission start into one operation; Job 10 remains 20% pending that combined method and full crash matrix.

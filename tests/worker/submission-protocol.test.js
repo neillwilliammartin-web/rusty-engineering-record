@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { createPreparedSubmission, createSubmissionProtocolStore, getSubmissionRecoveryMode, transitionSubmission } from '../../src/activity-control/submission-protocol.js';
+import { applySubmissionInTransaction, createPreparedSubmission, createSubmissionProtocolStore, getSubmissionRecoveryMode, transitionSubmission } from '../../src/activity-control/submission-protocol.js';
 
 function fixture() {
   const db = new DatabaseSync(':memory:');
@@ -347,4 +347,32 @@ test('prepared no-send cannot be used after a POST claim or with an accepted tra
   assert.throws(() => fresh.protocol.apply(identity.actionId, command('record-no-send', 'invalid-accepted', {
     transportOutcome: 'accepted', reason: 'invalid'
   })), /pre-submit-no-send-outcome-invalid/);
+});
+
+
+test('transaction-internal submission apply joins an outer Activity-Control transaction', () => {
+  const ctx = prepared();
+  const claimCommand = command('claim-send', 'atomic-claim-send', { sendPermit: 'atomic-send-permit' });
+
+  // The primitive must not open a nested transaction, and its write must roll
+  // back with the outer action/reservation transaction on an injected crash.
+  ctx.storage.crashBeforeCommit = true;
+  assert.throws(() => ctx.storage.transactionSync(() =>
+    applySubmissionInTransaction(ctx.storage, identity.actionId, claimCommand)
+  ), /injected-crash-before-commit/u);
+  assert.equal(ctx.protocol.get(identity.actionId).status, 'prepared');
+
+  const started = ctx.storage.transactionSync(() =>
+    applySubmissionInTransaction(ctx.storage, identity.actionId, claimCommand)
+  );
+  assert.equal(started.status, 'started');
+  assert.equal(started.postAllowed, true);
+  assert.equal(ctx.protocol.get(identity.actionId).status, 'started');
+
+  // An exact replay inside another outer transaction never grants a second POST.
+  const replay = ctx.storage.transactionSync(() =>
+    applySubmissionInTransaction(ctx.storage, identity.actionId, claimCommand)
+  );
+  assert.equal(replay.idempotent, true);
+  assert.equal(replay.postAllowed, false);
 });
