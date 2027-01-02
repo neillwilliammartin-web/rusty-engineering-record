@@ -1993,7 +1993,7 @@ test('an orphaned running intent defers its GET to the durable Workflow readback
     deferPublicReadback: true,
     deferPublicSubmissionToCoordinator: true
   }, h.ports);
-  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.readbackOnlyRecovery, true, JSON.stringify(result));
   assert.equal(result.actionId, id);
   assert.equal(result.publicWrites, 0);
   assert.equal(readbackCalls, 0, 'the preparation step must leave the single GET to its own durable readback step');
