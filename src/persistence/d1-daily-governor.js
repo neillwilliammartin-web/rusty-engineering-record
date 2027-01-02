@@ -249,7 +249,7 @@ export function classifyWorkflowReservationState(status) {
   return 'unknown';
 }
 
-export function createD1SettlementFingerprint({ reservation, usageSnapshot, terminalEvidence = null, reconciliationRevision = null } = {}) {
+export function createD1SettlementFingerprint({ reservation, usageSnapshot, terminalEvidence = null, reconciliation = null } = {}) {
   const canonical = {
     version: 1,
     heartbeatId: reservation?.heartbeatId ?? null,
@@ -260,7 +260,13 @@ export function createD1SettlementFingerprint({ reservation, usageSnapshot, term
     queryCount: safeCount(usageSnapshot?.queryCount) ? usageSnapshot.queryCount : null,
     unknownMetadataCount: safeCount(usageSnapshot?.unknownMetadataCount) ? usageSnapshot.unknownMetadataCount : null,
     terminalEvidence,
-    reconciliationRevision
+    reconciliation: reconciliation ? {
+      reconciliationId: reconciliation.reconciliationId ?? null,
+      reconciliationRevision: reconciliation.reconciliationRevision ?? null,
+      authorisedBy: reconciliation.authorisedBy ?? null,
+      authorisedAt: reconciliation.authorisedAt ?? null,
+      changeReference: reconciliation.changeReference ?? null
+    } : null
   };
   return 'd1-settlement-fp:v1:' + encodeURIComponent(JSON.stringify(canonical));
 }
@@ -897,9 +903,11 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
     const complete = usageSnapshot?.status === 'complete' &&
       safeCount(usageSnapshot.rowsRead) && safeCount(usageSnapshot.rowsWritten) &&
       safeCount(usageSnapshot.queryCount) && usageSnapshot.unknownMetadataCount === 0;
-    const fingerprint = settlementFingerprint ??
-      createD1SettlementFingerprint({ reservation, usageSnapshot, terminalEvidence,
-        reconciliationRevision: reconciliation?.reconciliationRevision ?? null });
+    const fingerprint = createD1SettlementFingerprint({ reservation, usageSnapshot, terminalEvidence, reconciliation });
+    if (settlementFingerprint !== null && settlementFingerprint !== fingerprint) {
+      throw new D1DailyGovernorError('d1-governor-settlement-fingerprint-invalid',
+        'The supplied settlement fingerprint does not match the immutable usage and terminal evidence.');
+    }
     if (typeof settlementId !== 'string' || !settlementId.trim() ||
         typeof fingerprint !== 'string' || !fingerprint.trim()) {
       throw new D1DailyGovernorError('d1-governor-settlement-identity-invalid', 'A stable settlement identity and fingerprint are required.');
@@ -1033,13 +1041,23 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
           const nextState = rows.nextRaw
             ? parseJson(rows.nextRaw, 'D1 next-day governor state')
             : createInitialD1DailyGovernorState(nextDayUtc, at);
-          const carryover = recordArray(nextState, 'carryoverReservations')
-            .find(item => item.heartbeatId === reservation.heartbeatId);
-          if (carryover) {
-            carryover.status = 'unknown';
-            carryover.unknownAt = currentReservation.unknownAt ?? at;
+          const carryovers = recordArray(nextState, 'carryoverReservations');
+          let carryover = carryovers.find(item => item.heartbeatId === reservation.heartbeatId);
+          if (!carryover) {
+            carryover = {
+              heartbeatId: reservation.heartbeatId,
+              status: 'unknown',
+              reservedRowsRead: currentReservation.reservedRowsRead,
+              reservedRowsWritten: currentReservation.reservedRowsWritten,
+              createdAt: currentReservation.createdAt,
+              settlementId: currentReservation.settlementId ?? null
+            };
+            carryovers.push(carryover);
           }
+          carryover.status = 'unknown';
+          carryover.unknownAt = currentReservation.unknownAt ?? at;
           nextState.unknown = true;
+          nextState.unknownReason = currentReservation.unknownReason ?? 'settlement-usage-unknown';
           nextState.status = 'unknown';
           try {
             if (!await saveState(nextDayUtc, rows.nextRaw, nextState, at)) continue;
