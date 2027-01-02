@@ -157,7 +157,7 @@ test('natural :45 Profile B blocks follows but can publish joined-thread comment
   }
 
   const h = createHarness({ now: scheduledAt, saveIntent: true });
-  const { ports, calls } = communityPorts(h, { visible: ['profile-b-thread'] });
+  const { ports, calls, submissionMarkers } = communityPorts(h, { visible: ['profile-b-thread'] });
   const thread = makeJob('thread-participation', 'profile-b-thread', 2, { scheduledAt });
   const result = await runHeartbeat({
     runId: 'profile-b-thread-participation',
