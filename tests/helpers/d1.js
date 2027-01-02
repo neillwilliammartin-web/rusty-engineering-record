@@ -14,10 +14,10 @@ export function createD1() {
     'migrations/0007_daily_read_efficiency.sql',
     'migrations/0008_remaining_heartbeat_read_paths.sql',
     'migrations/0009_error_classification_public_readback_fix.sql',
-    'migrations/0010_pending_action_submissions_index.sql',
-    'migrations/0011_recoverable_held_jobs_due_index.sql',
-    'tests/fixtures/d1/research-scan-cursors-and-generations.sql',
-    'tests/fixtures/d1/terminal-job-updated-index.sql'
+    'migrations/0010_d1_recovery_path_indexes.sql',
+    'migrations/0011_pending_action_submission_order_index.sql',
+    'migrations/0012_research_scan_cursors_and_generations.sql',
+    'migrations/0013_rusty_terminal_job_updated_index.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
     exec(sql) { database.exec(sql); },
