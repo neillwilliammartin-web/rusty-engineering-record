@@ -575,6 +575,7 @@ test('reused pending reservation is reconciled by authoritative readback and nev
   const reservationKey = `${base.idempotencyKey}:community:2026-12-07:first-attempt`;
   const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['recover-1'] });
   const job = createJob({ ...base, payload: { ...base.payload, communityReservationKey: reservationKey, followUp: true, followUpCount: 2, pendingReplyJobId: base.id, lastCommentCount: 4, lastCommentIds: ['human-4'], newCommentsSinceJoin: 3 } });
+  await saveOriginalIntent(ports.storage, job);
   await repository.reserveCommunityAction({ idempotencyKey: reservationKey, actionType: job.kind, now });
   const savedSubmissionEvidence = {
     accepted: true,
