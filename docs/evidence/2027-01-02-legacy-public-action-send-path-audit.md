@@ -161,3 +161,12 @@ The `storage.claimAction` guard remains relevant to the separate Activity-Contro
 - The D1 fence tests now apply the proposed SQL draft directly. The old local-only fixture remains as historical reference. This is offline SQL testing only; the draft is not approved as a production migration and does not activate a fence.
 - The current test matrix does not yet prove every proposed transition, full transaction rollback, all record-type/update aliases or provider billing attribution. Job 9 therefore remains **75% offline / 0% production**.
 - No live D1/KV/DO/AI/Workflow operation, migration, fence activation, Worker deployment, heartbeat or public Moltbook action was performed. Barry Onions remains untouched.
+
+
+## 2027-01-02T01:15:00Z UTC — generic D1 public-action start fence
+
+- The proposed SQL draft now blocks every new transition into `running` for all public-action job kinds: `post`, `ordinary-comment`, `notification-reply`, `follow-agent` and `thread-participation`. It also rejects insertion of an already-running public-action job. The rule no longer depends on a community reservation key or a linked marker, so a legacy sender cannot bypass by omitting or pre-creating a prepared marker.
+- The trigger checks both old and new job-kind payload values so a caller cannot strip/relabel the kind in the same update. It permits same-state progress on a job already running before activation, and direct held/completed terminal readback updates; pre-fence running jobs and started sends still must be drained/quarantined before activation.
+- `executeCommunityActionJob` now catches the fence error, persists a held state and returns zero public writes. Actual-D1 regressions cover marker-backed community start denial, reservation-key stripping, caller-controlled reason changes, insertion of already-running community jobs, and unmarked `post` / `ordinary-comment` / `notification-reply` starts.
+- This closes the previously recorded prepared-marker bypass in the proposed draft. Job 9 advances **75% → 80% offline / remains 0% production**. Remaining: full SQL alias/rollback/billing matrix, deployed Worker/Workflow inventory, pre-fence started-send drain, immutable snapshot/import acknowledgement and D1→DO target parity.
+- No production migration, fence activation, live D1 operation, Worker deployment, heartbeat or public Moltbook action occurred. PR remains draft/open/unmerged/undeployed; Barry Onions untouched.
