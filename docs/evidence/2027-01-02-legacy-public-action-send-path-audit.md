@@ -48,3 +48,14 @@ Therefore a production migration that merely installs the existing trigger set w
 - Existing fence fixture protects marker-backed submissions: **PASS**.
 - Legacy follow/thread route covered by marker-backed fence: **FAIL / outstanding**.
 - Production migration, fence activation, started-send drain and production parity: **NOT RUN**.
+
+
+## 2027-01-02T00:31:00Z UTC — exact thread-listing regression found and corrected in source
+
+- CPU-profile run 53223130798 failed one test: stale recovery keeps a page-only green-badge comment held without exact thread listing.
+- The failure showed hasExactPublicVisibilityProof() accepted a rendered page-card badge with a matching comment ID even when no exact thread listing or parent relationship existed. That could incorrectly settle a public comment as visible.
+- Corrected the proof rule: comment/reply/thread-participation visibility now requires an allowed authoritative thread-listing source plus threadListed === true, or a profile listing with an explicit confirmed parent relation. A rendered badge/card by itself is not publication proof.
+- Removed the now-unused rendered-card source allowlist.
+- The existing regression test is the acceptance check for this distinction. The fix is not yet validated on the exact latest SHA; no progress percentage is increased.
+- Last known candidate before this fix: 16a78c6d5e2caa013c60db7fe9d74cdb2e0e8b5f. Fix commits: 582e4dbe816d600fc12fd7a4ab3d9db688083e3c and ecce4bf957479d81a325bb24044d308c79eab832.
+- No production resources or public actions were used.
