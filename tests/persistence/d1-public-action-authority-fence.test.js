@@ -68,6 +68,33 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
   }), 'already-started').run(),
   /rusty-public-action-submission-transition-protected/u);
 
+  // Every SQL identity/ownership field remains immutable even when the
+  // requested state transition itself would otherwise be permitted.
+  for (const [column, value] of [
+    ['record_id', 'tampered-record-id'],
+    ['parent_id', 'tampered-parent-id'],
+    ['secondary_key', 'tampered-secondary-key'],
+    ['tertiary_key', 'tampered-tertiary-key'],
+    ['attempt_number', 99],
+    ['priority', 99],
+    ['scheduled_at', at],
+    ['next_attempt_at', at],
+    ['day_utc', '2027-01-02'],
+    ['bucket', 'tampered-bucket'],
+    ['amount', 1],
+    ['created_at', '2027-01-02T00:00:00.000Z']
+  ]) {
+    await assert.rejects(db.prepare(
+      `UPDATE rusty_runtime_records SET state='receipt-saved', ${column}=? ` +
+      "WHERE record_type='action_submission' AND record_id='already-started'"
+    ).bind(value).run(), /rusty-public-action-submission-transition-protected/u, column);
+  }
+  await assert.rejects(db.prepare(
+    "UPDATE rusty_runtime_records SET state='receipt-saved', " +
+    "payload_json=json_set(payload_json,'$.communityReservationId','tampered-reservation') " +
+    "WHERE record_type='action_submission' AND record_id='already-started'"
+  ).run(), /rusty-public-action-submission-transition-protected/u);
+
   // A send already marked started before the fence may still save its receipt
   // and rendered readback; the separate drain proof must account for it.
   await db.prepare(
