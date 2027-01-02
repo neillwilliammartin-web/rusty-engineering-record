@@ -4802,3 +4802,9 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Proposed fence protects `action_outcome`: inserts require a matching pre-fence submission; prepared markers accept only explicit not-sent/disabled outcomes; updates must append exactly one history entry, preserve previous entries and keep top-level fields equal to the appended entry; delete and replacement are blocked. Tests cover valid append, top-level rewrite, history tampering, delete, replacement and orphan outcome insertion.
 - Job 1 is **100%**. Job 9 is **90% offline / 0% production**. Job 15 is **100% offline / 0% production change**. Overall release remains **39% — BLOCKED**.
 - Next: D1 provider billing attribution, then separately authorised deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine, immutable snapshot/import acknowledgement and D1→DO target parity. Legacy outcome rows without append-only history must be classified and drained/quarantined before activation. No production operation occurred.
+
+
+## 2027-01-02T01:40:00Z UTC — current PR pointer
+
+- PR #1675 current head `fd5171f4e8211252130f4eac42b1dfedbe027064` is documentation-only. Latest validated code/test head remains `1931b07f6af6c0b4a4cc918316023ef38eb10c16`, with all five workflows green and 3,305/3,305 tests passing.
+- Job 1 100%; Job 9 90% offline / 0% production; Job 15 100% offline / 0% production change; overall release 39% blocked. No production resources changed.

@@ -1,9 +1,9 @@
 # MASTER DEPLOYMENT READINESS — live progress dashboard
 
-**Last reconciled:** 2027-01-02 01:39 UTC  
+**Last reconciled:** 2027-01-02 01:40 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Latest fully green exact PR head:** `1931b07f6af6c0b4a4cc918316023ef38eb10c16`; **current PR head:** `1931b07f6af6c0b4a4cc918316023ef38eb10c16`.  
+**Latest fully green exact code/test head:** `1931b07f6af6c0b4a4cc918316023ef38eb10c16`; **current PR head:** `fd5171f4e8211252130f4eac42b1dfedbe027064` (docs-only follow-up).  
 **Candidate state:** open, draft, unmerged, undeployed.  
 **Overall production-release progress:** **39% — BLOCKED** (production blockers unchanged; offline CI does not substitute for production proof).
 
@@ -583,3 +583,10 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Job 1 remains **100%**. Job 9 advances **85% → 90% offline / 0% production**. Job 15 remains **100% offline / 0% production change**. Overall production release remains **39% — BLOCKED**.
 - Remaining Job 9 work: D1 provider billing attribution. Production cutover still requires deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine, immutable production snapshot/import acknowledgement and D1→DO parity. Legacy outcome rows without append-only history must be classified and drained/quarantined before activation.
 - No production D1/KV/DO/AI/Workflow operation, migration, fence activation, binding, seed, Worker deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-02T01:40:00Z UTC — dashboard pointer reconciled after evidence update
+
+- The current PR head is `fd5171f4e8211252130f4eac42b1dfedbe027064`, a documentation-only follow-up to exact code/test head `1931b07f6af6c0b4a4cc918316023ef38eb10c16`.
+- All five workflows remain green on the unchanged code/test head `1931b07f6af6c0b4a4cc918316023ef38eb10c16`: Source CI `53230407635`, fast feedback `53230407611`, offline verification `53230407627`, first-pass writing `53230407640`, CPU profile `53230407598`. Full suite 3,305/3,305.
+- Job 1 remains 100%; Job 9 90% offline / 0% production; Job 15 100% offline / 0% production change; overall production release remains 39% blocked.
