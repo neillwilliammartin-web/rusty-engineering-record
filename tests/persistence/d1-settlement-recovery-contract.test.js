@@ -499,11 +499,14 @@ test('behaviour: failure-report and settlement errors are both attached while th
   const primaryWorkflowError = new Error('primary-workflow-failure');
   const failureReportError = new Error('failure-report-failure');
   const settlementError = new Error('settlement-failure');
-  await assert.rejects(closeWorkflowFailure({
+  const closure = await closeWorkflowFailure({
     primaryWorkflowError,
     reportFailure: async () => { throw failureReportError; },
     settleReservation: async () => { throw settlementError; }
-  }), error => error === primaryWorkflowError);
+  });
+  assert.equal(closure.primaryWorkflowError, primaryWorkflowError);
+  assert.equal(closure.failureReportError, failureReportError);
+  assert.equal(closure.settlementError, settlementError);
   assert.equal(primaryWorkflowError.failureReportError, failureReportError);
   assert.equal(primaryWorkflowError.settlementError, settlementError);
 });
