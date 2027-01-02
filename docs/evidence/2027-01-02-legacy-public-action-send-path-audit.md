@@ -110,3 +110,21 @@ The `storage.claimAction` guard remains relevant to the separate Activity-Contro
 - The two community POST routes are the only two explicit POST transport implementations found in the reviewed candidate clients: `moltbook-community-action-client.js` and `moltbook-heartbeat-platform.js`. The community route is called through `executeCommunityActionJob`; the heartbeat route is called through `submitPublicActionWorkUnit`, shared by Cron/heartbeat and Workflow coordinator. Both require durable prepared/started submission markers before transport. This remains source-level inventory, not a complete deployed old-version inventory.
 - Job 1 is **100%**. Job 9 is **70% offline / 0% production**. Remaining Job 9 work: deployed Worker/Workflow and retry inventory; production fence migration design/review and separately approved activation; immutable pre-fence started-send drain/quarantine; D1→DO import acknowledgement, durable restart/readback and target parity. Overall production release remains **39% — BLOCKED**.
 - No production resources, migrations, fence activation, deployment, heartbeat, public Moltbook action or Barry Onions resource was used or changed.
+
+
+## 2027-01-02T00:59:00Z UTC — source-level Worker and Workflow entrypoint map
+
+### Repository production configuration reviewed
+
+- `wrangler.production-live.jsonc` declares the Worker entrypoint `src/worker/workflow/index.js`, one Cron expression `15,45 * * * *`, one Workflow binding `RUSTY_RESEARCH_WORKFLOW` mapped to `RustyResearchWorkflow`, and `RUSTY_WORKFLOW_REQUIRED=true` with public actions enabled.
+- The canonical Workflow module exports `RustyResearchWorkflow` from `research-workflow-entrypoint.js`. Its `run()` loads and invokes `runResearchWorkflowInstance`.
+- The Worker `scheduled()` handler delegates to `createScheduledHandler`. With the production config's mandatory Workflow flag, the scheduled handler creates or verifies the durable Workflow instance and returns. Its in-process direct-heartbeat fallback remains in source but is only selected when `RUSTY_WORKFLOW_REQUIRED` is not true; it must not be treated as removed from older deployed versions.
+- The Workflow instance's public-action preparation invokes `runHeartbeat` with public submission deferred to the coordinator. Follow-agent and thread-participation use `executeCommunityActionJob` and the guarded community-action client. Post/comment/reply submission uses `runPublicActionSubmissionStep` → `submitPublicActionWorkUnit` → the guarded heartbeat platform client. Both transport paths require their durable prepared/started marker before the POST.
+- The two explicit POST transport implementations reviewed are `src/platform/moltbook-community-action-client.js` and `src/platform/moltbook-heartbeat-platform.js`. Their current-source callers are the community executor and shared heartbeat submission work unit respectively.
+
+### Boundary and remaining work
+
+- This proves repository source wiring only. It does **not** prove that the live Worker currently runs this config/commit, that no older version remains active, or that already-created Workflow instances are running the same implementation.
+- The source still contains the direct in-process scheduled fallback when `RUSTY_WORKFLOW_REQUIRED` is false. Old Worker versions/configurations must be enumerated and matched to their deployed entrypoint and public-write setting before fence activation.
+- Current/previous deployed Worker versions, active/terminal Workflow instance inventory, and pre-fence started submissions require a fresh, separately authorised read-only production inventory. No such live query was made in this audit.
+- No percentage increase: Job 9 remains **70% offline / 0% production**. Production fence migration, deployed-version inventory, started-send drain/quarantine and D1→DO parity remain open.
