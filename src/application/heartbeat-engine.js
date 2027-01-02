@@ -2243,6 +2243,9 @@ export async function runHeartbeat(input, ports) {
   // accidentally make an old reservation look like fresh work.
   const heldReadbackRecoveryIds = new Set();
   const readbackRecoveryCheckCache = new Map();
+  const skipReadbackRecoveryJobIds = new Set(
+    Array.isArray(input.skipReadbackRecoveryJobIds) ? input.skipReadbackRecoveryJobIds : []
+  );
   const staleRunRecoveredActionIds = new Set(
     Array.isArray(input.staleRunRecoveredActionIds)
       ? input.staleRunRecoveredActionIds.filter(id => typeof id === 'string') : []
@@ -2254,6 +2257,7 @@ export async function runHeartbeat(input, ports) {
   const refreshReadbackRecoveryIds = async () => {
     heldReadbackRecoveryIds.clear();
     const candidates = input.jobs.filter(candidate =>
+      !skipReadbackRecoveryJobIds.has(candidate.id) &&
       ['queued', 'deferred', 'running', 'held', 'completed'].includes(candidate.state) &&
       PUBLIC_ACTION_KINDS.has(candidate.kind) &&
       !wasRecoveredByStaleRun(candidate) &&
