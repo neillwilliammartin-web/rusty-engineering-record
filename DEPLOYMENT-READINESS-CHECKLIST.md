@@ -1,9 +1,9 @@
 # MASTER DEPLOYMENT READINESS — live progress dashboard
 
-**Last reconciled:** 2027-01-02 01:12 UTC  
+**Last reconciled:** 2027-01-02 01:16 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Latest fully green exact PR head:** `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5`; **current PR head:** `5c198f98c29fa1c46fdecebdaa124f3a59175b15`.  
+**Latest fully green exact PR head:** `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5`; **current PR head:** `1745bc8b5479bcdc6a33cd21d70966d2393e136d`.  
 **Candidate state:** open, draft, unmerged, undeployed.  
 **Overall production-release progress:** **39% — BLOCKED** (production blockers unchanged; offline CI does not substitute for production proof).
 
@@ -23,7 +23,7 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 | 6 | Usage/community reservation history and operational lifecycle parity | **90% offline / 0% operational** | Preserve both history families exactly, then prove owner, chain, claim/settle/release and restart semantics in the target without turning history into authority. |
 | 7 | One-generation snapshot → seed builder → DO import acknowledgement | **50% offline / 0% production** | Prove one fingerprinted generation end-to-end in fixtures; then repeat against the verified production D1 snapshot and authorised DO target with independent budget evidence. |
 | 8 | Public-action inventory and uncertain-outcome reconciliation | **75%** | Resolve remaining uncertain/not-visible actions using GET/readback only; no POST replay. Preserve positive visibility and legacy evidence. |
-| 9 | D1 authority fence, legacy Workflow bypass audit and started-send drain | **75% offline / 0% production** | Follow-agent and thread-participation POSTs require reservation-bound markers and both actual-D1 fixture regressions pass. Current Worker/Workflow source entrypoints are mapped and the proposed production fence migration review spec is documented. Still inventory deployed Worker versions and Workflow instances, implement/review/test the production migration, drain/quarantine pre-fence started sends and prove target parity. |
+| 9 | D1 authority fence, legacy Workflow bypass audit and started-send drain | **75% offline / 0% production** | Evidence-only fence draft now blocks all five public-action job kinds from entering running after activation, including unmarked legacy paths; actual-D1 regressions cover marker-backed and non-community bypasses. Exact-head CI for these latest changes is still outstanding. Still complete full trigger/alias/rollback/billing matrix, inventory deployed Worker versions and Workflow instances, drain/quarantine pre-fence started sends and prove target parity. |
 | 10 | Atomic shared Activity-Control authority and live reservation/claim ports | **20%** | One atomic authority owns lease, profile/daily/heartbeat caps, pacing, resource reservations and submission claims; no legacy route can bypass it. |
 | 11 | Complete D1-independent stale-D1 activity runtime | **20%** | Bounded discovery, notifications, thread reads, Gemma drafting, comments/replies, thread participation and posts all work with the same authority and lifecycle as the normal path. |
 | 12 | Production AI reservation authority at every call site | **0%** | Durable independent AI reserve/settle is integrated into every provider call site; production grants remain closed until budget proof passes. |
@@ -33,7 +33,7 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 
 **Exact-head verification (00:57 UTC):** All five required workflows passed on `fb9f184ce166ac57bc934c9f3df0dafa5d559eff`: Source CI `53225937570`, fast PR feedback `53225937588`, offline verification `53225937618`, first-pass writing `53225937635`, offline CPU profile `53225937589`. Source CI passed the full offline suite, one-day AI workload replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs. No production deployment occurred.
 
-**Current focus:** Job 9 — the Worker/Workflow entrypoint map is documented; proposed fence SQL remains under `docs/evidence/`, outside `migrations/`, and actual-D1 tests apply that draft. Receipt/readback evidence and matching durable outcomes are required. A remaining safety dependency is documented: an old community sender that creates a prepared marker but skips the atomic start method could bypass the current job-running guard; drain such deployed versions/instances or redesign ordering before activation. Job 15 migration lineage is reconciled: duplicate 0010/0011 branch-local files have been retired from `migrations/`, the test helper applies canonical 0010–0013, candidate/main blob SHAs match, and a new regression test guards unique IDs. Job 15 remains 100% offline / 0% production change. Job 9 remains 75% offline / 0% production. Job 1 remains 90% until all required checks pass on current head `5c198f98c29fa1c46fdecebdaa124f3a59175b15`; current-head CI has not yet returned. Overall release remains 39% — BLOCKED.
+**Current focus:** Job 9 — the Worker/Workflow entrypoint map is documented. The evidence-only fence SQL now blocks all five public-action job kinds (`post`, `ordinary-comment`, `notification-reply`, `follow-agent`, `thread-participation`) from entering `running` after activation, even if an old sender omits markers or a prepared marker exists. The executor fails closed to held/zero-public-write on the fence error. Actual-D1 tests cover marker-backed and unmarked legacy starts, key stripping, reason spoofing, and GET-only terminal recovery. This latest source/test set still needs exact-head CI, so Job 9 stays 75% offline / 0% production. Job 15 migration lineage is reconciled: duplicate 0010/0011 files are retired, the helper applies canonical 0010–0013, blob SHAs match `main`, and a regression test guards unique IDs. Job 15 is 100% offline / 0% production change. Job 1 remains 90% until required checks pass on current head `1745bc8b5479bcdc6a33cd21d70966d2393e136d`. Overall release remains 39% — BLOCKED.
 
 ## All remaining work before deployment
 
@@ -514,3 +514,11 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Added `tests/persistence/migration-source-lineage.test.js` to prevent duplicate IDs, retired helper paths and an unapproved 0014 migration from returning. Job 15 remains **100% offline / 0% production change**.
 - Latest current PR head: `5c198f98c29fa1c46fdecebdaa124f3a59175b15`. Current-head workflows have not yet been returned. Job 1 remains **90%**; Job 9 **75% offline / 0% production**; overall release **39% — BLOCKED**.
 - No live D1 query, production migration, fence activation, binding, seed, Worker deployment, heartbeat, public action or Barry Onions resource was used or changed.
+
+
+## 2027-01-02T01:16:00Z UTC — generic D1 public-action fence draft
+
+- Proposed SQL now blocks new D1 job starts for all five public-action kinds, regardless of submission-marker presence; it also blocks inserting an already-running public-action job. Both old and new kind values are checked on updates. Same-state progress on pre-fence running jobs remains allowed for drain evidence only.
+- Community executor catches the fence error, persists a held state and returns zero public writes. Actual-D1 regressions cover marker-backed community start, missing-marker post/comment/reply starts, reservation-key stripping, reason spoofing, running inserts and GET-only terminal recovery.
+- This resolves the prepared-marker bypass in the draft, but the latest source/test changes still need exact-head CI. Job 9 remains **75% offline / 0% production**. Job 15 remains **100% offline / 0% production change**. Job 1 remains **90%**. Overall release remains **39% — BLOCKED**.
+- The draft remains under `docs/evidence/`, not `migrations/`. No production migration, fence activation, D1 query/write, Worker deployment, heartbeat or public action was performed.
