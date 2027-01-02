@@ -2320,7 +2320,7 @@ async function settleD1GovernorReservation({
   if (!env?.DB || !step || typeof step.do !== 'function') {
     throw new D1DailyGovernorError('d1-governor-settlement-unavailable', 'The D1 governor settlement binding is unavailable.');
   }
-  const settlementId = reservation.settlementId;
+  const settlementId = reservation.settlementId ?? 'd1-settlement:v1:' + reservation.heartbeatId;
   const settlementFingerprint = createD1SettlementFingerprint({ reservation, usageSnapshot });
   const result = await step.do(
     'rusty-d1-governor-settle-v1',
