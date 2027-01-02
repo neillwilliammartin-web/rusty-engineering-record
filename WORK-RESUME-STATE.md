@@ -4591,3 +4591,14 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Previous head `b14e1be...` CPU profile passed 154/155 tests; the remaining failure was legacy readback-only recovery without the saved intent pointer. Fixed in current candidate. Source CI on previous head was cancelled during the branch advance; current SHA has not yet returned exact-head workflow evidence.
 - Job 9 remains 65% offline / 0% production; Job 1 90%; overall release 39% blocked. No production action/resource used.
 - Next: validate the new exact candidate, fix any remaining failures, then rerun the sender/Workflow bypass audit. Keep PR #1675 draft.
+
+
+## 2027-01-02T00:23:00Z UTC — regression fixes after 15 fast-feedback and one CPU-profile failure
+
+- Current candidate code SHA: `b4d18454816bcd39b1d0a748758e8fd6ffacba06`; last fully green code SHA remains `6f5dbc988250daf9aa0b122173ab8f98689f74e9`.
+- Previous candidate fast feedback: 3,282/3,297 passed, 15 failed. CPU profile: 154/155 passed. Full Source CI was cancelled during branch advancement.
+- Fixed the missing marker methods in test adapters, D1 fixtures that prepared thread-participation markers without binding the community reservation, and the missing explicit D1 cost bound for community atomic start (4 reads / 2 writes).
+- Community retries now use distinct action-intent IDs and idempotency keys per attempt. Confirmed no-send retry increments attempt number and stores the current intent ID on the job; old records are preserved. Added D1 runtime regression for this.
+- Fixed readback-only legacy recovery to load the saved original intent ID when no per-attempt pointer exists.
+- Corrected the publication rule: authoritative public visibility is PASS even when the green Verified badge is absent; badge status remains separate metadata. This is required to avoid holding publicly visible comments.
+- Current exact-head CI has not yet returned. Job 9 remains 65% offline / 0% production; Job 1 90%; overall release 39% blocked.
