@@ -543,12 +543,15 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   const currentCommunityReservationKey = communityActionKind
     ? reservationKey(job, observedAt) : null;
   const { communityReservationKey: _reservationKey, communityActionIntentId: _communityActionIntentId,
-    communityAttemptNumber: _communityAttemptNumber, ...publicPayload } = job.payload ?? {};
+    communityAttemptNumber: _communityAttemptNumber, communityWorkProfile: _communityWorkProfile,
+    ...publicPayload } = job.payload ?? {};
   const legacyCommunityRecovery = communityActionKind && communityAttemptNumber === 1 &&
     !job.payload?.communityActionIntentId &&
     (readbackOnly || ['held', 'deferred', 'completed'].includes(job.state));
   const legacyCommunityIntentId = communityActionKind &&
     (legacyCommunityRecovery || job.payload?.communityReservationKey) ? job.id : null;
+  const hasStoredCommunityWorkProfile = Object.prototype.hasOwnProperty.call(job.payload ?? {}, 'communityWorkProfile');
+  const communityWorkProfile = hasStoredCommunityWorkProfile ? job.payload.communityWorkProfile : workProfile;
   let intent = createPublicActionIntent({
     id: communityActionKind
       ? (job.payload?.communityActionIntentId ?? legacyCommunityIntentId ??
@@ -559,7 +562,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     sourceId: job.sourceId,
     payload: publicPayload,
     createdAt: job.createdAt ?? observedAt,
-    ...(workProfile === 'a' || workProfile === 'b' ? { workProfile } : {})
+    ...(communityWorkProfile === 'a' || communityWorkProfile === 'b' ? { workProfile: communityWorkProfile } : {})
   });
 
   if (!readbackOnly && job.kind === 'follow-agent') {
@@ -722,7 +725,8 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       ...(job.payload ?? {}),
       communityReservationKey: currentCommunityReservationKey,
       communityActionIntentId: intent.id,
-      communityAttemptNumber
+      communityAttemptNumber,
+      communityWorkProfile: intent.workProfile ?? null
     });
     await saveJob(keyed, storage, jobs);
     job = keyed;
