@@ -571,10 +571,10 @@ test('full daily budget defers the job until 00:00 UTC without submitting', asyn
 
 test('reused pending reservation is reconciled by authoritative readback and never submitted twice', async () => {
   const h = createHarness({ now });
-  const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['recover-1'] });
   const base = makeJob('thread-participation', 'recover-1');
-  const job = createJob({ ...base, payload: { ...base.payload, followUp: true, followUpCount: 2, pendingReplyJobId: base.id, lastCommentCount: 4, lastCommentIds: ['human-4'], newCommentsSinceJoin: 3 } });
-  const reservationKey = `${job.idempotencyKey}:community:2026-12-07:first-attempt`;
+  const reservationKey = `${base.idempotencyKey}:community:2026-12-07:first-attempt`;
+  const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['recover-1'] });
+  const job = createJob({ ...base, payload: { ...base.payload, communityReservationKey: reservationKey, followUp: true, followUpCount: 2, pendingReplyJobId: base.id, lastCommentCount: 4, lastCommentIds: ['human-4'], newCommentsSinceJoin: 3 } });
   await repository.reserveCommunityAction({ idempotencyKey: reservationKey, actionType: job.kind, now });
   const savedSubmissionEvidence = {
     accepted: true,
