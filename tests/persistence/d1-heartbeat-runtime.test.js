@@ -659,7 +659,8 @@ test('scheduled steps recover stale queued public actions before acquiring a new
   }, job.id, 1);
   const communityKey = job.idempotencyKey + ':community:' + clock.now().slice(0, 10) + ':first-attempt';
   await runtime.repository.reserveCommunityAction({
-    idempotencyKey: communityKey, actionType: 'thread-participation', now: clock.now()
+    idempotencyKey: communityKey, actionType: 'thread-participation',
+    jobId: job.id, now: clock.now()
   });
   clock.advanceBy(15 * 60_000);
 
@@ -3340,7 +3341,8 @@ test('stale recovery settles an uncertain community reservation when its saved o
   }, job.id, 1);
   const key = job.idempotencyKey + ':community:' + clock.now().slice(0, 10) + ':first-attempt';
   const reserved = await runtime.repository.reserveCommunityAction({
-    idempotencyKey: key, actionType: 'thread-participation', now: clock.now()
+    idempotencyKey: key, actionType: 'thread-participation',
+    jobId: job.id, now: clock.now()
   });
   assert.equal(reserved.ok, true);
   await runtime.repository.markCommunityActionUncertain(key, clock.now());
