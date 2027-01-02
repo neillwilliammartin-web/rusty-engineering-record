@@ -58,3 +58,12 @@ No production D1/KV/DO/AI/Workflow reads or writes, migration, fence activation,
 - Added `heartbeat-public-action-community-submission-start-write` to D1 cost policy at 4 rows read / 2 rows written. This query was previously unbounded/unapproved and caused the atomic start to fail before POST. The bound is provisional until exact-head test and metering proof.
 - Previous candidate `b14e1be...` CPU profile: 154/155 passed; remaining failure was legacy readback-only intent lookup, now corrected in `47157fed...`. Fast feedback remained in progress on the previous SHA; Source CI was cancelled during branch advancement. Current candidate exact-head CI not yet returned.
 - Job 9 remains 65% offline / 0% production. No production resource or public action used.
+
+
+## 2027-01-02T00:23:00Z UTC — regression review and publication-status correction
+
+- Previous candidate `b14e1be...`: fast feedback 3,282/3,297 passed, 15 failed; isolated CPU profile 154/155 passed. Source CI was cancelled during branch advancement.
+- Identified causes: missing marker test doubles; older D1 fixtures lacking community reservation key binding; missing cost policy entry for `heartbeat-public-action-community-submission-start-write`; readback-only recovery failing to load legacy intent; badge gate incorrectly treating visible comments as uncertain.
+- Current candidate fixes all identified causes. It uses unique per-attempt intent/marker IDs and idempotency keys, a 4-read/2-write community-start bound, readback-only legacy intent fallback, and publication PASS on authoritative visibility independent of badge status.
+- Added a D1 runtime regression for confirmed no-send followed by a distinct new attempt.
+- Current exact-head CI still pending; no completion percentage increase. Job 9 remains 65% offline / 0% production.
