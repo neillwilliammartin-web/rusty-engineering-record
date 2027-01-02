@@ -23,6 +23,7 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
   await insertSubmission(db, 'already-started', 'started');
   await insertSubmission(db, 'prepared-before-fence', 'prepared');
   await insertSubmission(db, 'prepared-no-send', 'prepared');
+  await insertSubmission(db, 'prepared-accepted-outcome', 'prepared');
   await db.prepare(
     "INSERT INTO rusty_runtime_records(record_type,record_id,state,created_at,updated_at,payload_json) " +
     "VALUES('job','job-to-submission','queued',?,?,?)"
@@ -127,7 +128,6 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
 
   // A prepared marker must not be closed as no-send when the durable
   // outcome says the transport was accepted (or otherwise may have sent).
-  await insertSubmission(db, 'prepared-accepted-outcome', 'prepared');
   await db.prepare(
     "INSERT INTO rusty_runtime_records(record_type,record_id,created_at,updated_at,payload_json) " +
     "VALUES('action_outcome','prepared-accepted-outcome',?,?,?)"
