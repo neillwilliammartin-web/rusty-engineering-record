@@ -113,12 +113,16 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
 
   // A send already marked started before the fence may still save its receipt
   // and rendered readback; the separate drain proof must account for it.
+  const startedEntry = {
+    actionId: 'already-started',
+    resolution: { state: 'visible', retryable: false },
+    recordedAt: at,
+    sequence: 1
+  };
   await db.prepare(
     "INSERT INTO rusty_runtime_records(record_type,record_id,created_at,updated_at,payload_json) " +
     "VALUES('action_outcome','already-started',?,?,?)"
-  ).bind(at, at, JSON.stringify({
-    actionId: 'already-started', resolution: { state: 'visible', retryable: false }
-  })).run();
+  ).bind(at, at, JSON.stringify({ ...startedEntry, _history: [startedEntry] })).run();
   await db.prepare(
     "UPDATE rusty_runtime_records SET state='readback-saved',updated_at=?, " +
     "payload_json=json_set(payload_json,'$.state','readback-saved', " +
@@ -144,13 +148,17 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
   // A prepared marker may close without a POST only through the explicit
   // no-send/readback terminal state. The repository separately requires a
   // durable matching action_outcome before invoking this transition.
+  const noSendEntry = {
+    actionId: 'prepared-no-send',
+    transportOutcome: 'not-sent',
+    resolution: { state: 'not-visible', retryable: true },
+    recordedAt: at,
+    sequence: 1
+  };
   await db.prepare(
     "INSERT INTO rusty_runtime_records(record_type,record_id,created_at,updated_at,payload_json) " +
     "VALUES('action_outcome','prepared-no-send',?,?,?)"
-  ).bind(at, at, JSON.stringify({
-    actionId: 'prepared-no-send', transportOutcome: 'not-sent',
-    resolution: { state: 'not-visible', retryable: true }
-  })).run();
+  ).bind(at, at, JSON.stringify({ ...noSendEntry, _history: [noSendEntry] })).run();
   const noSend = await db.prepare(
     "UPDATE rusty_runtime_records SET state='readback-saved',updated_at=?, " +
     "payload_json=json_set(payload_json,'$.state','readback-saved', " +
@@ -159,18 +167,6 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
   ).bind(at, at).run();
   assert.equal(noSend.meta.changes, 1);
 
-  // New outcome evidence is accepted only when it belongs to a pre-fence
-  // started submission and carries a single consistent history entry.
-  const startedOutcomeEntry = {
-    actionId: 'already-started',
-    resolution: { state: 'visible', retryable: false },
-    recordedAt: at,
-    sequence: 1
-  };
-  await db.prepare(
-    "INSERT INTO rusty_runtime_records(record_type,record_id,created_at,updated_at,payload_json) " +
-    "VALUES('action_outcome','outcome-1',?,?,?)"
-  ).bind(at, at, JSON.stringify({ ...startedOutcomeEntry, _history: [startedOutcomeEntry] })).run();
 });
 
 test('one-way fence blocks every legacy public-action job start while allowing terminal GET-only recovery writes', async () => {
