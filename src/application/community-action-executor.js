@@ -947,10 +947,6 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       // The endpoint has positively confirmed that no new follow was made.
       // Release this attempt's reservation rather than charging the daily follow cap.
       await storage.releaseCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedNotVisible: true, transportOutcome });
-    } else if (visibleCommentWithoutBadge) {
-      // The action is visibly published and consumes its slot, but the missing
-      // matching green badge keeps the reservation quarantined/non-retryable.
-      await storage.markCommunityActionUncertain(reserved.reservation.idempotencyKey, observedAt);
     } else if (publicReadback === 'visible' || publicReadback === 'visible-unverified') {
       await storage.settleCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedVisible: true });
     } else if (resolution.state === 'not-visible') {
