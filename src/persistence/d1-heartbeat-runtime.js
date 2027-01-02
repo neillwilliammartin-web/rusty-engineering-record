@@ -76,15 +76,6 @@ const PUBLIC_COMMENT_THREAD_READBACK_SOURCES = new Set([
   'authenticated-thread-comments+rendered-public-post-page',
   'public-thread-comments-fallback+rendered-public-post-page'
 ]);
-const PUBLIC_COMMENT_RENDERED_READBACK_SOURCES = new Set([
-  'anonymous-public-thread-comments+rendered-public-post-page',
-  'anonymous-public-thread-comments-retry+rendered-public-post-page',
-  'public-agent-profile-comments+rendered-public-post-page',
-  'anonymous-public-agent-comments+rendered-public-post-page',
-  'authenticated-thread-comments+rendered-public-post-page',
-  'public-thread-comments-fallback+rendered-public-post-page'
-]);
-
 function hasExactPublicVisibilityProof(evidence, actionKind, expectedRemoteId = null) {
   if (evidence?.available !== true || evidence?.visible !== true) return false;
   const validRemoteId = typeof evidence.remoteId === 'string' &&
