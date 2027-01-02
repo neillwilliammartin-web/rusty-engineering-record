@@ -118,6 +118,18 @@ test('one-way fence blocks every legacy community POST start while allowing term
   }), 'legacy-community-readback').run(),
   /rusty-public-action-authority-fenced-legacy-community-executor/u);
 
+  // Removing the reservation key in the same UPDATE cannot hide a send start;
+  // the trigger checks both the pre-update and post-update persisted payload.
+  await assert.rejects(db.prepare(
+    "UPDATE rusty_runtime_records SET state='running',updated_at=?,payload_json=? " +
+    "WHERE record_type='job' AND record_id=?"
+  ).bind(at, JSON.stringify({
+    kind: 'thread-participation',
+    payload: {},
+    reason: 'legacy-start-with-key-stripped'
+  }), 'legacy-community-reused-reservation').run(),
+  /rusty-public-action-authority-fenced-legacy-community-executor/u);
+
   // Inserting an already-running community job is also not a permitted
   // alternate entrypoint after the one-way fence.
   await assert.rejects(insertJob('legacy-community-inserted-running', 'running'),
