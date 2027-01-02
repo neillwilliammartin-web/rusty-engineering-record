@@ -6201,7 +6201,7 @@ test('actual D1 repository fence stops marker-backed community executor before d
   ).bind('legacy-community-cutover', now).run();
 
   let submissions = 0;
-  await assert.rejects(executeCommunityActionJob({
+  const result = await executeCommunityActionJob({
     job: owner,
     now,
     storage: f.repository,
@@ -6211,7 +6211,10 @@ test('actual D1 repository fence stops marker-backed community executor before d
     },
     jobs: [owner],
     workProfile: 'a'
-  }), /rusty-public-action-authority-fenced/u);
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.reason, 'community-action-submission-preparation-not-confirmed');
+  assert.equal(result.publicWrites, 0);
   assert.equal(submissions, 0);
   const savedSubmission = await f.repository.getPublicActionSubmission(owner.id);
   assert.equal(savedSubmission, null, 'fenced preparation must not create a marker or reach the external POST');
