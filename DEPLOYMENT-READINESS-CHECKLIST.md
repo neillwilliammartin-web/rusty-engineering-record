@@ -1,9 +1,9 @@
 # MASTER DEPLOYMENT READINESS — live progress dashboard
 
-**Last reconciled:** 2027-01-02 01:18 UTC  
+**Last reconciled:** 2027-01-02 01:19 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Latest fully green exact PR head:** `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5`; **current PR head:** `0da202eaf64b1dde6d8fab3cc93e5edebdec6675`.  
+**Latest fully green exact PR head:** `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5`; **current PR head:** `fcc1c52b72cf9d2dd9bbb7ac538c577f6b754d91`.  
 **Candidate state:** open, draft, unmerged, undeployed.  
 **Overall production-release progress:** **39% — BLOCKED** (production blockers unchanged; offline CI does not substitute for production proof).
 
@@ -530,3 +530,11 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - The fence also blocks all new public-action job starts/inserts regardless of marker presence. Same-state progress on pre-fence running jobs is still permitted for drain evidence; all active instances and started sends must be drained/quarantined before activation.
 - `executeCommunityActionJob` catches the fence error, saves a held job and returns zero public writes. The latest source/test changes still await exact-head CI. Job 9 remains **75% offline / 0% production**; Job 15 **100% offline / 0% production change**; Job 1 **90%**. Overall release **39% — BLOCKED**.
 - PR remains draft/open/unmerged/undeployed. The fence SQL remains evidence-only under `docs/evidence/`; no live D1 or public action occurred.
+
+
+## 2027-01-02T01:19:00Z UTC — current head checkpoint after public-action fence refinements
+
+- Current PR #1675 head: `fcc1c52b72cf9d2dd9bbb7ac538c577f6b754d91`. No workflow runs have been returned for this exact head. The latest fully green exact head remains `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5`; current code/test changes remain unvalidated by the complete five-workflow set.
+- Job 9 remains **75% offline / 0% production**. Proposed fence now blocks all five public-action job kinds from entering running, rejects running-job relabel into a public-action kind, and has actual-D1 coverage for marker-backed and unmarked legacy paths. Exact-head CI remains the next acceptance gate.
+- Job 15 remains **100% offline / 0% production change**. Canonical 0010–0013 source matches `main`; duplicate IDs retired; helper applies canonical migrations; lineage regression test is included.
+- Job 1 remains **90%**; overall production release remains **39% — BLOCKED**. No production migration, live D1 operation, fence activation, Worker deployment, heartbeat, public action or Barry Onions resource was used or changed.
