@@ -124,30 +124,38 @@ BEGIN
   SELECT RAISE(ABORT, 'rusty-public-action-fence-immutable');
 END;
 
--- Every transition of a community-reserved job into running is blocked after
--- fence activation, even when a prepared action_submission marker exists. The
--- current executor persists running before attempting prepared->started, and
--- an old Worker may ignore that marker and POST. Already-running jobs may still
--- persist same-state readback progress; they must be drained or quarantined
--- before activation because this trigger cannot cancel a send already in flight.
-CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_legacy_community_insert
+-- After activation, no D1-backed public-action job may newly enter running,
+-- regardless of whether an old sender uses submission markers. This closes the
+-- direct legacy path for posts, ordinary comments, notification replies, follows
+-- and thread participation. Jobs already running before activation may persist
+-- same-state recovery progress; all such instances/sends must be drained or
+-- quarantined before activation because this trigger cannot cancel an in-flight POST.
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_public_action_insert
 BEFORE INSERT ON rusty_runtime_records
 WHEN NEW.record_type = 'job'
   AND NEW.state = 'running'
-  AND COALESCE(json_extract(NEW.payload_json, '$.payload.communityReservationKey'), json_extract(NEW.payload_json, '$.communityReservationKey')) IS NOT NULL
+  AND json_extract(NEW.payload_json, '$.kind') IN (
+    'post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation'
+  )
   AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
 BEGIN
-  SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced-legacy-community-executor');
+  SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced-public-action');
 END;
 
-CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_legacy_community_start
-BEFORE UPDATE OF state, payload_json ON rusty_runtime_records
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_public_action_start
+BEFORE UPDATE OF record_type, state, payload_json ON rusty_runtime_records
 WHEN NEW.record_type = 'job'
-  AND OLD.state IS NOT 'running'
+  AND (OLD.record_type IS NOT 'job' OR OLD.state IS NOT 'running')
   AND NEW.state = 'running'
-  AND COALESCE(json_extract(OLD.payload_json, '$.payload.communityReservationKey'), json_extract(OLD.payload_json, '$.communityReservationKey'), json_extract(NEW.payload_json, '$.payload.communityReservationKey'), json_extract(NEW.payload_json, '$.communityReservationKey')) IS NOT NULL
+  AND (
+    json_extract(OLD.payload_json, '$.kind') IN (
+      'post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation'
+    )
+    OR json_extract(NEW.payload_json, '$.kind') IN (
+      'post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation'
+    )
+  )
   AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
 BEGIN
-  SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced-legacy-community-executor');
+  SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced-public-action');
 END;
-
