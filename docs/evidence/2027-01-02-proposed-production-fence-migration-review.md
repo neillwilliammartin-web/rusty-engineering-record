@@ -133,3 +133,10 @@ No production D1/KV/DO/AI/Workflow resource, migration, fence activation, bindin
 - The guard also blocks inserting an already-running public-action job. Same-state progress on a job already running before activation remains possible for drain/readback evidence; this is why all active Workflows and started sends must be drained or quarantined first.
 - The community executor now catches the fence error, persists a held state and returns zero public writes. Actual-D1 tests cover the prepared-marker bypass and no-marker post/comment/reply starts.
 - This is still evidence-only SQL under `docs/evidence/`; no production migration was created or applied and no fence was activated.
+
+
+## 2027-01-02T01:17:00Z UTC — running-job relabel alias closed
+
+- The generic public-action start trigger now also blocks a row that was already running as a non-public job and is relabelled into a public-action kind in the same update. It checks both old and new kind values, with null-safe handling for missing old kinds.
+- Actual-D1 coverage seeds an already-running `discovery` job and verifies it cannot be changed into a `post` job after activation. Existing pre-fence public-action jobs may still persist same-state drain progress; all such jobs must be drained/quarantined before activation.
+- This is still a proposed SQL draft outside `migrations/`; exact-head CI is pending and no production fence/migration was activated.
