@@ -7536,3 +7536,12 @@ PR #1675 remains draft/open/unmerged/undeployed. No production resources, deploy
 **Decision and change:** retain only canonical migration files 0010–0013 in `migrations/`; remove the duplicate 0010/0011 files from the active migration directory; update `tests/helpers/d1.js` to apply canonical 0010–0013 in order; register the retired file names and their replacement coverage in `docs/evidence/2027-01-02-retired-duplicate-migration-candidates.md`. Verify candidate/main blob SHA equality for all four canonical files. Add `tests/persistence/migration-source-lineage.test.js` to prevent duplicate numeric IDs and non-canonical helper paths returning.
 
 **Boundary:** no production migration was executed, no live D1 query was made, and no fence was activated. Job 15 remains **100% offline / 0% production change**. Job 1 is **90%** pending all required checks on the latest exact candidate head. PR #1675 remains draft/open/unmerged/undeployed.
+
+
+## 2027-01-02T01:16:00Z UTC — Decision: fence all legacy D1 public-action job starts
+
+**Finding:** blocking only community-reservation job starts left a possible legacy bypass for posts, ordinary comments and notification replies if an old sender omitted `action_submission` markers. A prepared community marker also cannot be treated as a send permit.
+
+**Decision and change:** the evidence-only fence draft now blocks insertion or transition into `running` for all five public-action job kinds (`post`, `ordinary-comment`, `notification-reply`, `follow-agent`, `thread-participation`) regardless of marker/reservation presence. The update trigger checks both old and new job-kind values. Same-state progress on already-running jobs remains possible only for pre-fence drain/readback evidence; all active Workflow instances and started sends must be drained/quarantined before activation. The community executor catches the fence error, persists a held job and reports zero public writes. Actual-D1 tests cover marker-backed community starts, key stripping, reason spoofing, inserted-running jobs and unmarked post/comment/reply starts.
+
+**Boundary:** this is an evidence-only SQL proposal under `docs/evidence/`, not a production migration. No D1 query or mutation, migration, fence activation, Worker deployment, heartbeat or public action was performed. Job 9 remains **75% offline / 0% production** pending exact-head test proof and remaining migration/rollback/billing/deployed-inventory evidence.
