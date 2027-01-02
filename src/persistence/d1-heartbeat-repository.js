@@ -2099,6 +2099,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       },state.nextHeartbeatAt??null,state);
       return {released:true,lastRun,inspection};
     },
+    async savePublicActionIntent(intent, jobId, attemptNumber) {
+      const saved = await savePublicActionIntent(intent, jobId, attemptNumber);
+      return Boolean(saved);
+    },
     async saveIntent(intent) {
       const id=text(intent?.id,'intent.id');
       const existing=await get('action_intent',id);
