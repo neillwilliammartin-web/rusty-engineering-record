@@ -707,7 +707,8 @@ export function createD1HeartbeatRuntime({
         }
         if (finalisation.state === 'uncertain') {
           if (job.state === 'running') {
-            const held = transitionJob(job,'held',{reason:finalisation.reason,nextAttemptAt:null});
+            const held = transitionJob(job,'held',{reason:finalisation.reason,
+              nextAttemptAt:new Date(Date.parse(at) + 30 * 60_000).toISOString()});
             if (await repository.updateJob(held) !== true) {
               throw new Error('stale-action-job-hold-not-confirmed');
             }
@@ -717,7 +718,8 @@ export function createD1HeartbeatRuntime({
             // before exact public-listing evidence was required. Downgrade it only
             // when a fresh GET cannot confirm public visibility; badge absence alone
             // is not a publication failure.
-            const held = { ...job, state: 'held', reason: finalisation.reason, nextAttemptAt: null };
+            const held = { ...job, state: 'held', reason: finalisation.reason,
+              nextAttemptAt: new Date(Date.parse(at) + 30 * 60_000).toISOString() };
             if (await repository.updateJob(held) !== true) {
               throw new Error('stale-action-completed-job-downgrade-not-confirmed');
             }
