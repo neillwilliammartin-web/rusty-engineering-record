@@ -4700,3 +4700,18 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Overall production release remains **39% — BLOCKED**. Remaining Job 9: separately authorised deployed Worker/Workflow inventory; final production fence migration review/implementation and offline tests; immutable started-send drain/quarantine; production D1→DO import acknowledgement, restart/readback and parity.
 - PR #1675 remains draft/open/unmerged/undeployed. No production D1/KV/DO/AI/Workflow operation, migration, fence activation, binding, deployment, heartbeat, public Moltbook action or Barry Onions resource was used or changed.
 - Next: complete the offline fence-trigger test matrix against the actual D1 fixture and review migration atomicity/trigger coverage. Do not create or apply the production migration until deployed old-version inventory and started-send reconciliation are evidenced and separately authorised.
+
+
+---
+
+## 2027-01-02T01:10:00Z UTC — Job 9 proposed fence SQL and exact-head CI checkpoint
+
+- Current PR #1675 head: `8ae465fbbcac0702dc597c8bd656f7d7c9f1865b`; branch remains `feat/d1-query-cost-observability-20261231`, open/draft/unmerged/undeployed.
+- Worker/Workflow source entrypoint and legacy fallback map recorded in `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`. Current production config requires the durable Workflow, but direct scheduled fallback remains in source when the flag is false. The archived RustyCoordination DO returns 410/no-op; no public HTTP trigger is exported.
+- Proposed fence SQL is stored only in `docs/evidence/proposed-0014_public_action_authority_fence.sql`, outside `migrations/`. It creates dormant triggers and does not insert/activate the singleton. The temporary `migrations/0014...` source file was removed; no production migration was created or applied.
+- Actual-D1 tests now apply the proposed SQL draft directly. They cover submission insert/start denial, record_type alias conversion, immutable SQL identity/ownership fields, receipt object/timestamp requirements, matching action_outcome before terminal readback, no-send prepared closure, legacy community job start denial, and actual repository/executor follow-agent + thread-participation denial.
+- Review found a remaining design dependency: the legacy-community trigger allows job-running when any linked prepared marker exists because current D1 repository order is job-running then prepared→started. An older deployed version that creates a prepared marker but skips beginPublicActionSubmission may bypass the trigger. Before activation, either drain all such versions/instances or redesign the ordering so the DB can require a started marker atomically. This is documented as an explicit blocker.
+- Job 9 remains **75% offline / 0% production**. Job 15 remains **100% offline / 0% production change**. Overall production release remains **39% — BLOCKED**.
+- Previous exact head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5` passed all five workflows. Intermediate head `805d974f6fcb2855034c378f0695d6eff9532fdb`: fast feedback `53226970474`, offline verification `53226970533`, first-pass writing `53226970459`, CPU profile `53226970515` passed; Source CI `53226970523` was cancelled before completion. Current PR head has no exact-head run set, so Job 1 is **90%**.
+- No production D1/KV/DO/AI/Workflow read/write, migration, fence activation, binding, seed, Worker deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+- Next: complete the proposed trigger matrix and resolve the prepared-marker legacy bypass; then obtain all five checks on the exact current candidate head. Keep PR draft and production untouched.
