@@ -621,11 +621,31 @@ test('behaviour: legacy reservation identity is persisted as unknown and blocks 
   assert.equal(current.reservations[0].unknownReason, 'legacy-settlement-identity-missing');
   assert.equal(next.unknown, true);
   assert.equal(next.carryoverReservations[0].status, 'unknown');
-  await assert.rejects(createD1DailyGovernor(db).reserveHeartbeat({
+  const governor = createD1DailyGovernor(db);
+  await assert.rejects(governor.reserveHeartbeat({
     heartbeatId: 'rusty-online-20270102004500000',
     scheduledAt: '2027-01-02T00:45:00.000Z',
     now: '2027-01-02T00:45:00.000Z'
   }), error => error?.code === 'd1-governor-state-unknown');
+  const migrated = await governor.reconcileUnknownSettlement({
+    reservation,
+    usageSnapshot: completeUsage,
+    settlementId: reservation.settlementId,
+    reconciliationId: 'issue-1676-legacy-migration-1',
+    reconciliationRevision: 1,
+    authorisedBy: 'Neill',
+    authorisedAt: '2027-01-02T00:30:00.000Z',
+    changeReference: 'issue-1676-legacy-migration-1',
+    allowLegacyIdentityMigration: true,
+    settledAt: '2027-01-02T00:30:00.000Z'
+  });
+  assert.equal(migrated.status, 'settled');
+  const reconciledCurrent = db.payload('d1_daily_governor', reservation.dayUtc);
+  const reconciledNext = db.payload('d1_daily_governor', '2027-01-03');
+  assert.equal(reconciledCurrent.unknown, false);
+  assert.equal(reconciledCurrent.reservations[0].legacyIdentityMigration.reconciliationId, 'issue-1676-legacy-migration-1');
+  assert.equal(reconciledNext.unknown, false);
+  assert.equal(reconciledNext.carryoverReservations[0].status, 'released');
 });
 
 test('behaviour: closure bypass performs no snapshot read and actual catalogue calls stay within the 13/8 reserve', async () => {
