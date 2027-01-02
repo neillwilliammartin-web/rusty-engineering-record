@@ -66,6 +66,11 @@ test('case 5: unknown-to-settled requires a separately identified, authorised re
     usageSnapshot: { status: 'unknown', rowsRead: 0, rowsWritten: 0, queryCount: 1, unknownMetadataCount: 1 },
     settledAt: '2027-01-02T00:20:00.000Z'
   });
+  await assert.rejects(governor.settleHeartbeat({
+    reservation,
+    usageSnapshot: { status: 'unknown', rowsRead: 0, rowsWritten: 0, queryCount: 2, unknownMetadataCount: 2 },
+    settledAt: '2027-01-02T00:21:00.000Z'
+  }), error => error?.code === 'd1-governor-settlement-conflict');
   const result = await governor.reconcileUnknownSettlement({
     reservation, usageSnapshot: completeUsage, settlementId: reservation.settlementId,
     reconciliationId: 'case-5-reconciliation-1', reconciliationRevision: 1,
