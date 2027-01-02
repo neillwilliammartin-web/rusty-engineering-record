@@ -1162,9 +1162,9 @@ test('reused accepted reservation completes on public visibility without rendere
     jobs: [job],
     heartbeatState: h.heartbeatState
   }, ports);
-  assert.equal(result.job.state, 'held');
-  assert.equal(result.resolution.state, 'uncertain');
-  assert.equal(result.resolution.reason, 'public-readback-visible-without-green-badge');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.resolution.reason, 'public-readback-confirmed');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicVerificationStatus, 'unverified');
   assert.equal(calls.readbackSubmissions[0].submittedAt, submittedAt);
