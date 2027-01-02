@@ -6138,7 +6138,7 @@ test('bounded public-action usage owner candidates include exact chains for both
 
 test('repository preparation and prepared-to-started APIs obey the one-way authority fence fixture', async () => {
   const f = fixture();
-  f.db.database.exec(readFileSync(new URL('../../migrations/0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
+  f.db.database.exec(readFileSync(new URL('../../docs/evidence/proposed-0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
 
   const owner = job('fenced-submission-owner', 'notification-reply', 1);
   await f.repository.saveJob(owner);
@@ -6249,7 +6249,7 @@ test('actual D1 repository fence stops marker-backed community executor before d
     workProfile: 'a'
   });
   assert.ok(await f.repository.savePublicActionIntent(intent, owner.id, 1));
-  f.db.database.exec(readFileSync(new URL('../../migrations/0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
+  f.db.database.exec(readFileSync(new URL('../../docs/evidence/proposed-0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
   await f.db.prepare(
     'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
   ).bind('legacy-community-cutover', now).run();
@@ -6322,7 +6322,7 @@ test('actual D1 repository fence stops follow-agent executor before direct POST'
     workProfile: 'a'
   });
   assert.ok(await f.repository.savePublicActionIntent(intent, owner.id, 1));
-  f.db.database.exec(readFileSync(new URL('../../migrations/0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
+  f.db.database.exec(readFileSync(new URL('../../docs/evidence/proposed-0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
   await f.db.prepare(
     'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
   ).bind('legacy-follow-cutover', now).run();
