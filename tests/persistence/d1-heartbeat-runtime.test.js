@@ -3037,12 +3037,14 @@ test('stale interrupted conversation reply saves its joined-conversation record 
   };
   const runtime = createD1HeartbeatRuntime({ db: createD1(), limits: limits(), clock, platform: createFakePlatform(), communityActions });
   const joinedAt = '2026-12-08T05:00:00.000Z';
+  const communityReservationKey = 'stale-thread-followup-key:community:2026-12-08:first-attempt';
   const job = createJob({
     id: 'stale-thread-followup', idempotencyKey: 'stale-thread-followup-key', priority: 2,
     reason: 'interrupted reply to joined conversation', kind: 'thread-participation',
     sourceId: 'stale-thread', createdAt: joinedAt, scheduledAt: joinedAt,
     payload: { threadId: 'stale-thread', threadTitle: 'Still going strong',
       threadUrl: 'https://www.moltbook.com/post/stale-thread', commentText: 'Rusty was cut off mid-flow.',
+      communityReservationKey,
       followUp: true, followUpCount: 2, joinedAt, lastCommentCount: 8,
       lastCommentIds: ['human-8'], newCommentsSinceJoin: 6,
       creativeInspirationIds: ['inspiration-stale'], creativeResearchIds: ['research-stale'] }
@@ -3061,12 +3063,16 @@ test('stale interrupted conversation reply saves its joined-conversation record 
     sourceId: job.sourceId, payload: job.payload, createdAt: joinedAt, state: 'intent-saved' };
   await runtime.repository.savePublicActionIntent(intent, job.id, 1);
   await runtime.repository.reserveCommunityAction({
-    idempotencyKey: `${job.idempotencyKey}:community:${clock.now().slice(0, 10)}:first-attempt`,
-    actionType: 'thread-participation', now: clock.now()
+    idempotencyKey: communityReservationKey,
+    actionType: 'thread-participation', jobId: job.id, now: clock.now()
   });
   await runtime.repository.updateJob({ ...job, state: 'running' });
-  assert.equal((await runtime.repository.savePublicActionPreparation(job.id, clock.now())).status, 'prepared');
-  assert.equal((await runtime.repository.beginPublicActionSubmission(job.id, clock.now())).status, 'started');
+  assert.equal((await runtime.repository.savePublicActionPreparation(
+    job.id, clock.now(), null, null, communityReservationKey
+  )).status, 'prepared');
+  assert.equal((await runtime.repository.beginPublicActionSubmission(
+    job.id, clock.now(), null, null, communityReservationKey
+  )).status, 'started');
   clock.advanceBy(120_000);
 
   const recovered = await runtime.recoverStaleRun(clock.now());
