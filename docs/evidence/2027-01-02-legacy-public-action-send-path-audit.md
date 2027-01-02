@@ -136,3 +136,28 @@ The `storage.claimAction` guard remains relevant to the separate Activity-Contro
 - The source-level current Worker/Workflow entrypoint map above is complete for the repository candidate. It is not evidence of the currently deployed Worker version/config or active Workflow instances.
 - Job 9 advances **70% → 75% offline / 0% production**. Remaining: separately authorised deployed-version/Workflow inventory, actual production migration design review and tests, pre-fence started-send drain/quarantine, immutable production snapshot/import acknowledgement and target D1→DO parity.
 - No production resource, migration, binding, deployment, heartbeat or public Moltbook action was used or changed.
+
+
+## 2027-01-02T01:06:00Z UTC — legacy fallback and fence draft audit
+
+### Source entrypoint map
+
+- Production config file `wrangler.production-live.jsonc` sets Worker entrypoint `src/worker/workflow/index.js`, Cron `15,45 * * * *`, Workflow binding `RUSTY_RESEARCH_WORKFLOW` → `RustyResearchWorkflow`, and `RUSTY_WORKFLOW_REQUIRED=true`.
+- The module exports the scheduled Worker and Workflow class. Cron reaches `createScheduledHandler`; with the mandatory Workflow flag it calls `startScheduledWorkflow`, which creates one deterministic instance. Duplicate delivery calls `binding.get()` and checks status; it does not create a second execution. Missing binding and non-duplicate create errors fail closed.
+- `RustyResearchWorkflow.run()` loads `runResearchWorkflowInstance`. Its durable public-action steps are `runPublicActionPreparationStep`, `runPublicActionSubmissionStep` and GET-only readback/recovery.
+- The direct in-process scheduled fallback still exists in source and can invoke legacy `runHeartbeat` if the Workflow-required flag is false. That path can reach `executeCommunityActionJob` and `submitPublicActionWorkUnit`; it is not selected by the current repository production config, but older deployed Worker versions/configurations must be inventoried before activation.
+- The archived `RustyCoordination` Durable Object remains exported only for compatibility: `fetch()` returns 410 and `alarm()` is a no-op. No public HTTP trigger is exported by the Worker module.
+
+### Legacy retry and send boundaries
+
+- Community executor retry normalises a due deferred job to queued before preparation. It must save the immutable intent and reservation, persist the prepared marker and receive a newly authorised started marker before the community client's POST. Reused or uncertain started work follows GET-only recovery; it is not a second POST permit.
+- Workflow continuation calls are durable and bounded. A prepared/deferred retry does not become a send until the coordinator obtains the start marker; an existing started marker is reconciled by receipt/readback, not resubmitted.
+- The two HTTP POST transport implementations remain the community action client and heartbeat platform client. Their caller paths are respectively the guarded community executor and `submitPublicActionWorkUnit`; no additional direct POST transport was found in the reviewed source files.
+- This source map cannot prove which code is currently deployed or whether old Workflow instances remain active. That requires separately authorised read-only production inventory.
+
+### Proposed fence SQL
+
+- Draft SQL is now retained at `docs/evidence/proposed-0014_public_action_authority_fence.sql`, outside `migrations/`. It creates the singleton table and dormant triggers but inserts no activation row.
+- The D1 fence tests now apply the proposed SQL draft directly. The old local-only fixture remains as historical reference. This is offline SQL testing only; the draft is not approved as a production migration and does not activate a fence.
+- The current test matrix does not yet prove every proposed transition, full transaction rollback, all record-type/update aliases or provider billing attribution. Job 9 therefore remains **75% offline / 0% production**.
+- No live D1/KV/DO/AI/Workflow operation, migration, fence activation, Worker deployment, heartbeat or public Moltbook action was performed. Barry Onions remains untouched.
