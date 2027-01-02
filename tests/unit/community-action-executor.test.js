@@ -72,6 +72,10 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
       submissionMarkers.set(actionId, marker);
       return { status: 'prepared', submission: structuredClone(marker) };
     },
+    async getPublicActionSubmission(actionId) {
+      const marker = submissionMarkers.get(actionId);
+      return marker ? structuredClone(marker) : null;
+    },
     async beginPublicActionSubmission(actionId) {
       const marker = submissionMarkers.get(actionId);
       if (!marker || marker.state !== 'prepared') return { status: marker?.state ?? 'not-found' };
