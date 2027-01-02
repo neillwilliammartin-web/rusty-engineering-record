@@ -2918,3 +2918,11 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Verified candidate blob SHAs match `main` exactly for 0010, 0011, 0012 and 0013. Updated `tests/helpers/d1.js` to apply the canonical migration sequence 0001–0013. Added `tests/persistence/migration-source-lineage.test.js` to guard unique migration IDs, expected canonical filenames and the absence of an unapproved 0014.
 - Retired duplicate file names and replacement coverage are registered in `docs/evidence/2027-01-02-retired-duplicate-migration-candidates.md`; their prior content remains in Git history.
 - Job 15: **100% offline / 0% production change**. No production migration was executed or reapplied. Current exact-head CI is pending after the new source test; previous exact head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5` was fully green. Overall production release remains 39% blocked.
+
+
+## 2027-01-02T01:16:00Z UTC — generic public-action fence draft and regressions
+
+- Expanded the evidence-only fence SQL to reject any public-action job insert or transition into `running` after activation for `post`, `ordinary-comment`, `notification-reply`, `follow-agent` and `thread-participation`, even if the legacy sender omits submission markers or a prepared marker already exists.
+- Added/updated actual-D1 regressions for marker-backed community start denial, reservation-key stripping, reason spoofing, running-job insertion, non-community direct starts, same-state pre-fence progress and GET-only terminal updates. The community executor now catches the fence error, persists a held state and returns zero public writes.
+- This resolves the prepared-marker bypass in the proposed draft, but exact-head CI for the new source/test changes is not yet available. Job 9 remains **75% offline / 0% production** until validated. Remaining: full trigger/alias/rollback/billing matrix, deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine, immutable snapshot/import acknowledgement and D1→DO parity.
+- No production migration or fence activation was created/performed; PR #1675 remains draft/open/unmerged/undeployed.
