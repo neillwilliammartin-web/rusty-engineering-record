@@ -6151,7 +6151,7 @@ test('actual D1 repository fence stops the legacy community executor before dire
   });
   assert.equal(await f.repository.saveIntent(intent), true);
 
-  f.db.exec(readFileSync(new URL('../fixtures/d1/public-action-authority-fence.sql', import.meta.url), 'utf8'));
+  f.db.database.exec(readFileSync(new URL('../fixtures/d1/public-action-authority-fence.sql', import.meta.url), 'utf8'));
   await f.db.prepare(
     'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
   ).bind('legacy-community-cutover', now).run();
