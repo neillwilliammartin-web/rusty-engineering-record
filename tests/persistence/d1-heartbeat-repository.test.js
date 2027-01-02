@@ -205,6 +205,50 @@ function job(id, kind = 'ordinary-comment', priority = 2) {
   });
 }
 
+test('community action preparation is durable before running and atomic start remains running-only', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:01.000Z';
+  f.setNow(at);
+  const communityReservationKey = 'community:queued-preparation-owner';
+  const owner = createJob({
+    ...job('queued-preparation-owner', 'thread-participation', 2),
+    payload: { threadId: 'thread-queued-preparation', communityReservationKey }
+  });
+  await f.repository.saveJob(owner);
+  const intent = createPublicActionIntent({
+    id: owner.id,
+    idempotencyKey: owner.idempotencyKey,
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: { threadId: 'thread-queued-preparation' },
+    createdAt: at
+  });
+  await f.repository.savePublicActionIntent(intent, owner.id, 1);
+  const reserved = await f.repository.reserveCommunityAction({
+    idempotencyKey: communityReservationKey,
+    actionType: 'thread-participation',
+    jobId: owner.id,
+    now: at
+  });
+  assert.equal(reserved.ok, true);
+
+  const prepared = await f.repository.savePublicActionPreparation(
+    intent.id, at, null, null, communityReservationKey
+  );
+  assert.equal(prepared.status, 'prepared');
+  assert.equal(prepared.submission.communityReservationId, communityReservationKey);
+  assert.equal((await f.repository.beginPublicActionSubmission(
+    intent.id, at, null, null, communityReservationKey
+  )).status, 'job-not-running');
+
+  await f.repository.updateJob({ ...owner, state: 'running', reason: 'submission-prepared' });
+  const started = await f.repository.beginPublicActionSubmission(
+    intent.id, at, null, null, communityReservationKey
+  );
+  assert.equal(started.status, 'started');
+  assert.equal(started.submission.communityReservationId, communityReservationKey);
+});
+
 test('D1 heartbeat repository implements the full repository contract', () => {
   const { repository } = fixture();
   assertD1HeartbeatRepository(repository);
