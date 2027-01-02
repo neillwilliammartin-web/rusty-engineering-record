@@ -284,7 +284,7 @@ test('behaviour: a changed fingerprint for an existing settlement identity is re
   const governor = createD1DailyGovernor(db);
   await governor.settleHeartbeat({
     reservation, usageSnapshot: completeUsage, settledAt: '2027-01-02T00:20:00.000Z',
-    settlementId: reservation.settlementId, settlementFingerprint: 'sha256:known-usage-10-2'
+    settlementId: reservation.settlementId
   });
   const before = db.payload('d1_daily_governor', reservation.dayUtc);
   await assert.rejects(governor.settleHeartbeat({
@@ -312,8 +312,8 @@ test('behaviour: unknown-to-settled requires an authorised, versioned reconcilia
     usageSnapshot: completeUsage,
     settlementId: reservation.settlementId,
     settlementFingerprint: createD1SettlementFingerprint({ reservation, usageSnapshot: completeUsage, reconciliation: {
-      reconciliationId: 'issue-1676-reconciliation-2', reconciliationRevision: 1,
-      authorisedBy: 'Neill', authorisedAt: '2027-01-02T00:30:00.000Z', changeReference: 'issue-1676-reconciliation-2'
+      reconciliationId: 'issue-1676-reconciliation-1', reconciliationRevision: 1,
+      authorisedBy: 'Neill', authorisedAt: '2027-01-02T00:30:00.000Z', changeReference: 'issue-1676-reconciliation-1'
     } }),
     reconciliationId: 'issue-1676-reconciliation-1',
     authorisedBy: 'Neill',
@@ -326,6 +326,8 @@ test('behaviour: unknown-to-settled requires an authorised, versioned reconcilia
   assert.equal(state.primaryRowsRead, 23);
   assert.equal(state.reservations[0].status, 'settled');
   assert.equal(state.reservations[0].reconciliationRevision, 1);
+  assert.equal(state.unknown, false);
+  assert.equal(state.status, 'active');
 });
 
 test('behaviour: known cost-bound violation retains measured usage without labelling metadata unknown', async () => {
