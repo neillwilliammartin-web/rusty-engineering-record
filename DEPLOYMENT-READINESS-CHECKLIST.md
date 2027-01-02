@@ -1,9 +1,9 @@
 # MASTER DEPLOYMENT READINESS — live progress dashboard
 
-**Last reconciled:** 2027-01-02 01:10 UTC  
+**Last reconciled:** 2027-01-02 01:12 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Latest fully green exact PR head:** `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5`; **current PR head:** `9669d0836a519185802824af4322e243790f2400`.  
+**Latest fully green exact PR head:** `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5`; **current PR head:** `5c198f98c29fa1c46fdecebdaa124f3a59175b15`.  
 **Candidate state:** open, draft, unmerged, undeployed.  
 **Overall production-release progress:** **39% — BLOCKED** (production blockers unchanged; offline CI does not substitute for production proof).
 
@@ -15,7 +15,7 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 
 | # | Deployment job | Complete | Exit condition |
 |---:|---|---:|---|
-| 1 | Exact-head CI and reproducible candidate build | **90%** | Previous exact head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5` passed all five workflows. Current test/source changes still need all five checks on exact head `9669d0836a519185802824af4322e243790f2400`; Source CI on intermediate head `805d974f6fcb2855034c378f0695d6eff9532fdb` was cancelled, not failed. |
+| 1 | Exact-head CI and reproducible candidate build | **90%** | Previous exact head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5` passed all five workflows. Current test/source changes still need all required checks on exact head `5c198f98c29fa1c46fdecebdaa124f3a59175b15`; Source CI on intermediate head `805d974f6fcb2855034c378f0695d6eff9532fdb` was cancelled, not failed. |
 | 2 | D1 stale-estimate admission and safe status-only reporting logic | **85%** | Finish edge-case/source audit; estimator metadata, 90/95-minute age bounds, x2 full-gap estimate and 75% ceilings remain fail-closed. |
 | 3 | Natural stale-D1/status-only heartbeat proof | **0%** | A naturally scheduled production heartbeat proves stale/D1-denied status-only reporting with attributable Worker and Workflow evidence. No synthetic heartbeat. |
 | 4 | Complete D1 snapshot and source-row classification | **65%** | All eight sections, counts, cursors, overflow sentinels and fingerprint are complete; every row has an explicit exact/lossless, unsupported or conflicting classification. |
@@ -33,7 +33,7 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 
 **Exact-head verification (00:57 UTC):** All five required workflows passed on `fb9f184ce166ac57bc934c9f3df0dafa5d559eff`: Source CI `53225937570`, fast PR feedback `53225937588`, offline verification `53225937618`, first-pass writing `53225937635`, offline CPU profile `53225937589`. Source CI passed the full offline suite, one-day AI workload replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs. No production deployment occurred.
 
-**Current focus:** Job 9 — the Worker/Workflow entrypoint map is documented; the proposed fence SQL is retained under `docs/evidence/`, outside `migrations/`, and actual-D1 tests now apply that exact draft. The draft requires receipt/readback evidence and a matching durable outcome, and alias/legacy sender tests cover key denial paths. Review identified a remaining safety dependency: a legacy community job may enter `running` when a prepared marker exists, because current repository ordering starts the job before the atomic marker start. Deployed old code must be drained, or that ordering must be redesigned before any production activation. No production migration is created or approved. Job 15 remains 100% offline / 0% production change; migrations 0010–0013 match canonical `main`. Job 9 remains 75% offline / 0% production. Job 1 returns to 90% until all five checks pass on current head `9669d0836a519185802824af4322e243790f2400`; the intermediate Source CI was cancelled, not failed. Overall release remains 39% — BLOCKED.
+**Current focus:** Job 9 — the Worker/Workflow entrypoint map is documented; proposed fence SQL remains under `docs/evidence/`, outside `migrations/`, and actual-D1 tests apply that draft. Receipt/readback evidence and matching durable outcomes are required. A remaining safety dependency is documented: an old community sender that creates a prepared marker but skips the atomic start method could bypass the current job-running guard; drain such deployed versions/instances or redesign ordering before activation. Job 15 migration lineage is reconciled: duplicate 0010/0011 branch-local files have been retired from `migrations/`, the test helper applies canonical 0010–0013, candidate/main blob SHAs match, and a new regression test guards unique IDs. Job 15 remains 100% offline / 0% production change. Job 9 remains 75% offline / 0% production. Job 1 remains 90% until all required checks pass on current head `5c198f98c29fa1c46fdecebdaa124f3a59175b15`; current-head CI has not yet returned. Overall release remains 39% — BLOCKED.
 
 ## All remaining work before deployment
 
@@ -505,3 +505,12 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Review found an important unresolved bypass dependency: the legacy-community trigger currently permits a running job when a linked prepared marker exists, because current repository ordering requires job-running before prepared→started. Older deployed code that creates a prepared marker but skips beginPublicActionSubmission could still be unsafe. Drain all such versions/instances or redesign the ordering before activation. Job 9 remains **75% offline / 0% production**.
 - Previous exact head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5` passed all five workflows. Intermediate head `805d974f6fcb2855034c378f0695d6eff9532fdb` passed fast feedback `53226970474`, offline verification `53226970533`, first-pass writing `53226970459` and CPU profile `53226970515`; Source CI `53226970523` was cancelled. Current head `9669d0836a519185802824af4322e243790f2400` has no exact-head run set yet, so Job 1 is **90%**.
 - Overall production release remains **39% — BLOCKED**. PR #1675 remains draft/open/unmerged/undeployed. No production D1/KV/DO/AI/Workflow resource, migration, fence activation, binding, seed, Worker deployment, heartbeat, public action, paid resource or Barry Onions resource was changed.
+
+
+## 2027-01-02T01:12:00Z UTC — migration lineage duplicates retired; regression guard added
+
+- Confirmed the candidate had duplicate 0010/0011 migration IDs. Removed the branch-local `0010_pending_action_submissions_index.sql` and `0011_recoverable_held_jobs_due_index.sql` from active `migrations/`; retained their names, purpose and replacement mapping in `docs/evidence/2027-01-02-retired-duplicate-migration-candidates.md`.
+- Updated `tests/helpers/d1.js` to apply canonical migrations 0010–0013. Verified candidate/main blob SHAs match exactly: 0010 `dccb85ea0dc0a33b87e2302dfb4c29a990b40a3f`, 0011 `ab8188ff7a1c94e1c1c042e5da0444473d2d923a`, 0012 `70b27786d4cef55c77d436bf4f7a4347fba162c9`, 0013 `510d0639d306983a2a4daec706bfd81016bb4161`.
+- Added `tests/persistence/migration-source-lineage.test.js` to prevent duplicate IDs, retired helper paths and an unapproved 0014 migration from returning. Job 15 remains **100% offline / 0% production change**.
+- Latest current PR head: `5c198f98c29fa1c46fdecebdaa124f3a59175b15`. Current-head workflows have not yet been returned. Job 1 remains **90%**; Job 9 **75% offline / 0% production**; overall release **39% — BLOCKED**.
+- No live D1 query, production migration, fence activation, binding, seed, Worker deployment, heartbeat, public action or Barry Onions resource was used or changed.
