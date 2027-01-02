@@ -3489,7 +3489,7 @@ test('stale recovery accepts an exact rendered public comment card without a gre
   }, job.id, 1);
   const key = job.idempotencyKey + ':community:' + clock.now().slice(0, 10) + ':first-attempt';
   const reserved = await runtime.repository.reserveCommunityAction({
-    idempotencyKey: key, actionType: 'thread-participation', now: clock.now()
+    idempotencyKey: key, actionType: 'thread-participation', jobId: job.id, now: clock.now()
   });
   assert.equal(reserved.ok, true);
   await runtime.repository.markCommunityActionUncertain(key, clock.now());
@@ -3647,7 +3647,7 @@ test('stale recovery accepts an exact page-only public comment card without a gr
   }, job.id, 1);
   const key = job.idempotencyKey + ':community:' + clock.now().slice(0, 10) + ':first-attempt';
   const reserved = await runtime.repository.reserveCommunityAction({
-    idempotencyKey: key, actionType: 'thread-participation', now: clock.now()
+    idempotencyKey: key, actionType: 'thread-participation', jobId: job.id, now: clock.now()
   });
   assert.equal(reserved.ok, true);
   await runtime.repository.markCommunityActionUncertain(key, clock.now());
