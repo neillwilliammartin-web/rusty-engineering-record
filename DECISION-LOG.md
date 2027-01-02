@@ -7518,3 +7518,12 @@ PR #1675 remains draft/open/unmerged/undeployed. No production resources, deploy
 **Additional correction:** the community-specific atomic start query had no explicit D1 cost-policy entry. Add a provisional bound of 4 rows read / 2 rows written for its owner, outcome and reservation guards plus submission state update. The bound and retry implementation require exact-head tests and metering proof.
 
 **After:** current candidate `47157fed0a541f30c43ee0ee47f5ee53ab2bb8f8`; previous candidate CPU profile passed 154/155 tests and the one readback-only recovery failure was corrected. Current exact-head workflows are still pending. No percentage increase or production action is claimed.
+
+
+## 2027-01-02T00:23:00Z UTC — Decision: public visibility is publication PASS regardless of badge metadata
+
+**Before:** the community executor overrode the shared public-action resolver and treated a visible comment without a verified green badge as uncertain. This contradicted the acceptance rule that public visibility proves publication and the green badge is separate challenge metadata.
+
+**Decision and change:** remove the badge-based hold in both fresh submission and readback-only recovery. Resolve exact public visibility as visible/PASS; retain `publicVerificationStatus` separately for badge/challenge reporting. The same candidate also includes per-attempt immutable community intent/marker identities, the missing community start query cost bound, and legacy readback recovery fallback.
+
+**Validation status:** previous candidate `b14e1be...` fast feedback had 15 failures (3,282/3,297 passed) and CPU profile had one failure (154/155 passed); the identified causes have been corrected in candidate `b4d1845...`. Current exact-head workflows are pending. No percentage increase or production action is claimed.
