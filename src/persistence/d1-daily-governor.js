@@ -1170,5 +1170,21 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
       executionTerminalAt: workflowEvidence.observedAt, terminalEvidence: workflowEvidence
     });
   }
-  return Object.freeze({ readLatestSnapshot, reserveHeartbeat, settleHeartbeat, reconcileUnknownSettlement, reconcileUnstartedWorkflowReservation, classifyWorkflowReservationState });
+
+  async function settleTerminalWorkflowReservation({
+    reservation, workflowEvidence, usageSnapshot, settlementId, settlementFingerprint,
+    settledAt = new Date().toISOString()
+  } = {}) {
+    if (!reservation || workflowEvidence?.instanceId !== reservation.heartbeatId ||
+        classifyWorkflowReservationState(workflowEvidence?.status) !== 'terminal' ||
+        !isIsoTimestamp(workflowEvidence?.observedAt)) {
+      throw new D1DailyGovernorError('d1-governor-workflow-not-terminal',
+        'Only a positively identified terminal Workflow instance can close its reservation.');
+    }
+    return settleHeartbeat({
+      reservation, usageSnapshot, settlementId, settlementFingerprint, settledAt,
+      executionTerminalAt: workflowEvidence.observedAt, terminalEvidence: workflowEvidence
+    });
+  }
+  return Object.freeze({ readLatestSnapshot, reserveHeartbeat, settleHeartbeat, reconcileUnknownSettlement, reconcileUnstartedWorkflowReservation, settleTerminalWorkflowReservation, classifyWorkflowReservationState });
 }
