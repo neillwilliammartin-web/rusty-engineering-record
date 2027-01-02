@@ -574,7 +574,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     await saveJob(job, storage, jobs);
   }
   if (job.kind === 'thread-participation' || (readbackOnly && job.kind === 'follow-agent')) {
-    const proposedReservationKey = reservationKey(job, observedAt);
+    const proposedReservationKey = currentCommunityReservationKey ?? reservationKey(job, observedAt);
     try {
       existingCommunityReservation = await storage.getCommunityActionReservation(proposedReservationKey);
     } catch (error) {
