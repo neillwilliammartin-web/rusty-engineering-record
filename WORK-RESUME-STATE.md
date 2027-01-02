@@ -4688,3 +4688,15 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Job 15: **100% offline / 0% production change**. Job 1: **100%** on exact PR head above. Job 9 remains **70% offline / 0% production**. Overall production release remains **39% — BLOCKED**.
 - PR #1675 remains draft/open/unmerged/undeployed. No production migration, D1/KV/DO/AI/Workflow operation, binding, Worker deployment, heartbeat, public Moltbook action or Barry Onions resource was changed.
 - Next: continue Job 9 cutover proof. The current source config and entrypoints are mapped; still missing are the deployed Worker-version/config inventory, existing Workflow instance inventory, immutable started-send drain/quarantine, production fence migration review and target D1→DO parity. Keep production untouched pending separate explicit authorisation.
+
+
+---
+
+## 2027-01-02T01:03:00Z UTC — Job 9 fence review specification completed offline
+
+- Added design-only `docs/evidence/2027-01-02-proposed-production-fence-migration-review.md`. It defines the one-way production fence requirements, permitted terminal GET/readback transitions, cutover preconditions and offline test matrix. No production migration file was created or applied.
+- Current source-level Worker/Workflow entrypoints and both POST transport routes are mapped. The repo config declares one Cron schedule and the `RustyResearchWorkflow` class; the scheduled direct fallback remains in source when the Workflow-required flag is false. Deployed Worker versions/configuration and current Workflow instances are not proven by repo source.
+- Job 9 advances to **75% offline / 0% production**. Job 15 is **100% offline / 0% production change**. Job 1 is **100%** on code head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5`, with all five workflows passed and 3,299 offline tests.
+- Overall production release remains **39% — BLOCKED**. Remaining Job 9: separately authorised deployed Worker/Workflow inventory; final production fence migration review/implementation and offline tests; immutable started-send drain/quarantine; production D1→DO import acknowledgement, restart/readback and parity.
+- PR #1675 remains draft/open/unmerged/undeployed. No production D1/KV/DO/AI/Workflow operation, migration, fence activation, binding, deployment, heartbeat, public Moltbook action or Barry Onions resource was used or changed.
+- Next: complete the offline fence-trigger test matrix against the actual D1 fixture and review migration atomicity/trigger coverage. Do not create or apply the production migration until deployed old-version inventory and started-send reconciliation are evidenced and separately authorised.
