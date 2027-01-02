@@ -89,9 +89,18 @@ A production migration must implement one atomic, one-way fence generation and t
 ## Evidence links within the candidate
 
 - Local-only fence fixture: `tests/fixtures/d1/public-action-authority-fence.sql`
-- Fixture trigger tests: `tests/persistence/d1-public-action-authority-fence.test.js`
-- Actual-D1 repository/executor regressions: `tests/persistence/d1-heartbeat-repository.test.js`
+- Proposed SQL draft (evidence-only; deliberately outside `migrations/`): `docs/evidence/proposed-0014_public_action_authority_fence.sql`
+- Actual-D1 SQL tests apply that proposed draft directly; they do not install a production migration or activate a live fence.
+- Earlier local-only fixture retained as historical reference: `tests/fixtures/d1/public-action-authority-fence.sql`
+- Actual-D1 repository/executor regressions: `tests/persistence/d1-heartbeat-repository.test.js` and `tests/persistence/d1-public-action-authority-fence.test.js`
 - Current sender-path and Worker/Workflow entrypoint audit: `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`
 - Canonical migration source lineage: `docs/evidence/2027-01-02-migration-source-lineage-reconciliation.md`
 
 No production D1/KV/DO/AI/Workflow resource, migration, fence activation, binding, seed, deployment, heartbeat or public Moltbook action was used or changed. Barry Onions remains untouched.
+
+
+## 2027-01-02T01:06:00Z UTC — proposed SQL retained outside migration directory
+
+- Draft SQL is retained at `docs/evidence/proposed-0014_public_action_authority_fence.sql`, not under `migrations/`. It creates the singleton table and dormant triggers but inserts no activation row.
+- Offline D1 tests now apply this proposed SQL directly, rather than the earlier local-only fixture. This validates the draft's trigger behaviour while keeping the migration unnumbered/unapplied and outside the production migration sequence.
+- The draft is not approved for production. It still needs full migration review, test-matrix completion, schema/billing analysis and cutover preconditions. No migration was executed, no fence was activated and no production resource was accessed.
