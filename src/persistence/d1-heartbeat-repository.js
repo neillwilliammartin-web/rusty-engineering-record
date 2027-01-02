@@ -2255,23 +2255,68 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       }
       const existing = await get('action_submission', id);
       if (existing) {
-        if (existing.jobId !== intentRecord.jobId ||
-            existing.idempotencyKey !== intentRecord.intent.idempotencyKey ||
-            existing.actionId !== id ||
-            (existing.usageReservationId ?? null) !== reservationId ||
-            (existing.communityReservationId ?? null) !== communityReservationKey ||
-            (attemptHeartbeatId !== null && existing.heartbeatId !== undefined &&
-              existing.heartbeatId !== null && existing.heartbeatId !== attemptHeartbeatId) ||
-            (attemptHeartbeatId !== null && existing.state !== 'prepared' &&
-              existing.heartbeatId !== attemptHeartbeatId)) {
-          return { status: 'conflict', submission: null };
+        const sameAttempt = existing.jobId === intentRecord.jobId &&
+          existing.idempotencyKey === intentRecord.intent.idempotencyKey &&
+          existing.actionId === id &&
+          (existing.usageReservationId ?? null) === reservationId &&
+          (existing.communityReservationId ?? null) === communityReservationKey &&
+          (attemptHeartbeatId === null || existing.heartbeatId === undefined ||
+            existing.heartbeatId === null || existing.heartbeatId === attemptHeartbeatId);
+        if (sameAttempt) {
+          return {
+            status: existing.state === 'prepared' ? 'already-prepared' :
+              existing.state === 'receipt-saved' ? 'receipt-saved' :
+                existing.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+            submission: clone(existing)
+          };
         }
-        return {
-          status: existing.state === 'prepared' ? 'already-prepared' :
-            existing.state === 'receipt-saved' ? 'receipt-saved' :
-              existing.state === 'readback-saved' ? 'readback-saved' : 'already-started',
-          submission: clone(existing)
-        };
+
+        // A retry is permitted only after the previous attempt has a durable,
+        // definitive not-visible outcome and its reservation was released.
+        // The action_outcome history retains the previous receipt/evidence;
+        // this row is re-armed for the new reservation-bound attempt.
+        if (existing.state === 'readback-saved' &&
+            existing.resolutionState === 'not-visible' &&
+            existing.jobId === intentRecord.jobId &&
+            existing.idempotencyKey === intentRecord.intent.idempotencyKey &&
+            existing.actionId === id &&
+            communityReservationKey !== null &&
+            communityReservationKey !== (existing.communityReservationId ?? null) &&
+            reservationId === null) {
+          const previousOutcome = await get('action_outcome', id);
+          const previousReservation = existing.communityReservationId
+            ? await community.getCommunityActionReservation(existing.communityReservationId)
+            : null;
+          if (previousOutcome?.resolution?.state === 'not-visible' &&
+              previousOutcome.resolution.retryable === true &&
+              previousReservation?.status === 'released') {
+            const rearmed = {
+              ...existing,
+              state: 'prepared',
+              preparedAt: at,
+              startedAt: null,
+              receipt: null,
+              receiptSavedAt: null,
+              communityReservationId: communityReservationKey,
+              ...(attemptHeartbeatId ? { heartbeatId: attemptHeartbeatId } : { heartbeatId: null }),
+              resolutionState: null,
+              completedAt: null
+            };
+            const changes = await replace('action_submission', id, rearmed, {
+              idempotencyKey: rearmed.idempotencyKey,
+              parentId: rearmed.jobId,
+              state: 'prepared',
+              createdAt: at
+            });
+            const saved = await get('action_submission', id);
+            if (changes === 1 && saved?.state === 'prepared' &&
+                saved.communityReservationId === communityReservationKey &&
+                saved.actionId === id && saved.jobId === intentRecord.jobId) {
+              return { status: 'prepared', submission: clone(saved) };
+            }
+          }
+        }
+        return { status: 'conflict', submission: null };
       }
       const record = {
         actionId: id,
