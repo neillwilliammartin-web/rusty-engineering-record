@@ -88,7 +88,9 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
     rowsRead = nextRowsRead;
     rowsWritten = nextRowsWritten;
     if (costBound && (meta.rows_read > costBound.rowsRead || meta.rows_written > costBound.rowsWritten)) {
-      unknownMetadataCount += 1;
+      // The provider supplied trustworthy row counters. This is a known policy
+      // violation, not missing usage metadata; retain the measured counters and
+      // report the bound breach without poisoning the aggregate as unknown.
       throw policyError('d1-query-cost-bound-violated', [
         'query=' + (costBound.queryId ?? 'unidentified'),
         'read=' + meta.rows_read + '/' + costBound.rowsRead,
