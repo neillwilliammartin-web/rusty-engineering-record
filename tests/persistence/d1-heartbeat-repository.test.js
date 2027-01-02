@@ -6153,7 +6153,7 @@ test('repository preparation and prepared-to-started APIs obey the one-way autho
   assert.equal(await f.repository.getPublicActionSubmission(afterFenceIntent.id), null);
 });
 
-test('actual D1 repository fence stops the legacy community executor before direct POST', async () => {
+test('actual D1 repository fence stops marker-backed community executor before direct POST', async () => {
   const f = fixture();
   const now = '2027-01-02T00:03:00.000Z';
   f.setNow(now);
@@ -6211,9 +6211,9 @@ test('actual D1 repository fence stops the legacy community executor before dire
     },
     jobs: [owner],
     workProfile: 'a'
-  }), /rusty-public-action-authority-fenced-legacy-community-executor/u);
+  }), /rusty-public-action-authority-fenced/u);
   assert.equal(submissions, 0);
   const savedSubmission = await f.repository.getPublicActionSubmission(owner.id);
-  assert.equal(savedSubmission, null, 'legacy direct path must not create a markerless POST or fabricate a started marker');
+  assert.equal(savedSubmission, null, 'fenced preparation must not create a marker or reach the external POST');
 });
 
