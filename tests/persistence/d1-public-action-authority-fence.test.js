@@ -410,7 +410,7 @@ test('proposed fence schema and triggers roll back together on a failed migratio
   db.exec('BEGIN');
   try {
     db.exec(sql);
-    assert.throws(() => db.prepare(
+    await assert.rejects(db.prepare(
       'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(2,?,?)'
     ).bind('invalid-generation', at).run(), /CHECK constraint failed/u);
     db.exec('ROLLBACK');
