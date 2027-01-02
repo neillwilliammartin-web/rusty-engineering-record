@@ -6271,7 +6271,7 @@ test('actual D1 repository fence stops marker-backed community executor before d
       async submit() { submissions += 1; return { accepted: true }; },
       async readback() { throw new Error('readback must not follow a fenced new send'); }
     },
-    jobs: [owner],
+    jobs: [markerBackedOwner],
     workProfile: 'a'
   });
   assert.equal(result.status, 'held');
