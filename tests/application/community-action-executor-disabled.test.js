@@ -23,10 +23,35 @@ test('disabled community action is a no-send and does not count as a public writ
     createdAt: now,
     scheduledAt: now
   });
+  const submissionMarkers = new Map();
   const storage = {
     async saveIntent() { return true; },
     async recordOutcome(outcome) { outcomes.push(outcome); return true; },
     async updateJob() { return true; },
+    async savePublicActionPreparation(actionId) {
+      submissionMarkers.set(actionId, { state: 'prepared' });
+      return { status: 'prepared' };
+    },
+    async beginPublicActionSubmission(actionId) {
+      const marker = submissionMarkers.get(actionId);
+      if (!marker || marker.state !== 'prepared') return { status: 'conflict' };
+      marker.state = 'started';
+      return { status: 'started' };
+    },
+    async savePublicActionSubmissionReceipt(actionId, receipt) {
+      const marker = submissionMarkers.get(actionId);
+      if (!marker || marker.state !== 'started') return false;
+      marker.state = 'receipt-saved';
+      marker.receipt = structuredClone(receipt);
+      return true;
+    },
+    async completePublicActionSubmissionReadback(actionId, resolution) {
+      const marker = submissionMarkers.get(actionId);
+      if (!marker || !['started', 'receipt-saved'].includes(marker.state)) return { status: 'conflict' };
+      if (resolution.state === 'uncertain') return { status: 'pending' };
+      marker.state = 'readback-saved';
+      return { status: 'completed' };
+    },
     async reserveCommunityAction({ idempotencyKey }) {
       return { ok: true, reservation: { idempotencyKey, status: 'reserved' } };
     },
