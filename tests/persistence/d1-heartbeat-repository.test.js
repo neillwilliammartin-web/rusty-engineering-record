@@ -6173,7 +6173,8 @@ test('repository preparation and prepared-to-started APIs obey the one-way autho
 
   const afterFenceOwner = job('fenced-new-preparation-owner', 'notification-reply', 1);
   await f.repository.saveJob(afterFenceOwner);
-  await f.repository.updateJob({ ...afterFenceOwner, state: 'running' });
+  // The generic job-start fence blocks queued→running before preparation can
+  // be bypassed by a legacy sender; leave the owner queued for this insert test.
   const afterFenceIntent = {
     id: 'fenced-new-preparation-action',
     idempotencyKey: afterFenceOwner.idempotencyKey,
