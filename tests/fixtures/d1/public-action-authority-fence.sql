@@ -123,6 +123,11 @@ BEFORE UPDATE OF state, payload_json ON rusty_runtime_records
 WHEN NEW.record_type = 'job'
   AND NEW.state = 'running'
   AND COALESCE(json_extract(OLD.payload_json, '$.payload.communityReservationKey'), json_extract(OLD.payload_json, '$.communityReservationKey'), json_extract(NEW.payload_json, '$.payload.communityReservationKey'), json_extract(NEW.payload_json, '$.communityReservationKey')) IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM rusty_runtime_records AS submission
+    WHERE submission.record_type = 'action_submission'
+      AND submission.parent_id = NEW.record_id
+  )
   AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
 BEGIN
   SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced-legacy-community-executor');
