@@ -259,10 +259,6 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
         }
   const state = publicReadbackState(readback, intent);
   const publicVerificationStatus = publicCommentVerificationStatus(readback, intent, state);
-  const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation']
-    .includes(intent?.kind);
-  const visibleCommentWithoutBadge = state === 'visible' &&
-    commentAction && publicVerificationStatus !== 'verified';
   const running = job.state === 'running'
     ? job
     : transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
@@ -271,17 +267,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     previousOutcome?.resolution?.state === 'not-visible' &&
     previousOutcome?.resolution?.retryable === true;
   let resolution;
-  if (visibleCommentWithoutBadge) {
-    resolution = {
-      state: 'uncertain', retryable: false,
-      reason: 'public-readback-visible-without-green-badge'
-    };
-    // Visibility consumes the daily slot, but without the matching green
-    // badge the action stays quarantined and cannot be treated as completed.
-    if (reservation.status !== 'settled') {
-      await storage.markCommunityActionUncertain(reservation.idempotencyKey, now);
-    }
-  } else if (state === 'visible') {
+  if (state === 'visible') {
     resolution = { state: 'visible', retryable: false, reason: 'reused-reservation-publicly-visible' };
     await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
   } else if (state === 'visible-unverified') {
@@ -868,13 +854,9 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     submitResponse = submissionForReadback;
   }
   const publicVerificationStatus = publicCommentVerificationStatus(readback, intent, publicReadback);
-  const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation']
-    .includes(intent?.kind);
-  const visibleCommentWithoutBadge = publicReadback === 'visible' &&
-    commentAction && publicVerificationStatus !== 'verified';
-  const resolution = visibleCommentWithoutBadge
-    ? { state: 'uncertain', retryable: false, reason: 'public-readback-visible-without-green-badge' }
-    : resolvePublicAction(intent, transportOutcome, publicReadback);
+  // Exact public visibility confirms publication. Green Verified badge data
+  // remains separate challenge metadata and cannot reverse that result.
+  const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
 
   let followStateSaved = false;
   if (intent.kind === 'thread-participation' && resolution.state === 'visible') {
