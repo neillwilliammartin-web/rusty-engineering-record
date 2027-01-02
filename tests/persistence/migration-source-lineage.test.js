@@ -6,7 +6,7 @@ const migrationFiles = readdirSync(new URL('../../migrations/', import.meta.url)
   .filter(name => /^\d{4}_[a-z0-9_-]+\.sql$/u.test(name));
 const migrationIds = migrationFiles.map(name => name.slice(0, 4));
 
- test('candidate migration directory has one canonical file per migration ID', () => {
+test('candidate migration directory has one canonical file per migration ID', () => {
   assert.equal(new Set(migrationIds).size, migrationIds.length,
     'duplicate migration IDs must be moved out of the active migrations directory');
   for (const expected of [
