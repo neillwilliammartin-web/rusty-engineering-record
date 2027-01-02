@@ -6274,3 +6274,75 @@ test('actual D1 repository fence stops marker-backed community executor before d
   assert.equal(savedSubmission, null, 'fenced preparation must not create a marker or reach the external POST');
 });
 
+
+
+test('actual D1 repository fence stops follow-agent executor before direct POST', async () => {
+  const f = fixture();
+  const now = '2027-01-02T00:03:00.000Z';
+  f.setNow(now);
+  const owner = createJob({
+    id: 'legacy-follow-fenced-owner',
+    idempotencyKey: 'legacy-follow-fenced-owner-key',
+    priority: 6,
+    state: 'queued',
+    reason: 'selective follow after repeated relevant posts',
+    kind: 'follow-agent',
+    sourceId: 'legacy-follow-fenced-agent',
+    payload: {
+      agentId: 'legacy-follow-fenced-agent',
+      agentName: 'LegacyFollowFence',
+      eligibilityObservedAt: now,
+      evidencePostIds: ['follow-evidence-1', 'follow-evidence-2', 'follow-evidence-3'],
+      evidenceDays: ['2027-01-01', '2027-01-02'],
+      relevanceScore: 12,
+      budgetClass: 'follow-action'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const communityReservationKey = owner.idempotencyKey + ':community:' + now.slice(0, 10) + ':first-attempt';
+  const attemptIntentId = owner.id + ':community:1';
+  const markerBackedOwner = createJob({
+    ...owner,
+    payload: {
+      ...owner.payload,
+      communityReservationKey,
+      communityActionIntentId: attemptIntentId,
+      communityAttemptNumber: 1
+    }
+  });
+  await f.repository.saveJob(markerBackedOwner);
+  const intent = createPublicActionIntent({
+    id: attemptIntentId,
+    idempotencyKey: communityReservationKey,
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: owner.createdAt,
+    workProfile: 'a'
+  });
+  assert.ok(await f.repository.savePublicActionIntent(intent, owner.id, 1));
+  f.db.database.exec(readFileSync(new URL('../fixtures/d1/public-action-authority-fence.sql', import.meta.url), 'utf8'));
+  await f.db.prepare(
+    'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
+  ).bind('legacy-follow-cutover', now).run();
+
+  let submissions = 0;
+  const result = await executeCommunityActionJob({
+    job: markerBackedOwner,
+    now,
+    storage: f.repository,
+    communityActions: {
+      async submit() { submissions += 1; return { accepted: true }; },
+      async readback() { throw new Error('readback must not follow a fenced new follow'); }
+    },
+    jobs: [markerBackedOwner],
+    workProfile: 'a'
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.job.reason, 'community-action-submission-preparation-not-confirmed');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(submissions, 0);
+  const savedSubmission = await f.repository.getPublicActionSubmission(attemptIntentId);
+  assert.equal(savedSubmission, null, 'fenced preparation must not create a marker or reach the external POST');
+});
