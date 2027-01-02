@@ -1,7 +1,11 @@
--- Local-only workerd D1 fixture for the one-way public-action authority fence.
--- This file is intentionally outside top-level migrations/ and is never a
--- production migration. The singleton row is NOT inserted here; tests activate
--- it explicitly after seeding pre-fence action_submission rows.
+-- Local-only fixture copy of the evidence-only proposed fence SQL.
+-- Keep trigger semantics aligned with docs/evidence/proposed-0014_public_action_authority_fence.sql.
+-- Never apply this fixture to production D1.
+
+-- One-way public-action authority fence schema and dormant enforcement triggers.
+-- Installing this migration does NOT activate the fence: the singleton row is
+-- deliberately absent. Activation is a separate cutover operation after the
+-- old Worker/Workflow drain and pre-fence started-send reconciliation are proven.
 
 CREATE TABLE IF NOT EXISTS rusty_public_action_authority_fence (
   fence_id INTEGER PRIMARY KEY CHECK (fence_id = 1),
@@ -124,30 +128,42 @@ BEGIN
   SELECT RAISE(ABORT, 'rusty-public-action-fence-immutable');
 END;
 
--- Every transition of a community-reserved job into running is blocked after
--- fence activation, even when a prepared action_submission marker exists. The
--- current executor persists running before attempting prepared->started, and
--- an old Worker may ignore that marker and POST. Already-running jobs may still
--- persist same-state readback progress; they must be drained or quarantined
--- before activation because this trigger cannot cancel a send already in flight.
-CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_legacy_community_insert
+-- After activation, no D1-backed public-action job may newly enter running,
+-- regardless of whether an old sender uses submission markers. This closes the
+-- direct legacy path for posts, ordinary comments, notification replies, follows
+-- and thread participation. Jobs already running before activation may persist
+-- same-state recovery progress; all such instances/sends must be drained or
+-- quarantined before activation because this trigger cannot cancel an in-flight POST.
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_public_action_insert
 BEFORE INSERT ON rusty_runtime_records
 WHEN NEW.record_type = 'job'
   AND NEW.state = 'running'
-  AND COALESCE(json_extract(NEW.payload_json, '$.payload.communityReservationKey'), json_extract(NEW.payload_json, '$.communityReservationKey')) IS NOT NULL
+  AND json_extract(NEW.payload_json, '$.kind') IN (
+    'post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation'
+  )
   AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
 BEGIN
-  SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced-legacy-community-executor');
+  SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced-public-action');
 END;
 
-CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_legacy_community_start
-BEFORE UPDATE OF state, payload_json ON rusty_runtime_records
+CREATE TRIGGER IF NOT EXISTS rusty_public_action_fence_block_public_action_start
+BEFORE UPDATE OF record_type, state, payload_json ON rusty_runtime_records
 WHEN NEW.record_type = 'job'
-  AND OLD.state IS NOT 'running'
+  AND (
+    OLD.record_type IS NOT 'job'
+    OR OLD.state IS NOT 'running'
+    OR json_extract(OLD.payload_json, '$.kind') IS NOT json_extract(NEW.payload_json, '$.kind')
+  )
   AND NEW.state = 'running'
-  AND COALESCE(json_extract(OLD.payload_json, '$.payload.communityReservationKey'), json_extract(OLD.payload_json, '$.communityReservationKey'), json_extract(NEW.payload_json, '$.payload.communityReservationKey'), json_extract(NEW.payload_json, '$.communityReservationKey')) IS NOT NULL
+  AND (
+    json_extract(OLD.payload_json, '$.kind') IN (
+      'post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation'
+    )
+    OR json_extract(NEW.payload_json, '$.kind') IN (
+      'post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation'
+    )
+  )
   AND EXISTS (SELECT 1 FROM rusty_public_action_authority_fence WHERE fence_id = 1)
 BEGIN
-  SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced-legacy-community-executor');
+  SELECT RAISE(ABORT, 'rusty-public-action-authority-fenced-public-action');
 END;
-
