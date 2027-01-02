@@ -237,3 +237,28 @@ test('the fence preserves submission evidence and cannot be replaced, updated or
   ).bind('generation-2', at).run(),
   /rusty-public-action-fence-already-activated/u);
 });
+
+
+test('proposed fence SQL blocks started inserts and record-type update aliases after activation', async () => {
+  const db = createD1();
+  db.exec(readFileSync(new URL('../../docs/evidence/proposed-0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
+  await db.prepare(
+    "INSERT INTO rusty_runtime_records(record_type,record_id,state,created_at,updated_at,payload_json) " +
+    "VALUES('job','alias-to-submission','queued',?,?,?)"
+  ).bind(at, at, JSON.stringify({ kind: 'ordinary-comment' })).run();
+  await db.prepare(
+    'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
+  ).bind('generation-alias-check', at).run();
+
+  await assert.rejects(db.prepare(
+    "INSERT INTO rusty_runtime_records(record_type,record_id,state,created_at,updated_at,payload_json) " +
+    "VALUES('action_submission','new-started-insert','started',?,?,?)"
+  ).bind(at, at, JSON.stringify({ actionId: 'new-started-insert', state: 'started' })).run(),
+  /rusty-public-action-authority-fenced/u);
+
+  await assert.rejects(db.prepare(
+    "UPDATE rusty_runtime_records SET record_type='action_submission',state='prepared' " +
+    "WHERE record_type='job' AND record_id=?"
+  ).bind('alias-to-submission').run(),
+  /rusty-public-action-authority-fenced/u);
+});
