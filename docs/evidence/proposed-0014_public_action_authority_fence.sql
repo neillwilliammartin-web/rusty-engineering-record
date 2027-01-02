@@ -71,10 +71,20 @@ WHEN OLD.record_type = 'action_submission'
     OR NEW.bucket IS NOT OLD.bucket
     OR NEW.amount IS NOT OLD.amount
     OR NEW.created_at IS NOT OLD.created_at
+    OR json_valid(OLD.payload_json) <> 1
+    OR json_valid(NEW.payload_json) <> 1
+    OR (
+      NEW.state = 'receipt-saved'
+      AND (
+        json_type(NEW.payload_json, '$.receipt') IS NOT 'object'
+        OR json_extract(NEW.payload_json, '$.receiptSavedAt') IS NULL
+      )
+    )
     OR (
       NEW.state = 'readback-saved'
       AND (
-        json_extract(NEW.payload_json, '$.resolutionState') NOT IN ('visible', 'not-visible')
+        json_extract(NEW.payload_json, '$.completedAt') IS NULL
+        OR json_extract(NEW.payload_json, '$.resolutionState') NOT IN ('visible', 'not-visible')
         OR NOT EXISTS (
           SELECT 1 FROM rusty_runtime_records AS outcome
           WHERE outcome.record_type = 'action_outcome'
@@ -84,8 +94,6 @@ WHEN OLD.record_type = 'action_submission'
         )
       )
     )
-    OR json_valid(OLD.payload_json) <> 1
-    OR json_valid(NEW.payload_json) <> 1
     OR json_remove(OLD.payload_json,
          '$.state', '$.receipt', '$.receiptSavedAt', '$.resolutionState', '$.completedAt')
        IS NOT
