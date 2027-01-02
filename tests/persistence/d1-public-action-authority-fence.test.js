@@ -18,7 +18,7 @@ async function insertSubmission(db, id, state) {
 
 test('one-way D1 authority fence blocks new submissions and prepared-to-started sends', async () => {
   const db = createD1();
-  db.exec(readFileSync(new URL('../../migrations/0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
+  db.exec(readFileSync(new URL('../../docs/evidence/proposed-0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
 
   await insertSubmission(db, 'already-started', 'started');
   await insertSubmission(db, 'prepared-before-fence', 'prepared');
@@ -106,7 +106,7 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
 
 test('one-way fence blocks every legacy community POST start while allowing terminal GET-only recovery writes', async () => {
   const db = createD1();
-  db.exec(readFileSync(new URL('../../migrations/0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
+  db.exec(readFileSync(new URL('../../docs/evidence/proposed-0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
   const insertJob = async (id, state = 'queued', reason = 'queued-before-reserve') => db.prepare(
     'INSERT INTO rusty_runtime_records(record_type,record_id,state,created_at,updated_at,payload_json) ' +
     "VALUES('job',?,?,?,?,?)"
@@ -211,7 +211,7 @@ test('one-way fence blocks every legacy community POST start while allowing term
 
 test('the fence preserves submission evidence and cannot be replaced, updated or deleted', async () => {
   const db = createD1();
-  db.exec(readFileSync(new URL('../../migrations/0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
+  db.exec(readFileSync(new URL('../../docs/evidence/proposed-0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
   await insertSubmission(db, 'prepared-before-fence', 'prepared');
   await db.prepare(
     'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
