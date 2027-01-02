@@ -4653,3 +4653,16 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Job 9 advances **65% → 70% offline / 0% production** because both legacy community action kinds now have actual-D1 fence regressions passing the full offline suite. Remaining: production fence migration and separately approved activation, deployed old Worker/Workflow inventory, pre-fence started-send immutable drain/quarantine, and production target parity.
 - Updated the master dashboard and evidence note. PR #1675 remains draft/open/unmerged/undeployed. No live Cloudflare resources, migration, heartbeat, AI inference, public Moltbook action, paid resource or Barry Onions resource was used.
 - Next: investigate why Source CI attempts are being cancelled during PR progression; obtain a completed Source CI build/proof run without changing production. Then continue production migration design and started-send drain evidence.
+
+
+---
+
+## 2027-01-02T00:57:00Z UTC — exact-head CI green; Job 1 complete; resume Job 9
+
+- PR #1675 exact tested head: `fb9f184ce166ac57bc934c9f3df0dafa5d559eff`. All five required workflows passed: Source CI `53225937570`; fast PR feedback `53225937588`; offline verification `53225937618`; first-pass writing `53225937635`; isolated CPU profile `53225937589`.
+- Source CI passed full offline suite, one-day AI Neuron replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs.
+- Actual-D1 follow-agent and thread-participation fence regressions passed. Job 9 advances to **70% offline / 0% production**. Its two explicit community POST routes are guarded in the current candidate source, but the deployed old Worker/Workflow version inventory, production fence migration, pre-fence started-send drain/quarantine, immutable production snapshot/import acknowledgement and target parity remain open.
+- Job 1 advances to **100%**. Overall production release remains **39% — BLOCKED**; offline CI/build proof does not close production blockers.
+- Documentation reconciliation commits: dashboard `72b87b2834e67acaf726ccd63f29bb1ad0b26e74`; public-action audit `cbdc99be680060f8915807d891722a3454c87953`. PR remains draft/open/unmerged/undeployed.
+- No production D1/KV/DO/AI/Workflow operation, migration, binding, Worker deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was changed.
+- Next: continue Job 9 by mapping every currently deployed Worker/Workflow entrypoint and retry path to the guarded call sites; then specify the one-way production fence migration and pre-fence started-send reconciliation. Keep the PR draft and production untouched.
