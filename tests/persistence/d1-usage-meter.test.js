@@ -25,6 +25,21 @@ test('D1 query cost policy explicitly covers all reservation insert variants and
     rowsWritten: 0,
     basis: 'validated-2000-id-array'
   });
+  assert.deepEqual(getD1QueryCostBound('heartbeat-action-submission-state-update-write'), {
+    rowsRead: 2,
+    rowsWritten: 3,
+    basis: 'submission-row-state-index-pending-index-and-authority-fence-trigger-lookup'
+  });
+  assert.deepEqual(getD1QueryCostBound('heartbeat-lease-acquire-write'), {
+    rowsRead: 2,
+    rowsWritten: 1,
+    basis: 'local-wrangler-d1-update-measured-two-rows-read-one-written'
+  });
+  assert.deepEqual(getD1QueryCostBound('heartbeat-lease-complete-write'), {
+    rowsRead: 2,
+    rowsWritten: 1,
+    basis: 'local-wrangler-d1-update-measured-two-rows-read-one-written'
+  });
   assert.equal(getD1QueryCostBound('unclassified-read'), null,
     'unknown query IDs must not inherit a generic fallback budget');
 });
@@ -82,6 +97,67 @@ function fakeD1({ all = [], run = [], first = [], batch = null } = {}) {
   };
 }
 
+test('research record upsert reserves the observed conflict-read and trigger-write envelope', async () => {
+  const expectedBound = {
+    rowsRead: 2,
+    rowsWritten: 7,
+    basis: 'primary-key conflict lookup and update row; research-row indexes and old-new generation trigger writes'
+  };
+  assert.deepEqual(getD1QueryCostBound('research-record-upsert'), expectedBound);
+
+  const sql = 'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json';
+  const values = [
+    'research-record-1', 'discussion-candidate', 'discussion', 'subject-1',
+    '2026-12-31T10:16:00.000Z', '2026-12-31T10:16:00.000Z', '{}'
+  ];
+  const db = fakeD1({ run: [providerResult(2, 4)] });
+  const catalogue = createD1QueryCatalogue([{
+    id: 'research-record-upsert',
+    sql,
+    validateBindings: bindings => bindings.length === 7
+  }], { requireCostBounds: true });
+  const meter = createD1UsageMeter({ maxRowsRead: 2, maxRowsWritten: 7 });
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  await metered.prepareAdmitted('research-record-upsert', ...values).run();
+
+  const usage = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(usage.status, 'complete');
+  assert.equal(usage.rowsRead, 2);
+  assert.equal(usage.rowsWritten, 4);
+  assert.equal(usage.unknownMetadataCount, 0);
+  assert.equal(usage.queryCosts[0].reservedRowsRead, 2);
+  assert.equal(usage.queryCosts[0].reservedRowsWritten, 7);
+});
+
+test('research record upsert remains fail-closed above its corrected read bound', async () => {
+  const sql = 'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json';
+  const values = [
+    'research-record-1', 'discussion-candidate', 'discussion', 'subject-1',
+    '2026-12-31T10:16:00.000Z', '2026-12-31T10:16:00.000Z', '{}'
+  ];
+  const db = fakeD1({ run: [providerResult(3, 4)] });
+  const catalogue = createD1QueryCatalogue([{
+    id: 'research-record-upsert',
+    sql,
+    validateBindings: bindings => bindings.length === 7
+  }], { requireCostBounds: true });
+  const meter = createD1UsageMeter({ maxRowsRead: 2, maxRowsWritten: 7 });
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  await assert.rejects(
+    metered.prepareAdmitted('research-record-upsert', ...values).run(),
+    /d1-query-cost-bound-violated/u
+  );
+  const usage = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(usage.status, 'complete');
+  assert.equal(usage.rowsRead, 3);
+  assert.equal(usage.rowsWritten, 4);
+  assert.equal(usage.unknownMetadataCount, 0);
+  assert.equal(usage.queryCosts[0].overBoundCount, 1);
+});
+
+
 test('strict D1 catalogues require an explicit defensible cost bound', () => {
   assert.throws(() => createD1QueryCatalogue([{
     id: 'unbounded-query',
@@ -112,13 +188,43 @@ test('D1 write execution verifies actual provider usage against its admitted cos
     sql: 'UPDATE rusty_runtime_records SET payload_json=? WHERE record_type=? AND record_id=?',
     validateBindings: values => values.length === 3
   }], { requireCostBounds: true });
-  const meter = createD1UsageMeter({ maxRowsRead: 1, maxRowsWritten: 1 });
+  const meter = createD1UsageMeter({ maxRowsRead: 2, maxRowsWritten: 1 });
   const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
   const statement = metered.prepareAdmitted('heartbeat-lease-acquire-write', '{}', 'lease', 'singleton');
 
   await assert.rejects(statement.run(), /d1-query-cost-bound-violated/u);
   assert.equal(db.calls.filter(call => call.method === 'run').length, 1);
-  assert.equal(meter.snapshot().unknownMetadataCount, 1);
+  const usage = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(usage.status, 'complete');
+  assert.equal(usage.rowsWritten, 2);
+  assert.equal(usage.unknownMetadataCount, 0);
+  assert.equal(usage.queryCosts[0].overBoundCount, 1);
+});
+
+test('failed D1 run retains its query ID and worst-case reservation in unknown-cost evidence', async () => {
+  const failure = new Error('provider write failed');
+  const db = fakeD1({ run: [failure] });
+  const catalogue = createD1QueryCatalogue([{
+    id: 'heartbeat-lease-acquire-write',
+    sql: 'UPDATE rusty_runtime_records SET payload_json=? WHERE record_type=? AND record_id=?',
+    validateBindings: values => values.length === 3
+  }], { requireCostBounds: true });
+  const meter = createD1UsageMeter({ maxRowsRead: 2, maxRowsWritten: 1 });
+  meter.setContext({ phase: 'public-write', workUnitKind: 'public-action' });
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  await assert.rejects(
+    metered.prepareAdmitted('heartbeat-lease-acquire-write', '{}', 'lease', 'singleton').run(),
+    error => error === failure
+  );
+  const usage = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(usage.status, 'unknown');
+  assert.equal(usage.queryCosts.length, 1);
+  assert.equal(usage.queryCosts[0].queryId, 'heartbeat-lease-acquire-write');
+  assert.equal(usage.queryCosts[0].reservedRowsWritten, 1);
+  assert.equal(usage.queryCosts[0].calls, 1);
+  assert.equal(usage.queryCosts[0].unknownMetadataCount, 1);
+  assert.equal(usage.queryCostSummaryIncomplete, true);
 });
 
 test('D1 query catalogue rejects unknown IDs and invalid bindings before provider prepare', async () => {
@@ -309,6 +415,36 @@ test('metered D1 denies raw, exec and withSession before reaching provider metho
     unknownMetadataCount: 0,
     status: 'complete'
   });
+});
+
+test('D1 query-cost ledger preserves known actual usage and records over-bound evidence', () => {
+  const meter = createD1UsageMeter({ maxRowsRead: 20, maxRowsWritten: 0 });
+  const cost = {
+    queryId: 'research-records-read',
+    rowsRead: 10,
+    rowsWritten: 0,
+    basis: 'bounded-indexed-history-window'
+  };
+  meter.setContext({ phase: 'research-discovery', workUnitKind: 'discussion-discovery' });
+  meter.reserveCost(cost);
+  assert.throws(() => meter.recordResult(providerResult(11, 0), cost),
+    error => error.code === 'd1-query-cost-bound-violated');
+  const usage = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(usage.status, 'complete', 'valid provider counters remain known even when they exceed the estimate');
+  assert.equal(usage.rowsRead, 11);
+  assert.equal(usage.queryCostSummaryIncomplete, true, 'the violated estimate remains explicitly flagged');
+  assert.equal(usage.queryCosts[0].overBoundCount, 1);
+  assert.equal(usage.queryCosts[0].maxBoundRowsRead, 10);
+
+  meter.reset();
+  meter.setContext({ phase: 'research-discovery', workUnitKind: 'discussion-discovery' });
+  meter.reserveCost(cost);
+  assert.throws(() => meter.recordResult({}, cost),
+    error => error.code === 'd1-query-usage-metadata-unknown');
+  const unknown = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(unknown.status, 'unknown');
+  assert.equal(unknown.queryCosts[0].unknownMetadataCount, 1);
+  assert.equal(unknown.queryCosts[0].actualRowsRead, 0);
 });
 
 test('D1 usage meter adds provider row counters without conflating reads and writes', () => {
@@ -655,4 +791,137 @@ test('research discovery without candidates reserves all three 2,001-row source 
     rowsWritten: 0,
     basis: 'three-bounded-2001-history-windows-including-overflow-sentinels'
   });
+});
+
+
+test('D1 usage meter records reserved and actual costs by workflow phase and work-unit kind', () => {
+  const meter = createD1UsageMeter({ maxRowsRead: 20, maxRowsWritten: 5 });
+  meter.setContext({ phase: 'discussion-discovery', workUnitKind: 'discussion-source' });
+  const cost = {
+    queryId: 'research-discussion-discovery-context-with-candidates-read',
+    rowsRead: 10,
+    rowsWritten: 0,
+    basis: 'four-bounded-history-windows'
+  };
+  meter.reserveCost(cost);
+  meter.recordResult(providerResult(7, 0), cost);
+
+  const stepUsage = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(stepUsage.queryCostCount, 1);
+  assert.equal(stepUsage.queryCostSummaryIncomplete, false);
+  assert.deepEqual(stepUsage.queryCosts[0], {
+    queryId: cost.queryId,
+    phase: 'discussion-discovery',
+    workUnitKind: 'discussion-source',
+    calls: 1,
+    reservedRowsRead: 10,
+    reservedRowsWritten: 0,
+    actualRowsRead: 7,
+    actualRowsWritten: 0,
+    maxActualRowsRead: 7,
+    maxActualRowsWritten: 0,
+    maxBoundRowsRead: 10,
+    maxBoundRowsWritten: 0,
+    unknownMetadataCount: 0,
+    overBoundCount: 0
+  });
+
+  const aggregate = createD1UsageMeter();
+  aggregate.addSnapshot(stepUsage);
+  aggregate.addSnapshot(stepUsage);
+  const combined = aggregate.snapshot({ includeQueryCosts: true });
+  assert.equal(combined.rowsRead, 14);
+  assert.equal(combined.queryCount, 2);
+  assert.equal(combined.queryCosts[0].calls, 2);
+  assert.equal(combined.queryCosts[0].reservedRowsRead, 20);
+  assert.equal(combined.queryCosts[0].actualRowsRead, 14);
+  assert.equal(combined.queryCosts[0].maxActualRowsRead, 7);
+  assert.equal(combined.queryCostSummaryIncomplete, false);
+});
+
+test('D1 admitted batches retain each query cost instead of only the aggregate batch ceiling', async () => {
+  const db = {
+    prepare(sql) {
+      return { sql, bind(...values) { return { sql, values }; } };
+    },
+    async batch() {
+      return [providerResult(2, 1), providerResult(3, 2)];
+    }
+  };
+  const catalogue = createD1QueryCatalogue([
+    {
+      id: 'test-query-one',
+      sql: 'SELECT * FROM one WHERE id=?',
+      validateBindings: values => values.length === 1,
+      costBound: { rowsRead: 5, rowsWritten: 1, basis: 'bounded-test-query-one' }
+    },
+    {
+      id: 'test-query-two',
+      sql: 'UPDATE two SET value=? WHERE id=?',
+      validateBindings: values => values.length === 2,
+      costBound: { rowsRead: 6, rowsWritten: 3, basis: 'bounded-test-query-two' }
+    }
+  ]);
+  const meter = createD1UsageMeter({ maxRowsRead: 11, maxRowsWritten: 4 });
+  meter.setContext({ phase: 'public-write', workUnitKind: 'public-action' });
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  await metered.batchAdmitted([
+    { queryId: 'test-query-one', values: ['one'] },
+    { queryId: 'test-query-two', values: ['value', 'two'] }
+  ]);
+  const summary = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(summary.rowsRead, 5);
+  assert.equal(summary.rowsWritten, 3);
+  assert.equal(summary.queryCostCount, 2);
+  assert.deepEqual(summary.queryCosts.map(item => item.queryId).sort(), ['test-query-one', 'test-query-two']);
+  const first = summary.queryCosts.find(item => item.queryId === 'test-query-one');
+  const second = summary.queryCosts.find(item => item.queryId === 'test-query-two');
+  assert.deepEqual(
+    [first.reservedRowsRead, first.reservedRowsWritten, first.actualRowsRead, first.actualRowsWritten],
+    [5, 1, 2, 1]
+  );
+  assert.deepEqual(
+    [second.reservedRowsRead, second.reservedRowsWritten, second.actualRowsRead, second.actualRowsWritten],
+    [6, 3, 3, 2]
+  );
+});
+
+test('D1 query-cost history is visibly incomplete when it exceeds the bounded summary size', () => {
+  const meter = createD1UsageMeter({ maxRowsRead: 100, maxRowsWritten: 0 });
+  for (let index = 0; index < 33; index += 1) {
+    const cost = {
+      queryId: 'test-query-' + index,
+      rowsRead: 1,
+      rowsWritten: 0,
+      basis: 'bounded-test'
+    };
+    meter.reserveCost(cost);
+    meter.recordResult(providerResult(1, 0), cost);
+  }
+  const summary = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(summary.queryCostCount, 33);
+  assert.equal(summary.queryCosts.length, 32);
+  assert.equal(summary.queryCostSummaryIncomplete, true);
+});
+
+
+test('D1 per-query history marks missing metadata and bound violations incomplete', () => {
+  const meter = createD1UsageMeter({ maxRowsRead: 20, maxRowsWritten: 5 });
+  meter.setContext({ phase: 'public-write', workUnitKind: 'public-action' });
+  const cost = {
+    queryId: 'community-reservation-insert',
+    rowsRead: 5,
+    rowsWritten: 2,
+    basis: 'bounded-test-query'
+  };
+  meter.reserveCost(cost);
+  assert.throws(() => meter.recordResult(providerResult(6, 2), cost), error =>
+    error.code === 'd1-query-cost-bound-violated'
+  );
+  const summary = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(summary.queryCostSummaryIncomplete, true);
+  assert.equal(summary.queryCosts[0].overBoundCount, 1);
+  assert.equal(summary.queryCosts[0].maxActualRowsRead, 6);
+  assert.equal(summary.queryCosts[0].maxBoundRowsRead, 5);
 });

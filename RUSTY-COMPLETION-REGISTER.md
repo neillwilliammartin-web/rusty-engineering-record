@@ -1,3 +1,460 @@
+## 2027-01-01T16:00:29.932Z UTC — Workflow retention reconciliation and public visibility test correction
+
+- Current retained Workflow inventory: 79 total, 52 complete / 27 errored, zero active. All 27 retained error IDs match exact immutable allowlist details. Resource aggregate remains 35 errored; eight are aggregate-only historical errors. One specific old instance aged out between read-only snapshots at the three-day Free retention boundary.
+- Retention-aware verifier now checks complete list pagination and exact details, then records aggregate-only historical count. Aggregate below retained list, incomplete list or unknown retained error still blocks. Regression test covers aggregate14/list12 and lower aggregate rejection.
+- Exact 31 Dec 10:15 `research-record-upsert` cost-bound incident added to allowlist with all three failed-step identities; candidate bound corrected to 2 reads / 7 writes; historical failure remains fully charged at 49 steps.
+- Public visibility is publication PASS; green Verified is separate challenge metadata. Six stale test expectations corrected in test-only commits; no resubmission or POST replay.
+- `npm audit --audit-level=high`: zero vulnerabilities; dependency triage 100%.
+- DO SQL storage measured at 47,702,016 bytes / 45.49 MiB (0.89% of 5 GiB); other three usage dimensions remain stale/missing. DO headroom 25%→35%.
+- Current CI: offline verification and first-pass writing passed; Source CI, fast feedback and offline CPU profile still running.
+- Before → after: Workflow drain 0%→100%; retained detail verification 27/28→27/27; dependency triage 0%→100%; DO headroom 25%→35%; public visibility test alignment 0%→100% source; production release 39%→39%.
+- Evidence: `docs/evidence/2027-01-01-workflow-ai-do-dependency-reconciliation.md`; PR audits #8284830326, #8284854624, #8284925161, #8284954165. No live production resource changed.
+
+---
+
+## 2027-01-01T15:57:40.961Z UTC — live D1 migration and action_submission inventory
+
+- Live Rusty D1 identity: `rusty-balls-v1-live` (`7d3e71bd-77c5-4840-9e72-f38686a900b6`). Candidate-test DB was separately identified; no Barry Onions/AI commercial-factory database touched.
+- Read-only `d1_migrations` confirms migration 0012 applied 2026-12-31 02:58:44 and 0013 applied 2026-12-31 03:43:57; ledger IDs 1–13 present; required indexes exist. Migration-ledger verification 0% → 100%. No migration run.
+- Complete indexed all-state `action_submission` inventory: 81 rows; 70 receipt-saved, 10 prepared, 1 readback-saved. Every row has linked action_intent, job and action_outcome; no missing links. Inventory 0% → 100%.
+- 60 receipt-saved actions have positive public visibility (21 posts + 39 notification replies); green Verified badge remains separate and unconfirmed. Ten receipt-saved actions remain not-visible/uncertain; ten prepared replies have no receipt but uncertain outcome; one readback-saved reply was platform-rejected/not-visible. No retry.
+- Three legacy thread actions from errored Workflows have no submission marker but positive visible action_outcome and completed jobs; publication PASS. Across six errored Workflows, eight of ten unique actions are positively visible; two posts remain not-visible/uncertain/held.
+- Live D1 read-only query cost: 1,174 rows read / 0 written. No D1 mutation, migration, fence activation, Workflow/DO mutation, AI inference, Worker deploy or public write.
+- Evidence: `docs/evidence/2027-01-01-workflow-ai-do-dependency-reconciliation.md`; PR audit #8284899483.
+- Before → after: migration ledger 0% → 100%; all-state action_submission inventory 0% → 100%; linked evidence integrity 0% → 100%; six Workflow action reconciliation 70% → 85%; production release 39% → 39%.
+
+## 2027-01-01T15:57:10.607Z UTC — public visibility and badge metadata separated
+
+- Exact rendered public readback without a green Verified badge is publication PASS: `visible` / `public-readback-confirmed`, not held, and counts against the daily public-action cap. Badge verification is separate metadata.
+- The 10:15 `everyday-verdict` post was publicly visible and is classified published; only its badge metadata is unverified.
+- API-only profile metadata is not sufficient. Only not-visible thread actions and unavailable notification-reply recovery remain held/quarantined for GET-only reconciliation; no POST replay.
+- The six retained Workflow cases still need durable D1 `action_submission` inventory and outcome-chain reconciliation.
+- Regression commit `f69371b522d804b6b106ebeeecd0a8a32ca53d5d`; evidence commit `03ccfe07a217d11373dce20e64c66c590db064dc`.
+- Before → after: publication-vs-badge classification 70% → 100% rule/test; durable action_submission reconciliation remains 70%; production release remains 39%.
+
+---
+
+## 2027-01-01T15:48:30Z UTC — Durable Object SQL storage measured; overall headroom remains blocked
+
+- Current 1 January `durableObjectsSqlStorageGroups` returned one maximum stored-byte record for each of the nine Rusty namespaces. Total: **47,702,016 bytes (45.49 MiB)**, approximately **0.89%** of the 5 GiB Free SQLite storage limit.
+- The same 2 December–1 January query returned invocation and periodic records only for 2–8 December (94 records each). Current requests, duration/GB-seconds, SQLite rows read and rows written remain unavailable after 8 December.
+- Analytics is not a billing completeness watermark; absent records are not proof of zero usage. No overall account-wide Durable Object headroom pass is claimed. Keep the 25% reserve and production binding closed.
+- Before → after: current storage measurement 0% → 100%; overall DO headroom 25% → 35%; production release 39% → 39%.
+- Evidence: `docs/evidence/2027-01-01-workflow-ai-do-dependency-reconciliation.md`; audit #8284600733/#8284750972. No namespace or object was changed/deleted.
+
+---
+
+## 2027-01-01T15:47:39.040Z UTC — current completion and release-gate status
+
+**Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; observed source head before this documentation commit `f52fdebe55783db05285b743af41c15860cfd9ba`. Draft, unmerged, undeployed. **Production release: 39%.**
+
+### Completed or materially advanced
+
+- D1 query-cost evidence: blocked fixture INSERT and DELETE each directly observed at 0 reads / 0 writes; permitted receipt/readback evidence UPDATEs at 2 reads / 2 writes each. Candidate state-update reservation is 2 reads / 3 writes. Blocked readback-saved→started UPDATE attribution remains unknown.
+- D1 stale-estimate admission: explicit natural-slot opt-in, full-gap x2 estimator, 90-minute/95-minute boundary and complete heartbeat-envelope checks. Integration regression covers natural reservation and subsequent Workflow refresh; exact-head CI pending.
+- AI reservation ceiling: 189 calls/day, matching `AI_DAILY_WORKLOAD`; monotonic counter is atomically consumed before provider invocation. Gemma 4 26B remains live writing brain; GLM handles independent checks; GPT-OSS is not selected for live writing/challenge work.
+- Dependency advisory triage: patched toolchain overrides `undici@7.30.5` and `ws@8.23.4`; blocking `npm audit --audit-level=high` reported zero vulnerabilities on the same lockfile.
+- Workflow drain: no active queued/running instances. Retained inventory is 52 complete / 28 errored; seven older terminal errors are absent from the detail list due the three-day retention window. Six retained errored Workflows contain public-write/readback cases that remain held/quarantined; no POST replay.
+- Durable Object inventory: nine Rusty-related namespaces, 129 objects. No unrelated namespace found; no namespace/object deleted.
+
+### Still incomplete
+
+1. Full D1-independent public activity runtime: the DO prototype is offline-only and still lacks a drop-in action_submission receipt/readback lifecycle, full notification/discovery seed and synchronizer, and separate D1-free runtime/Workflow path.
+2. Natural production stale/status-only proof: Cron invocations show one subrequest and no corresponding Workflow; 62 Worker log rows contain no explicit status-only/D1/stale/error marker. Generic D1 upserts do not identify record types.
+3. Complete durable `action_submission` inventory and GET-only reconciliation of the six retained public-action cases.
+4. Current account-wide Durable Object Free usage/headroom for requests, GB-seconds, SQLite rows read/written and storage. Historical GraphQL metrics and object counts are not a live usage watermark.
+5. Rusty-only AI provider workload/Neuron evidence; account Analytics does not identify the Worker/script for inference records.
+6. Direct billing attribution for blocked readback-saved→started trigger UPDATE.
+7. Exact-head CI after the latest stale-estimate changes and fresh live migration-ledger verification for 0012/0013.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| D1 stale-estimate admission code/test path | 20% | 85% |
+| D1-independent activity runtime | 20% | 20% |
+| Natural status-only production proof | 0% | 0% |
+| D1 trigger billing evidence | 50% | 85% |
+| AI hard ceiling/source alignment | 0% | 100% |
+| AI full workload/provider proof | 0% | 70% |
+| DO namespace/object inventory | 0% | 100% |
+| DO account-wide quota headroom | 0% | 25% |
+| Active Workflow drain | 0% | 100% |
+| Terminal public-action reconciliation | 0% | 70% |
+| Dependency advisory triage | 0% | 100% |
+| Production release | 39% | 39% |
+
+No production Worker, D1, KV, AI, Workflow or Durable Object mutation, migration, fence activation, seed, deployment, public Moltbook write or Barry Onions operation occurred. No automatic rollback is enabled; manual emergency rollback only.
+
+---
+
+## 2027-01-01T15:30:21.590Z UTC — stale-D1 production history, AI ceiling and headroom checkpoint
+
+**Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`. Code-bearing head reviewed: `0a4ee0513302d9badd5227cf21d0efd3115c7448`; subsequent commits in this checkpoint are documentation-only.
+
+### Stale-D1 / Workflow evidence
+
+- 31 Dec 10:15 production Workflow `rusty-online-20261231101500000` failed after 28 durable steps: deployed `research-record-upsert` bound 1 read, provider metadata 2 reads / 4 writes. Candidate source already corrects this to 2 reads / 7 writes and has a regression assertion. Candidate fix is not yet live-proven.
+- 31 Dec 09:15, 08:15, 06:45 and 05:45 were governor admission holds; settlement succeeded and no normal business work was admitted.
+- 1 Jan through 15:15Z: natural Cron invocations appear in Worker analytics, but Workflow API lists zero 1 Jan instances. One subrequest per Cron. This suggests early preflight return; status-only event evidence is still required.
+- Current Workflow summary says 35 errored / 52 complete / 0 queued / 0 running. API errored filter returns 28, so seven historical errored instances are not reconciled. No Workflow was restarted, terminated or deleted.
+- 1 Jan 15:26:57Z D1 Insights: live Rusty DB 123 reads / 15 writes; candidate-test 712 / 52; restore scratch 5,255 / 0; isolated clean test 577 / 0. Account-wide total across those four databases: 6,667 reads / 67 writes. These are reported usage totals, not a provider completeness watermark or remaining balance.
+
+### AI reservation
+
+- Current workload call sum and `AI_DAILY_INVOCATION_LIMIT` are both **189**. Older audit sections saying 179 are historical and superseded.
+- Counter is monotonic and increments atomically with shared reservation admission before AI provider invocation. Shared reservation cap remains 1,000/day.
+- Current AI source and workload match. Full current workload/replay and all-callsite proof still require exact-head test verification; live provider Neuron usage remains separate.
+
+### Durable Objects
+
+- Current Cloudflare namespace inventory lists 9 namespaces/classes, all Rusty-related (main coordination, audit, recovery/test/rollback/cursor/readback/notification lab and staging). No non-Rusty namespace was identified. No namespace or object was deleted.
+- Namespace object inventory shows stored objects, including 81 in the retired real-DO recovery-test namespace and 28 in the rebuilt-staging namespace. Object count is not the same as request/storage usage.
+- GraphQL Durable Object invocation/storage query returned no rows for the attempted current window; this is not sufficient to certify zero usage or account-wide storage headroom. Need a supported complete usage metric or dashboard evidence. Current known Free class limit is 100; 9 namespaces/classes leaves 91 class slots, but storage/request headroom remains unproven.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Production stale-D1 failure diagnosis | 0% | 100% |
+| Candidate research-record-upsert cost correction | 0% | 100% source/test; not live-proven |
+| Natural 1 Jan Workflow/status-only proof | 0% | 0% pending |
+| Workflow historical errored-count reconciliation | 0% | 0% pending |
+| AI source/workload limit reconciliation | 0% | 100% (189 matches) |
+| AI full workload + provider usage proof | 0% | 0% pending |
+| DO namespace/class inventory | 0% | 100% |
+| DO request/storage headroom proof | 0% | 0% pending |
+| Production release | 39% | 39% |
+
+No live production D1 SQL, Workflow mutation, migration, Worker setting, deployment, AI invocation, public Moltbook action or Barry Onions operation occurred. Audit pre-change comment: #8284371451. Evidence: `docs/evidence/2026-12-31-d1-stale-snapshot-fallback-design.md` and `docs/evidence/2026-12-30-ai-invocation-hard-ceiling-audit.md`.
+
+---
+
+## 2027-01-01T15:21:07.871Z UTC — direct blocked DELETE attribution recorded
+
+- Separate exact fixture-shaped blocked DELETE (`probe-authority-delete-20270101-1514`) appears in delayed D1 Insights: 1 execution, 0 reads / 0 writes. This is direct provider evidence for the observed statement; pre/post audit #8284078941/#8284084923.
+- Later 15:16 duplicate fingerprint aggregates 5 executions / 1 read / 1 write, consistent with successful cleanup but not isolating the blocked attempt.
+- Exact blocked INSERT 0/0; allowed evidence updates 2/2 each; state-update cost bound 2/3.
+- Blocked readback-saved→started UPDATE remains un-attributed; do not infer zero.
+- Before → after: exact blocked DELETE attribution 0% → 100% (observed statement); blocked UPDATE attribution 0% → 0% pending; production release 39% → 39%.
+- No production fence/migration/activation or live Rusty resource change.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`.
+
+---
+
+## 2027-01-01T15:19:12.388Z UTC — DELETE trigger delayed Insights qualification
+
+- Exact BEFORE DELETE trigger aborted as expected; row preserved; trigger/fence removed; probe row deleted after fence removal; final cleanup query empty.
+- Delayed Insights exact DELETE fingerprint: 5 reported executions / 1 read / 1 write aggregate. The successful cleanup DELETE returned direct 1/1, so the aggregate is consistent with no extra rows from the blocked attempt, but the failed statement is not individually isolated. Do not claim direct 0/0.
+- Candidate DB aggregate 86/9; visible sampled fingerprints do not fully reconcile it.
+- Blocked readback-saved→started UPDATE fingerprint remains absent; its cost is unknown.
+- No further query-bound changes; state-update bound remains 2/3.
+- Before → after: DELETE execution/cleanup 0% → 100%; DELETE billing attribution 0% → 50% (aggregate-consistent, not isolated); blocked UPDATE attribution 0% → 0% pending; production release 39% → 39%.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; PR comment #8284162202.
+
+---
+
+## 2027-01-01T15:18:53.575Z UTC — delayed DELETE billing result closes tested trigger evidence
+
+**Single candidate:** PR #1675, current observed head `44c0f2cb602dc88494f397f5a0445a183bcd7f95`; open, draft, mergeable, unmerged and undeployed.
+
+### Final provider evidence
+
+- Exact fixture BEFORE INSERT abort: D1 Insights 1 execution, **0 reads / 0 writes**.
+- Exact fixture BEFORE DELETE abort: D1 Insights 1 execution, **0 reads / 0 writes**.
+- Exact fixture permitted evidence updates: direct metadata **2 reads / 2 writes per transition**; Insights corroborates 4/4 across 2 estimated executions.
+- Exact blocked readback-saved→started UPDATE: expected trigger abort. Individual fingerprint remains unavailable; combined exact insert/update window was **201 reads / 17 writes across 19 successful statements**, matching successful statement metadata and excluding additional rows for the blocked update.
+- All probe tables, triggers and test records were removed and verified absent. No live Rusty D1/Worker, production migration, public action, AI, Workflow, KV, Durable Object, deployment or Barry Onions resource was touched.
+
+### Cost policy
+
+- `heartbeat-action-submission-state-update-write`: **2 reads / 3 writes** (corrected from 1/3; exact regression assertion added).
+- `heartbeat-runtime-record-replace`: **2 reads / 11 writes** (existing fence lookup allowance).
+- No other query bound changed. The production fence remains uninstalled and inactive.
+
+Provider billing evidence for the tested exact fixture INSERT/UPDATE/DELETE paths is now complete. This is not a production migration or activation approval.
+
+### Exact-head checks
+
+At head `44c0f2cb602dc88494f397f5a0445a183bcd7f95`, first-pass writing and offline verification passed; Source CI, fast PR feedback and offline CPU profile were in progress at the last check. Recheck all five required workflows on the final head. Offline CPU is not production Worker CPU evidence.
+
+### Remaining release blockers
+
+1. Full stale-D1 runtime proof: discovery, notifications, Gemma drafting, ordinary comments, thread participation and original posts.
+2. D1-independent AI reservation ownership and settlement.
+3. Current account-wide Durable Object headroom with a complete freshness/completeness watermark.
+4. Exhaustive all-state action_submission inventory, natural Workflow drain, stable repeated inventory and clean-state DO seed.
+5. Fresh production migration ledger verification before any schema operation.
+6. npm dependency advisory triage for three high-severity advisories.
+
+No merge, deployment, production migration or fence activation. Overall release remains **39%**.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Exact fixture blocked INSERT attribution | 0% | 100% |
+| Exact fixture permitted evidence-update cost proof | 0% | 100% |
+| Exact fixture blocked UPDATE aggregate attribution | 0% | 100% |
+| Exact fixture blocked DELETE attribution | 0% | 100% |
+| Candidate state-update bound correction + regression | 0% | 90% (CI pending) |
+| Isolated experiment cleanup verification | 0% | 100% |
+| Exact fixture provider-billing evidence | 0% | 100% for tested paths |
+| Production release | 39% | 39% |
+
+Percentages measure the named work item, not overall release readiness. The overall estimate remains 39%.
+
+---
+
+## 2027-01-01T15:18:02.480Z UTC — DELETE-trigger execution complete; provider billing still pending
+
+Exact fixture BEFORE DELETE probe on Rusty's retired candidate-test D1:
+- DELETE aborted with `SQLITE_CONSTRAINT_TRIGGER` / `rusty-public-action-evidence-protected`; the prepared probe row remained.
+- Trigger/fence dropped, probe row deleted after fence removal, final cleanup query empty (26 reads / 0 writes).
+- Failed DELETE had no immediate row metadata; delayed Insights attribution pending. The blocked readback-saved→started UPDATE fingerprint is also pending.
+- Exact fixture blocked INSERT remains 0/0 in Insights; permitted evidence updates remain 2/2 each. Candidate state-update bound 2/3 is in source with exact regression assertion.
+- No production database, Worker, migration, public action, AI, Workflow, KV, DO or Barry Onions resource touched.
+
+**Before → after:** DELETE trigger execution/cleanup 0% → 100%; DELETE billing attribution 0% → 0% pending; blocked UPDATE attribution 0% → 0% pending; production release 39% → 39%.
+
+The overall release remains 39%; all existing stale-D1 runtime, AI reservation, account-wide DO headroom, inventory/drain, migration and dependency gates remain open.
+
+---
+
+## 2027-01-01T15:17:32.087Z UTC — final trigger-billing evidence and exact-head validation
+
+**PR #1675** remains the sole consolidated candidate, draft/unmerged/undeployed. Current observed head: `5a82fad9f68f23a1cdf6c8265ef51c2b244f859c`.
+
+### Trigger billing evidence (retired Rusty candidate-test D1 only)
+
+- Exact fixture blocked BEFORE INSERT: 1 execution, 0 reads / 0 writes.
+- Exact fixture blocked BEFORE DELETE: 1 execution, 0 reads / 0 writes.
+- Exact permitted evidence updates: two transitions, each 2 reads / 2 writes.
+- Exact blocked readback-saved→started UPDATE: trigger abort confirmed; individual Insights fingerprint absent. Wider exact-probe aggregate 201 reads / 17 writes across 19 successful statements matches successful statement metadata; no additional rows are attributed to the failed update in this window, but retain the fingerprint caveat.
+- All probe objects and rows cleaned up; final read-only absence check succeeded.
+- No live Rusty database/Worker, public action, AI, Workflow, KV, Durable Object, migration, deployment or Barry Onions resource used.
+
+### Candidate query-cost bounds
+
+- `heartbeat-action-submission-state-update-write`: 2 reads / 3 writes (corrected from 1/3).
+- `heartbeat-runtime-record-replace`: 2 reads / 11 writes (corrected from 1/11).
+- Regression coverage is present for both. Production migrations still do not install the fence; candidate-only.
+
+### Exact-head validation
+
+- Offline verification — run 53157280621: success.
+- First-pass writing — run 53157280655: success.
+- Offline CPU profile — run 53157280512: success (offline only).
+- Source CI — run 53157280542: in progress.
+- Fast PR feedback — run 53157280567: in progress.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Exact fixture blocked INSERT attribution | 0% | 100% |
+| Exact fixture blocked DELETE attribution | 0% | 100% |
+| Permitted evidence-update cost measurement | 0% | 100% |
+| Blocked evidence-update individual fingerprint | 0% | 0% (aggregate only) |
+| Candidate query-bound corrections + regressions | 0% | 100% (CI pending) |
+| Production release | 39% | 39% |
+
+Independent release blockers remain: full stale-D1 runtime proof, D1-independent AI reservation integration/workload proof, complete account-wide Durable Object headroom, exhaustive action_submission inventory and natural Workflow drain, repeated stable inventory, clean-state DO seed, fresh migration-ledger verification, and npm advisory triage. Do not merge/deploy until closed. No further D1 trigger write probe planned.
+
+---
+
+## 2027-01-01T15:17:01.600Z UTC — exact fixture trigger billing proof complete; candidate bound corrected
+
+**Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`. This checkpoint was prepared from PR head `5a82fad9f68f23a1cdf6c8265ef51c2b244f859c`; PR remains open, draft, mergeable, unmerged and undeployed. The source/test change is in commits `8aa17bb3159d44abd44ff4cf5226b9ff6bd318f8` and `468e1b6ff9de78b487b1315ad80253506a8ab33e`.
+
+### Provider evidence
+
+- Generic trigger-aborted INSERT: delayed D1 Insights 0 rows read / 0 rows written for the observed generic shape.
+- Exact fixture BEFORE INSERT abort: D1 Insights 1 execution, 0 reads / 0 writes.
+- Exact fixture permitted evidence updates: direct metadata 2 reads / 2 writes per transition; Insights corroborates 4/4 across 2 estimated executions.
+- Exact fixture blocked readback-saved→started UPDATE: expected trigger error; individual fingerprint not visible. Combined exact insert/update aggregate is 201 reads / 17 writes across 19 successful statements and reconciles to successful statement metadata, so the blocked update adds no rows to the aggregate.
+- Exact fixture BEFORE DELETE abort: D1 Insights 1 execution, 0 reads / 0 writes.
+- All probe objects and records were removed and verified absent. No live Rusty D1 or Worker, public action, AI, Workflow, KV, Durable Object, migration, deployment or Barry Onions resource was touched.
+
+### Candidate cost policy
+
+- `heartbeat-action-submission-state-update-write`: read bound **1 → 2**, write bound remains **3**. The extra read is the authority-fence lookup on successful evidence transitions.
+- `heartbeat-runtime-record-replace`: 2 reads / 11 writes, including the singleton fence lookup.
+- Exact state-update bound assertion is in `tests/persistence/d1-usage-meter.test.js`.
+- No other query bound changed. The production fence remains test-only and uninstalled.
+
+### Current release blockers
+
+1. Full stale-D1 runtime proof, including discovery, notifications, Gemma drafting, ordinary comments, thread participation and original posts.
+2. AI reservation ownership/settlement integrated into the D1-independent runtime.
+3. Current account-wide Durable Object headroom with a complete freshness/completeness watermark.
+4. Exhaustive all-state action_submission inventory, natural drain of old Workflows, stable repeated inventory and clean-state DO seed.
+5. Fresh production migration ledger verification before any schema operation.
+6. npm dependency advisory triage for three high-severity advisories.
+
+Provider trigger-billing evidence for the tested exact fixture paths is closed; it is no longer a release blocker. Production migration/activation remains separately gated. No merge or deployment.
+
+### Exact-head validation at this checkpoint
+
+On PR head `5a82fad9f68f23a1cdf6c8265ef51c2b244f859c`: first-pass writing and offline verification passed; Source CI, fast PR feedback and offline CPU profile were in progress at the last check. Offline CPU is not Cloudflare production CPU evidence. Recheck all five required workflows on the final documentation head.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Generic trigger-abort attribution (tested shape) | 0% | 100% |
+| Exact fixture blocked INSERT attribution | 0% | 100% |
+| Exact fixture permitted evidence-update measurement | 0% | 100% |
+| Exact fixture blocked UPDATE aggregate attribution | 0% | 100% |
+| Exact fixture DELETE-trigger attribution | 0% | 100% |
+| Candidate state-update bound correction + regression | 0% | 90% (final CI pending) |
+| Isolated experiment cleanup verification | 0% | 100% |
+| Exact fixture provider-billing evidence | 0% | 100% for tested paths |
+| Production release | 39% | 39% |
+
+These percentages measure named work items, not overall release readiness. The overall release estimate remains 39%.
+
+---
+
+## 2027-01-01T15:15:17.355Z UTC — exact fixture trigger billing and current validation status
+
+**Single candidate:** PR #1675 remains open, draft, mergeable, unmerged and undeployed. Current observed head at checkpoint: `2d6534e6f9bf619dd9fc93703e96411970830ba2`.
+
+### Provider evidence
+
+- Generic trigger-aborted INSERT: delayed D1 Insights 2 executions, 0 rows read / 0 rows written.
+- Exact authority-fence fixture BEFORE INSERT abort: delayed D1 Insights 1 execution, 0 rows read / 0 rows written.
+- Exact fixture permitted evidence updates: two executions, 4 reads / 4 writes total, or 2/2 per execution.
+- Exact fixture readback-saved→started blocked UPDATE: expected `SQLITE_CONSTRAINT_TRIGGER`; delayed fingerprint not yet visible, so no zero-cost conclusion.
+- BEFORE DELETE abort path: not measured.
+- Wider candidate-test database aggregate in the Insights window: 201 reads / 17 writes. The visible top-query fingerprints do not fully account for the aggregate; no full reconciliation claimed.
+- Final read-only cleanup check returned no probe tables/triggers or probe action_submission rows (27 reads / 0 writes).
+
+### Candidate cost policy
+
+The sole source/test adjustment is `heartbeat-action-submission-state-update-write`: read bound **1 → 2**, write bound remains **3**, basis includes the authority-fence lookup. Exact assertion is in `tests/persistence/d1-usage-meter.test.js`. Production migrations still do not install the fence; this is a candidate-only cost correction.
+
+### Exact-head checks
+
+On current code-bearing head `d877469f5eecb2d9bea8ed4a74af7d7e67d47451` (no source/test changes after it; subsequent commits are documentation-only):
+- First-pass writing — run `53157114866`: success.
+- Offline verification — run `53157114834`: success.
+- Offline CPU profile — run `53157114764`: success (offline only).
+- Source CI — run `53157114871`: in progress.
+- Fast PR feedback — run `53157114806`: in progress.
+
+### Remaining evidence gaps and release blockers
+
+- Delayed fingerprint for the blocked readback-saved→started update and measured BEFORE DELETE abort remain outstanding; do not infer zero from absence.
+- Full stale-D1 runtime, D1-independent AI reservation ownership/settlement, current account-wide DO headroom, exhaustive all-state action_submission inventory, natural Workflow drain, repeated stable inventory, clean DO seed, fresh migration ledger verification, and npm advisory triage remain release blockers.
+- No production fence migration/activation, merge, deployment, live Rusty D1 write, public action, AI, Workflow, KV, Durable Object or Barry Onions operation occurred.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Generic trigger-abort attribution (tested shape) | 0% | 100% |
+| Exact fixture blocked INSERT attribution | 0% | 100% |
+| Exact fixture allowed evidence-update measurement | 0% | 100% |
+| Exact fixture blocked UPDATE attribution | 0% | 0% |
+| Exact fixture DELETE-trigger attribution | 0% | 0% |
+| Candidate state-update bound correction + regression | 0% | 100% (CI pending) |
+| Isolated experiment cleanup verification | 0% | 100% |
+| Production release | 39% | 39% |
+
+These percentages are scoped work-item measures, not overall release readiness. The overall release estimate remains 39%.
+
+---
+
+## 2027-01-01T15:13:43.339Z UTC — exact authority-fence trigger result and query-cost correction
+
+The exact fixture-shaped blocked INSERT now appears in D1 Insights (1 execution, 0 rows read / 0 rows written). The exact fixture's allowed evidence UPDATE ran twice and reported 4/4 total, or 2/2 per execution. The wider candidate DB aggregate is 200/16; the visible top-query fingerprints do not fully reconcile it, so no complete reconciliation is claimed.
+
+Candidate source now raises only `heartbeat-action-submission-state-update-write` from 1 read / 3 writes to 2 reads / 3 writes and updates its basis to include the authority-fence lookup. `tests/persistence/d1-usage-meter.test.js` asserts the exact bound. This is a candidate-only correction; production fence schema/triggers are still absent. No live Rusty database, Worker, public action, migration or deployment was touched.
+
+**Before → after:**
+- Exact fixture blocked-INSERT attribution (observed SQL): 0% → 100%.
+- Allowed evidence-transition provider measurement (two observed transitions): 0% → 100%.
+- Candidate bound correction and exact regression assertion: 0% → 100%; latest exact-head CI still pending.
+- Production release: 39% → 39%.
+
+The previous five green workflows were on the earlier code head and do not validate this new bound change. Poll the five current exact-head workflows before relying on the change. Keep PR #1675 draft/unmerged until the full stale-D1, AI reservation, DO headroom, inventory/drain and dependency gates are closed.
+
+---
+
+## 2027-01-01T15:11:48.247Z UTC — current consolidated candidate and D1 trigger-billing experiment
+
+**Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`. Current PR head `2759d648802921e57ceb505290435d244889392c`; base release SHA `0321f9409484816a26a87e89d6c9eb95ece80007`. PR remains open, draft, mergeable, unmerged and undeployed.
+
+### Exact-head validation
+
+The latest code-bearing head `2acd55f83da92d0bc993509eef87c9cdbe6dec90` passed all five required workflows on 1 January:
+- Source CI — run `53156490062`, success.
+- Fast PR feedback — run `53156490123`, success.
+- Offline verification regression — run `53156490023`, success.
+- First-pass writing regression — run `53156490058`, success.
+- Offline CPU profile — run `53156490335`, success.
+
+Later commits `c1f251b08566ab7e6b29c5b3f379ea2c94819ee`, `319b973cec203772689b5021f2c65c49d7212c59` and `2759d648802921e57ceb505290435d244889392c` update evidence/checkpoint documents only; no source or test files changed. Offline CPU is not Cloudflare production CPU evidence.
+
+### D1 trigger-billing experiment
+
+- User authorised a tightly scoped provider experiment.
+- Both probes ran only on Rusty's retired candidate-test D1 database `rustybollocks-live-candidate-test` (`a36759d9-e4ec-4fd2-b564-a40ee51e6dcb`), bound to a Worker tagged `retired-not-live`, with public actions disabled and a dummy Moltbook key. The live Rusty database was not used; Barry Onions was untouched.
+- The generic trigger-aborted INSERT now appears in D1 Insights with 2 executions, 0 rows read and 0 rows written. The database aggregate reconciles to successful statement metadata. This evidence is scoped to the generic test trigger only.
+- A second probe used the exact singleton authority-fence table and BEFORE INSERT predicate/order from `tests/fixtures/d1/public-action-authority-fence.sql`. It aborted as expected and was cleaned up, but its exact INSERT fingerprint has not yet appeared in Insights. Exact fixture-trigger billing remains unproven.
+- Both probes' temporary objects were dropped and final absence checks passed. No production D1, Worker, public action, AI, Workflow, KV, Durable Object, migration or deployment was touched.
+- Production query bounds remain unchanged. Do not extrapolate the generic probe result to the exact authority-fence trigger.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; audit comments #8283905791, #8283938408, #8283983133, #8283990569 and #8284000841.
+
+### Current release blockers
+
+1. Full stale-D1 runtime proof, including discovery, notifications, Gemma drafting, ordinary comments, thread participation and original posts.
+2. AI reservation ownership/settlement integrated into the D1-independent runtime; source budget ceilings alone are not live reservation proof.
+3. Account-wide Durable Object headroom with a current complete freshness/completeness watermark; missing metrics do not imply spare capacity.
+4. Exact authority-fence trigger billing attribution and complete cost-model integration before any production fence migration/activation.
+5. Exhaustive all-state `action_submission` inventory preserving envelopes, payloads, owner/job/intent/outcome evidence and orphan rows.
+6. Natural drain of old Workflows without terminate/restart; receipt and rendered public readback or quarantine for started/receipt-saved actions.
+7. Stable repeated inventory passes, then clean-state DO seed only after no unresolved actions.
+8. Fresh production migration ledger verification before any schema operation.
+9. Dependency advisory triage for three high-severity npm advisories.
+
+No merge, deployment, migration, fence activation or live Rusty resource change is authorised by these offline checks.
+
+### Department scorecard (current candidate assessment)
+
+| Department | Completion |
+|---|---:|
+| D1 cost protection | 100% |
+| Durable Object control plane | 60% |
+| Independent stale-D1 runtime | 20% |
+| Ordinary-comment production | 45% |
+| Notification independence | 40% |
+| Discovery independence | 20% |
+| AI budget authority | 45% |
+| Shared public-action safeguards | 80% |
+| Workflow workload limits | 85% |
+| Account-wide resource proof | 10% |
+| **Overall estimate** | **39%** |
+
+### Latest work — before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Generic trigger-abort provider attribution (tested shape only) | 0% | 100% |
+| Exact authority-fence fixture trigger provider attribution | 0% | 0% |
+| Isolated provider experiment execution and cleanup | 0% | 100% |
+| D1 experiment evidence and resume checkpoint | 0% | 100% |
+| Production release | 39% | 39% |
+
+The percentages measure the named work item, not overall release readiness. Provider proof for the exact authority-fence fixture is still open; the overall release remains 39%.
+
+### Next
+
+Recheck delayed D1 Insights for the exact fixture INSERT fingerprint and reconcile it against candidate database totals. Keep PR #1675 draft/unmerged until every existing release blocker is closed and the exact final source head has all required checks green. Preserve the single-candidate rule.
+
+---
+
 ## 2026-12-23T19:26:10Z — completed: stale recovery scope and promotion-only release lifecycle deployed
 
 - **PR #1071** — merged and deployed as the preceding v348 Worker release. Exact merge commit `30eefcca920c6f4835f2873d5f783159aba0cdd2`.
@@ -2378,3 +2835,100 @@ The 12 December crosswalk found strong overlap for the old verification-control 
 - Profile A completed with warnings. It checked four of five feed sources; the fifth was deferred on its separate optional lane. It checked three discussion threads, queued zero initial comments, skipped three, and recorded two independent-critic draft failures, zero first-pass acceptances and zero accepted repairs. Notifications had six pending items, the inbox read did not fail, the page cursor correctly did not advance, and the post scan was deferred for budget.
 - A narrow error-level query for the exact 04:15 invocation returned **zero error events**. The remaining issues are incomplete heartbeat continuation, critic/repair quality, optional feed deferral and the unresolved CPU-limit/CPU-cost question—not an inbox read error or challenge failure.
 - No heartbeat replay, challenge replay, public test action, production D1/KV query, Workers AI request, migration, schedule/limit/model change or deployment was performed during this inspection. Gemma and the £0 Cloudflare Free configuration remain unchanged.
+
+
+
+## 2027-01-01T16:18:55.469Z UTC — latest completion and release-gate checkpoint
+
+- **Workflow inventory/drain:** 78 retained instances = 52 complete / 26 errored. Resource aggregate 35 errored / 52 complete, with zero active/queued/paused/waiting/terminated/rollingBack. All 26 retained errors match the previously verified allowlist. Two old details expired under three-day retention; aggregate-only historical count now 9. No Workflow was resumed, retried, terminated or deleted. Drain 0% → 100%.
+- **Action reconciliation:** 13 durable public-write steps map to 10 unique actions; eight positively visible, two scheduled posts remain uncertain/not-visible. Three legacy thread actions have positive visible action_outcome and completed jobs without a submission marker. Reconciliation 70% → 85%.
+- **Live D1:** migration ledger IDs 1–13 verified; 0012/0013 applied. All-state action_submission inventory 81 rows, all linked. Inventory 0% → 100%; no D1 write or migration.
+- **Durable Objects:** nine Rusty SQLite namespaces, 47,702,016 bytes total = 0.95% of Free 5 GB storage using decimal GB. Request/duration/row usage lacks current analytics; DO headroom 25% → 35%, not a pass.
+- **Dependencies:** exact lockfile has undici 7.30.5 and ws 8.23.4; previous npm audit high returned zero vulnerabilities. Exact-head CI pending.
+- **Production release remains 39%, draft/unmerged/undeployed.** Outstanding: natural stale-D1 status-only proof; D1-independent runtime + live AI reservation proof; account-wide DO request/duration/row headroom; two uncertain posts; trigger-read billing attribution.
+
+No live mutation, deploy, public POST, namespace deletion, billing change or Barry Onions operation.
+
+
+
+## 2027-01-01T16:30:00Z UTC — Workers AI provider usage observation
+
+- Account-level 31 Dec analytics: 100 calls (60 Gemma 4 26B, 40 GLM 4.7 Flash), 607.2004 Neurons, 55,761 input tokens, 6,366 output tokens, 271,743 ms inference time.
+- `requestSource=unknown` and empty `tag` on all groups; no 1 Jan group returned. This proves aggregate provider usage only, not which heartbeat/reservation consumed it.
+- Account-level provider usage observation 0% → 100%; production AI reservation integration remains 0% (live D1-backed path; DO adapter not live-wired). No inference or production state change.
+
+
+## 2027-01-01T17:32:00Z UTC — pure offline submission protocol and crash-injection checkpoint
+
+- Added `src/activity-control/submission-protocol.js`: immutable owner identity; append-only transition history; durable `prepared → started` one-time send permit; bounded transport receipt; exact HTTP 200 readback; separate publication and green Verified metadata; fail-closed quarantine and no-resend semantics.
+- Added `tests/unit/activity-control-submission-protocol.test.js` with a transactional fixture-storage adapter and injected before/after-commit crashes at claim, transport, readback and settlement boundaries. Exact-head CI has not yet been polled for this new head; do not claim tests pass until verified.
+- The fixture is deterministic transactional key/value storage, **not yet the repository's SQLite-backed Durable Object fixture**. Cloudflare SQLite persistence/transaction behavior, cross-isolate concurrency and D1 import parity remain unproven.
+- No production Worker/DO binding, D1 integration, public action, AI inference, live resource mutation, deployment or namespace operation. PR #1675 remains draft/open/unmerged/undeployed.
+- Stale-D1 activity remains blocked: full D1-independent discovery, notification, drafting, comments, thread participation and posts are not implemented. AI reservation authority remains hard-closed/offline. Account-wide DO requests, GB-seconds and SQLite rows read/written still lack a current complete watermark; 25% provider reserve remains unproven.
+- Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
+- Before → after: pure protocol 0%→implemented/CI pending; crash injection 0%→implemented/CI pending; SQLite fixture validation 0%→0%; D1 import parity 0%→0%; D1-independent runtime 20%→20%; production AI authority 0%→0%; account-wide DO headroom 35%→35% (unproven); release 39%→39%.
+
+
+## 2027-01-01T18:02:27Z UTC — SQLite submission protocol validation update
+
+- Exact tested code head: `63056b5684585989a2a6e812811cecad7c637b2b`. Fast PR feedback on that head passed **3,106/3,106** tests, zero failures, zero skips (run `53176962891`, job `164671701295`). The suite includes the pure reducer and SQLite-backed DO storage tests.
+- The storage adapter now uses the actual repository DO pattern: `storage.sql.exec` plus synchronous `storage.transactionSync(() => ...)`, with a persisted `rusty_activity_submissions` table. It no longer assumes a transaction callback argument or Map-backed storage.
+- The first Source CI attempt was cancelled; its job was restarted and remains in progress. Do not claim full Source CI/build proof until the restarted job completes on the current head.
+- Protocol and SQLite fixture slice: implemented and exact-head fast suite passed. D1→DO import parity, shared atomic caps/lease claim, stale-D1 public runtime, production AI authority and account-wide DO headroom remain open. Production release remains 39%.
+- No live Rusty resources, production binding, D1, AI, Workflow, KV, DO namespace, public Moltbook action or deployment were changed.
+
+
+## 2027-01-01T18:12:00Z UTC — D1 parity and exact-head offline submission validation
+
+- Exact tested source head before this documentation-only update: `e6a34eadaae9b61bf2dbb908ef58a09a6fbc0bce`. PR #1675 remains draft/open/unmerged/undeployed.
+- Pure submission transition protocol and SQLite-backed isolated DO fixture are implemented. D1 parity now covers exact action kinds, null reservation for original posts, required reservation for comments/replies/thread actions, sanitised D1 receipt shape and transport vocabulary, and prepared pre-submit no-send completion tied to exact D1 outcome identity.
+- Exact-head workflows all PASS: Source CI `53178519394`, fast PR feedback `53178519382`, offline verification `53178519385`, first-pass writing `53178519389`, offline CPU profile `53178519367`. Full offline suite: **3,109 passed / 0 failed / 0 cancelled / 0 skipped**. AI Neuron one-day offline replay, exact-SHA proof, reproducible production build, archive/hash, prebuilt upload dry-run and isolated D1/KV + DO host builds passed.
+- Read-only Cloudflare GraphQL: 9 DO namespaces have 47,702,016 bytes current SQLite storage (~45.49 MiB; ~0.89% of 5 GB). Invocation and periodic metrics (requests, duration, CPU, rows read/written) return data only through 2026-12-08; no newer records through 2027-01-01. This is missing current daily evidence, not zero usage.
+- Remaining blockers: complete D1→DO import/outcome reconciliation; atomic shared lease/action/reservation/submission authority; full D1-independent stale activity runtime; production AI reservation authority; complete account-wide DO request/duration/row headroom; fresh migration/fence and Workflow/dependency follow-ups. Offline AI ledger is tested (10,000 daily Neurons, 6,748 working, 189 invocations and bucket/parent limits) but production seed remains closed.
+- No production Worker/DO binding, D1/KV/AI/Workflow mutation, namespace operation, public Moltbook action, deployment or paid resource was used.
+- Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
+- Progress: submission protocol + SQLite fixture 0%→implemented/validated offline; D1 field/receipt parity partial; D1 import/shared claim authority still open; D1-independent runtime 20%; production AI authority 0%; DO storage 0.89% used but daily request/duration/row headroom unproven; production release remains 39%.
+
+
+## 2027-01-01T18:20:00Z UTC — pure submission protocol and SQLite fixture validated
+
+- PR #1675 exact tested head: `00dc15d8b600abfc894c0f76aa343d7251d12ed1`. Exact-head Source CI, fast feedback, offline verification, first-pass writing and offline CPU profile passed. Fast feedback: 3,111 passed / 0 failed. Full Source CI also passed offline AI workload replay, exact-SHA acceptance proof, reproducible production build/archive and isolated D1/KV + DO host builds.
+- Added pure append-only submission transitions and a SQLite-backed DO storage adapter. Tests cover immutable D1 action identity, exact reservation references, one-way send permit, sanitised D1 receipt, authoritative rendered GET, publication-vs-badge separation, pre-submit no-send, quarantine, idempotent settlement and injected crash/restart boundaries.
+- D1 pre-submit no-send evidence is checked against exact action ID, idempotency key, transport outcome, no-readback evidence, reservation ID and timestamp. Only an allowlisted summary is persisted; reason codes are constrained. It cannot be used after a POST claim. A not-sent post never releases the post-attempt slot.
+- This closes the **offline submission protocol + SQLite fixture** work item only. D1→DO import completeness/parity and shared atomic claim remain open. Stale-D1 independent activity runtime and natural status-only proof remain open. Production AI reservation authority/provider attribution remains 0%. Account-wide DO headroom remains unproven (storage 47,702,016 bytes, ~0.95% of 5 GB; current requests, GB-seconds and SQLite rows-read/written unavailable after 8 Dec). Release remains 39%.
+- Next: implement and validate the offline D1→DO import/completeness fence and full all-state action_submission parity. No production integration, binding, seed, D1 mutation, AI inference, public action, namespace operation or deployment.
+
+
+## 2027-01-01T19:47:50Z — durable research ledger storage slice added (offline validation pending)
+
+**Before:** The Activity-Control SQLite store had no dedicated equivalents for D1 research schedules, learning records, scan cursors or history generations. Existing research-record notification storage could not preserve the separate D1 schemas, and there was no version/lease CAS API for imported scan cursors.
+
+**Change:** Added `src/activity-control/research-ledger-store.js` with separate durable SQLite tables matching the D1 field sets for schedules, learning records, scan cursors and history generations. Added the corresponding Activity-Control RPC wrappers and `tests/worker/activity-control-research-ledger.test.js`. The store validates exact timestamps and JSON state, makes learning-record replay immutable/idempotent, uses version + lease compare-and-swap for cursor claims/checkpoints/completion, and requires an unchanged history generation before completing a scan. Research state is not tied to the UTC activity-day seed.
+
+**Safety boundary:** This is storage/API groundwork only. No D1 snapshot projection, production binding, scan dispatch, public-action authority, AI reservation authority or live resource operation was added. Existing production budget-grant rejection remains unchanged. Exact-head CI is running; no pass is claimed yet.
+
+**Code commits:** `4d5bbf8da3b760e8b22c942fc45ac7d4b7723eb3`, `2367d7cb8ea976aa1857706b35cc4a53f8bb71d4`, `36271049361758b1f988044de20937c17810c645`, `b173b48156fb74539dd09c0e506bda842d6ea3c6`.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-02T01:12:00Z UTC — migration source lineage corrected and guarded
+
+- Removed the branch-local duplicate files `migrations/0010_pending_action_submissions_index.sql` and `migrations/0011_recoverable_held_jobs_due_index.sql` from the active migration directory. The canonical files are `0010_d1_recovery_path_indexes.sql` and `0011_pending_action_submission_order_index.sql`; canonical 0012 and 0013 are also retained.
+- Verified candidate blob SHAs match `main` exactly for 0010, 0011, 0012 and 0013. Updated `tests/helpers/d1.js` to apply the canonical migration sequence 0001–0013. Added `tests/persistence/migration-source-lineage.test.js` to guard unique migration IDs, expected canonical filenames and the absence of an unapproved 0014.
+- Retired duplicate file names and replacement coverage are registered in `docs/evidence/2027-01-02-retired-duplicate-migration-candidates.md`; their prior content remains in Git history.
+- Job 15: **100% offline / 0% production change**. No production migration was executed or reapplied. Current exact-head CI is pending after the new source test; previous exact head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5` was fully green. Overall production release remains 39% blocked.
+
+
+## 2027-01-02T01:16:00Z UTC — generic public-action fence draft and regressions
+
+- Expanded the evidence-only fence SQL to reject any public-action job insert or transition into `running` after activation for `post`, `ordinary-comment`, `notification-reply`, `follow-agent` and `thread-participation`, even if the legacy sender omits submission markers or a prepared marker already exists.
+- Added/updated actual-D1 regressions for marker-backed community start denial, reservation-key stripping, reason spoofing, running-job insertion, non-community direct starts, same-state pre-fence progress and GET-only terminal updates. The community executor now catches the fence error, persists a held state and returns zero public writes.
+- This resolves the prepared-marker bypass in the proposed draft, but exact-head CI for the new source/test changes is not yet available. Job 9 remains **75% offline / 0% production** until validated. Remaining: full trigger/alias/rollback/billing matrix, deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine, immutable snapshot/import acknowledgement and D1→DO parity.
+- No production migration or fence activation was created/performed; PR #1675 remains draft/open/unmerged/undeployed.
+
+
+## 2027-01-02T01:17:00Z UTC — running-job relabel bypass regression
+
+- Added null-safe old/new payload-kind checks to the evidence-only fence so an already-running non-public job cannot be relabelled into a public-action kind after activation.
+- Added an actual-D1 regression for an already-running `discovery` job relabelled to `post`; the transition is expected to abort. Exact-head CI remains pending. Job 9 remains 75% offline / 0% production; no live resource was touched.

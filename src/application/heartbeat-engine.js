@@ -3,7 +3,7 @@ import { createPublicActionSubmissionReceipt, safePublicSubmissionResult } from 
 import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
-import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
+import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS, POST_COOLDOWN_MS } from '../domain/public-actions.js';
 import { canPublishPost, POST_DRAFT_RECOVERY_VERSION } from '../domain/post-slots.js';
 import { acquireHeartbeatLease, completeHeartbeat, isHeartbeatLeaseContinuationValid } from '../domain/heartbeat.js';
 import { getBudgetDecision, reserveUsage, settleUsage, holdUnknownUsage } from '../domain/resource-ledger.js';
@@ -23,7 +23,6 @@ import { DISCUSSION_MAX_AGE_HOURS } from '../research/discussion-candidate-polic
 import { hasUnverifiedCryptoPaymentInstruction } from '../content/moltbook-comment-draft.js';
 import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
 
-const POST_COOLDOWN_MS = 30 * 60_000;
 const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 // Keep a missed scheduled slot recoverable through the same-day window and
 // for less than 24 hours into the next London day; never publish stale slots.
@@ -371,31 +370,37 @@ function isVerifiedPostOutcome(job, outcome) {
     badge.verified === true;
 }
 
-function isPubliclyVisiblePostOutcome(job, outcome) {
-  if (job?.kind !== 'post') return false;
+function hasExactPublicListing(job, outcome) {
   const evidence = outcome?.publicReadbackEvidence ?? {};
-  const renderedProfileSource = [
-    'anonymous-rendered-public-profile-posts-tab-and-api',
-    'rendered-public-profile-posts-tab-and-api'
-  ].includes(evidence.profileReadbackSource);
-  return evidence.available === true && evidence.visible === true &&
-    evidence.profileListed === true && evidence.renderedListed === true &&
-    renderedProfileSource &&
-    typeof evidence.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+  if (!['visible', 'visible-unverified'].includes(outcome?.publicReadback) ||
+      evidence.available !== true || evidence.visible !== true) return false;
+  if (job?.kind === 'post') {
+    return evidence.profileListed === true && evidence.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
+  }
+  if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
+  const validRemoteId = typeof evidence.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+  const submittedRemoteId = outcome?.submissionEvidence?.remoteId;
+  const remoteIdMatches = validRemoteId &&
+    (typeof submittedRemoteId !== 'string' || submittedRemoteId === evidence.remoteId);
+  if (!remoteIdMatches) return false;
+  const listedInThread = evidence.threadListed === true ||
+    (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+  const exactRenderedCard = evidence.renderedBadgeEvidence?.found === true &&
+    evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
+  return listedInThread || exactRenderedCard;
+}
+
+function isPubliclyVisiblePostOutcome(job, outcome) {
+  // Exact rendered profile listing proves publication; the badge is separate metadata.
+  return job?.kind === 'post' && hasExactPublicListing(job, outcome);
 }
 
 function isPubliclyVisibleCommentOutcome(job, outcome) {
-  if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
-  const evidence = outcome?.publicReadbackEvidence ?? {};
-  const validRemoteId = typeof evidence.remoteId === 'string' &&
-    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
-  const listedInThread = evidence.threadListed === true ||
-    (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
-  const exactRenderedCard = validRemoteId &&
-    evidence.renderedBadgeEvidence?.found === true &&
-    evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
-  return evidence.available === true && evidence.visible === true &&
-    validRemoteId && (listedInThread || exactRenderedCard);
+  // Exact thread/parent listing or a matching rendered comment card proves publication.
+  return hasExactPublicListing(job, outcome);
 }
 
 function isVerifiedCommentOutcome(job, outcome) {
@@ -404,6 +409,8 @@ function isVerifiedCommentOutcome(job, outcome) {
   const badge = evidence.renderedBadgeEvidence ?? {};
   const listedInThread = evidence.threadListed === true ||
     (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+  const validRemoteId = typeof evidence.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
   const renderedReadbackSources = [
     'anonymous-public-thread-comments+rendered-public-post-page',
     'anonymous-public-thread-comments-retry+rendered-public-post-page',
@@ -419,7 +426,7 @@ function isVerifiedCommentOutcome(job, outcome) {
     renderedReadbackSources.includes(evidence.readbackSource) &&
     evidence.verificationStatus === 'verified' &&
     evidence.renderedVerificationStatus === 'verified' &&
-    typeof evidence.remoteId === 'string' &&
+    validRemoteId &&
     badge.found === true &&
     badge.verified === true &&
     badge.commentId === evidence.remoteId;
@@ -548,38 +555,54 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
 
   const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
   const verificationConfirmed = readback?.verificationStatus === 'verified';
-  // Exact rendered presence in the public profile posts tab establishes
-  // publication. Green-badge verification is separate metadata.
+  const validRemoteId = typeof readback?.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId);
+  const submittedRemoteId = typeof submissionEvidence?.remoteId === 'string'
+    ? submissionEvidence.remoteId : null;
+  const remoteIdMatches = validRemoteId &&
+    (submittedRemoteId === null || submittedRemoteId === readback.remoteId);
   const postListingConfirmed = intent.kind !== 'post' || (
     readback?.profileListed === true && readback?.renderedListed === true &&
     ['anonymous-rendered-public-profile-posts-tab-and-api',
       'rendered-public-profile-posts-tab-and-api'].includes(readback?.profileReadbackSource)
   );
-  const commentListingConfirmed = !commentAction || readback?.threadListed === true ||
-    (readback?.profileListed === true && readback?.parentRelationConfirmed === true);
-  // A rendered public comment card with the exact returned comment ID proves
-  // visibility even when the green Verified badge is absent. Keep this separate
-  // from renderedBadgeConfirmed below, which is challenge metadata only.
-  const exactRenderedCommentVisible = commentAction &&
+  const exactRenderedCommentCard = commentAction &&
     readback?.renderedBadgeEvidence?.found === true &&
-    typeof readback?.remoteId === 'string' &&
-    /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId) &&
+    remoteIdMatches &&
     readback.renderedBadgeEvidence.commentId === readback.remoteId;
+  const commentListingConfirmed = !commentAction || (
+    remoteIdMatches && (
+      readback?.threadListed === true ||
+      (readback?.profileListed === true && readback?.parentRelationConfirmed === true)
+    )
+  );
+  const commentPublicVisibilityConfirmed = !commentAction || (
+    remoteIdMatches && (commentListingConfirmed || exactRenderedCommentCard)
+  );
   const renderedBadgeConfirmed = readback?.renderedVerificationStatus === 'verified' &&
-    ((readback?.renderedBadgeEvidence?.found === true && readback?.renderedBadgeEvidence?.verified === true) ||
-      (intent.kind === 'post' && readback?.profileListed === true &&
-        readback?.renderedListed === true && postListingConfirmed));
+    readback?.renderedBadgeEvidence?.found === true &&
+    readback?.renderedBadgeEvidence?.verified === true;
   const commentBadgeMatches = !commentAction ||
-    (typeof readback?.remoteId === 'string' &&
-      readback.renderedBadgeEvidence?.commentId === readback.remoteId);
+    (remoteIdMatches && readback.renderedBadgeEvidence?.commentId === readback.remoteId);
+  const commentVerificationSources = [
+    'anonymous-public-thread-comments+rendered-public-post-page',
+    'anonymous-public-thread-comments-retry+rendered-public-post-page',
+    'public-agent-profile-comments+rendered-public-post-page',
+    'anonymous-public-agent-comments+rendered-public-post-page',
+    'authenticated-thread-comments+rendered-public-post-page',
+    'public-thread-comments-fallback+rendered-public-post-page'
+  ];
+  const commentVerificationSourceConfirmed = !commentAction || (
+    commentListingConfirmed && commentVerificationSources.includes(readback?.readbackSource)
+  );
   const verified = readback?.visible === true && readback?.verified === true &&
     verificationConfirmed && renderedBadgeConfirmed && commentBadgeMatches &&
-    postListingConfirmed && commentListingConfirmed;
+    commentVerificationSourceConfirmed && postListingConfirmed &&
+      (commentListingConfirmed || exactRenderedCommentVisible);
+  // Public visibility is publication PASS; badge/challenge state is separate.
   const publicVisibilityConfirmed = intent.kind === 'post'
     ? postListingConfirmed
-    : commentAction
-      ? commentListingConfirmed || exactRenderedCommentVisible
-      : readback?.visible === true;
+    : commentAction ? commentPublicVisibilityConfirmed : readback?.visible === true;
   const publicReadback = definitiveNoPublicResult ? 'not-visible'
     : readback?.available === true && readback?.visible === true && publicVisibilityConfirmed
       ? 'visible'
@@ -611,9 +634,8 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
           evidence: 'rendered-public-profile-post-card-green-badge-confirmed'
         }
       : null;
-  // Preserve the rendered badge as a separate fact, but do not promote it
-  // to an overall verified public success when the exact listing/parent proof
-  // required for this action is missing.
+  // Preserve the rendered badge as separate challenge metadata. Exact
+  // public listing controls publication status; the badge controls verification only.
   const publicVerificationStatus = verified
     ? 'verified'
     : (commentAction || intent.kind === 'post') && readback?.verificationStatus === 'verified'
@@ -621,6 +643,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       : typeof readback?.verificationStatus === 'string' ? readback.verificationStatus : 'unknown';
   const publicReadbackEvidence = {
     available: readback?.available === true,
+    ...(typeof readback?.authoritative === 'boolean' ? { authoritative: readback.authoritative } : {}),
     visible: readback?.visible === true,
     remoteId,
     verificationStatus: publicVerificationStatus,
@@ -1397,6 +1420,8 @@ export async function submitPublicActionWorkUnit({
   intent,
   storage = null,
   reservation = null,
+  sourcePostReadback = null,
+  heartbeatId = null,
   nowProvider = () => new Date().toISOString()
 } = {}) {
   if (!platform || typeof platform.submit !== 'function' ||
@@ -1408,12 +1433,17 @@ export async function submitPublicActionWorkUnit({
     throw new TypeError('public action submission requires a platform, saved intent and clock');
   }
   let markerStatus = 'not-supported';
+  const durableHeartbeatId = typeof heartbeatId === 'string' &&
+    /^rusty-online-\d{17}$/u.test(heartbeatId) ? heartbeatId : null;
   const startedAt = timestamp(nowProvider());
   let submissionStartedAt = startedAt;
   const supportsPreparation = typeof storage?.savePublicActionPreparation === 'function';
   const supportsSubmissionMarker = typeof storage?.beginPublicActionSubmission === 'function';
   if (supportsPreparation !== supportsSubmissionMarker) {
     throw new Error('public action preparation and submission markers must be available together');
+  }
+  if (!supportsSubmissionMarker) {
+    throw new Error('public action submission requires durable preparation and start markers');
   }
   if (supportsSubmissionMarker) {
     // The legacy Cron path does not have a separate Workflow preparation
@@ -1423,7 +1453,8 @@ export async function submitPublicActionWorkUnit({
     const preparation = await storage.savePublicActionPreparation(
       intent.id,
       startedAt,
-      reservation?.id ?? null
+      reservation?.id ?? null,
+      durableHeartbeatId
     );
     if (!preparation || ![
       'prepared', 'already-prepared', 'receipt-saved', 'readback-saved', 'already-started'
@@ -1434,7 +1465,8 @@ export async function submitPublicActionWorkUnit({
     const begun = await storage.beginPublicActionSubmission(
       intent.id,
       startedAt,
-      reservation?.id ?? null
+      reservation?.id ?? null,
+      durableHeartbeatId
     );
     if (!begun || typeof begun.status !== 'string') {
       throw new TypeError('public action submission marker returned an invalid result');
@@ -1473,6 +1505,42 @@ export async function submitPublicActionWorkUnit({
   let transportOutcome;
   let submissionResult = null;
   try {
+    if (intent.kind === 'ordinary-comment') {
+      const expectedPostId = String(intent.payload?.postId ?? intent.sourceId ?? '');
+      const checkedAtMs = Date.parse(sourcePostReadback?.checkedAt ?? '');
+      const submissionAtMs = Date.parse(startedAt);
+      const sourceProofMatches = sourcePostReadback?.status === 'available' &&
+        String(sourcePostReadback.postId ?? '') === expectedPostId &&
+        Number.isInteger(sourcePostReadback.contentLength) && sourcePostReadback.contentLength > 0 &&
+        Number.isFinite(checkedAtMs) && Number.isFinite(submissionAtMs) &&
+        checkedAtMs <= submissionAtMs && submissionAtMs - checkedAtMs <= 30 * 60_000;
+      if (!sourceProofMatches) {
+        if (typeof platform.readSourcePost !== 'function') {
+          const error = new Error('ordinary comment source-post reader is unavailable; comment was not sent');
+          error.code = 'SOURCE_POST_READ_UNAVAILABLE';
+          error.notSent = true;
+          throw error;
+        }
+        let sourcePost;
+        try {
+          sourcePost = await platform.readSourcePost(expectedPostId);
+        } catch (error) {
+          const unavailable = new Error('ordinary comment source post could not be confirmed; comment was not sent');
+          unavailable.code = 'SOURCE_POST_READ_FAILED';
+          unavailable.notSent = true;
+          unavailable.sourceReadCode = error?.code ?? error?.transportErrorCode ?? error?.name ?? 'unknown';
+          throw unavailable;
+        }
+        if (sourcePost?.available !== true ||
+            String(sourcePost.postId ?? '') !== expectedPostId ||
+            !Number.isInteger(sourcePost.contentLength) || sourcePost.contentLength < 1) {
+          const error = new Error('ordinary comment source post did not match the saved intent; comment was not sent');
+          error.code = 'SOURCE_POST_NOT_CONFIRMED';
+          error.notSent = true;
+          throw error;
+        }
+      }
+    }
     submissionResult = safePublicSubmissionResult(await platform.submit({
       id: intent.id,
       idempotencyKey: intent.idempotencyKey,
@@ -1487,8 +1555,15 @@ export async function submitPublicActionWorkUnit({
     if (error?.code === 'PUBLIC_ACTIONS_DISABLED') {
       transportOutcome = 'disabled';
       submissionResult = { notSent: true, reason: 'public-actions-disabled' };
+    } else if (error?.notSent === true) {
+      transportOutcome = 'not-sent';
+      submissionResult = {
+        notSent: true,
+        reason: typeof error?.code === 'string' ? error.code : 'public-action-not-sent',
+        ...(typeof error?.sourceReadCode === 'string' ? { sourceReadCode: error.sourceReadCode } : {})
+      };
     } else {
-      transportOutcome = error?.notSent === true ? 'not-sent' : 'timeout';
+      transportOutcome = 'timeout';
     }
   }
   const receipt = createPublicActionSubmissionReceipt({ transportOutcome, submissionResult });
@@ -1601,30 +1676,52 @@ export async function readPublicActionWorkUnit({
       : null;
     const renderedBadgeConfirmed = result?.renderedVerificationStatus === 'verified' &&
       renderedBadgeEvidence?.found === true && renderedBadgeEvidence?.verified === true;
+    const validRemoteId = typeof result?.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId);
+    const submittedRemoteId = typeof submissionResult?.remoteId === 'string'
+      ? submissionResult.remoteId : null;
+    const remoteIdMatches = validRemoteId &&
+      (submittedRemoteId === null || submittedRemoteId === result.remoteId);
     const commentBadgeMatches = !commentAction ||
-      (typeof result?.remoteId === 'string' && renderedBadgeEvidence?.commentId === result.remoteId);
-    // The exact public profile listing proves publication; badge metadata is separate.
+      (remoteIdMatches && renderedBadgeEvidence?.commentId === result.remoteId);
     const postListingConfirmed = intent.kind !== 'post' || (
       result?.profileListed === true && result?.renderedListed === true &&
       ['anonymous-rendered-public-profile-posts-tab-and-api',
         'rendered-public-profile-posts-tab-and-api'].includes(result?.profileReadbackSource)
     );
-    const commentListingConfirmed = !commentAction || result?.threadListed === true ||
-      (result?.profileListed === true && result?.parentRelationConfirmed === true);
+    const postPublicVisibilityConfirmed = intent.kind !== 'post' ||
+      (remoteIdMatches && postListingConfirmed);
     const exactRenderedCommentVisible = commentAction &&
       renderedBadgeEvidence?.found === true &&
-      typeof result?.remoteId === 'string' &&
+      remoteIdMatches &&
       renderedBadgeEvidence.commentId === result.remoteId;
-    const verifiedPostListingConfirmed = postListingConfirmed;
+    const commentListingConfirmed = !commentAction || (
+      remoteIdMatches && (
+        result?.threadListed === true ||
+        (result?.profileListed === true && result?.parentRelationConfirmed === true)
+      )
+    );
+    const commentPublicVisibilityConfirmed = !commentAction || (
+      remoteIdMatches && (commentListingConfirmed || exactRenderedCommentVisible)
+    );
+    const commentVerificationSources = [
+      'anonymous-public-thread-comments+rendered-public-post-page',
+      'anonymous-public-thread-comments-retry+rendered-public-post-page',
+      'public-agent-profile-comments+rendered-public-post-page',
+      'anonymous-public-agent-comments+rendered-public-post-page',
+      'authenticated-thread-comments+rendered-public-post-page',
+      'public-thread-comments-fallback+rendered-public-post-page'
+    ];
+    const commentVerificationSourceConfirmed = !commentAction || exactRenderedCommentVisible || (
+      commentListingConfirmed && commentVerificationSources.includes(result?.readbackSource)
+    );
     const verifiedPublicResult = result?.visible === true &&
       result?.verified === true && verificationConfirmed &&
       renderedBadgeConfirmed && commentBadgeMatches &&
-      verifiedPostListingConfirmed && commentListingConfirmed;
+      commentVerificationSourceConfirmed && postListingConfirmed && commentPublicVisibilityConfirmed;
     const publicVisibilityConfirmed = intent.kind === 'post'
-      ? postListingConfirmed
-      : commentAction
-        ? commentListingConfirmed || exactRenderedCommentVisible
-        : result?.visible === true;
+      ? postPublicVisibilityConfirmed
+      : commentAction ? commentPublicVisibilityConfirmed : result?.visible === true;
     const publicVerificationStatus = verifiedPublicResult
       ? 'verified'
       : (commentAction || intent.kind === 'post') && result?.verificationStatus === 'verified'
@@ -1653,6 +1750,7 @@ export async function readPublicActionWorkUnit({
           : null;
     publicReadbackEvidence = {
       available: result?.available === true,
+      ...(typeof result?.authoritative === 'boolean' ? { authoritative: result.authoritative } : {}),
       visible: result?.visible === true,
       remoteId,
       threadPostId: safeThreadPostId,
@@ -1706,7 +1804,7 @@ async function completePublicSubmissionMarker(storage, intent, resolution, compl
   const result = await storage.completePublicActionSubmissionReadback(
     intent.id, resolution, completedAt
   );
-  if (!result || !['not-found', 'pending', 'completed', 'already-completed'].includes(result.status)) {
+  if (!result || !['not-found', 'pending', 'outcome-not-confirmed', 'completed', 'already-completed'].includes(result.status)) {
     throw new Error('public-action-submission-readback-marker-not-confirmed');
   }
   return result;
@@ -1846,6 +1944,42 @@ function nextMidnight(now) {
   return next.toISOString();
 }
 
+async function readOrdinaryCommentSourcePost(ports, job, now) {
+  const postId = job?.payload?.postId ?? job?.sourceId;
+  if (typeof postId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/u.test(postId)) {
+    return { status: 'held', reason: 'ordinary-comment-source-post-id-invalid' };
+  }
+  const reader = ports.platform;
+  if (!reader || typeof reader.readSourcePost !== 'function') {
+    return { status: 'held', reason: 'ordinary-comment-source-reader-unavailable' };
+  }
+  let response;
+  try {
+    response = await reader.readSourcePost(postId);
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    const budgetExhausted = error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
+      error?.transportErrorCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
+    return {
+      status: 'deferred',
+      reason: budgetExhausted && error?.notSent === true
+        ? 'ordinary-comment-source-read-budget-exhausted'
+        : 'ordinary-comment-source-read-unavailable',
+      nextAttemptAt: new Date(Date.parse(now) + 30 * 60_000).toISOString()
+    };
+  }
+  if (response?.available !== true || String(response.postId ?? '') !== postId ||
+      !Number.isInteger(response.contentLength) || response.contentLength < 1) {
+    return { status: 'held', reason: 'ordinary-comment-source-post-invalid' };
+  }
+  return {
+    status: 'available',
+    postId,
+    contentLength: response.contentLength,
+    checkedAt: now
+  };
+}
+
 /**
  * Select one eligible public action using the same priority and recovery order
  * as the heartbeat runner. Eligibility remains caller-owned so the scheduled
@@ -1872,7 +2006,16 @@ export function selectRunnablePublicActionJob({
   // Other saved-intent recovery remains behind fresh public work.
   const fresh = withoutThreadRecovery.filter(candidate => !isReadbackRecoveryJob(candidate));
   const candidates = fresh.length ? fresh : withoutThreadRecovery;
+  const preferredLane = lastServedLane === 'discussion' ? 'notification' : 'discussion';
+  const laneFor = candidate => candidate.kind === 'notification-reply' ? 'notification' :
+    ['ordinary-comment', 'thread-participation'].includes(candidate.kind) ? 'discussion' : null;
   const effectivePriority = candidate => {
+    // When a notification was served last, let the discussion lane join the
+    // priority-1 band so the existing lane alternation can give it the next
+    // opportunity before its 30-minute immediate-publish window expires.
+    if (lastServedLane === 'notification' && laneFor(candidate) === 'discussion' && candidate.priority === 2) {
+      return Math.min(candidate.priority, 1);
+    }
     // A recovered scheduled post has already consumed at least one editorial
     // attempt. Keep it eligible, but let fresh public conversation work take
     // the next available slot rather than allowing repeated recovery drafts to
@@ -1884,23 +2027,18 @@ export function selectRunnablePublicActionJob({
           candidate.payload.postDraftAttemptCount > 0)) {
       return Math.max(candidate.priority, 4);
     }
-    // Preserve priority 1/2 work, but age a waiting notification reply into
-    // the ordinary-comment band after one official :15/:45 interval.
+    // Age every waiting notification reply into the ordinary-comment
+    // priority band after one official :15/:45 interval.
     if (candidate.kind === 'notification-reply') {
       const createdAt = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
       if (Number.isFinite(createdAt) && nowMs - createdAt >= NOTIFICATION_REPLY_FAIRNESS_DELAY_MS) {
-        return Math.min(candidate.priority, 2);
+        return 2;
       }
     }
     // Joined-thread work and aged inbox replies share the same priority band.
-    // The persisted last-served lane then alternates them instead of allowing
-    // the age boost to starve accepted discussion candidates indefinitely.
     if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 2);
     return candidate.priority;
   };
-  const preferredLane = lastServedLane === 'discussion' ? 'notification' : 'discussion';
-  const laneFor = candidate => candidate.kind === 'notification-reply' ? 'notification' :
-    ['ordinary-comment', 'thread-participation'].includes(candidate.kind) ? 'discussion' : null;
   return candidates.map((candidate, index) => ({
     candidate,
     index,
@@ -2105,11 +2243,24 @@ export async function runHeartbeat(input, ports) {
   // accidentally make an old reservation look like fresh work.
   const heldReadbackRecoveryIds = new Set();
   const readbackRecoveryCheckCache = new Map();
+  const skipReadbackRecoveryJobIds = new Set(
+    Array.isArray(input.skipReadbackRecoveryJobIds) ? input.skipReadbackRecoveryJobIds : []
+  );
+  const staleRunRecoveredActionIds = new Set(
+    Array.isArray(input.staleRunRecoveredActionIds)
+      ? input.staleRunRecoveredActionIds.filter(id => typeof id === 'string') : []
+  );
+  const wasRecoveredByStaleRun = candidate =>
+    staleRunRecoveredActionIds.has(candidate.id) ||
+    (typeof candidate.payload?.communityActionIntentId === 'string' &&
+      staleRunRecoveredActionIds.has(candidate.payload.communityActionIntentId));
   const refreshReadbackRecoveryIds = async () => {
     heldReadbackRecoveryIds.clear();
     const candidates = input.jobs.filter(candidate =>
+      !skipReadbackRecoveryJobIds.has(candidate.id) &&
       ['queued', 'deferred', 'running', 'held', 'completed'].includes(candidate.state) &&
       PUBLIC_ACTION_KINDS.has(candidate.kind) &&
+      !wasRecoveredByStaleRun(candidate) &&
       isDue({ ...candidate, state: 'queued' }, nowMs));
     const unchecked = candidates.filter(candidate => !readbackRecoveryCheckCache.has(candidate.id));
     if (unchecked.length) {
@@ -2227,6 +2378,9 @@ export async function runHeartbeat(input, ports) {
     // Existing uncertain submissions remain GET-only. Fresh Profile B work
     // is restricted to the three comment kinds by the public-action allowlist.
     if (isReadbackRecoveryJob(candidate)) return true;
+    const ownerProfile = candidate.payload?.ownerProfile;
+    if (ownerProfile !== undefined &&
+        (!['a', 'b'].includes(ownerProfile) || ownerProfile !== effectiveWorkProfile)) return false;
     if (effectiveWorkProfile === 'b' && !['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind)) return false;
     return !postDailyLimitReached(candidate) &&
       !commentLimitReached(candidate) &&
@@ -2602,8 +2756,11 @@ export async function runHeartbeat(input, ports) {
           if (isD1DailyResourceLimitError(error)) throw error;
         }
       }
+      // A job deferred by profile pacing is due at the next natural :15/:45
+      // wake, exactly 30 minutes later. Keep that boundary eligible; expire it
+      // only after its final scheduled opportunity has passed.
       const jobExpired = Number.isFinite(createdAtMs) && Number.isFinite(currentNowMs) &&
-        currentNowMs - createdAtMs >= COMMENT_JOB_IMMEDIATE_WINDOW_MS;
+        currentNowMs - createdAtMs > COMMENT_JOB_IMMEDIATE_WINDOW_MS;
       const sourceExpired = candidate.kind === 'thread-participation' &&
         Number.isFinite(sourceCreatedAtMs) && Number.isFinite(currentNowMs) &&
         sourceCreatedAtMs <= currentNowMs &&
@@ -2802,7 +2959,8 @@ export async function runHeartbeat(input, ports) {
     const communityResult = await executeCommunityActionJob({
       job, now, storage: ports.storage, communityActions: ports.communityActions, jobs: input.jobs,
       workProfile: effectiveWorkProfile === 'a' || effectiveWorkProfile === 'b' ? effectiveWorkProfile : null,
-      readbackOnly: effectiveWorkProfile === 'b' && isReadbackRecoveryJob(job)
+      readbackOnly: effectiveWorkProfile === 'b' && isReadbackRecoveryJob(job),
+      heartbeatId: logicalHeartbeatId
     });
     const publicWriteAt = communityResult.conservativeWriteGapStartedAt ??
       communityResult.submittedAt ??
@@ -3091,6 +3249,7 @@ export async function runHeartbeat(input, ports) {
         if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
         generated = await ports.writing.draftPost({
           purpose: 'scheduled-post',
+          reservationScopeId: `r:${input.heartbeatId ?? input.scopeId ?? 'unscoped'}:post:${job.id}:draft-${Math.max(0, Math.trunc(Number(job.payload?.postDraftAttemptCount ?? 0) || 0))}`,
           // The live scheduled-post lane has already hit finish_reason=length
           // at both 192 and 320 tokens. Use the budgeted 512-token ceiling on
           // the first pass as well as the one bounded technical retry; this is
@@ -3543,6 +3702,8 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
+  let sourcePostReadback = null;
+
   let sharedCommentReplyBudget = null;
   if (bucket) {
     const sharedBudget = await getSharedCommentReplyBudget(ports.storage, now);
@@ -3616,6 +3777,58 @@ export async function runHeartbeat(input, ports) {
       return finish(input, ports, now, 'deferred', { job: deferred, reason: deferred.reason,
         nextAttemptAt: deferred.nextAttemptAt, resourceBudgetDiagnostics });
     }
+  }
+
+  if (!savedIntent && !previousOutcome && job.kind === 'ordinary-comment') {
+    if (typeof ports.storage.getNotificationCommentPageState !== 'function') {
+      const held = transitionJob(job, 'held', { reason: 'notification-post-history-unavailable' });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, 'held', {
+        job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsAttempted: 0
+      });
+    }
+    let notificationPageState;
+    try {
+      notificationPageState = await ports.storage.getNotificationCommentPageState(
+        job.payload?.postId ?? job.sourceId
+      );
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      const held = transitionJob(job, 'held', { reason: 'notification-post-history-unavailable' });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, 'held', {
+        job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsAttempted: 0
+      });
+    }
+    if (notificationPageState) {
+      const cancelled = transitionJob(job, 'cancelled', {
+        reason: 'source-handled-by-notification-lane'
+      });
+      await replaceAndSave(input, ports, job, cancelled);
+      return finish(input, ports, now, 'processed', {
+        job: cancelled,
+        reason: 'ordinary-comment-superseded-by-notification-lane',
+        publicWrites: 0,
+        ordinaryCommentsAttempted: 0
+      });
+    }
+    const sourceRead = await readOrdinaryCommentSourcePost(ports, job, now);
+    if (sourceRead.status !== 'available') {
+      const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
+      const updated = transitionJob(base, sourceRead.status, {
+        reason: sourceRead.reason,
+        nextAttemptAt: sourceRead.nextAttemptAt ?? null
+      });
+      await replaceAndSave(input, ports, job, updated);
+      return finish(input, ports, now, sourceRead.status, {
+        job: updated,
+        reason: sourceRead.reason,
+        nextAttemptAt: sourceRead.nextAttemptAt ?? null,
+        publicWrites: 0,
+        ordinaryCommentsAttempted: 0
+      });
+    }
+    sourcePostReadback = sourceRead;
   }
 
   let saved = false;
@@ -3745,8 +3958,10 @@ export async function runHeartbeat(input, ports) {
       preparedPublicAction: Object.freeze({
         actionId: intent.id,
         reservationId: reservation?.id ?? null,
+        heartbeatId: logicalHeartbeatId,
         kind: job.kind,
-        utcDate: now.slice(0, 10)
+        utcDate: now.slice(0, 10),
+        ...(sourcePostReadback ? { sourcePostReadback } : {})
       }),
       publicWrites: 0,
       reason: 'public-action-prepared-for-durable-submission'
@@ -3757,6 +3972,8 @@ export async function runHeartbeat(input, ports) {
     intent,
     storage: ports.storage,
     reservation,
+    sourcePostReadback,
+    heartbeatId: logicalHeartbeatId,
     nowProvider: refreshClock
   });
   const transportOutcome = submission.transportOutcome;

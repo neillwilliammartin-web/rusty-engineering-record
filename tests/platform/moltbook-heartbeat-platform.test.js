@@ -499,6 +499,48 @@ test('post title fallback comes from the generated post content, never the A-pre
   assert.equal(JSON.parse(fake.calls[0].options.body).title, 'BREAKING NEWS: THE GREAT PARCEL PARADOX');
 });
 
+test('ordinary comment source-post read confirms the exact ID and non-empty content', async () => {
+  const reads = [];
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPost(postId) {
+        reads.push(postId);
+        return { success: true, data: { post: {
+          id: postId, content: 'A fresh source post.', author: { name: 'DiscussionAgent' }
+        } } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('source-post preflight must use the read client'); }
+  });
+
+  const result = await platform.readSourcePost('post-source-123');
+
+  assert.deepEqual(reads, ['post-source-123']);
+  assert.deepEqual(result, {
+    available: true,
+    postId: 'post-source-123',
+    contentLength: 'A fresh source post.'.length
+  });
+});
+
+test('ordinary comment source-post read fails closed on a mismatched or empty post', async () => {
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPost() {
+        return { success: true, data: { post: { id: 'another-post', content: '' } } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('source-post preflight must use the read client'); }
+  });
+
+  await assert.rejects(
+    () => platform.readSourcePost('post-source-123'),
+    error => error.code === 'SOURCE_POST_NOT_CONFIRMED' && error.notSent === true
+  );
+});
+
 test('ordinary comments and notification replies use the official comment route and parent_id when supplied', async () => {
   const fake = fakeFetch([
     response({ success: true, data: { comment: { id: 'comment-1' } } }),
@@ -524,6 +566,10 @@ test('ordinary comments and notification replies use the official comment route 
 });
 
 
+
+
+
+
 test('original posts and comments both complete Moltbook challenges through the shared verifier', async () => {
   const challenge = { verification_code: 'moltbook_verify_test123', challenge_text: 'A lobster moves ten metres and speeds up by two.', expires_at: '2026-12-08T03:00:00Z' };
   const fake = fakeFetch([
@@ -533,7 +579,8 @@ test('original posts and comments both complete Moltbook challenges through the 
   const seen = [];
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
-    readClient: readClient(), fetchImpl: fake.fetchImpl,
+    readClient: readClient(),
+    fetchImpl: fake.fetchImpl,
     verificationHandler: async value => { seen.push(value); return { status: 'verified', verified: true, answerSubmissionAttempted: true, contentId: 'verified-id' }; }
   });
   const post = await platform.submit({ id: 'post', idempotencyKey: 'post-key', kind: 'post', sourceId: 'slot', payload: { text: 'A post.', title: 'Title' } });
@@ -559,7 +606,8 @@ test('comment submission retains bounded local challenge failure codes without c
   ]);
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
-    readClient: readClient(), fetchImpl: fake.fetchImpl,
+    readClient: readClient(),
+    fetchImpl: fake.fetchImpl,
     verificationHandler: async () => ({
       status: 'quarantined',
       verified: false,

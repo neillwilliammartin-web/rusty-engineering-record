@@ -390,7 +390,7 @@ function responseCommentId(response) {
 }
 
 export class MoltbookHeartbeatPlatformError extends Error {
-  constructor(message, { status = null, code = 'PLATFORM_ERROR', endpoint = null, transportErrorName = null, transportErrorCode = null, transportErrorMessageClass = null, transportErrorFingerprint = null } = {}) {
+  constructor(message, { status = null, code = 'PLATFORM_ERROR', endpoint = null, transportErrorName = null, transportErrorCode = null, transportErrorMessageClass = null, transportErrorFingerprint = null, notSent = false } = {}) {
     super(message);
     this.name = 'MoltbookHeartbeatPlatformError';
     this.status = status;
@@ -400,6 +400,7 @@ export class MoltbookHeartbeatPlatformError extends Error {
     this.transportErrorCode = transportErrorCode;
     this.transportErrorMessageClass = transportErrorMessageClass;
     this.transportErrorFingerprint = transportErrorFingerprint;
+    this.notSent = notSent === true;
   }
 }
 
@@ -519,6 +520,48 @@ export function createMoltbookHeartbeatPlatform({
       });
     }
     return { response, data };
+  }
+
+  async function readSourcePost(postId) {
+    const id = text(postId, 'source post id', 128);
+    const endpoint = '/api/v1/posts/' + safeSegment(id, 'source post id');
+    if (typeof readClient?.getPost !== 'function') {
+      throw new MoltbookHeartbeatPlatformError(
+        'The source post could not be checked; the comment was not sent.',
+        { code: 'SOURCE_POST_READ_UNAVAILABLE', endpoint, notSent: true }
+      );
+    }
+    let response;
+    try {
+      response = await readClient.getPost(id);
+    } catch (error) {
+      const budgetExhausted = error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' &&
+        error?.notSent === true;
+      throw new MoltbookHeartbeatPlatformError(
+        'The source post could not be checked; the comment was not sent.',
+        {
+          status: Number.isInteger(error?.status) ? error.status : null,
+          code: budgetExhausted ? 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' : 'SOURCE_POST_READ_FAILED',
+          endpoint: typeof error?.endpoint === 'string' ? error.endpoint : endpoint,
+          transportErrorName: typeof error?.name === 'string' ? error.name : null,
+          transportErrorCode: typeof error?.code === 'string' ? error.code : null,
+          notSent: true
+        }
+      );
+    }
+    const root = rootData(response);
+    const post = object(root?.post) ?? object(root?.data?.post) ?? root;
+    const returnedId = idOf(post) ?? post?.post_id ?? post?.postId ?? null;
+    const content = typeof post?.content === 'string' ? post.content.trim()
+      : typeof post?.text === 'string' ? post.text.trim() : '';
+    const success = response?.success ?? root?.success;
+    if (success !== true || !post || String(returnedId ?? '') !== id || !content) {
+      throw new MoltbookHeartbeatPlatformError(
+        'The exact source post was not confirmed; the comment was not sent.',
+        { code: 'SOURCE_POST_NOT_CONFIRMED', endpoint, notSent: true }
+      );
+    }
+    return Object.freeze({ available: true, postId: id, contentLength: content.length });
   }
 
   async function submit({ id, idempotencyKey, kind, sourceId, payload = {} } = {}) {
@@ -1411,6 +1454,7 @@ export function createMoltbookHeartbeatPlatform({
 
   return Object.freeze({
     checkPublicProfile,
+    readSourcePost,
     submit,
     readPublic,
     async getHome() {

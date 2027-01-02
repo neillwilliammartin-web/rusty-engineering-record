@@ -22,6 +22,9 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
   let rowsWritten = 0;
   let queryCount = 0;
   let unknownMetadataCount = 0;
+  const queryCosts = new Map();
+  let queryCostSummaryIncomplete = false;
+  let stepContext = { phase: 'unscoped', workUnitKind: 'none' };
 
   function policyError(code, details = null) {
     const error = new Error(details ? code + ':' + details : code);
@@ -29,10 +32,80 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
     return error;
   }
 
-  function recordUnknown(count = 1) {
+  function queryCostKey(cost) {
+    if (typeof cost?.queryId !== 'string' || !/^[a-z0-9][a-z0-9-]{0,95}$/u.test(cost.queryId)) {
+      queryCostSummaryIncomplete = true;
+      return null;
+    }
+    return [stepContext.phase, stepContext.workUnitKind, cost.queryId].join('|');
+  }
+
+  function ensureQueryCost(cost) {
+    const key = queryCostKey(cost);
+    if (!key) return null;
+    let entry = queryCosts.get(key);
+    if (!entry) {
+      entry = {
+        queryId: cost.queryId, phase: stepContext.phase, workUnitKind: stepContext.workUnitKind,
+        calls: 0, reservedRowsRead: 0, reservedRowsWritten: 0,
+        actualRowsRead: 0, actualRowsWritten: 0, maxActualRowsRead: 0,
+        maxActualRowsWritten: 0, maxBoundRowsRead: 0, maxBoundRowsWritten: 0,
+        unknownMetadataCount: 0, overBoundCount: 0
+      };
+      queryCosts.set(key, entry);
+    }
+    return entry;
+  }
+
+  function recordQueryReservation(cost) {
+    if (!cost) return;
+    const entry = ensureQueryCost(cost);
+    if (!entry) return;
+    entry.reservedRowsRead += cost.rowsRead;
+    entry.reservedRowsWritten += cost.rowsWritten;
+    entry.maxBoundRowsRead = Math.max(entry.maxBoundRowsRead, cost.rowsRead);
+    entry.maxBoundRowsWritten = Math.max(entry.maxBoundRowsWritten, cost.rowsWritten);
+  }
+
+  function recordQueryUnknown(costBound = null, count = 1) {
+    const increment = Number.isSafeInteger(count) && count > 0 ? count : 1;
+    const entry = costBound ? ensureQueryCost(costBound) : null;
+    if (entry) {
+      entry.calls += increment;
+      entry.unknownMetadataCount += increment;
+    } else {
+      queryCostSummaryIncomplete = true;
+    }
+  }
+
+  function recordUnknown(count = 1, costBound = null) {
     const increment = Number.isSafeInteger(count) && count > 0 ? count : 1;
     queryCount += increment;
     unknownMetadataCount += increment;
+    recordQueryUnknown(costBound, increment);
+  }
+
+  function setContext({ phase = 'unscoped', workUnitKind = 'none' } = {}) {
+    stepContext = {
+      phase: typeof phase === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/u.test(phase) ? phase : 'unknown',
+      workUnitKind: typeof workUnitKind === 'string' &&
+        /^[a-z0-9][a-z0-9-]{0,63}$/u.test(workUnitKind) ? workUnitKind : 'none'
+    };
+  }
+
+  function queryCostSnapshot() {
+    const entries = [...queryCosts.values()].map(entry => ({ ...entry }));
+    entries.sort((a, b) =>
+      (b.reservedRowsRead + b.reservedRowsWritten + b.actualRowsRead + b.actualRowsWritten) -
+      (a.reservedRowsRead + a.reservedRowsWritten + a.actualRowsRead + a.actualRowsWritten) ||
+      a.queryId.localeCompare(b.queryId)
+    );
+    return Object.freeze({
+      queryCosts: Object.freeze(entries.slice(0, 32).map(entry => Object.freeze(entry))),
+      queryCostCount: entries.length,
+      queryCostSummaryIncomplete: queryCostSummaryIncomplete || entries.length > 32 ||
+        entries.some(entry => entry.unknownMetadataCount > 0 || entry.overBoundCount > 0)
+    });
   }
 
   function reserveCost(cost) {
@@ -51,6 +124,7 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
     }
     reservedRowsRead = nextRead;
     reservedRowsWritten = nextWrite;
+    if (cost.queryId) recordQueryReservation(cost);
   }
 
   function setCostBudget(nextBudget) {
@@ -70,9 +144,13 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
 
   function recordResult(result, costBound = null) {
     queryCount += 1;
+    const queryCost = costBound ? ensureQueryCost(costBound) : null;
+    if (!costBound) queryCostSummaryIncomplete = true;
+    if (queryCost) queryCost.calls += 1;
     const meta = result?.meta;
     if (!meta || !validCounter(meta.rows_read) || !validCounter(meta.rows_written)) {
       unknownMetadataCount += 1;
+      if (queryCost) queryCost.unknownMetadataCount += 1;
       if (costBound) throw policyError('d1-query-usage-metadata-unknown');
       return snapshot();
     }
@@ -81,14 +159,24 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
     const nextRowsWritten = rowsWritten + meta.rows_written;
     if (!Number.isSafeInteger(nextRowsRead) || !Number.isSafeInteger(nextRowsWritten)) {
       unknownMetadataCount += 1;
+      if (queryCost) queryCost.unknownMetadataCount += 1;
       if (costBound) throw policyError('d1-query-usage-metadata-unknown');
       return snapshot();
     }
 
     rowsRead = nextRowsRead;
     rowsWritten = nextRowsWritten;
+    if (queryCost) {
+      queryCost.actualRowsRead += meta.rows_read;
+      queryCost.actualRowsWritten += meta.rows_written;
+      queryCost.maxActualRowsRead = Math.max(queryCost.maxActualRowsRead, meta.rows_read);
+      queryCost.maxActualRowsWritten = Math.max(queryCost.maxActualRowsWritten, meta.rows_written);
+    }
     if (costBound && (meta.rows_read > costBound.rowsRead || meta.rows_written > costBound.rowsWritten)) {
-      unknownMetadataCount += 1;
+      // Provider metadata is valid: retain the exact actual usage so the daily
+      // governor can settle within the reservation, while this error still
+      // stops further business work and records the under-bound query.
+      if (queryCost) queryCost.overBoundCount += 1;
       throw policyError('d1-query-cost-bound-violated', [
         'query=' + (costBound.queryId ?? 'unidentified'),
         'read=' + meta.rows_read + '/' + costBound.rowsRead,
@@ -126,18 +214,54 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
     queryCount = nextQueryCount;
     unknownMetadataCount = nextUnknownCount;
     if (value.status !== expectedStatus) recordUnknown();
+    if (Array.isArray(value.queryCosts)) {
+      for (const item of value.queryCosts) {
+        if (!item || typeof item.queryId !== 'string' ||
+            !/^[a-z0-9][a-z0-9-]{0,95}$/u.test(item.queryId) ||
+            typeof item.phase !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/u.test(item.phase) ||
+            typeof item.workUnitKind !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/u.test(item.workUnitKind) ||
+            !['calls', 'reservedRowsRead', 'reservedRowsWritten', 'actualRowsRead',
+              'actualRowsWritten', 'maxActualRowsRead', 'maxActualRowsWritten',
+              'maxBoundRowsRead', 'maxBoundRowsWritten', 'unknownMetadataCount',
+              'overBoundCount'].every(key => validCounter(item[key]))) {
+          queryCostSummaryIncomplete = true;
+          continue;
+        }
+        const key = [item.phase, item.workUnitKind, item.queryId].join('|');
+        const current = queryCosts.get(key) ?? {
+          queryId: item.queryId, phase: item.phase, workUnitKind: item.workUnitKind,
+          calls: 0, reservedRowsRead: 0, reservedRowsWritten: 0,
+          actualRowsRead: 0, actualRowsWritten: 0, maxActualRowsRead: 0,
+          maxActualRowsWritten: 0, maxBoundRowsRead: 0, maxBoundRowsWritten: 0,
+          unknownMetadataCount: 0, overBoundCount: 0
+        };
+        for (const keyName of ['calls', 'reservedRowsRead', 'reservedRowsWritten',
+          'actualRowsRead', 'actualRowsWritten', 'unknownMetadataCount', 'overBoundCount']) {
+          current[keyName] += item[keyName];
+        }
+        for (const keyName of ['maxActualRowsRead', 'maxActualRowsWritten',
+          'maxBoundRowsRead', 'maxBoundRowsWritten']) {
+          current[keyName] = Math.max(current[keyName], item[keyName]);
+        }
+        queryCosts.set(key, current);
+      }
+      if (value.queryCostSummaryIncomplete !== false ||
+          !Number.isSafeInteger(value.queryCostCount) || value.queryCostCount < value.queryCosts.length ||
+          value.queryCostCount > value.queryCosts.length ||
+          (value.queryCount > 0 && value.queryCosts.length === 0)) queryCostSummaryIncomplete = true;
+    } else if (value.queryCount > 0) {
+      queryCostSummaryIncomplete = true;
+    }
     return snapshot();
   }
 
-  function snapshot() {
-    return Object.freeze({
-      version: VERSION,
-      rowsRead,
-      rowsWritten,
-      queryCount,
-      unknownMetadataCount,
+  function snapshot({ includeQueryCosts = false } = {}) {
+    const value = {
+      version: VERSION, rowsRead, rowsWritten, queryCount, unknownMetadataCount,
       status: unknownMetadataCount === 0 ? 'complete' : 'unknown'
-    });
+    };
+    if (includeQueryCosts) Object.assign(value, queryCostSnapshot());
+    return Object.freeze(value);
   }
 
   function reset() {
@@ -145,6 +269,9 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
     rowsWritten = 0;
     queryCount = 0;
     unknownMetadataCount = 0;
+    queryCosts.clear();
+    queryCostSummaryIncomplete = false;
+    stepContext = { phase: 'unscoped', workUnitKind: 'none' };
     reservedRowsRead = 0;
     reservedRowsWritten = 0;
     budget = baseBudget;
@@ -152,8 +279,8 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
   }
 
   return Object.freeze({
-    recordResult, recordUnknown, addSnapshot, snapshot, reset,
-    reserveCost, setCostBudget, reservedCostSnapshot
+    recordResult, recordUnknown, addSnapshot, snapshot, reset, setContext, queryCostSnapshot,
+    recordQueryReservation, reserveCost, setCostBudget, reservedCostSnapshot
   });
 }
 
@@ -266,7 +393,7 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
           meter.recordResult(result, costBound);
           return result;
         } catch (error) {
-          if (!isMeterPolicyError(error)) meter.recordUnknown();
+          if (!isMeterPolicyError(error)) meter.recordUnknown(1, costBound);
           throw error;
         }
       },
@@ -276,7 +403,7 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
           meter.recordResult(result, costBound);
           return result;
         } catch (error) {
-          if (!isMeterPolicyError(error)) meter.recordUnknown();
+          if (!isMeterPolicyError(error)) meter.recordUnknown(1, costBound);
           throw error;
         }
       },
@@ -285,10 +412,10 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
           // Preserve D1's native one-row execution semantics. The provider
           // first() response omits row counters, so never infer usage from it.
           const row = await statement.first(columnName);
-          meter.recordUnknown();
+          meter.recordUnknown(1, costBound);
           return row;
         } catch (error) {
-          meter.recordUnknown();
+          meter.recordUnknown(1, costBound);
           throw error;
         }
       },
@@ -374,6 +501,10 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
           rowsWritten: presentCosts.reduce((sum, cost) => sum + cost.rowsWritten, 0),
           basis: 'admitted-batch-sum'
         });
+        if (typeof meter.recordQueryReservation !== 'function') {
+          throw new Error('d1-query-cost-ledger-unavailable');
+        }
+        presentCosts.forEach(cost => meter.recordQueryReservation(cost));
       }
       const statements = admitted.map(({ sql, values, costBound }) =>
         wrapStatement(db.prepare(sql).bind(...values), { alreadyBound: true, costBound }));
@@ -393,7 +524,9 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
       try {
         const results = await db.batch(raw);
         if (!Array.isArray(results)) {
-          meter.recordUnknown(Math.max(1, statements.length));
+          for (const statement of statements) {
+            meter.recordUnknown(1, statementCosts.get(statement) ?? null);
+          }
           return results;
         }
         let policyError = null;
@@ -406,12 +539,18 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
           }
         }
         if (results.length < statements.length) {
-          meter.recordUnknown(statements.length - results.length);
+          for (let index = results.length; index < statements.length; index += 1) {
+            meter.recordUnknown(1, statementCosts.get(statements[index]) ?? null);
+          }
         }
         if (policyError) throw policyError;
         return results;
       } catch (error) {
-        if (!isMeterPolicyError(error)) meter.recordUnknown(Math.max(1, statements.length));
+        if (!isMeterPolicyError(error)) {
+          for (const statement of statements) {
+            meter.recordUnknown(1, statementCosts.get(statement) ?? null);
+          }
+        }
         throw error;
       }
     },

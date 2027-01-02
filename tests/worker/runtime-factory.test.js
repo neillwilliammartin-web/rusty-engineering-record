@@ -20,6 +20,7 @@ function createTestRuntime(env, options = {}) {
   return createRustyWorkerRuntime(env, {
     enforceEditorialScore: false,
     firstPassOnly: false,
+    requireStableAiReservationIds: false,
     ...options,
     d1UsageMeter: options.d1UsageMeter ?? createD1UsageMeter({
       maxRowsRead: 10_000_000,
@@ -146,6 +147,32 @@ test('daily AI invocation ceiling exactly covers the configured maximum workload
   const plannedInvocations = AI_DAILY_WORKLOAD.reduce((total, lane) => total + lane.calls, 0);
   assert.equal(plannedInvocations, AI_DAILY_INVOCATION_LIMIT,
     'update the durable D1 invocation ceiling whenever the configured maximum AI workload changes');
+});
+
+test('daily AI reservations cover all 50 comment/reply first drafts, repairs and five posts', () => {
+  const firstDraftLanes = new Set([
+    'communityComments', 'conversationFollowUps',
+    'initialDiscussionComments', 'notificationReplies'
+  ]);
+  const repairLanes = new Set([
+    'communityCommentRepairs', 'conversationFollowUpRepairs',
+    'initialDiscussionCommentRepairs', 'notificationReplyRepairs'
+  ]);
+  const callsFor = lanes => AI_DAILY_WORKLOAD
+    .filter(item => lanes.has(item.modelLane))
+    .reduce((total, item) => total + item.calls, 0);
+  assert.equal(callsFor(firstDraftLanes), 50);
+  assert.equal(callsFor(repairLanes), 50);
+  assert.equal(AI_DAILY_WORKLOAD.find(item => item.modelLane === 'scheduledPosts')?.calls, 5);
+  for (const lane of firstDraftLanes) {
+    const item = AI_DAILY_WORKLOAD.find(row => row.modelLane === lane);
+    assert.equal(AI_MODEL_ASSIGNMENTS[lane], '@cf/google/gemma-4-26b-a4b-it');
+    assert.equal(item?.maxOutputTokens, COMMENT_OUTPUT_TOKEN_LIMIT);
+  }
+  const budget = calculateAiDailyBudget();
+  assert.equal(budget.workingLimit, 6_748);
+  assert.equal(budget.safetyReserve, 3_252);
+  assert.ok(budget.safetyReserve >= 2_500, 'preserve at least 25% of the 10,000 daily Free Neuron allowance');
 });
 
 test('daily AI reservations match the actual production comment output cap', () => {
@@ -348,6 +375,8 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.dailyLimit, null);
   assert.equal(conversationBudget.workingLimit, null);
   assert.equal(notificationBudget.dailyLimit, calculateAiDailyBudget().aiNotificationReplies);
+  const notificationRepairBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplyRepairs', '2026-12-07T23:00:00.000Z');
+  assert.equal(notificationRepairBudget.dailyLimit, calculateAiDailyBudget().aiNotificationReplyRepairs);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, calculateAiDailyBudget().aiScheduledPosts);
   assert.equal(verificationBudget.dailyLimit, calculateAiDailyBudget().aiVerificationChecks);
   assert.equal(criticBudget.dailyLimit, calculateAiDailyBudget().aiWritingCritiques);
@@ -777,10 +806,14 @@ test('runtime verification challenge charges both AI parses to the shared daily 
     payload: { text: 'A test-only post body.', submolt: 'general' }
   });
   assert.equal(aiCalls.length, 2);
-  assert.equal(aiCalls[0].model, '@cf/google/gemma-4-26b-a4b-it');
-  assert.equal(aiCalls[1].model, '@cf/zai-org/glm-4.7-flash');
-  assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 512, 'the primary Gemma Challenge Check parse stays within the configured token budget');
-  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 512, 'the independent GLM parse stays within the configured token budget');
+  assert.deepEqual(
+    aiCalls.map(call => call.model).sort(),
+    ['@cf/google/gemma-4-26b-a4b-it', '@cf/zai-org/glm-4.7-flash'].sort(),
+    'the independent challenge parses use Gemma and GLM regardless of concurrent provider-call order'
+  );
+  assert.ok(aiCalls.every(call =>
+    (call.input.max_completion_tokens ?? call.input.max_tokens) === 512
+  ), 'both independent Challenge Check parses stay within the configured token budget');
   assert.equal(result.published, true);
   assert.equal(fetchCalls.filter((call) => call.url.endsWith('/api/v1/verify')).length, 1);
   const report = await runtime.repository.getAiUsageReport(clock.now());
@@ -1249,9 +1282,14 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
     publishedAt: '2026-12-08T03:55:00.000Z', createdAt: now, status: 'new'
   });
   const result = await (await import('../../src/research/research-cycle.js')).runAutonomousResearchCycle({
-    now, settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' }, sources,
+    workProfile: 'a', now, settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' }, sources,
     writing: runtime.writing, ownAgentName: 'Rusty',
-    repository: { ...runtime.researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs }
+    repository: {
+      ...runtime.researchRepository,
+      saveJob: runtime.repository.saveJob,
+      listOpenJobs: runtime.repository.listOpenJobs,
+      getNotificationCommentPageStates: async () => []
+    }
   });
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
   assert.equal(result.initialCommentsFirstPassAccepted, 1);
@@ -1698,6 +1736,7 @@ test('two private research recommendations cannot consume the reserved capacity 
     'aiScheduledPosts',
     'aiCommunityWriting',
     'aiNotificationReplies',
+    'aiNotificationReplyRepairs',
     'aiVerificationChecks',
     'aiWritingCritiques'
   ];
@@ -1856,7 +1895,7 @@ test('exhausted pooled community writing budget is persisted as a pre-inference 
   const runtime = createTestRuntime(env({ DB: database, AI: { async run(model, input) {
     aiCalls.push({ model, input });
     return { response: 'A useful private recommendation.', usage: { neurons: 4 } };
-  } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
+  } } }), { fetchImpl: fakeFetch, clock: { now: () => now }, workProfile: 'b' });
   for (const lane of ['agents', 'discussions', 'feeds', 'recommendations']) await runtime.researchRepository.setSchedule(lane, '2026-12-09T00:00:00.000Z');
   await runtime.researchRepository.saveResearchRecord({
     id: 'conversation:runtime-thread', kind: 'joined-conversation', lane: 'moltbook',
@@ -1865,7 +1904,7 @@ test('exhausted pooled community writing budget is persisted as a pre-inference 
     lastCommentCount: 1, lastCommentIds: ['old-comment'], followUpCount: 0,
     nextCheckAt: '2026-12-08T01:00:00.000Z', status: 'active'
   });
-  const summary = await runtime.ports.research.runCycle({ now });
+  const summary = await runtime.ports.research.runCycle({ now, workProfile: 'b' });
   assert.equal(summary.conversationsChecked, 1);
   assert.equal(summary.conversationRepliesQueued, 0);
   assert.equal(aiCalls.some(call => call.input.messages[0].content.includes('return exactly [SKIP]')), false,

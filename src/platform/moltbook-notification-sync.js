@@ -210,6 +210,9 @@ export function planNotificationPostQueueWorkUnit({
   retryStates = [],
   currentPagePostIds = [],
   lastPostId = null,
+  lastPostPageCursor = null,
+  lastPostPagePostIds = [],
+  pageCursor = null,
   now,
   limit = 9
 } = {}) {
@@ -224,6 +227,14 @@ export function planNotificationPostQueueWorkUnit({
   }
   if (lastPostId !== null && (typeof lastPostId !== 'string' || !lastPostId.trim())) {
     throw new TypeError('notification post queue cursor must be null or a non-empty post ID');
+  }
+  const validPageCursor = value => value === null ||
+    (typeof value === 'string' && value.length <= 512 && !/[\u0000-\u001f]/u.test(value));
+  if (!validPageCursor(pageCursor) || !validPageCursor(lastPostPageCursor) ||
+      !Array.isArray(lastPostPagePostIds) || lastPostPagePostIds.length > 100 ||
+      lastPostPagePostIds.some(id => typeof id !== 'string' || !id.trim() ||
+        id.length > 160 || /[\u0000-\u001f]/u.test(id))) {
+    throw new TypeError('notification post queue page-bound cursor is invalid');
   }
 
   const homeByPost = new Map();
@@ -267,18 +278,57 @@ export function planNotificationPostQueueWorkUnit({
   const homeIds = [...homeByPost.keys()];
   const notificationIds = [...notificationsByPost.keys()];
   const retryIds = [...retryByPost.keys()];
-  const postIds = [...new Set([...notificationIds, ...homeIds, ...retryIds])];
+  const pageIds = currentPagePostIds
+    .filter(id => typeof id === 'string' && id.trim() && id.length <= 160 &&
+      !/[\u0000-\u001f]/u.test(id))
+    .map(id => id.trim());
+  // Workflow inbox reads can shrink or expand the same API page to fit the
+  // remaining durable-step budget. Retain its stable ordered inventory with
+  // the scan cursor so a narrower later view does not restart at item one.
+  const sameInboxPage = lastPostPagePostIds.length > 0 &&
+    lastPostPageCursor === pageCursor;
+  const isPrefix = (prefix, values) =>
+    prefix.length <= values.length && prefix.every((id, index) => id === values[index]);
+  const pageInventoryConflict = sameInboxPage &&
+    !isPrefix(lastPostPagePostIds, pageIds) && !isPrefix(pageIds, lastPostPagePostIds);
+  let stablePagePostIds = pageIds;
+  // Legacy cursors without page metadata retain their post-ID anchor when it
+  // is still present in the current ordered inventory. New page-bound cursors
+  // reset only when their saved inbox page token changes.
+  let effectiveLastPostId = lastPostPagePostIds.length === 0 ? lastPostId : null;
+  if (sameInboxPage && !pageInventoryConflict) {
+    stablePagePostIds = lastPostPagePostIds.length >= pageIds.length
+      ? [...lastPostPagePostIds] : [...pageIds];
+    effectiveLastPostId = lastPostId;
+  }
+  // Saved page IDs anchor cursor position only. They are not new runnable work
+  // unless they are present in this GET page or another live retry lane.
+  const postIds = [...new Set([...pageIds, ...notificationIds, ...homeIds, ...retryIds])];
+  const postIdSet = new Set(postIds);
   const homePriority = new Set(homeIds);
-  const orderedPostIds = postIds.slice().sort((a, b) =>
+  const orderedPostIds = [...new Set([...stablePagePostIds, ...postIds])].sort((a, b) =>
     Number(homePriority.has(b)) - Number(homePriority.has(a))
   );
-  const cursorIndex = lastPostId === null ? -1 : orderedPostIds.indexOf(lastPostId);
+  const cursorIndex = effectiveLastPostId === null ? -1 : orderedPostIds.indexOf(effectiveLastPostId);
   const afterCursor = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
-  const retryPrioritySet = new Set([...homeIds, ...retryIds, ...notificationIds]);
+  // Home activity is a priority forward-scan lane, not a retry lane. Only
+  // choose home posts still after the durable scan cursor; otherwise a
+  // persistent home snapshot would reselect its first post on every wake.
   const currentPagePostIdSet = new Set(currentPagePostIds
     .filter(id => typeof id === 'string' && id.trim())
     .map(id => id.trim()));
-  const retryPostIds = [...new Set([...homeIds, ...retryIds, ...notificationIds])]
+  // Saved notifications belonging to the inbox page currently being drained
+  // are forward-scan work, not retries. Putting them in the retry lane causes
+  // the first page post to be selected ahead of the durable cursor on every
+  // wake, so later page posts can never be reached. Only saved notifications
+  // outside the current page belong in this independent retry lane.
+  const retryNotificationIds = notificationIds.filter(id => !currentPagePostIdSet.has(id));
+  const retryPrioritySet = new Set([...retryIds, ...retryNotificationIds]);
+  const retryPostIds = [...new Set([
+    ...homeIds.filter(id => afterCursor.includes(id)),
+    ...retryIds,
+    ...retryNotificationIds
+  ])]
     .filter(id => orderedPostIds.includes(id))
     .slice(0, limit > 2 ? Math.floor(limit / 3) : 1);
   const retryPriority = new Set(retryPostIds);
@@ -287,9 +337,18 @@ export function planNotificationPostQueueWorkUnit({
         retryByPost.has(id) || notificationsByPost.has(id))
     : [];
   const normalScanOrder = [
-    ...afterCursor.filter(id => !retryPriority.has(id)),
-    ...pendingBeforeCursor.filter(id => !retryPriority.has(id))
+    ...afterCursor.filter(id => postIdSet.has(id) && !retryPriority.has(id)),
+    ...pendingBeforeCursor.filter(id => postIdSet.has(id) && !retryPriority.has(id))
   ];
+  // The inbox page remains open only for posts whose comment-page work has
+  // not passed the durable scan cursor, plus explicit retry checkpoints that
+  // still need comment-page work. A notification awaiting reply acknowledgement
+  // must not keep its already-processed inbox page pinned.
+  const currentPagePendingPostIds = [...new Set([
+    ...afterCursor.filter(id => currentPagePostIdSet.has(id)),
+    ...pendingBeforeCursor.filter(id =>
+      currentPagePostIdSet.has(id) && retryByPost.has(id))
+  ])];
   const scanOrder = [];
   let retryIndex = 0;
   let normalPostsSinceRetry = 0;
@@ -312,6 +371,18 @@ export function planNotificationPostQueueWorkUnit({
   }
   while (retryIndex < retryPostIds.length) scanOrder.push(retryPostIds[retryIndex++]);
 
+  if (pageInventoryConflict) {
+    return Object.freeze({
+      posts: Object.freeze([]),
+      hasMore: true,
+      remainingCount: 1,
+      nextScanCursor: null,
+      currentPagePendingPostIds: Object.freeze([]),
+      pagePostIds: Object.freeze([]),
+      pageInventoryConflict: true,
+      scanOrder: Object.freeze([])
+    });
+  }
   const selected = selectNotificationPostWorkUnit(scanOrder, new Set(), limit);
   const posts = selected.items.map(postIdValue => {
     const home = homeByPost.get(postIdValue);
@@ -335,6 +406,9 @@ export function planNotificationPostQueueWorkUnit({
     hasMore: selected.hasMore,
     remainingCount: selected.remainingCount,
     orderedPostIds: Object.freeze(orderedPostIds),
+    currentPagePendingPostIds: Object.freeze(currentPagePendingPostIds),
+    pagePostIds: Object.freeze(stablePagePostIds),
+    pageInventoryConflict,
     scanOrder: Object.freeze(scanOrder),
     nextScanCursor: (() => {
       const normalPosts = posts.filter(post => post.isPrioritizedRetry !== true);
@@ -1574,7 +1648,7 @@ async function expireNotificationReplyWorkBatch(repository, notifications, check
   return result;
 }
 
-function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null, firstPassOnly = false) {
+function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null, firstPassOnly = false, notificationId = null) {
   if (isNotificationReplyExpired(
     notificationReceivedAt ?? job?.payload?.notificationReceivedAt,
     checkedAt
@@ -1582,6 +1656,22 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
     return {
       allowed: false,
       reason: 'notification-reply-expired',
+      attemptsToday: Number(job?.payload?.draftAttemptCount ?? 0)
+    };
+  }
+  // A complete, usage-verified draft already belongs to the public-action
+  // lane. A temporary action hold must never be mistaken for a rejected draft
+  // and terminalised by the first-pass-only drafting policy.
+  if (typeof notificationId === 'string' &&
+      job?.kind === 'notification-reply' &&
+      job.payload?.notificationId === notificationId &&
+      typeof job.payload?.text === 'string' &&
+      job.payload.text.trim() &&
+      isCompleteNotificationReply(job.payload.text) &&
+      isAiWritingProof(job.payload.aiWriting)) {
+    return {
+      allowed: false,
+      reason: 'saved-valid-draft-awaiting-public-action',
       attemptsToday: Number(job?.payload?.draftAttemptCount ?? 0)
     };
   }
@@ -1703,12 +1793,30 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
         continue;
       }
     }
+    if (linkedJob &&
+        ['queued', 'held', 'deferred'].includes(linkedJob.state) &&
+        linkedJob.kind === 'notification-reply' &&
+        linkedJob.payload?.notificationId === notification.id &&
+        typeof linkedJob.payload?.text === 'string' &&
+        linkedJob.payload.text.trim() &&
+        isCompleteNotificationReply(linkedJob.payload.text) &&
+        isAiWritingProof(linkedJob.payload.aiWriting)) {
+      // Promote an already accepted notification draft so it outranks ordinary
+      // comments. This is a one-time D1 update; subsequent wakes see priority 1.
+      if (linkedJob.priority !== 1 && typeof repository.updateJob === 'function') {
+        const promoted = Object.freeze({ ...linkedJob, priority: 1 });
+        const saved = await repository.updateJob(promoted);
+        if (saved === false) throw new Error('saved notification reply priority promotion failed');
+        linkedJob = promoted;
+      }
+      continue;
+    }
     if (!['held', 'deferred'].includes(linkedJob?.state)) continue;
     if (recoverableReplacementReasons.has(linkedJob.reason)) {
       result.push(notification);
       continue;
     }
-    const retry = inspectRejectedDraftRetry(linkedJob, checkedAt, notification.receivedAt, firstPassOnly);
+    const retry = inspectRejectedDraftRetry(linkedJob, checkedAt, notification.receivedAt, firstPassOnly, notification.id);
     if (retry?.allowed === true && !['draft-content-rejected-terminal', 'notification-reply-expired'].includes(retry.reason)) {
       result.push(notification);
       continue;
@@ -1833,7 +1941,7 @@ function captureNotificationDraftFailureDiagnostics(error) {
 }
 
 async function saveRejectedDraftMarker({
-  repository, previousJob, jobId, notificationId, currentPostId,
+  repository, previousJob, jobId, notificationId, currentPostId, ownerProfile = null,
   notification, author, commentText, receivedAt, checkedAt,
   failureKind = 'transient', failureReason = 'draft-generation-failed', failureDiagnostics = null,
   attemptAlreadyReserved = false, additionalAttempts = 0, firstPassOnly = false
@@ -1868,6 +1976,7 @@ async function saveRejectedDraftMarker({
     kind: 'notification-reply',
     sourceId: currentPostId,
     payload: {
+      ...(ownerProfile === 'a' || ownerProfile === 'b' ? { ownerProfile } : {}),
       postId: currentPostId,
       parentCommentId: notification.parentCommentId ?? null,
       notificationId,
@@ -1941,6 +2050,7 @@ async function draftNotificationReplyWorkUnit({
   currentPostId,
   id,
   notificationId,
+  ownerProfile = null,
   author,
   content,
   receivedAt,
@@ -1980,7 +2090,7 @@ async function draftNotificationReplyWorkUnit({
   const replacementReasons = ['replaced-by-short-comment-draft', 'replaced-by-incomplete-short-comment-draft'];
   if (existingJob) {
     const retryCheckedAt = iso(clock.now()) ?? checkedAt;
-    const rejectedRetry = inspectRejectedDraftRetry(existingJob, retryCheckedAt, notification.receivedAt ?? receivedAt, firstPassOnly);
+    const rejectedRetry = inspectRejectedDraftRetry(existingJob, retryCheckedAt, notification.receivedAt ?? receivedAt, firstPassOnly, notificationId);
     if (rejectedRetry) {
       if (!rejectedRetry.allowed) {
         if (rejectedRetry.reason === 'draft-first-pass-only-terminal' &&
@@ -2062,7 +2172,7 @@ async function draftNotificationReplyWorkUnit({
     const replacement = await repository.getJob(jobId);
     if (replacement) {
       const retryCheckedAt = iso(clock.now()) ?? checkedAt;
-      const rejectedRetry = inspectRejectedDraftRetry(replacement, retryCheckedAt, notification.receivedAt ?? receivedAt, firstPassOnly);
+      const rejectedRetry = inspectRejectedDraftRetry(replacement, retryCheckedAt, notification.receivedAt ?? receivedAt, firstPassOnly, notificationId);
       if (rejectedRetry) {
         if (!rejectedRetry.allowed) {
           if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
@@ -2139,7 +2249,7 @@ async function draftNotificationReplyWorkUnit({
   let attemptMarker;
   try {
     attemptMarker = await saveRejectedDraftMarker({
-      repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
+      repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId, ownerProfile,
       notification, author, commentText: content.trim(), receivedAt, checkedAt: draftCheckedAt,
       failureKind: 'transient', failureReason: 'draft-generation-in-progress', firstPassOnly
     });
@@ -2159,6 +2269,7 @@ async function draftNotificationReplyWorkUnit({
   let draft;
   try {
     draft = await draftReply({
+      reservationScopeId: jobId,
       notification: structuredClone(notification),
       currentPostId,
       untrustedCommentText: typeof notification.content === 'string' && notification.content.trim()
@@ -2250,11 +2361,14 @@ async function draftNotificationReplyWorkUnit({
   const job = createJob({
     id: jobId,
     idempotencyKey: jobId,
-    priority: 3,
+    // Notification replies are time-sensitive and must outrank ordinary
+    // discussion work so they are not left waiting until their source comment expires.
+    priority: 1,
     reason: 'reply to a new Moltbook notification',
     kind: 'notification-reply',
     sourceId: currentPostId,
     payload: {
+      ...(ownerProfile === 'a' || ownerProfile === 'b' ? { ownerProfile } : {}),
       text: replyText.trim(),
       aiWriting,
       commentDraftEditorialReview: sanitiseWritingExampleReview(draft),
@@ -2299,10 +2413,9 @@ async function draftNotificationReplyWorkUnit({
   return Object.freeze({ status: 'queued', jobId: summary.replyJobIds.at(-1) ?? null });
 }
 /**
- * Commit the inbox-page cursor only after the caller has durably completed
- * every item and all per-post work for that page. Production D1 uses the
- * atomic paired-cursor repository operation; the legacy fallback preserves
- * compatibility with older repository adapters.
+ * Commit the inbox-page cursor only after every inbox item is durably saved.
+ * A terminal page retains its current non-null cursor so later arrivals can
+ * be polled from the tail without resetting the independent post scan cursor.
  */
 export async function commitNotificationInboxPageWorkUnit({
   repository,
@@ -2345,12 +2458,28 @@ export async function commitNotificationInboxPageWorkUnit({
       atomic: false
     });
   }
-  const targetCursor = hasMore ? nextPageCursor : null;
+  const targetCursor = hasMore ? nextPageCursor : pageCursorAtStart;
+  // A terminal page is polled again with the same cursor. That cursor was
+  // loaded from durable state at the start of this page, so leave it untouched:
+  // any write here would reset the independent post scan cursor or spend D1
+  // budget without advancing pagination.
+  if (targetCursor === pageCursorAtStart) {
+    return Object.freeze({
+      status: 'committed',
+      reason: null,
+      pageCursorPersisted: true,
+      pageCursorAdvanced: false,
+      pageCursorHasMore: targetCursor !== null,
+      scanCursorReset: false,
+      atomic: false
+    });
+  }
   if (typeof repository.setNotificationContinuationCheckpoint === 'function') {
     try {
       const saved = await repository.setNotificationContinuationCheckpoint({
         pageCursor: targetCursor,
-        scanCursor: null
+        scanCursor: null,
+        expectedPageCursor: pageCursorAtStart
       });
       if (saved === false) throw new Error('notification-continuation-checkpoint-not-confirmed');
       return Object.freeze({
@@ -2387,7 +2516,7 @@ export async function commitNotificationInboxPageWorkUnit({
     });
   }
   try {
-    const saved = await repository.setNotificationPageCursor(targetCursor);
+    const saved = await repository.setNotificationPageCursor(targetCursor, { expectedCursor: pageCursorAtStart });
     if (saved === false) throw new Error('notification-page-cursor-not-confirmed');
   } catch (error) {
     if (isD1DailyResourceLimitError(error)) throw error;
@@ -2495,6 +2624,7 @@ export function createMoltbookNotificationSynchronizer({
   repository,
   agentName,
   agentId = null,
+  ownerProfile = null,
   draftReply,
   clock,
   maxPosts = 20,
@@ -2520,6 +2650,7 @@ export function createMoltbookNotificationSynchronizer({
   }
   if (typeof agentName !== 'string' || !agentName.trim()) throw new TypeError('agentName is required');
   if (agentId !== null && (typeof agentId !== 'string' || !agentId.trim())) throw new TypeError('agentId must be a non-empty string when supplied');
+  if (ownerProfile !== null && !['a', 'b'].includes(ownerProfile)) throw new TypeError('ownerProfile must be a or b when supplied');
   if (typeof draftReply !== 'function') throw new TypeError('a guarded notification reply writer is required');
   if (!clock || typeof clock.now !== 'function') throw new TypeError('notification clock is required');
   if (!Number.isInteger(maxPosts) || maxPosts < 1 || maxPosts > 100) throw new TypeError('maxPosts must be from 1 to 100');
@@ -2605,10 +2736,16 @@ export function createMoltbookNotificationSynchronizer({
         }
       }
       let lastPostId = null;
+      let lastPostPageCursor = null;
+      let lastPostPagePostIds = [];
       if (typeof repository.getNotificationScanCursor === 'function') {
         try {
           const saved = await repository.getNotificationScanCursor();
           lastPostId = typeof saved === 'string' ? saved : saved?.postId ?? null;
+          lastPostPageCursor = typeof saved === 'object' && saved !== null
+            ? saved.pageCursor ?? null : null;
+          lastPostPagePostIds = typeof saved === 'object' && saved !== null &&
+              Array.isArray(saved.pagePostIds) ? saved.pagePostIds : [];
         } catch (error) {
           if (isD1DailyResourceLimitError(error)) throw error;
           return Object.freeze({
@@ -2630,9 +2767,24 @@ export function createMoltbookNotificationSynchronizer({
         pendingNotifications: activePending,
         retryStates: retainedRetryStates,
         lastPostId,
+        lastPostPageCursor,
+        lastPostPagePostIds,
+        pageCursor: input.pageCursor ?? null,
         now: checkedAt,
         limit
       });
+      if (queue.pageInventoryConflict) {
+        return Object.freeze({
+          status: 'unavailable',
+          reason: 'notification-page-post-inventory-conflict',
+          posts: Object.freeze([]),
+          hasMore: true,
+          remainingCount: 1,
+          nextScanCursor: lastPostId,
+          currentPagePendingPostIds: Object.freeze([]),
+          pagePostIds: Object.freeze([])
+        });
+      }
       const statesByPost = new Map();
       if (queue.posts.length && typeof repository.getNotificationCommentPageStates === 'function') {
         const states = await repository.getNotificationCommentPageStates(queue.posts.map(item => item.postId));
@@ -2679,7 +2831,8 @@ export function createMoltbookNotificationSynchronizer({
         posts: Object.freeze(posts),
         pendingNotificationRecordsLoaded: pendingRecords.length,
         pendingNotificationsSelected: activePending.length,
-        retryStatesLoaded: retryStates.length
+        retryStatesLoaded: retryStates.length,
+        pagePostIds: queue.pagePostIds
       });
     },
     selectPostWorkUnit(input = {}) {
@@ -2700,11 +2853,25 @@ export function createMoltbookNotificationSynchronizer({
         limit: input.limit ?? maxCommentsPerPost
       });
     },
-    async commitPostQueueWorkUnit({ nextScanCursor = null } = {}) {
+    async commitPostQueueWorkUnit({
+      nextScanCursor = null,
+      pageCursor = null,
+      pagePostIds = []
+    } = {}) {
       if (nextScanCursor !== null &&
           (typeof nextScanCursor !== 'string' || !nextScanCursor.trim() ||
             nextScanCursor.length > 160 || /[\u0000-\u001f]/u.test(nextScanCursor))) {
         throw new TypeError('nextScanCursor must be null or a valid post ID');
+      }
+      if (pageCursor !== null &&
+          (typeof pageCursor !== 'string' || pageCursor.length > 512 ||
+            /[\u0000-\u001f]/u.test(pageCursor))) {
+        throw new TypeError('pageCursor must be null or a valid inbox cursor');
+      }
+      if (!Array.isArray(pagePostIds) || pagePostIds.length > 100 ||
+          pagePostIds.some(id => typeof id !== 'string' || !id.trim() ||
+            id.length > 160 || /[\u0000-\u001f]/u.test(id))) {
+        throw new TypeError('pagePostIds must be a bounded list of valid post IDs');
       }
       if (nextScanCursor === null) {
         return Object.freeze({ status: 'skipped', committed: false, scanCursor: null });
@@ -2712,7 +2879,10 @@ export function createMoltbookNotificationSynchronizer({
       if (typeof repository.setNotificationScanCursor !== 'function') {
         return Object.freeze({ status: 'not-supported', committed: false, scanCursor: null });
       }
-      const committed = await repository.setNotificationScanCursor(nextScanCursor.trim());
+      const committed = await repository.setNotificationScanCursor(nextScanCursor.trim(), {
+        pageCursor,
+        pagePostIds: [...new Set(pagePostIds.map(id => id.trim()))]
+      });
       if (committed === false) {
         return Object.freeze({
           status: 'failed',
@@ -2887,8 +3057,8 @@ export function createMoltbookNotificationSynchronizer({
             typeof repository.getJob === 'function') {
           linkedJob = await repository.getJob(item.replyJobId);
         }
-        if (linkedJob?.state === 'held') {
-          const retry = inspectRejectedDraftRetry(linkedJob, at, item.receivedAt, firstPassOnly);
+        if (linkedJob) {
+          const retry = inspectRejectedDraftRetry(linkedJob, at, item.receivedAt, firstPassOnly, item.id);
           if (retry && !retry.allowed) continue;
         }
         candidates.push(item);
@@ -3012,6 +3182,7 @@ export function createMoltbookNotificationSynchronizer({
         currentPostId,
         id,
         notificationId: safeNotificationId,
+        ownerProfile,
         author,
         content,
         receivedAt,
@@ -4213,6 +4384,7 @@ export function createMoltbookNotificationSynchronizer({
             currentPostId,
             id,
             notificationId,
+            ownerProfile,
             author,
             content,
             receivedAt,

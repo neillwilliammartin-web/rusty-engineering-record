@@ -20,7 +20,7 @@ function sourceContext(recommendation, source) {
  * Three bounded, sequential specialist calls. Each role sees the previous
  * role's output; none can change Rusty or execute a recommendation.
  */
-export async function runImprovementCouncil({ draftRecommendation, recommendation, source } = {}) {
+export async function runImprovementCouncil({ draftRecommendation, recommendation, source, reservationScopeId = null } = {}) {
   if (typeof draftRecommendation !== 'function') throw new TypeError('research recommendation writer is required');
   if (!recommendation || !source) throw new TypeError('recommendation and source evidence are required');
 
@@ -29,6 +29,7 @@ export async function runImprovementCouncil({ draftRecommendation, recommendatio
   const subject = 'Rusty self-improvement council: ' + clean(evidence.title).slice(0, 120);
   const base = {
     kind: 'recommendation',
+    reservationScopeId,
     subject,
     sourceText,
     maxInputChars: 2_048,

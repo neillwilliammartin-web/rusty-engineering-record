@@ -147,6 +147,60 @@ test('Profile B without pending submissions remains read-only when no community 
   assert.equal(step.calls.length, 1);
 });
 
+test('profile-check-only path checks the assigned profile after the 38-step work threshold', async () => {
+  const step = durableStep();
+  let profileChecks = 0;
+  let heartbeatRunnerCalls = 0;
+  let jobListReads = 0;
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() {
+        jobListReads += 1;
+        throw new Error('profile-check-only must not inspect pending submissions');
+      },
+      async listDueJobs() {
+        jobListReads += 1;
+        throw new Error('profile-check-only must not load public jobs');
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      platform: {
+        async checkPublicProfile() {
+          profileChecks += 1;
+          return { available: true, profile: { name: 'rustybollocks' } };
+        }
+      },
+      storage: {}
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ stepCount: 39 }),
+    env: {},
+    profileCheckOnly: true,
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => {
+      heartbeatRunnerCalls += 1;
+      throw new Error('profile-check-only must not enter the heartbeat action runner');
+    }
+  });
+
+  assert.equal(result.status, 'profile-check-only');
+  assert.equal(result.profileCheckSummary?.available, true);
+  assert.equal(result.profileCheckSummary?.profileName, 'rustybollocks');
+  assert.equal(profileChecks, 1);
+  assert.equal(jobListReads, 0);
+  assert.equal(heartbeatRunnerCalls, 0);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.envelope.stepCount, 40);
+  assert.equal(result.envelope.phase, 'notification-page');
+  assert.equal(step.calls.length, 1);
+});
+
 test('same-heartbeat continuation selects comments and replies only', async () => {
   const step = durableStep();
   const calls = [];
@@ -666,20 +720,25 @@ test('fresh public-action preparation accepts a valid UTC date and preserves its
     heartbeatRunner: async input => {
       assert.equal(input.deferPublicSubmissionToCoordinator, true);
       return {
-        status: 'prepared',
+        status: 'research-pending',
         job,
         preparedPublicAction: {
           actionId,
           kind: 'notification-reply',
           reservationId,
-          utcDate: '2026-12-22'
+          utcDate: '2026-12-22',
         },
         publicWrites: 0
       };
     }
   });
 
+  // The heartbeat wrapper is research-pending, while the durable preparation
+  // checkpoint is the persisted `prepared` result returned by this coordinator.
   assert.equal(result.status, 'prepared');
+  assert.equal(result.envelope.phase, 'public-submit');
+  assert.equal(result.envelope.workUnit.recordId, actionId);
+  assert.equal(result.envelope.workUnit.reservationId, reservationId);
   assert.equal(result.preparedPublicAction.actionId, actionId);
   assert.equal(result.preparedPublicAction.reservationId, reservationId);
   assert.equal(result.preparedPublicAction.utcDate, '2026-12-22');
@@ -798,7 +857,13 @@ test('Profile B can prepare a fresh ordinary comment but cannot publish unrelate
           actionId: commentJob.id,
           kind: 'ordinary-comment',
           reservationId,
-          utcDate: '2026-12-22'
+          utcDate: '2026-12-22',
+          sourcePostReadback: {
+            status: 'available',
+            postId: commentJob.sourceId,
+            contentLength: 80,
+            checkedAt: now
+          }
         },
         publicWrites: 0
       };
@@ -1239,7 +1304,13 @@ test('public-action continuation reuses only the exact active heartbeat lease an
           actionId: independentComment.id,
           kind: independentComment.kind,
           reservationId: null,
-          utcDate: '2026-12-22'
+          utcDate: '2026-12-22',
+          sourcePostReadback: {
+            status: 'available',
+            postId: independentComment.sourceId,
+            contentLength: 80,
+            checkedAt: scheduledAt
+          }
         },
         publicWrites: 0,
         profileCheck: profileCheckSummary
@@ -1662,7 +1733,8 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   });
   const runtime = {
     repository: {
-      async getHeartbeatState() { return heartbeatState(); },
+      async getHeartbeatLeaseState() { calls.push(['lease-read']); return heartbeatState(); },
+      async getHeartbeatState() { calls.push(['full-state-read']); return heartbeatState(); },
       async getJob(id) {
         calls.push(['get-job', id]);
         return job;
@@ -1737,6 +1809,10 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   assert.ok(calls.some(call => call[0] === 'save-receipt' &&
     call[1] === actionId && call[2] === 'accepted'));
   assert.equal(calls.filter(call => call[0] === 'POST').length, 1);
+  assert.equal(calls.filter(call => call[0] === 'lease-read').length, 2,
+    'preflight and comment submission use the one-read lease accessor');
+  assert.equal(calls.filter(call => call[0] === 'full-state-read').length, 0,
+    'comment submission does not refresh the unrelated daily post-count ledger');
   assert.equal(step.calls[0].options.retries.limit, 0);
 
   const replay = await runPublicActionSubmissionStep({
@@ -1749,6 +1825,61 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   assert.equal(calls.filter(call => call[0] === 'POST').length, 1);
 });
 
+
+test('public-submit keeps the full daily post-count read and defers at the five-post limit', async () => {
+  const step = durableStep();
+  const calls = [];
+  const day = now.slice(0, 10);
+  const postJob = { ...job, kind: 'post', payload: { text: 'A scheduled original post.' } };
+  const postIntent = { ...intent, kind: 'post', payload: postJob.payload, workProfile: 'a' };
+  const postMarker = {
+    ...marker, actionId, jobId: postJob.id, idempotencyKey: postIntent.idempotencyKey,
+    state: 'prepared', preparedAt: now, startedAt: null, usageReservationId: null
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatLeaseState() { calls.push('lease'); return heartbeatState(); },
+      async getHeartbeatState() {
+        calls.push('full');
+        return {
+          ...heartbeatState(),
+          postCountReadbackStatusByUtcDate: { [day]: 'available' },
+          postCountByUtcDate: { [day]: 5 }
+        };
+      },
+      async getJob(id) { assert.equal(id, actionId); return postJob; },
+      async getPublicActionIntent(id) { assert.equal(id, actionId); return postIntent; },
+      async getPublicActionSubmission(id) { assert.equal(id, actionId); return postMarker; },
+      async updateJob(updated) { calls.push(['update-job', updated.reason]); return true; }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async beginPublicActionSubmission() { throw new Error('post at daily limit must not start'); },
+        async savePublicActionSubmissionReceipt() { throw new Error('post at daily limit must not save a receipt'); }
+      },
+      platform: { async submit() { calls.push('POST'); throw new Error('post at daily limit must not submit'); } }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'a' })
+  };
+  const result = await runPublicActionSubmissionStep({
+    step,
+    envelope: envelope({
+      workProfile: 'a', phase: 'public-submit',
+      workUnit: { kind: 'public-submit', recordId: actionId, reservationId: null },
+      stepCount: 3
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+  assert.equal(result.status, 'deferred-before-submission');
+  assert.equal(calls.filter(call => call === 'lease').length, 2);
+  assert.equal(calls.filter(call => call === 'full').length, 1,
+    'original posts retain the authoritative daily attempt-count read');
+  assert.deepEqual(calls.filter(call => Array.isArray(call) && call[0] === 'update-job'),
+    [['update-job', 'utc-daily-post-limit-reached']]);
+  assert.equal(calls.includes('POST'), false);
+});
 test('public-submit step fails closed when its prepared marker is missing', async () => {
   const calls = [];
   const runtime = {
@@ -2415,7 +2546,8 @@ test('readback step recovers a started marker with GET only and checkpoints hear
       assert.equal(id, actionId);
       return savedJob;
     },
-    async getHeartbeatState() { return heartbeatState(); },
+    async getHeartbeatLeaseState() { calls.push('lease-state'); return heartbeatState(); },
+    async getHeartbeatState() { calls.push('full-state'); throw new Error('matching workflow state must avoid a daily post-count refresh'); },
     async completePublicActionSubmissionReadback(id, resolution) {
       calls.push(['complete-marker', id, resolution.state]);
       return { status: resolution.state === 'uncertain' ? 'pending' : 'completed' };
@@ -2475,6 +2607,7 @@ test('readback step recovers a started marker with GET only and checkpoints hear
       stepCount: 2
     }),
     env: {},
+    heartbeatState: heartbeatState(),
     runtimeFactory: () => runtime
   });
 
@@ -2485,6 +2618,8 @@ test('readback step recovers a started marker with GET only and checkpoints hear
   assert.equal(result.envelope.phase, 'notification-page');
   assert.equal(calls.some(call => call[0] === 'POST'), false);
   assert.equal(calls.filter(call => call[0] === 'GET').length, 1);
+  assert.equal(calls.filter(call => call === 'lease-state').length, 1);
+  assert.equal(calls.filter(call => call === 'full-state').length, 0);
   assert.ok(calls.some(call => call[0] === 'record-outcome' &&
     call[1] === 'unknown-before-recovery' && call[2] === 'uncertain'));
   assert.equal(step.calls[0].options.retries.limit, 0);
@@ -4230,3 +4365,56 @@ test('an exact rendered comment card lets a pending reply yield to independent P
   assert.equal(result.actionId, independentComment.id);
   assert.deepEqual(calls, [['save-preparation', independentComment.id]]);
 });
+test('Workflow public-action preparation stops at the D1 handoff fence before a submit work unit exists', async () => {
+  const step = durableStep();
+  const calls = [];
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs() { return [job]; }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation() {
+          calls.push('prepare');
+          throw new Error('rusty-public-action-authority-fenced');
+        },
+        async beginPublicActionSubmission() {
+          calls.push('begin');
+          return { status: 'started' };
+        }
+      },
+      platform: {
+        async submit() {
+          calls.push('POST');
+          return { accepted: true };
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+
+  await assert.rejects(() => runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => ({
+      status: 'research-pending',
+      job,
+      preparedPublicAction: {
+        actionId,
+        kind: 'notification-reply',
+        reservationId: 'usage-reservation:fenced',
+        utcDate: '2026-12-22'
+      },
+      publicWrites: 0
+    })
+  }), /rusty-public-action-authority-fenced/u);
+
+  assert.deepEqual(calls, ['prepare']);
+  assert.equal(step.calls.length, 1);
+});
+

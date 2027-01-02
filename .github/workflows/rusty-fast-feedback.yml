@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: rusty-fast-pr-${{ github.event.pull_request.number }}
+  group: rusty-fast-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
   cancel-in-progress: true
 
 jobs:

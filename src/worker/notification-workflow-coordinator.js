@@ -159,6 +159,7 @@ export async function runNotificationPostQueueSelectionStep({
   now,
   homeActivityRows = [],
   currentPagePostIds = [],
+  inboxPageCursor = null,
   limit = 9,
   runtimeFactory = createRustyWorkerRuntime
 } = {}) {
@@ -178,6 +179,11 @@ export async function runNotificationPostQueueSelectionStep({
       currentPagePostIds.some(id => typeof id !== 'string' || !id.trim() ||
         id.length > 160 || /[\u0000-\u001f]/u.test(id))) {
     throw new TypeError('notification post queue home activity or current-page post IDs are invalid');
+  }
+  if (inboxPageCursor !== null &&
+      (typeof inboxPageCursor !== 'string' || inboxPageCursor.length > 512 ||
+        /[\u0000-\u001f]/u.test(inboxPageCursor))) {
+    throw new TypeError('notification post queue inbox cursor is invalid');
   }
   if (!Number.isInteger(limit) || limit < 1 || limit > 9) {
     throw new RangeError('notification post queue limit must be from 1 to 9');
@@ -215,6 +221,7 @@ export async function runNotificationPostQueueSelectionStep({
         checkedAt,
         homeActivityRows,
         currentPagePostIds,
+        pageCursor: inboxPageCursor,
         limit
       });
       if (!result || typeof result.status !== 'string') {
@@ -272,6 +279,16 @@ export async function runNotificationPostQueueSelectionStep({
       if (nextScanCursor !== null && !validPostQueueCursor(nextScanCursor)) {
         throw new TypeError('notification post queue scan cursor is invalid');
       }
+      const currentPagePendingPostIds = Array.isArray(result.currentPagePendingPostIds)
+        ? [...new Set(result.currentPagePendingPostIds)]
+        : [];
+      if (currentPagePendingPostIds.some(id => !/^[A-Za-z0-9_-]{1,160}$/u.test(id))) {
+        throw new TypeError('notification post queue contains an invalid current-page post ID');
+      }
+      const pagePostIds = Array.isArray(result.pagePostIds) ? [...new Set(result.pagePostIds)] : [];
+      if (pagePostIds.length > 100 || pagePostIds.some(id => !/^[A-Za-z0-9_-]{1,160}$/u.test(id))) {
+        throw new TypeError('notification post queue contains an invalid stable page inventory');
+      }
       const hasMore = result.hasMore === true;
       const remainingCount = result.remainingCount ?? 0;
       if (!Number.isInteger(remainingCount) || remainingCount < 0) {
@@ -284,6 +301,8 @@ export async function runNotificationPostQueueSelectionStep({
         hasMore,
         remainingCount,
         nextScanCursor,
+        currentPagePendingPostIds,
+        pagePostIds,
         pendingNotificationRecordsLoaded: result.pendingNotificationRecordsLoaded ?? null,
         pendingNotificationsSelected: result.pendingNotificationsSelected ?? null,
         retryStatesLoaded: result.retryStatesLoaded ?? null,
@@ -324,6 +343,9 @@ export async function runNotificationPostQueueSelectionStep({
     hasMore: persisted.hasMore === true,
     remainingCount: persisted.remainingCount,
     nextScanCursor: persisted.nextScanCursor,
+    currentPagePendingPostIds: Object.freeze(Array.isArray(persisted.currentPagePendingPostIds)
+      ? persisted.currentPagePendingPostIds : []),
+    pagePostIds: Object.freeze(Array.isArray(persisted.pagePostIds) ? persisted.pagePostIds : []),
     pendingNotificationRecordsLoaded: persisted.pendingNotificationRecordsLoaded,
     pendingNotificationsSelected: persisted.pendingNotificationsSelected,
     retryStatesLoaded: persisted.retryStatesLoaded,
@@ -683,6 +705,7 @@ export async function runNotificationPostSelectionWorkflow({
   now,
   homeActivityRows = [],
   currentPagePostIds = [],
+  inboxPageCursor = null,
   limit = 9,
   maxCommentWorkUnits = 12,
   runtimeFactory = createRustyWorkerRuntime
@@ -691,7 +714,7 @@ export async function runNotificationPostSelectionWorkflow({
     throw new RangeError('notification comment work-unit budget must be between 1 and 50');
   }
   const selected = await runNotificationPostQueueSelectionStep({
-    step, envelope, env, now, homeActivityRows, currentPagePostIds, limit, runtimeFactory
+    step, envelope, env, now, homeActivityRows, currentPagePostIds, inboxPageCursor, limit, runtimeFactory
   });
   let current = selected.envelope;
   if (selected.status !== 'available') {
@@ -707,6 +730,7 @@ export async function runNotificationPostSelectionWorkflow({
     });
   }
   let postsProcessed = 0;
+  const currentPagePendingPostIds = new Set(selected.currentPagePendingPostIds ?? []);
   let commentWorkUnitsProcessed = 0;
   let replyWorkPendingCount = selected.posts.reduce((sum, post) => {
     const count = post.pendingNotificationCount ?? post.pendingNotifications?.length ?? 0;
@@ -894,7 +918,9 @@ export async function runNotificationPostSelectionWorkflow({
             throw new TypeError('notification Workflow runtime is missing post queue cursor commit support');
           }
           const committed = await runtime.ports.notifications.commitPostQueueWorkUnit({
-            nextScanCursor: post.postId
+            nextScanCursor: post.postId,
+            pageCursor: inboxPageCursor,
+            pagePostIds: selected.pagePostIds
           });
           return { committed, subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot() };
         }
@@ -941,6 +967,9 @@ export async function runNotificationPostSelectionWorkflow({
   const finalEnvelope = current.workUnit === null && current.phase !== 'notification-page'
     ? createHeartbeatWorkflowEnvelope({ ...current, phase: 'notification-page' })
     : current;
+  const currentPageRemainingCount = Math.max(0, currentPagePendingPostIds.size -
+    selected.posts.slice(0, postsProcessed)
+      .filter(post => currentPagePendingPostIds.has(post.postId)).length);
   return Object.freeze({
     status: selected.hasMore || selected.remainingCount > 0 ? 'more-pending'
       : replyWorkPendingCount > 0 ? 'reply-work-pending' : 'complete',
@@ -951,7 +980,22 @@ export async function runNotificationPostSelectionWorkflow({
     cursorCheckpointed: true,
     hasMore: selected.hasMore,
     remainingCount: selected.remainingCount,
-    nextScanCursor: selected.nextScanCursor
+    nextScanCursor: selected.nextScanCursor,
+    currentPageRemainingCount,
+    // Compact diagnostics let the full offline replay distinguish queue
+    // starvation from inbox-page cursor holds without changing selection.
+    selectedPostIds: Object.freeze(selected.posts.map(post => post.postId)),
+    selectedPostDetails: Object.freeze(selected.posts.map(post => Object.freeze({
+      postId: post.postId,
+      isPrioritizedRetry: post.isPrioritizedRetry === true,
+      homeReportedCount: post.homeReportedCount ?? 0,
+      pendingNotificationCount: post.pendingNotificationCount ?? 0,
+      pageCursor: post.pageCursor ?? null,
+      pendingNotificationsTruncated: post.pendingNotificationsTruncated === true
+    }))),
+    currentPagePendingPostIds: Object.freeze([...currentPagePendingPostIds]),
+    pagePostIds: selected.pagePostIds,
+    inboxPageCursor
   });
 }
 
@@ -1661,7 +1705,8 @@ export async function runNotificationInboxPageCursorCommitStep({
   }
 
   if (persisted.committed.status === 'committed') {
-    const persistedPageCursor = persisted.committed.pageCursorHasMore ? nextCursor : null;
+    const persistedPageCursor = persisted.committed.pageCursorHasMore
+      ? (pageCommit.hasMore ? nextCursor : pageCursorAtStart) : null;
     const completed = advanceHeartbeatWorkflowEnvelope(active, {
       phase: 'notification-page',
       workUnit: null,
@@ -1689,7 +1734,8 @@ export async function runNotificationInboxPageCursorCommitStep({
       completedWorkUnit: true,
       cursor: {
         notificationPageCursor: cursorPersisted
-          ? (persisted.committed.pageCursorHasMore ? nextCursor : null)
+          ? (persisted.committed.pageCursorHasMore
+            ? (pageCommit.hasMore ? nextCursor : pageCursorAtStart) : null)
           : pageCursorAtStart
       },
       subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot

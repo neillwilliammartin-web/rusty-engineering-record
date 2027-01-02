@@ -47,3 +47,17 @@ The offline CPU profile exposed six fault-injection D1 wrappers in `tests/persis
 ## Batch-wrapper syntax correction — 2026-12-30T05:46:14Z UTC
 
 The next offline CPU run caught a JavaScript syntax error in the six forwarding wrappers: the new `async batch()` method lacked the comma after the preceding `prepare()` method. Added the separators and verified all six wrapper occurrences have valid object-method separation. Test-only correction commit: `85f5aa665e1ca874bd325f0e0a3b71345ff079ea`. The prior CPU run remains failed; exact-head rerun is required.
+
+
+## Superseding current workload limit — 2027-01-01T15:37Z UTC
+
+The 179-call workload in the original dated sections above is historical and is not the current candidate configuration.
+
+At current PR #1675 source head `f216529e7344f42ce3b87cf5f7363b3d0ed8121b`:
+
+- `src/domain/ai-invocation-limits.js` sets `AI_DAILY_INVOCATION_LIMIT = 189`.
+- The `AI_DAILY_WORKLOAD` call allowances in `src/worker/runtime-factory.js` sum to 189.
+- The monotonic per-UTC-day counter is consumed in the same reservation admission transaction before the provider call and is not refunded by zero-Neuron settlement, release, timeout or provider failure.
+- The source/workload alignment is enforced by regression tests; exact-head Source CI is still running at the time of this note.
+
+Use **189 AI invocations/day** as the current candidate limit. The separate general usage-reservation ceiling remains 1,000 attempts/day. This source correction does not prove the full live Rusty AI workload or provider Neuron headroom; those remain separate release gates.

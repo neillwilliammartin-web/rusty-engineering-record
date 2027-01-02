@@ -2,6 +2,7 @@ import { createJob, transitionJob } from '../domain/jobs.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { saveConfirmedConversationRecord } from './conversation-record.js';
 import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
+import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 import { getProfileCommentPacingHold } from '../domain/profile-comment-pacing.js';
 import { sanitiseCommentDraftEditorialReview } from '../content/writing-quality-spec.js';
@@ -70,7 +71,10 @@ function publicCommentVerificationStatus(readback, intent, state) {
     .includes(intent?.kind);
   if (!commentAction) return readback?.verificationStatus ?? 'unknown';
   const remoteId = typeof readback?.remoteId === 'string' ? readback.remoteId : '';
+  const threadOrParentRelationConfirmed = readback?.threadListed === true ||
+    (readback?.profileListed === true && readback?.parentRelationConfirmed === true);
   const exactVerifiedCommentBadge = state === 'visible' &&
+    threadOrParentRelationConfirmed &&
     readback?.verificationStatus === 'verified' &&
     readback?.renderedVerificationStatus === 'verified' &&
     readback?.renderedBadgeEvidence?.found === true &&
@@ -148,6 +152,17 @@ function reservationKey(job, now) {
   return `${job.idempotencyKey}:community:${now.slice(0, 10)}:${attempt}`;
 }
 
+function communityAttemptIntentId(jobId, attemptNumber) {
+  const suffix = `:community:${attemptNumber}`;
+  if (jobId.length + suffix.length <= 512) return jobId + suffix;
+  let hash = 2166136261;
+  for (let index = 0; index < jobId.length; index += 1) {
+    hash ^= jobId.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `community:${(hash >>> 0).toString(36)}${suffix}`;
+}
+
 function replacePayload(job, payload) {
   return createJob({ ...job, payload });
 }
@@ -222,6 +237,11 @@ function nextRecoveryCheck(now) {
   return new Date(Date.parse(now) + 30 * 60_000).toISOString();
 }
 
+function isPublicActionAuthorityFenced(error) {
+  const message = typeof error?.message === 'string' ? error.message : String(error ?? '');
+  return message.includes('rusty-public-action-authority-fenced');
+}
+
 async function saveJob(job, storage, jobs) {
   if (Array.isArray(jobs)) {
     const index = jobs.findIndex(item => item.id === job.id);
@@ -262,7 +282,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
   } else if (state === 'not-visible' && safeToRetry) {
     resolution = { state: 'not-visible', retryable: true, reason: 'reused-reservation-publicly-not-visible-after-confirmed-unsent-or-rejected-transport' };
-    await storage.releaseCommunityAction(reservation.idempotencyKey, { now, verifiedNotVisible: true });
+    await storage.releaseCommunityAction(reservation.idempotencyKey, { now, verifiedNotVisible: true, transportOutcome: priorTransport });
   } else {
     // An accepted, timed-out or otherwise uncertain transport is never resent
     // merely because a later readback cannot see it. Keep the reservation
@@ -287,6 +307,21 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     publicReadbackEvidence: readback,
     submissionEvidence: previousOutcome?.submissionEvidence ?? null
   });
+  let submissionMarkerCompleted = true;
+  let submissionMarkerPending = false;
+  if (typeof storage.getPublicActionSubmission === 'function') {
+    const existingSubmission = await storage.getPublicActionSubmission(intent.id);
+    if (existingSubmission) {
+      if (resolution.state === 'uncertain') {
+        submissionMarkerPending = true;
+      } else {
+        const completed = await storage.completePublicActionSubmissionReadback(
+          intent.id, resolution, now
+        );
+        submissionMarkerCompleted = ['completed', 'already-completed'].includes(completed?.status);
+      }
+    }
+  }
   let conversationSaved = true;
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
     try { await saveConfirmedConversationRecord({ job, now, readback, storage, preserveExisting: true }); }
@@ -347,9 +382,20 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   let updated;
   if (!conversationSaved) updated = transitionJob(running, 'held', { reason: 'conversation-record-save-not-confirmed', nextAttemptAt: nextRecoveryCheck(now) });
   else if (!followedRecordSaved) updated = transitionJob(running, 'held', { reason: 'followed-agent-record-save-not-confirmed', nextAttemptAt: nextRecoveryCheck(now) });
+  else if (!submissionMarkerCompleted) updated = transitionJob(running, 'held', {
+    reason: 'community-action-submission-readback-marker-not-confirmed',
+    nextAttemptAt: nextRecoveryCheck(now)
+  });
   else if (resolution.state === 'visible') updated = transitionJob(running, 'completed', { reason: resolution.reason });
   else if (resolution.state === 'not-visible' && safeToRetry) {
-    const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
+    const currentAttempt = Number.isSafeInteger(running.payload?.communityAttemptNumber) &&
+      running.payload.communityAttemptNumber > 0 ? running.payload.communityAttemptNumber : 1;
+    const retryable = replacePayload(running, {
+      ...(running.payload ?? {}),
+      communityReservationKey: null,
+      communityActionIntentId: null,
+      communityAttemptNumber: currentAttempt + 1
+    });
     updated = defer(retryable, resolution.reason, new Date(Date.parse(now) + PUBLIC_ACTION_MIN_GAP_MS).toISOString());
   } else updated = transitionJob(running, 'held', {
     reason: resolution.reason,
@@ -383,6 +429,8 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     verificationStatus: submissionEvidence?.verificationStatus ?? 'unknown',
     verificationReason: submissionEvidence?.verificationReason ?? null,
     publicVerificationStatus,
+    submissionMarkerCompleted,
+    submissionMarkerPending,
     publicWrites: 0,
     ordinaryCommentsSent: 0,
     reconciledExistingReservation: true,
@@ -392,13 +440,15 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   };
 }
 
-export async function executeCommunityActionJob({ job, now, storage, communityActions, jobs, workProfile = null, readbackOnly = false }) {
+export async function executeCommunityActionJob({ job, now, storage, communityActions, jobs, workProfile = null, readbackOnly = false, heartbeatId = null }) {
   const observedAt = iso(now);
   if (!job || !['follow-agent', 'thread-participation'].includes(job.kind)) {
     throw new TypeError('follow or thread participation job required');
   }
   const requiredMethods = ['saveIntent', 'recordOutcome', 'updateJob', 'reserveCommunityAction',
-    'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction'];
+    'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction',
+    'savePublicActionPreparation', 'beginPublicActionSubmission',
+    'savePublicActionSubmissionReceipt', 'completePublicActionSubmissionReadback'];
   if (job.kind === 'thread-participation') {
     requiredMethods.push('getCommunityActionReservation', 'getBudgetSnapshot', 'getCommunityActionBudgetSnapshot');
   } else if (readbackOnly && job.kind === 'follow-agent') {
@@ -407,6 +457,21 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   const missingStorageMethods = requiredMethods.filter(method => typeof storage?.[method] !== 'function');
   if (!storage || missingStorageMethods.length) {
     return { status: 'safe-work-pending', reason: `community-action-budget-store-unavailable:${missingStorageMethods.join(',')}`, publicWrites: 0, ordinaryCommentsSent: 0 };
+  }
+
+  // The Activity-Control store has a separate manifest claim state machine.
+  // This shared executor currently has no atomic reservation-to-claim handoff
+  // for either community action kind, so never let it bypass that authority
+  // and submit directly through the community port. The D1-backed path has no
+  // claimAction method and is unchanged.
+  if (typeof storage.claimAction === 'function') {
+    return {
+      status: 'safe-work-pending',
+      reason: 'atomic-community-action-claim-not-integrated',
+      publicWrites: 0,
+      ordinaryCommentsAttempted: 0,
+      ordinaryCommentsSent: 0
+    };
   }
   if (!communityActions || typeof communityActions.submit !== 'function' || typeof communityActions.readback !== 'function') {
     return { status: 'safe-work-pending', reason: 'community-action-port-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
@@ -468,15 +533,41 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       };
     }
   }
-  const { communityReservationKey: _reservationKey, ...publicPayload } = job.payload ?? {};
+
+  // A due retry can be loaded from D1 as deferred. Preparation is permitted
+  // only for queued/running owners, so normalise that due retry to queued
+  // before saving its new immutable intent and reservation-bound marker.
+  if (!readbackOnly && job.state === 'deferred') {
+    const queued = transitionJob(job, 'queued', { reason: 'community-action-retry-ready' });
+    await saveJob(queued, storage, jobs);
+    job = queued;
+  }
+  const communityActionKind = ['follow-agent', 'thread-participation'].includes(job.kind);
+  const communityAttemptNumber = Number.isSafeInteger(job.payload?.communityAttemptNumber) &&
+    job.payload.communityAttemptNumber > 0 ? job.payload.communityAttemptNumber : 1;
+  const currentCommunityReservationKey = communityActionKind
+    ? reservationKey(job, observedAt) : null;
+  const { communityReservationKey: _reservationKey, communityActionIntentId: _communityActionIntentId,
+    communityAttemptNumber: _communityAttemptNumber, communityWorkProfile: _communityWorkProfile,
+    ...publicPayload } = job.payload ?? {};
+  const legacyCommunityRecovery = communityActionKind && communityAttemptNumber === 1 &&
+    !job.payload?.communityActionIntentId &&
+    (readbackOnly || ['held', 'deferred', 'completed'].includes(job.state));
+  const legacyCommunityIntentId = communityActionKind &&
+    (legacyCommunityRecovery || job.payload?.communityReservationKey) ? job.id : null;
+  const hasStoredCommunityWorkProfile = Object.prototype.hasOwnProperty.call(job.payload ?? {}, 'communityWorkProfile');
+  const communityWorkProfile = hasStoredCommunityWorkProfile ? job.payload.communityWorkProfile : workProfile;
   let intent = createPublicActionIntent({
-    id: job.id,
-    idempotencyKey: job.idempotencyKey,
+    id: communityActionKind
+      ? (job.payload?.communityActionIntentId ?? legacyCommunityIntentId ??
+        communityAttemptIntentId(job.id, communityAttemptNumber))
+      : job.id,
+    idempotencyKey: communityActionKind ? currentCommunityReservationKey : job.idempotencyKey,
     kind: job.kind,
     sourceId: job.sourceId,
     payload: publicPayload,
     createdAt: job.createdAt ?? observedAt,
-    ...(workProfile === 'a' || workProfile === 'b' ? { workProfile } : {})
+    ...(communityWorkProfile === 'a' || communityWorkProfile === 'b' ? { workProfile: communityWorkProfile } : {})
   });
 
   if (!readbackOnly && job.kind === 'follow-agent') {
@@ -503,7 +594,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     await saveJob(job, storage, jobs);
   }
   if (job.kind === 'thread-participation' || (readbackOnly && job.kind === 'follow-agent')) {
-    const proposedReservationKey = reservationKey(job, observedAt);
+    const proposedReservationKey = currentCommunityReservationKey ?? reservationKey(job, observedAt);
     try {
       existingCommunityReservation = await storage.getCommunityActionReservation(proposedReservationKey);
     } catch (error) {
@@ -591,12 +682,22 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
 
   let intentSaved = false;
   try {
-    if (job.payload?.communityReservationKey && typeof storage.getPublicActionIntent === 'function') {
-      const savedIntent = await storage.getPublicActionIntent(job.id);
-      intentSaved = Boolean(savedIntent && savedIntent.idempotencyKey === intent.idempotencyKey &&
-        savedIntent.kind === intent.kind && savedIntent.sourceId === intent.sourceId &&
-        JSON.stringify(savedIntent.payload) === JSON.stringify(intent.payload));
+    if (communityActionKind &&
+        (job.payload?.communityReservationKey || readbackOnly || legacyCommunityRecovery) &&
+        typeof storage.getPublicActionIntent === 'function') {
+      const savedIntentId = job.payload.communityActionIntentId ?? job.id;
+      const savedIntent = await storage.getPublicActionIntent(savedIntentId);
+      // During GET-only recovery, the immutable saved intent is authoritative.
+      // Older queue rows may have incomplete or drifted source/payload fields;
+      // do not reconstruct a different target from the mutable job. Normal
+      // reservation reuse still requires an exact job-to-intent match.
+      intentSaved = Boolean(savedIntent && savedIntent.id === savedIntentId &&
+        savedIntent.kind === intent.kind && (readbackOnly ||
+          (savedIntent.sourceId === intent.sourceId &&
+           JSON.stringify(savedIntent.payload) === JSON.stringify(intent.payload))));
       if (intentSaved) intent = createPublicActionIntent(savedIntent);
+    } else if (communityActionKind && typeof storage.savePublicActionIntent === 'function') {
+      intentSaved = Boolean(await storage.savePublicActionIntent(intent, job.id, communityAttemptNumber));
     } else {
       intentSaved = Boolean(await storage.saveIntent(intent));
     }
@@ -621,8 +722,17 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0 };
   }
 
-  if (!job.payload?.communityReservationKey) {
-    const keyed = replacePayload(job, { ...(job.payload ?? {}), communityReservationKey: reservationKey(job, observedAt) });
+  if (communityActionKind &&
+      (job.payload?.communityReservationKey !== currentCommunityReservationKey ||
+       job.payload?.communityActionIntentId !== intent.id ||
+       job.payload?.communityAttemptNumber !== communityAttemptNumber)) {
+    const keyed = replacePayload(job, {
+      ...(job.payload ?? {}),
+      communityReservationKey: currentCommunityReservationKey,
+      communityActionIntentId: intent.id,
+      communityAttemptNumber,
+      communityWorkProfile: intent.workProfile ?? null
+    });
     await saveJob(keyed, storage, jobs);
     job = keyed;
   }
@@ -636,6 +746,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       reserved = await storage.reserveCommunityAction({
         idempotencyKey: stableKey,
         actionType: job.kind,
+        jobId: job.id,
         now: observedAt
       });
     }
@@ -666,8 +777,82 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     }
   }
 
-  const running = transitionJob(job, 'running', { reason: 'community-action-intent-and-budget-saved' });
-  await saveJob(running, storage, jobs);
+  const communityReservationId = reserved.reservation.idempotencyKey;
+  const durableHeartbeatId = typeof heartbeatId === 'string' &&
+    /^rusty-online-\\d{17}$/u.test(heartbeatId) ? heartbeatId : null;
+  let preparation;
+  try {
+    preparation = await storage.savePublicActionPreparation(
+      intent.id, observedAt, null, durableHeartbeatId, communityReservationId
+    );
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    if (isPublicActionAuthorityFenced(error)) {
+      const held = transitionJob(job, 'held', { reason: 'public-action-authority-fenced' });
+      await saveJob(held, storage, jobs);
+      return {
+        status: 'held', job: held, reason: held.reason,
+        publicWrites: 0, ordinaryCommentsSent: 0,
+        submissionMarkerStatus: 'fenced'
+      };
+    }
+    preparation = null;
+  }
+  if (!preparation || !['prepared', 'already-prepared'].includes(preparation.status)) {
+    const held = transitionJob(job, 'held', {
+      reason: 'community-action-submission-preparation-not-confirmed',
+      nextAttemptAt: nextRecoveryCheck(observedAt)
+    });
+    await saveJob(held, storage, jobs);
+    return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0,
+      submissionMarkerStatus: preparation?.status ?? 'unavailable' };
+  }
+
+  // The D1 preparation method accepts a queued owner; the atomic start method
+  // then requires this job to be running. After the one-way fence, a prepared
+  // marker may remain for audit, but its prepared→started transition is denied.
+  const running = transitionJob(job, 'running', { reason: 'community-action-submission-prepared' });
+  const validAttemptHeartbeatId = typeof heartbeatId === 'string' &&
+    heartbeatId.trim().length > 0 && heartbeatId.length <= 128;
+  const runningWithHeartbeat = job.kind === 'thread-participation' && validAttemptHeartbeatId
+    ? Object.freeze({
+        ...running,
+        payload: Object.freeze({ ...(running.payload ?? {}), lastAttemptHeartbeatId: heartbeatId })
+      })
+    : running;
+  try {
+    await saveJob(runningWithHeartbeat, storage, jobs);
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    if (!isPublicActionAuthorityFenced(error)) throw error;
+    const held = transitionJob(job, 'held', { reason: 'public-action-authority-fenced' });
+    await saveJob(held, storage, jobs);
+    return {
+      status: 'held', job: held, reason: held.reason,
+      publicWrites: 0, ordinaryCommentsSent: 0,
+      submissionMarkerStatus: 'fenced'
+    };
+  }
+  job = runningWithHeartbeat;
+
+  let begun;
+  try {
+    begun = await storage.beginPublicActionSubmission(
+      intent.id, observedAt, null, durableHeartbeatId, communityReservationId
+    );
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    begun = null;
+  }
+  if (!begun || begun.status !== 'started') {
+    const held = transitionJob(job, 'held', {
+      reason: 'community-action-submission-start-not-authorised',
+      nextAttemptAt: nextRecoveryCheck(observedAt)
+    });
+    await saveJob(held, storage, jobs);
+    return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0,
+      submissionMarkerStatus: begun?.status ?? 'unavailable' };
+  }
 
   let transportOutcome;
   let submitResponse = null;
@@ -683,6 +868,20 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       : error?.notSent === true ? 'not-sent'
         : error?.code === 'TIMEOUT' || ['TimeoutError', 'AbortError'].includes(error?.name)
           ? 'timeout' : 'unknown-before-recovery';
+  }
+  const submissionReceipt = createPublicActionSubmissionReceipt({
+    transportOutcome,
+    submissionResult: submitResponse
+  });
+  let submissionReceiptSaved = false;
+  try {
+    submissionReceiptSaved = await storage.savePublicActionSubmissionReceipt(
+      intent.id, submissionReceipt, observedAt
+    ) === true;
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    // The started marker still prevents another POST; leave the receipt
+    // incomplete for GET-only recovery rather than replaying the action.
   }
 
   let readback = null;
@@ -702,6 +901,9 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     publicReadback = publicReadbackState(readback, intent);
     submitResponse = submissionForReadback;
   }
+  const publicVerificationStatus = publicCommentVerificationStatus(readback, intent, publicReadback);
+  // Exact public visibility confirms publication. Green Verified badge data
+  // remains separate challenge metadata and cannot reverse that result.
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
 
   let followStateSaved = false;
@@ -774,19 +976,29 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
           outcomeSaved = false;
         }
 
+  let submissionMarkerCompleted = false;
+  if (outcomeSaved && resolution.state !== 'uncertain') {
+    try {
+      const completed = await storage.completePublicActionSubmissionReadback(
+        intent.id, resolution, observedAt
+      );
+      submissionMarkerCompleted = ['completed', 'already-completed'].includes(completed?.status);
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+    }
+  }
+
   const alreadyFollowingNoOp = job.kind === 'follow-agent' && submitResponse?.alreadyFollowing === true;
   let budgetSaved = true;
   try {
     if (alreadyFollowingNoOp) {
       // The endpoint has positively confirmed that no new follow was made.
       // Release this attempt's reservation rather than charging the daily follow cap.
-      await storage.releaseCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedNotVisible: true });
+      await storage.releaseCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedNotVisible: true, transportOutcome });
     } else if (publicReadback === 'visible' || publicReadback === 'visible-unverified') {
-      // Public visibility consumes the daily comment allowance even when a
-      // separate verification challenge is still pending.
       await storage.settleCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedVisible: true });
     } else if (resolution.state === 'not-visible') {
-      await storage.releaseCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedNotVisible: true });
+      await storage.releaseCommunityAction(reserved.reservation.idempotencyKey, { now: observedAt, verifiedNotVisible: true, transportOutcome });
     } else {
       await storage.markCommunityActionUncertain(reserved.reservation.idempotencyKey, observedAt);
     }
@@ -797,7 +1009,6 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
 
   const attempted = !alreadyFollowingNoOp &&
     (!['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible');
-  const publicVerificationStatus = publicCommentVerificationStatus(readback, intent, publicReadback);
   let conversationSaved = true;
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
     try { await saveConfirmedConversationRecord({ job, now: observedAt, readback, storage }); }
@@ -851,16 +1062,22 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   }
 
   let updated;
-  if (resolution.state === 'visible' && budgetSaved && outcomeSaved && conversationSaved && followedRecordSaved) {
+  if (resolution.state === 'visible' && budgetSaved && outcomeSaved && submissionMarkerCompleted && conversationSaved && followedRecordSaved) {
     updated = transitionJob(running, 'completed', { reason: resolution.reason });
-  } else if (resolution.state === 'not-visible' && resolution.retryable && budgetSaved && outcomeSaved) {
-    const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
+  } else if (resolution.state === 'not-visible' && resolution.retryable && budgetSaved && outcomeSaved && submissionMarkerCompleted) {
+    const retryable = replacePayload(running, {
+      ...(running.payload ?? {}),
+      communityReservationKey: null,
+      communityActionIntentId: null,
+      communityAttemptNumber: communityAttemptNumber + 1
+    });
     updated = defer(retryable, resolution.reason, new Date(Date.parse(observedAt) + PUBLIC_ACTION_MIN_GAP_MS).toISOString());
   } else {
     const reason = !budgetSaved ? 'community-action-budget-transition-not-confirmed'
       : !outcomeSaved ? 'community-action-outcome-save-not-confirmed'
-        : !conversationSaved ? 'conversation-record-save-not-confirmed'
-          : !followedRecordSaved ? 'followed-agent-record-save-not-confirmed' : resolution.reason;
+        : !submissionMarkerCompleted && resolution.state !== 'uncertain' ? 'community-action-submission-readback-marker-not-confirmed'
+          : !conversationSaved ? 'conversation-record-save-not-confirmed'
+            : !followedRecordSaved ? 'followed-agent-record-save-not-confirmed' : resolution.reason;
     updated = transitionJob(running, 'held', { reason, nextAttemptAt: nextRecoveryCheck(observedAt) });
   }
   await saveJob(updated, storage, jobs);
@@ -871,7 +1088,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     // uncertain states until authoritative readback completes recovery.
     status: updated.state === 'held' ? 'held'
       : updated.state === 'deferred' ? 'deferred'
-        : budgetSaved && outcomeSaved && conversationSaved && followedRecordSaved ? 'processed' : 'partial',
+        : budgetSaved && outcomeSaved && submissionMarkerCompleted && conversationSaved && followedRecordSaved ? 'processed' : 'partial',
     job: updated,
     resolution,
     transportOutcome,
@@ -882,16 +1099,18 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     verificationReason: submissionEvidence.verificationReason ?? null,
     publicVerificationStatus,
     publicWrites: attempted ? 1 : 0,
-    // Keep the per-heartbeat cap charged on attempts, but only call a comment
-    // "sent" after authoritative public readback confirms it is visible.
+    // Keep the per-heartbeat cap charged on attempts, but only count a reply
+    // as sent after exact rendered public verification confirms the green badge.
     ordinaryCommentsAttempted: job.kind === 'thread-participation' && attempted ? 1 : 0,
     ordinaryCommentsSent: job.kind === 'thread-participation' && attempted &&
-      ['visible', 'visible-unverified'].includes(publicReadback) ? 1 : 0,
+      resolution.state === 'visible' ? 1 : 0,
     submittedCommentId: submissionEvidence.remoteId ?? null,
     submittedAt: submissionEvidence.submittedAt ?? null,
     followsSent: job.kind === 'follow-agent' && attempted ? 1 : 0,
     budgetSaved,
     outcomeSaved,
+    submissionMarkerCompleted,
+    submissionReceiptSaved,
     conversationSaved,
     followedRecordSaved,
     followStateSaved

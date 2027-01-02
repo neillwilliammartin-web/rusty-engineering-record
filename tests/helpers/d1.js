@@ -14,13 +14,18 @@ export function createD1() {
     'migrations/0007_daily_read_efficiency.sql',
     'migrations/0008_remaining_heartbeat_read_paths.sql',
     'migrations/0009_error_classification_public_readback_fix.sql',
-    'tests/fixtures/d1/research-scan-cursors-and-generations.sql',
-    'tests/fixtures/d1/terminal-job-updated-index.sql'
+    'migrations/0010_d1_recovery_path_indexes.sql',
+    'migrations/0011_pending_action_submission_order_index.sql',
+    'migrations/0012_research_scan_cursors_and_generations.sql',
+    'migrations/0013_rusty_terminal_job_updated_index.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
+    exec(sql) { database.exec(sql); },
     prepare(sql) {
       let values = [];
+      const readOnly = /^(SELECT|PRAGMA|WITH)\b/u.test(sql.trim().toUpperCase());
       return {
+        readOnly,
         bind(...args) { if (args.length > 100) throw new Error('D1_ERROR: too many SQL variables'); values = args; return this; },
         async first() { return database.prepare(sql).get(...values) ?? null; },
         async all() {
@@ -51,7 +56,9 @@ export function createD1() {
           if (!statement || typeof statement.run !== 'function') {
             throw new TypeError('D1 batch entries must be prepared statements');
           }
-          results.push(await statement.run());
+          results.push(statement.readOnly === true
+            ? await statement.all()
+            : await statement.run());
         }
         database.exec('COMMIT');
         return results;

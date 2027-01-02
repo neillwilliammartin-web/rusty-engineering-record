@@ -71,6 +71,158 @@ test('PostHog summary contains only bounded operational fields and no content', 
   assert.equal(JSON.stringify(event).includes('body'), false);
 });
 
+test('PostHog D1 query-cost summary is bounded, content-free and marks truncated coverage', () => {
+  const queryCosts = Array.from({ length: 33 }, (_, index) => ({
+    queryId: 'research-discussion-discovery-context-with-candidates-read',
+    phase: 'discussion-discovery',
+    workUnitKind: 'discussion-discovery',
+    calls: index + 1,
+    reservedRowsRead: 10_000,
+    reservedRowsWritten: 0,
+    actualRowsRead: 250,
+    actualRowsWritten: 0,
+    maxActualRowsRead: 250,
+    maxActualRowsWritten: 0,
+    maxBoundRowsRead: 10_000,
+    maxBoundRowsWritten: 0,
+    unknownMetadataCount: 0,
+    overBoundCount: 0,
+    sql: 'PRIVATE SQL',
+    bindings: ['PRIVATE BINDING'],
+    postText: 'PRIVATE POST TEXT'
+  }));
+  const event = buildPostHogHeartbeatEvent({
+    scheduledTime: Date.parse('2026-12-31T10:15:00.000Z'),
+    result: {
+      heartbeatStatus: 'completed-with-holds',
+      statusOnly: true,
+      d1WorkAdmissionStatus: 'held',
+      heartbeatReportStatus: 'persisted',
+      heartbeatReportPersisted: true,
+      reportDurability: 'd1-status-report',
+      statusReportPoolStatus: 'saved',
+      statusReportPoolUsage: {
+        status: 'complete',
+        rowsRead: 5,
+        rowsWritten: 6,
+        queryCount: 3,
+        unknownMetadataCount: 0,
+        overBoundCount: 0,
+        queryCosts: [{
+          queryId: 'heartbeat-report-upsert-returning',
+          phase: 'status-only',
+          workUnitKind: 'status-report',
+          calls: 1,
+          reservedRowsRead: 1,
+          reservedRowsWritten: 5,
+          actualRowsRead: 1,
+          actualRowsWritten: 5,
+          maxActualRowsRead: 1,
+          maxActualRowsWritten: 5,
+          maxBoundRowsRead: 1,
+          maxBoundRowsWritten: 5,
+          unknownMetadataCount: 0,
+          overBoundCount: 0
+        }]
+      },
+      d1Usage: {
+        version: 1,
+        status: 'complete',
+        rowsRead: 8_250,
+        rowsWritten: 0,
+        queryCount: 33,
+        unknownMetadataCount: 0,
+        queryCosts,
+        queryCostCount: 33,
+        queryCostSummaryIncomplete: true
+      }
+    }
+  });
+
+  assert.equal(event.properties.d1_rows_read, 8_250);
+  assert.equal(event.properties.d1_query_cost_count, 33);
+  assert.equal(event.properties.d1_query_cost_summary_incomplete, true);
+  assert.equal(event.properties.d1_query_costs.length, 32);
+  assert.equal(event.properties.status_only, true);
+  assert.equal(event.properties.d1_work_admission_status, 'held');
+  assert.equal(event.properties.heartbeat_report_status, 'persisted');
+  assert.equal(event.properties.heartbeat_report_persisted, true);
+  assert.equal(event.properties.report_durability, 'd1-status-report');
+  assert.equal(event.properties.status_report_pool_status, 'saved');
+  assert.equal(event.properties.status_report_pool_rows_read, 5);
+  assert.equal(event.properties.status_report_pool_rows_written, 6);
+  assert.equal(event.properties.status_report_pool_query_costs.length, 1);
+  assert.deepEqual(event.properties.d1_query_costs[0], {
+    query: 'research-discussion-discovery-context-with-candidates-read',
+    phase: 'discussion-discovery',
+    work_unit: 'discussion-discovery',
+    calls: 1,
+    reserved_rows_read: 10_000,
+    reserved_rows_written: 0,
+    actual_rows_read: 250,
+    actual_rows_written: 0,
+    max_actual_rows_read: 250,
+    max_actual_rows_written: 0,
+    max_bound_rows_read: 10_000,
+    max_bound_rows_written: 0,
+    unknown_metadata_count: 0,
+    over_bound_count: 0
+  });
+  const serialized = JSON.stringify(event);
+  assert.doesNotMatch(serialized, /PRIVATE SQL|PRIVATE BINDING|PRIVATE POST TEXT|bindings|postText/u);
+  assert.ok(serialized.length < 16_384, 'query-cost details stay within the existing event-size guard');
+});
+
+test('PostHog drops malformed query-cost detail without hiding aggregate D1 usage', () => {
+  const valid = {
+    queryId: 'research-discussion-discovery-context-with-candidates-read',
+    phase: 'discussion-discovery',
+    workUnitKind: 'discussion-discovery',
+    calls: 1,
+    reservedRowsRead: 10_000,
+    reservedRowsWritten: 0,
+    actualRowsRead: 250,
+    actualRowsWritten: 0,
+    maxActualRowsRead: 250,
+    maxActualRowsWritten: 0,
+    maxBoundRowsRead: 10_000,
+    maxBoundRowsWritten: 0,
+    unknownMetadataCount: 0,
+    overBoundCount: 0
+  };
+  const malformed = {
+    ...valid,
+    queryId: 'DROP TABLE secrets',
+    calls: -1,
+    sql: 'PRIVATE SQL'
+  };
+  const event = buildPostHogHeartbeatEvent({
+    scheduledTime: Date.parse('2026-12-31T10:15:00.000Z'),
+    result: {
+      heartbeatStatus: 'completed',
+      d1Usage: {
+        version: 1,
+        status: 'complete',
+        rowsRead: 500,
+        rowsWritten: 10,
+        queryCount: 2,
+        unknownMetadataCount: 0,
+        queryCosts: [valid, malformed],
+        queryCostCount: 2,
+        queryCostSummaryIncomplete: true
+      }
+    }
+  });
+
+  assert.equal(event.properties.d1_rows_read, 500);
+  assert.equal(event.properties.d1_rows_written, 10);
+  assert.equal(event.properties.d1_query_cost_count, 2);
+  assert.equal(event.properties.d1_query_cost_summary_incomplete, true);
+  assert.equal(event.properties.d1_query_costs.length, 1);
+  const serialized = JSON.stringify(event);
+  assert.doesNotMatch(serialized, /DROP TABLE|PRIVATE SQL/u);
+});
+
 test('unknown operation mode stays unknown instead of being reported as online', () => {
   const event = buildPostHogHeartbeatEvent({
     result: { heartbeatStatus: 'failed', operationMode: 'indeterminate' }
@@ -541,4 +693,67 @@ test('PostHog summary leaves D1 usage absent when no measured snapshot exists', 
   assert.equal(event.properties.d1_usage_status, null);
   assert.equal(event.properties.d1_rows_read, null);
   assert.equal(event.properties.d1_rows_written, null);
+});
+
+
+test('PostHog reports bounded per-query D1 costs without exposing content or identifiers', () => {
+  const event = buildPostHogHeartbeatEvent({
+    scheduledTime: Date.parse('2026-12-31T10:15:00.000Z'),
+    result: {
+      heartbeatStatus: 'completed-with-holds',
+      d1Usage: {
+        version: 1,
+        status: 'complete',
+        rowsRead: 9500,
+        rowsWritten: 2,
+        queryCount: 1,
+        unknownMetadataCount: 0,
+        queryCostCount: 1,
+        queryCostSummaryIncomplete: false,
+        queryCosts: [{
+          queryId: 'research-discussion-discovery-context-with-candidates-read',
+          phase: 'discussion-discovery',
+          workUnitKind: 'discussion-source',
+          calls: 1,
+          reservedRowsRead: 10000,
+          reservedRowsWritten: 0,
+          actualRowsRead: 9500,
+          actualRowsWritten: 0,
+          maxActualRowsRead: 9500,
+          maxActualRowsWritten: 0,
+          maxBoundRowsRead: 10000,
+          maxBoundRowsWritten: 0,
+          unknownMetadataCount: 0,
+          overBoundCount: 0,
+          prompt: 'PRIVATE PROMPT',
+          publicText: 'PRIVATE PUBLIC CONTENT',
+          jobId: 'private-job-id'
+        }]
+      },
+      stepBatch: { stepCount: 1, publicWrites: 0 },
+      steps: []
+    }
+  });
+
+  assert.equal(event.properties.d1_rows_read, 9500);
+  assert.equal(event.properties.d1_query_cost_count, 1);
+  assert.equal(event.properties.d1_query_cost_summary_incomplete, false);
+  assert.deepEqual(event.properties.d1_query_costs, [{
+    query: 'research-discussion-discovery-context-with-candidates-read',
+    phase: 'discussion-discovery',
+    work_unit: 'discussion-source',
+    calls: 1,
+    reserved_rows_read: 10000,
+    reserved_rows_written: 0,
+    actual_rows_read: 9500,
+    actual_rows_written: 0,
+    max_actual_rows_read: 9500,
+    max_actual_rows_written: 0,
+    max_bound_rows_read: 10000,
+    max_bound_rows_written: 0,
+    unknown_metadata_count: 0,
+    over_bound_count: 0
+  }]);
+  assert.equal(JSON.stringify(event).includes('PRIVATE'), false);
+  assert.equal(JSON.stringify(event).includes('private-job-id'), false);
 });

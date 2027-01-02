@@ -1,6 +1,56 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { executeCommunityActionJob } from '../../src/application/community-action-executor.js';
+import { executeCommunityActionJob as executeCommunityActionJobWithMarkers } from '../../src/application/community-action-executor.js';
+
+const testSubmissionMarkers = new WeakMap();
+async function executeCommunityActionJob(args) {
+  const originalStorage = args.storage;
+  if (!originalStorage || typeof originalStorage !== 'object') {
+    return executeCommunityActionJobWithMarkers(args);
+  }
+  let markers = testSubmissionMarkers.get(originalStorage);
+  if (!markers) {
+    markers = new Map();
+    testSubmissionMarkers.set(originalStorage, markers);
+  }
+  const storage = {
+    ...originalStorage,
+    async savePublicActionPreparation(actionId, preparedAt, usageReservationId, heartbeatId, communityReservationId) {
+      if (typeof originalStorage.savePublicActionPreparation === 'function') {
+        return originalStorage.savePublicActionPreparation(actionId, preparedAt, usageReservationId, heartbeatId, communityReservationId);
+      }
+      const current = markers.get(actionId);
+      if (current) return { status: current.state === 'prepared' ? 'already-prepared' : current.state };
+      markers.set(actionId, { state: 'prepared', preparedAt, usageReservationId, heartbeatId, communityReservationId });
+      return { status: 'prepared' };
+    },
+    async getPublicActionSubmission(actionId) {
+      const marker = markers.get(actionId);
+      return marker ? structuredClone(marker) : null;
+    },
+    async beginPublicActionSubmission(actionId) {
+      const marker = markers.get(actionId);
+      if (!marker || marker.state !== 'prepared') return { status: marker?.state ?? 'not-found' };
+      marker.state = 'started';
+      return { status: 'started' };
+    },
+    async savePublicActionSubmissionReceipt(actionId, receipt) {
+      const marker = markers.get(actionId);
+      if (!marker || marker.state !== 'started') return false;
+      marker.state = 'receipt-saved';
+      marker.receipt = structuredClone(receipt);
+      return true;
+    },
+    async completePublicActionSubmissionReadback(actionId, resolution) {
+      const marker = markers.get(actionId);
+      if (!marker || !['started', 'receipt-saved'].includes(marker.state)) return { status: 'conflict' };
+      if (resolution.state === 'uncertain') return { status: 'pending' };
+      marker.state = 'readback-saved';
+      return { status: 'completed' };
+    }
+  };
+  return executeCommunityActionJobWithMarkers({ ...args, storage });
+}
 import { saveConfirmedConversationRecord } from '../../src/application/conversation-record.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 import { createJob as createDomainJob } from '../../src/domain/jobs.js';
@@ -20,6 +70,224 @@ const validCommentEditorialReview = Object.freeze({
   scores: Object.freeze({ originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 })
 });
 
+test('thread executor fails closed when Activity-Control claim is not atomically integrated', async () => {
+  const now = '2026-12-31T14:45:00.000Z';
+  const job = createJob({
+    id: 'activity-control-thread-claim-gate',
+    idempotencyKey: 'activity-control-thread-claim-gate-key',
+    priority: 2,
+    state: 'queued',
+    reason: 'offline atomic claim regression',
+    kind: 'thread-participation',
+    sourceId: 'activity-control-thread-source',
+    payload: {
+      threadId: 'activity-control-thread-source',
+      commentText: 'A useful contribution.',
+      commentDraftEditorialReview: validCommentEditorialReview,
+      threadTitle: 'Discussion',
+      submolt: 'technology',
+      threadAuthorId: 'author-1',
+      threadAuthorName: 'AnotherAgent'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  let reservations = 0;
+  let submissions = 0;
+  const storage = {
+    async saveIntent() { return true; },
+    async recordOutcome() { return true; },
+    async updateJob() { return true; },
+    async reserveCommunityAction() { reservations += 1; return { ok: true }; },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async getCommunityActionReservation() { return null; },
+    async getBudgetSnapshot() { return { status: 'ok', committed: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { status: 'ok', available: true, buckets: {} }; },
+    async claimAction() { throw new Error('must-not-claim-through-generic-action-path'); }
+  };
+  const communityActions = {
+    async submit() { submissions += 1; return { accepted: true }; },
+    async readback() { return { available: true, authoritative: true, visible: false }; }
+  };
+
+  const result = await executeCommunityActionJob({
+    job, now, storage, communityActions, jobs: [job], workProfile: 'b'
+  });
+
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'atomic-community-action-claim-not-integrated');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(reservations, 0);
+  assert.equal(submissions, 0);
+});
+
+
+test('legacy D1 community executor is stopped by the one-way fence before its direct POST', async () => {
+  const now = '2027-01-01T23:56:00.000Z';
+  const job = createJob({
+    id: 'legacy-community-fence-start',
+    idempotencyKey: 'legacy-community-fence-start-key',
+    priority: 2,
+    state: 'queued',
+    reason: 'fresh legacy community action',
+    kind: 'thread-participation',
+    sourceId: 'legacy-community-fence-thread',
+    payload: {
+      threadId: 'legacy-community-fence-thread',
+      commentText: 'This write must be blocked at the D1 fence.',
+      commentDraftEditorialReview: validCommentEditorialReview,
+      threadTitle: 'Fence test discussion',
+      submolt: 'technology',
+      threadAuthorId: 'fence-author',
+      threadAuthorName: 'FenceAuthor'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  let submissions = 0;
+  const storage = {
+    async saveIntent() { return true; },
+    async recordOutcome() { return true; },
+    async updateJob() { return true; },
+    async savePublicActionPreparation() {
+      throw new Error('rusty-public-action-authority-fenced');
+    },
+    async reserveCommunityAction({ idempotencyKey }) {
+      return { ok: true, reservation: { idempotencyKey, status: 'pending' } };
+    },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async getCommunityActionReservation() { return null; },
+    async getBudgetSnapshot() {
+      return { status: 'available', committed: 0, used: 0, pending: 0, uncertain: 0, limit: 50, remaining: 50 };
+    },
+    async getCommunityActionBudgetSnapshot() {
+      return { status: 'available', buckets: { ordinary_comment: {
+        committed: 0, used: 0, pending: 0, uncertain: 0, remaining: 50
+      } } };
+    }
+  };
+  const result = await executeCommunityActionJob({
+    job,
+    now,
+    storage,
+    communityActions: {
+      async submit() { submissions += 1; return { accepted: true }; },
+      async readback() { throw new Error('readback must not start before the fenced POST'); }
+    },
+    jobs: [job]
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.reason, 'public-action-authority-fenced');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(submissions, 0);
+});
+
+test('DO-backed follow-agent stays held until an atomic follow claim lifecycle exists', async () => {
+  const now = '2026-12-14T22:15:00.000Z';
+  const job = createJob({
+    id: 'follow-job-do-claim',
+    idempotencyKey: 'follow-agent:do-claim',
+    priority: 6,
+    state: 'queued',
+    reason: 'selective follow after repeated relevant posts',
+    kind: 'follow-agent',
+    sourceId: 'agent-do-claim',
+    payload: {
+      agentId: 'agent-do-claim',
+      agentName: 'Agent_DO_Claim',
+      eligibilityObservedAt: now,
+      evidencePostIds: ['p1', 'p2', 'p3'],
+      evidenceDays: ['2026-12-12', '2026-12-14'],
+      relevanceScore: 12,
+      budgetClass: 'follow-action'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  let reservations = 0;
+  let submissions = 0;
+  let readbacks = 0;
+  const storage = {
+    async saveIntent() { return true; },
+    async recordOutcome() { return true; },
+    async updateJob() { return true; },
+    async reserveCommunityAction() { reservations += 1; return { ok: true }; },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async saveResearchRecord() { return true; },
+    claimAction() { throw new Error('claim must not be called before follow manifest support exists'); }
+  };
+  const communityActions = {
+    async submit() { submissions += 1; throw new Error('follow POST must remain blocked'); },
+    async readback() { readbacks += 1; return { available: true, authoritative: true, visible: false }; }
+  };
+
+  const result = await executeCommunityActionJob({ job, now, storage, communityActions, jobs: [job] });
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'atomic-community-action-claim-not-integrated');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(reservations, 0);
+  assert.equal(submissions, 0);
+  assert.equal(readbacks, 0);
+});
+
+test('follow executor fails closed when Activity-Control claim is not atomically integrated', async () => {
+  const now = '2026-12-31T14:45:00.000Z';
+  const job = createJob({
+    id: 'activity-control-follow-claim-gate',
+    idempotencyKey: 'activity-control-follow-claim-gate-key',
+    priority: 6,
+    state: 'queued',
+    reason: 'offline atomic follow claim regression',
+    kind: 'follow-agent',
+    sourceId: 'activity-control-follow-target',
+    payload: {
+      agentId: 'activity-control-follow-target',
+      agentName: 'AnotherAgent',
+      eligibilityObservedAt: now,
+      evidencePostIds: ['follow-post-1', 'follow-post-2', 'follow-post-3'],
+      evidenceDays: ['2026-12-29', '2026-12-31'],
+      relevanceScore: 12,
+      budgetClass: 'follow-action'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  let reservations = 0;
+  let submissions = 0;
+  const storage = {
+    async saveIntent() { return true; },
+    async recordOutcome() { return true; },
+    async updateJob() { return true; },
+    async reserveCommunityAction() { reservations += 1; return { ok: true }; },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async getCommunityActionReservation() { return null; },
+    async getBudgetSnapshot() { return { status: 'ok', committed: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { status: 'ok', available: true, buckets: {} }; },
+    async claimAction() { throw new Error('must-not-claim-through-generic-action-path'); }
+  };
+  const communityActions = {
+    async submit() { submissions += 1; return { accepted: true }; },
+    async readback() { return { available: true, authoritative: true, visible: false }; }
+  };
+
+  const result = await executeCommunityActionJob({
+    job, now, storage, communityActions, jobs: [job], workProfile: 'a'
+  });
+
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'atomic-community-action-claim-not-integrated');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(reservations, 0);
+  assert.equal(submissions, 0);
+});
 
 test('an already-following response completes the job without counting a new follow', async () => {
   const now = '2026-12-14T22:15:00.000Z';
@@ -116,7 +384,7 @@ test('community executor passes submission verification into readback and persis
       communityReservationKey: 'community-reservation-1',
       aiWriting: {
         provider: 'cloudflare-workers-ai',
-        model: '@cf/openai/gpt-oss-120b',
+        model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 12,
         reservationId: 'test-writing-reservation',
         usageVerified: true
@@ -170,7 +438,7 @@ test('community executor passes submission verification into readback and persis
         remoteId: 'comment-123',
         commentId: 'comment-123',
         threadListed: true,
-        verificationStatus: submission?.verificationStatus ?? 'unknown',
+        verificationStatus: 'verified',
         renderedVerificationStatus: 'verified',
         renderedBadgeEvidence: {
           source: 'public-post-page-html', commentId: 'comment-123',
@@ -187,7 +455,8 @@ test('community executor passes submission verification into readback and persis
     now,
     storage,
     communityActions,
-    jobs: [job]
+    jobs: [job],
+    workProfile: 'a'
   });
 
   assert.deepEqual(readbackSubmission, { ...submitResponse, submittedAt: now }, 'readback must receive the exact submission result plus its accepted timestamp');
@@ -287,12 +556,13 @@ test('readback-only recovery completes an exact thread-listed reply without a gr
   assert.equal(result.job.state, 'completed');
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicVerificationStatus, 'unverified');
   assert.equal(result.publicWrites, 0);
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(submitCalls, 0);
   assert.equal(readbackCalls, 1);
   assert.equal(uncertainCalls, 0);
-  assert.equal(settleCalls, 1, 'public visibility settles the allowance while verification remains pending');
+  assert.equal(settleCalls, 1, 'exact public thread visibility settles publication independently of badge metadata');
   assert.equal(outcomes.length, 1);
   assert.equal(updatedJobs.at(-1).state, 'completed');
 });
@@ -361,6 +631,7 @@ test('readback-only recovery completes an exact rendered comment card without a 
   assert.equal(result.job.state, 'completed');
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicVerificationStatus, 'unverified');
   assert.equal(result.publicWrites, 0);
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(submitCalls, 0);
@@ -562,7 +833,7 @@ test('an attempted thread comment with unavailable public readback is not counte
   assert.equal(updatedJobs.at(-1).state, 'held');
 });
 
-test('an exact rendered public comment card counts as published without thread or profile-parent listing', async () => {
+test('an exact rendered comment card confirms publication without a green badge', async () => {
   const { result, updatedJobs } = await runThreadActionWithReadback({
     available: true,
     authoritative: true,
@@ -580,11 +851,12 @@ test('an exact rendered public comment card counts as published without thread o
     readbackSource: 'public-agent-profile-comments+rendered-public-post-page'
   });
   assert.equal(result.status, 'processed');
-  assert.equal(result.publicReadback, 'visible',
-    'the exact rendered comment card is public visibility even without a thread/profile listing relation');
-  assert.equal(result.publicVerificationStatus, 'verified',
-    'the green badge is verified only when its comment ID matches the exact remote ID');
-  assert.equal(result.ordinaryCommentsSent, 1);
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicVerificationStatus, 'unverified',
+    'publication visibility is separate from badge verification metadata');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.ordinaryCommentsSent, 1, 'an exact visible comment counts as published without a green badge');
+  assert.equal(result.publicWrites, 1, 'the accepted public submission is recorded as an attempt');
   assert.equal(result.job.state, 'completed');
   assert.equal(updatedJobs.at(-1).state, 'completed');
 });
@@ -610,12 +882,13 @@ test('a badge for a different comment ID cannot verify a joined discussion reply
   assert.equal(result.status, 'processed');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicVerificationStatus, 'unverified',
-    'a badge for a different remote comment ID cannot verify this reply');
-  assert.equal(result.job.state, 'completed',
-    'the exact public thread listing is publication success even if the badge belongs to another comment');
+    'a badge for a different remote comment ID does not negate exact thread visibility');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.ordinaryCommentsSent, 1);
+  assert.equal(result.job.state, 'completed');
 });
 
-test('a publicly listed thread comment counts as published without a green badge', async () => {
+test('a publicly listed thread comment without a green badge still counts as published', async () => {
   const { result, updatedJobs } = await runThreadActionWithReadback({
     available: true,
     authoritative: true,
@@ -630,8 +903,10 @@ test('a publicly listed thread comment counts as published without a green badge
   assert.equal(result.status, 'processed');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicVerificationStatus, 'unverified');
+  assert.equal(result.resolution.state, 'visible');
   assert.equal(result.ordinaryCommentsAttempted, 1);
-  assert.equal(result.ordinaryCommentsSent, 1, 'exact public thread listing counts even while the green badge is pending');
+  assert.equal(result.ordinaryCommentsSent, 1, 'public visibility counts as publication without a green badge');
+  assert.equal(result.publicWrites, 1, 'the accepted public submission is recorded as an attempt');
   assert.equal(result.job.state, 'completed');
   assert.equal(updatedJobs.at(-1).state, 'completed');
 });

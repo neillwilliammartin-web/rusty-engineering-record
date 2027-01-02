@@ -635,3 +635,73 @@ test('concurrent ordinary-comment reservations share one community and usage his
   assert.equal(communityPreflights, 1);
   assert.equal(usagePreflights, 1);
 });
+
+
+test('D1 repository lists exact bounded active community reservation rows for seed reconciliation', async () => {
+  const db = sqliteD1WithMigrations();
+  const insert = db.database.prepare(`INSERT INTO rusty_community_action_reservations
+    (idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at)
+    VALUES (?,?,?,?,1,?,?,?,?)`);
+  insert.run('thread-pending', '2026-12-07', 'ordinary_comment', 'thread-participation',
+    'pending', now, now, null);
+  insert.run('thread-uncertain', '2026-12-07', 'ordinary_comment', 'thread-participation',
+    'uncertain', now, now, null);
+  insert.run('thread-settled', '2026-12-07', 'ordinary_comment', 'thread-participation',
+    'settled', now, now, now);
+  insert.run('follow-settled', '2026-12-07', 'follow', 'follow-agent',
+    'settled', now, now, now);
+  insert.run('thread-released', '2026-12-07', 'ordinary_comment', 'thread-participation',
+    'released', now, now, null);
+
+  const repository = createD1CommunityActionBudgetRepository(db);
+  const reservations = await repository.listCommunityActionReservations('2026-12-07');
+  assert.deepEqual(reservations.map(row => row.idempotencyKey).sort(), [
+    'follow-settled', 'thread-pending', 'thread-settled', 'thread-uncertain'
+  ]);
+  assert.deepEqual(
+    Object.fromEntries(reservations.map(row => [row.idempotencyKey, row.status])),
+    {
+      'thread-pending': 'pending',
+      'thread-uncertain': 'uncertain',
+      'thread-settled': 'settled',
+      'follow-settled': 'settled'
+    }
+  );
+  assert.ok(db.queries.some(query =>
+    query.sql.includes('SELECT idempotency_key FROM rusty_community_action_reservations')));
+  assert.ok(db.queries.some(query =>
+    query.sql.includes('WHERE idempotency_key IN (SELECT value FROM json_each(?))')));
+  assert.equal(
+    db.queries.some(query => query.sql.startsWith('INSERT INTO rusty_community_action_reservations')),
+    false,
+    'seed enumeration must be read-only'
+  );
+});
+
+test('D1 community reservation listing returns empty without detail read and holds bucket overflow', async () => {
+  const emptyDb = sqliteD1WithMigrations();
+  const emptyRepository = createD1CommunityActionBudgetRepository(emptyDb);
+  assert.deepEqual(await emptyRepository.listCommunityActionReservations('2026-12-07'), []);
+  assert.equal(
+    emptyDb.queries.some(query => query.sql.includes('WHERE idempotency_key IN (SELECT value FROM json_each(?))')),
+    false
+  );
+
+  const overflowDb = sqliteD1WithMigrations();
+  const insert = overflowDb.database.prepare(`INSERT INTO rusty_community_action_reservations
+    (idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at)
+    VALUES (?,?,'ordinary_comment','thread-participation',1,'pending',?,?,NULL)`);
+  for (let index = 0; index < 51; index += 1) {
+    insert.run('thread-overflow-' + index, '2026-12-07', now, now);
+  }
+  const overflowRepository = createD1CommunityActionBudgetRepository(overflowDb);
+  await assert.rejects(
+    overflowRepository.listCommunityActionReservations('2026-12-07'),
+    /community-action-ordinary_comment-history-overflow/u
+  );
+  assert.equal(
+    overflowDb.queries.some(query => query.sql.includes('WHERE idempotency_key IN (SELECT value FROM json_each(?))')),
+    false,
+    'overflow must fail before the detail read'
+  );
+});

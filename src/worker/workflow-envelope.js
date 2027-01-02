@@ -1,9 +1,12 @@
 import { MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS } from '../domain/research-work-unit-limits.js';
 const ENVELOPE_VERSION = 1;
 // Workers Free permits 1,024 steps per Workflow instance and 3,000 Workflow steps per day.
-// The 48-step envelope cap plus one PostHog summary step yields at most 2,352 steps/day
-// across 48 natural half-hourly heartbeats, leaving 648 for other account workloads,
-// bounded retries and operational variation. The final report is included in the envelope cap.
+// These 50-total/48-work values are broad envelope serialization bounds, not live admission.
+// The metered Workflow-step guard is stricter: at most 45 unique durable step identities
+// per natural heartbeat (42 work/envelope slots plus protected report/failure/settlement
+// capacity). The entrypoint adds one PostHog summary step, so Rusty's daily ceiling is
+// 46 × 48 = 2,208 against a 2,250-step working limit. Keep broad bounds here for old/replayed
+// envelopes; the separate metered admission guard enforces the tighter live limit.
 const MAX_WORKFLOW_STEPS = 50;
 const MAX_WORK_STEPS = 48;
 const MAX_SUBREQUESTS = 50;
@@ -160,10 +163,32 @@ function validateWorkUnit(workUnit) {
     : workUnit.reservationId === null
       ? null
       : requireText(workUnit.reservationId, 'workUnit.reservationId', 160);
+  let sourcePostReadback;
+  if (workUnit.sourcePostReadback !== undefined) {
+    const proof = workUnit.sourcePostReadback;
+    if (kind !== 'public-submit' || !plainObject(proof) || proof.status !== 'available') {
+      throw new TypeError('sourcePostReadback must be an available proof on a public-submit workUnit');
+    }
+    const postId = requireText(proof.postId, 'sourcePostReadback.postId', 128);
+    if (!Number.isInteger(proof.contentLength) || proof.contentLength < 1) {
+      throw new TypeError('sourcePostReadback.contentLength must be a positive integer');
+    }
+    const checkedAt = requireText(proof.checkedAt, 'sourcePostReadback.checkedAt', 64);
+    if (!Number.isFinite(Date.parse(checkedAt))) {
+      throw new TypeError('sourcePostReadback.checkedAt must be a valid timestamp');
+    }
+    sourcePostReadback = Object.freeze({
+      status: 'available',
+      postId,
+      contentLength: proof.contentLength,
+      checkedAt
+    });
+  }
   return Object.freeze({
     kind,
     recordId,
-    ...(reservationId === undefined ? {} : { reservationId })
+    ...(reservationId === undefined ? {} : { reservationId }),
+    ...(sourcePostReadback ? { sourcePostReadback } : {})
   });
 }
 

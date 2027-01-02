@@ -1,3 +1,622 @@
+## 2027-01-01T22:34:00Z UTC — master deployment checklist and percentages established
+
+- User requested a complete list of remaining deployment work with completion percentages and ongoing maintenance.
+- Master source of truth: `DEPLOYMENT-READINESS-CHECKLIST.md`, top section “MASTER DEPLOYMENT READINESS — live progress dashboard”.
+- PR #1675 exact head checked before this documentation update: `a67867c692671a582e94d945f1f72fe4a0ec62c7`; all five workflows passed on that exact head: Source CI `53209846794`, fast feedback `53209846842`, offline verification `53209846792`, first-pass writing `53209846832`, CPU profile `53209846790`.
+- Overall production release remains at the previously tracked **39%**. Exact-head CI is now 100%; this does not close production blockers.
+- Dashboard separates offline/source completion from production readiness and lists D1 snapshot/projection, historical reservation parity, public-action reconciliation, submission fence/cutover, stale-D1 status-only proof, D1-independent runtime, AI hard ceiling/workload/provider proof/production authority, D1 trigger billing, account-wide D1/DO headroom, Workflow drain, migrations, dependency audit, release governance and explicit production approvals.
+- Current DO evidence remains 47,702,016 bytes (~47.7 MB; ~0.95% of decimal 5 GB); request, GB-second, SQLite rows-read and rows-written usage are not fully proven. Keep the 25% provider reserve.
+- No production D1/KV/DO/AI/Workflow operation, migration, binding, deployment, heartbeat, public action, paid resource or Barry Onions resource was changed.
+- Keep the dashboard current after every material workstream change: update percentage only when its stated exit evidence changes, add UTC timestamp and exact SHA, preserve prior history. Recheck exact-head CI after this documentation commit.
+
+---
+
+## 2027-01-01T22:32:00Z UTC — D1 repository authority-fence API regression exact-head CI green
+
+- PR #1675 exact code head `85ddfe53df5dd7b433b32cd1c0a7004d1bd22b84` passed all five required workflows:
+  - Rusty Source CI `53209496176` — full offline suite, AI workload replay, exact-SHA proof, reproducible builds and isolated D1/KV/Activity-Control host dry-runs all passed.
+  - Rusty fast PR feedback `53209496166` — passed.
+  - Offline verification `53209496199` — passed.
+  - First-pass writing regression `53209496232` — passed.
+  - Offline CPU profile `53209496192` — passed.
+- Added a repository-level offline regression in `tests/persistence/d1-heartbeat-repository.test.js`. It uses the real `savePublicActionPreparation()` and `beginPublicActionSubmission()` repository methods with the one-way authority-fence SQL fixture activated. The prepared→started call is rejected after fencing; new preparation is rejected; the pre-fence prepared marker remains unchanged.
+- Important boundary: `tests/fixtures/d1/public-action-authority-fence.sql` explicitly describes itself as local-only and outside top-level `migrations/`. This slice adds no production migration, binding, D1 fence, cutover, deployment or live operation. The API regression proves repository/trigger interaction only when that fixture is installed; it does not prove production D1 fencing or old-Workflow drain.
+- PR remains draft/open/unmerged/undeployed. No production D1/KV/DO/AI/Workflow, migration, binding, Worker, heartbeat or public Moltbook action changed. Barry Onions untouched.
+- Next: audit the full D1→DO handoff proof boundary. Keep the fence fixture separate from production until a separately reviewed production migration, atomic INSERT/UPDATE enforcement, started-send drain, immutable snapshot/import acknowledgement and old-Workflow bypass proof are all specified and tested offline. Continue runtime/action parity review; no production integration or deployment.
+
+---
+
+## 2027-01-01T22:02:23Z UTC — provider usage completeness checkpoint
+
+- Multi-day AI reservation collector added at `src/activity-control/d1-ai-reservation-collection.js`. It verifies the D1 snapshot, enumerates every UTC day in the bounded source interval including gap days, calls the injected day-scoped reader, enforces <=189 records/day, validates day and identity, rejects missing/duplicate/overflow records, caps the union at 10,000 and invokes the pure historical mapper. No production binding or RPC is connected.
+- Fixture coverage includes multi-day union, missing/incomplete day, wrong/duplicate identity, per-day overflow, gap-day target-only reservation and excessive date range. The UTC date regex was corrected after the first test run exposed double escaping.
+- Latest exact PR head before audit-doc commits: b22887379e3321667ef52f8a9e7575658dfcd639. Offline verification, first-pass writing regression and offline CPU profile passed. Full Source CI and fast PR feedback were still running at 22:02:23Z; recheck exact PR head and runs after the audit commits below.
+- Provider proof review: ai-workload-proof.js requires unique providerRequestId, exact provider/model and per-invocation measured Neurons; caller-supplied complete flags/sourceReference are assertions, not independent source completeness proof. Retained 2026-12-31 aggregate is 100 invocations / 607.20038557 Neurons across Gemma 4 26B and GLM 4.7 Flash with requestSource unknown and no Worker/heartbeat/reservation attribution. No request-level 2027-01-01 export is present. Do not fabricate per-invocation attribution.
+- Decision: keep provider matching strict and production AI grant closed until independently verifiable provider export scope, UTC coverage, pagination/completeness, failed/zero-Neuron attempts, request IDs, models and measured usage reconcile to durable reservations.
+- Evidence update commit 5a238c68535291b967f38c5883fb135b6bd75fc3; decision log commit d78734c11d18d5ba81f41458564344d4a826877e.
+- Next: check PR #1675 current head and exact-head CI. If all workflows pass, inspect provider source evidence requirements and continue D1 runtime/action mapping; if CI fails, inspect logs and fix without weakening gates. PR remains draft/unmerged/undeployed.
+- Production D1/KV/DO/AI/Workflow, migrations, bindings, deployment, heartbeat and public Moltbook actions remain untouched. No paid resources or Barry Onions resources used.
+
+---
+
+## 2027-01-01T21:58Z UTC — AI ledger collection wrapper and timestamp correction
+
+- Added `src/activity-control/d1-ai-reservation-collection.js`: verifies D1 snapshot, derives UTC-day interval from earliest source reservation through snapshot day, calls the day-scoped AI ledger reader for every day including gaps, enforces 189/day, rejects missing/wrong-day/invalid/duplicate records, bounds day interval to 3,660 and multi-day union to 10,000, then calls the pure mapper.
+- Added focused collector tests for 190 records over two days, gap-day target-only rows, incomplete reads, wrong-day response, duplicate IDs, daily overflow and excessive date range.
+- Corrected a double-escaped date regex in collector after source inspection.
+- Corrected cross-store timestamp assumption: D1 and Activity-Control independently stamp reserve and settle operations. Mapper now checks each ledger's own settlement is not earlier than its own reservation; it does not require exact timestamp equality across independent clocks. Identity, day, bucket, purpose, estimate/actual, usage source and provider/model checks remain strict.
+- Evidence updated: `docs/evidence/2027-01-01-ai-reservation-mapping-evaluator.md` commit `262157592a60251cdb8a08d40a8339dd614146fb`; decision log commit `b6c12c1d3e2b4890abda29a84186a8b148345353`.
+- Exact-head CI is pending for the latest collector/mapper changes; earlier run cancellation does not count as pass. Recheck PR #1675 head and workflow runs before any validation claim.
+- Production blockers unchanged: D1 runtime/action projection completeness, independent durable AI authority and complete provider usage export reconciliation, account-wide DO headroom. No production binding, migration, deployment, live heartbeat or public action used.
+- Next: inspect and run exact-head workflows; fix any regression without weakening checks. Then audit collection helper's date-range boundary and target-only detection. Keep PR #1675 draft/open/unmerged/undeployed.
+
+---
+
+## 2027-01-01T21:48Z UTC — AI reservation multi-day and timestamp audit checkpoint
+
+- Latest fully validated code head: fb31f0cc8e1d1bda5ba4e435080bc801f4ee4ab0. All five workflows passed; fast feedback 3,233/3,233; Full Source CI 3,233/3,233; offline verification, first-pass writing and offline CPU profile passed.
+- The latest code change raises only the mapper's multi-day target input ceiling to 10,000 and adds a regression reconciling 190 settled reservations across two UTC days. It does not change the DO daily API.
+- Production target ledger contract confirmed: listAiReservations(dayUtc) reads one UTC day, orders by reserved_at/reservation_id, detects >189 using LIMIT 190, and adapter validates exact day + <=189. Caller must fetch every distinct day from the verified D1 snapshot and combine those per-day lists. Mapper alone cannot establish the union is complete; future production wrapper must enumerate source days and reject missing/duplicate day reads.
+- D1 settlement timestamp semantics source-verified: D1 settlement SQL writes status, actual, usage_source and updated_at together; exact settled replay does not mutate the row. Target DO writes settled_at with actual, usage source and status. Exact updated_at == settledAt is valid for settled rows.
+- Target rows may be pending and have null actual/settledAt/usageSource; mapper intentionally requires settled target parity for a settled source row and blocks pending/unknown/released source rows.
+- Evidence update commit 5d9eec595104c4e4bcba476c570154d0d543f171; decision log commit 3e3c22f9fec7ce5cfe5cd911781530d0cde4c873.
+- Next: implement a pure multi-day collection wrapper over an injected day-scoped listAiReservations function, deriving distinct source days from the verified D1 snapshot, validating exact returned day membership and completeness, rejecting missing/duplicate/overflow day lists, then pass the full union into the existing mapper. Add fixture tests for missing day, duplicate day response, invalid records and a successful multi-day union. Do not connect it to production DO.
+- Then audit AI provider usage export completeness against source/target reservations. Keep planner blocked pending complete D1 runtime/action mapping, production AI authority and account-wide DO headroom.
+- PR #1675 remains draft/open/unmerged/undeployed. No production resources, migrations, binding changes, deployment, heartbeat or public Moltbook action used or changed.
+
+---
+
+## 2027-01-01T21:38Z UTC — AI purpose/bucket repair mapping verified
+
+- Exact code head 6a2e4a98076edc474002440110fe317b345375c3 passed all five workflows: fast feedback 3,232/3,232; Full Source CI 3,232/3,232; offline verification, writing regression and offline CPU profile passed.
+- Reviewed actual ai-writing-service repair call path and corrected evaluator semantics:
+  - community-comment repair changes reservation purpose to community-comment-repair and uses aiCommunityCommentRepairs;
+  - scheduled-post, conversation-follow-up and initial-discussion-comment repairs retain their base reservation purpose and bucket;
+  - notification-reply repair retains notification-reply purpose but uses aiNotificationReplyRepairs bucket override;
+  - model-only repair labels are not automatically reservation purposes.
+- D1 AI mapper now represents purpose -> allowed bucket set and regression tests all supported purpose/bucket combinations, including both notification-reply buckets.
+- Evidence: docs/evidence/2027-01-01-ai-reservation-mapping-evaluator.md (commit c8f34b09cce9eceef5cfe7408fe19c862f909a99); purpose-chain map corrected in docs/evidence/2027-01-01-usage-reservation-chain-purpose-map.md (commit 8cb5451494e153afd15665730bdff19101223672); decision log commit f643d791e98d8d112a237983d43d3096fc4ab1dc.
+- Mapper remains read-only, no SQL/RPC/storage; target ledger match only. No allowance seeding or claim creation.
+- Remaining: production D1 runtime/action mapping, complete provider usage reconciliation, durable independent AI reservation authority and account-wide DO headroom. Account-wide telemetry remains incomplete. Projection planner stays blocked.
+- Next: remove false 189-record global cap from the multi-day target ledger union (target API is 189/day, while D1 snapshot may cover multiple days); add a regression for multi-day unions; then audit AI mapper target-list completeness and exact D1 settled timestamp semantics.
+- PR #1675 remains draft/open/unmerged/undeployed. No production resources, migration, bindings, heartbeat or public Moltbook action changed.
+
+---
+
+## 2027-01-01T21:30:01Z UTC — AI reservation mapping evaluator exact-head CI green
+
+- Exact code head dbd6dc8cfb86090c5fa7a592fcabe44661b991e2 passed all five workflows: fast feedback 3,228/3,228; Full Source CI 3,228/3,228; offline verification, first-pass writing and offline CPU profile passed.
+- Full Source CI additionally passed offline one-day AI Neuron replay, exact-SHA acceptance proof, reproducible build/archive and isolated D1/KV/Activity-Control DO dry-runs.
+- Added pure read-only src/activity-control/d1-ai-reservation-mapping.js and focused tests. It reconciles only settled D1 AI rows against exact existing target AI ledger records; verifies purpose/bucket, exact chain, D1 SHA-256 id against source job_id, integer Neurons, status, usage source, provider/model, day and exact reserved/settled timestamps. It reports blockers for pending/unknown/released, fractional values, unsupported buckets, missing/duplicate/unmatched target records and invalid attribution.
+- The mapper has no storage or RPC dependency; explicit flags remain false for authority, allowance and claimable actions. It accepts prior-day rows in a current-day snapshot but requires target records to match each source row's own UTC day.
+- Evidence: docs/evidence/2027-01-01-ai-reservation-mapping-evaluator.md (commit 19a962ed8ecc35564b638f1112375222556f1863); decision log commit 794b85fae37e32f328bd2879b8a7471f6ee787e7.
+- Important: this is a parity evaluator, not a migration. It only reports historical parity where an exact target ledger row already exists. It does not create AI reservations or grant allowance.
+- Remaining: production D1 activity lane still lacks exact mappings for unsupported runtime/action types; durable independent AI reservation authority and full provider usage attribution still need production proof; account-wide DO headroom across requests, GB-seconds, storage, SQLite rows read/written remains unproven.
+- Next: review AI mapper for any hidden semantic gaps, add tests for all purpose prefixes and unsupported/aggregate buckets, then continue D1 runtime/action mapping catalogue. Keep projection planner blocked.
+- PR #1675 remains draft/open/unmerged/undeployed. No production resource, migration, binding, deployment, heartbeat or public Moltbook action changed.
+
+---
+
+## 2027-01-01T21:21:59Z UTC — exact public-action usage chain parity green
+
+- PR #1675 code head b39e3ca463ead46412f44bf744a774b7b36ca802 passed all five workflows: fast feedback 3,217/3,217; Full Source CI 3,217/3,217; offline verification, first-pass writing and offline CPU profile passed.
+- Public-action D1 usage chains now require exact order and length:
+  - ordinaryComments -> [ordinaryComments, commentReplyAttempts]
+  - notificationReplies -> [notificationReplies, commentReplyAttempts]
+- Regression rejects extra or reordered chain entries. This aligns snapshot verification with the seed-admission chain contract.
+- Evidence: docs/evidence/2027-01-01-usage-reservation-chain-purpose-map.md (commit 32b4313b5cea6a4233f15b90459e6f1691297c1d); decision log commit 7fb25b37a26722fed0b1f9c495d4dec27e7a9515.
+- Remaining: generic non-public AI chain hierarchy is not yet checked against a canonical shared config; provider/model attribution absent from D1 rows; REAL vs integer Neuron values; D1 unknown/released states; source job/chain lineage absent from target AI ledger. Public-action usage rows remain separate from AI Neuron reservations.
+- Next: build a pure offline per-bucket AI mapping evaluator. It must reject unsupported buckets/purposes, chain mismatch, fractional estimates/actuals, missing provider/model evidence, missing job lineage, and non-settled/unsupported lifecycle states. It must never write target stores, seed allowances or create claimable actions. If provider/model evidence cannot be tied to exact historical calls, classify history-only.
+- Keep planner blocked. PR #1675 remains draft/open/unmerged/undeployed. No production resources or public Moltbook actions.
+ 
+---
+
+## 2027-01-01T21:18:09Z UTC — usage chain and purpose map reviewed
+
+- Exact code head 8715997c18237fc53c4f5eda92e54c58b2b301a4 passed all five workflows: fast feedback 3,216/3,216; Full Source CI 3,216/3,216; offline verification, writing regression and offline CPU profile all passed. Full Source CI also passed offline AI Neuron replay, exact-SHA acceptance proof, reproducible build/archive and isolated D1/KV/DO host dry-runs.
+- Inspected D1 limit hierarchy, resource ledger, D1 reserveUsage, AI writer and AI runner purpose-to-bucket mapping, target AI reservation ID/purpose derivation and public-action usage seed adapter.
+- Chain map: AI community child lanes -> aiCommunityWriting -> aiNeurons; other AI lanes -> aiNeurons; ordinaryComments and notificationReplies -> commentReplyAttempts; aiCalls has no direct caller identified in inspected runtime paths.
+- AI purpose map is documented for scheduled posts, community comments/repairs, conversation follow-ups/repairs, initial discussion comments/repairs, notification replies/repairs, research lanes, writing critic and verification runner.
+- D1 AI row id is SHA-256-derived from job_id; original caller identity remains in job_id and is needed to derive target purpose. Do not conflate D1 row id and caller identity.
+- Public-action usage rows are not AI Neuron reservations. Their source owner must match job, action intent, submission and usage reservation linkage; unresolved pending/unknown owner inventories block seedDay. Keep these rows separate from AI authority.
+- Remaining mapping gaps: D1 rows lack provider/model attribution; D1 REAL estimates/actuals and four states (pending/unknown/settled/released) do not match target AI integer values and pending/settled-only states; target AI store lacks source job_id and chain_json. Generic non-public chains are not checked against a canonical per-bucket hierarchy; public-action check currently only requires bucket membership, not exact full-chain equality.
+- Evidence: docs/evidence/2027-01-01-usage-reservation-chain-purpose-map.md (commit 9e247adcd7a6fe799a3958f9b6c06a47ed591606); decision log commit dfbc23553dd4c7cd273312f78ddbc185a67b8d0f.
+- Next offline slice: strengthen exact chain validation for public-action lanes with valid/extra/reordered chain tests; implement a pure AI per-bucket mapping evaluator that rejects missing provider/model, fractional Neuron values, unknown/released states, missing job lineage and unsupported buckets. It must not write operational AI/community stores, seed allowance or create claimable actions.
+- Keep projection planner blocked. PR #1675 remains draft/unmerged/undeployed. No live production resources or public Moltbook actions.
+ 
+---
+
+## 2027-01-01T21:18:00Z UTC — exact public usage chain parity fix; CI pending
+
+- Prior exact head `8715997c18237fc53c4f5eda92e54c58b2b301a4` passed all five workflows.
+- Review found a verifier/seed-adapter parity gap: public usage chains were only checked for containing the bucket, whereas seed admission requires exactly `[bucket, "commentReplyAttempts"]`.
+- Verifier now requires exact ordered chain equality for ordinaryComments and notificationReplies; regression rejects an inserted extra element.
+- Code commits: `3d2a1cfb50cb4132de65a3d29380e20fe6ceac43`, `5461cbf949029c6e55f76c4ff58c95d210f9ab99`.
+- New exact-head CI pending. Next: verify all workflows on the new head, then continue parity checks around public action intent/submission/outcome/readback and owner identity. PR remains draft, unmerged and undeployed; no live resource changes.
+ 
+---
+
+## 2027-01-01T21:16:00Z UTC — exact-head CI green; continue cross-ledger parity
+
+- PR #1675 exact head: `8715997c18237fc53c4f5eda92e54c58b2b301a4`.
+- All five workflows passed: full Source CI `53200261677`, offline-cases, first-pass-writing, profile-isolated-components and fast-feedback.
+- Full Source CI passed full offline tests, one-day AI Neuron replay, exact-commit acceptance proof, reproducible candidate build, archive hash, proof artifact, candidate upload and isolated D1/KV/DO dry-runs.
+- Cross-ledger importer hardening is included: exact-once family-qualified source accounting, owner-reference validation and overlapping raw-ID regression.
+- This is offline/isolated evidence only. Production D1 activity lane, AI reservation authority and account-wide DO headroom remain unproven.
+- Next: inspect cross-ledger parity gaps (job owner, action chain, public-action lifecycle, outcome/readback linkage); add fixture tests for missing/mismatched owner, chain and lifecycle where existing verifier coverage is insufficient. Keep projection planner blocked until every runtime/action mapping and reservation history has durable verified target.
+- PR #1675 remains draft, unmerged and undeployed. No live Cloudflare resources or public actions touched.
+
+---
+
+## 2027-01-01T21:10:20.709Z UTC — exact-once cross-ledger accounting added; CI pending
+
+- The previous exact candidate head a136c42a0a52f120938ccfdc7611237c8e10f8e6 passed all five workflows, including full offline suite, one-day AI replay, reproducible builds, isolated D1/KV runtime and isolated DO host dry-run.
+- Added cross-ledger source accounting in offline-d1-reservation-history.js: every verified usage/community source row maps to exactly one family-qualified history identity; duplicate identities fail; owner refs must be valid/unique; usage requires one owner; community allows at most one, zero only for released; owner action kind must match. Snapshot verification independently validates usage job existence and non-released community owner lifecycle.
+- Added regression for overlapping raw source IDs across usage and community ledgers; expected two family-qualified rows exactly once.
+- Code commits: 476babb231f474c8cd3d3f70204ccddebe97ff61, 59cc5b8832d7926e2ccf1775dd5b3ca68c1d9767.
+- Evidence commit: 54213f43597d45949a771f0d03d85ea201a95fad. Decision log commit: 205f35bdebe2c207ac774f21b35ab540d8d6c1ba. Resume-state is the next sequential docs write; recheck PR head after.
+- Exact-head CI for the new code commits and subsequent docs commits is pending. Do not transfer prior green status.
+- Next: recheck current PR head and exact workflows; inspect failures; if green, continue owner/chain cross-ledger parity tests and preserve blocked projection planner. PR #1675 remains draft, unmerged and undeployed.
+- No live D1/DO/KV/AI/Workflow/Worker, migration, deployment, heartbeat or public Moltbook action. No Barry Onions resources touched.
+
+---
+
+## 2027-01-01T21:09:12.000Z UTC — reservation owner regressions added; exact-head CI pending
+
+- PR #1675 exact head before this slice: a136c42a0a52f120938ccfdc7611237c8e10f8e6. All five workflows passed on that head, including full offline suite, offline CPU profile, fast feedback, writing regression and offline verification.
+- Added importer-level regression for usage reservation missing D1 job owner. It expects usage-reservation-owner-orphan and asserts no history table is created before validation failure.
+- Added importer-level regression for community reservation unique owner kind conflicting with action_type. It expects community-reservation-owner-kind-mismatch.
+- Code commit: 9ebfa741e08a9c1cdb5f6657f53c2c6cb4391d8b. Evidence commit: cd037fd1efe05ac4237e0587f623ba6d4374eb0b. Decision log commit: 2841d87d225a566cfa2351afc71ce22fe61bfb9a.
+- Important remaining boundary: snapshot verifier checks every usage reservation's job owner exists and validates bounded chain JSON structure; public-action buckets additionally require exact chain membership and matching intent/submission/usage reservation. Generic non-public usage bucket chain semantics are not yet mapped to job payload/target AI purpose. History importer preserves them without claiming semantic parity.
+- Next: verify latest PR head and all five exact-head workflows. If green, continue per-bucket chain/purpose mapping investigation and test missing/ambiguous/duplicate links; keep operational AI/community stores untouched and planner blocked.
+- PR remains draft/open/unmerged/undeployed. No production D1/DO/KV/AI/Workflow/Worker, migration, deployment, heartbeat or public Moltbook action. No Barry Onions resources touched.
+
+---
+
+## 2027-01-01T21:06:23.607Z UTC — reservation history importer hardened; exact-head CI pending
+
+- PR #1675 current branch received a fixture-only reservation history importer for D1 usage and community reservations. It preserves source rows, source states, fractional estimates, owner references and extension fields in a dedicated non-claimable history table with one manifest and one SQLite transaction.
+- Follow-up audit found the snapshot verifier permits released community rows with zero owners, but also permitted multiple owner candidates for released rows. The importer now rejects ambiguous owners for every status, permits zero only for released, requires exactly one for non-released, and verifies the unique owner action kind.
+- Owner action kind is read from the runtime job envelope; community reservation key is read from its nested payload.
+- Added regression test for ambiguous owners on a released reservation.
+- Post-commit replay test now reconstructs a fresh storage adapter wrapper around the same committed SQLite database. This is adapter restart coverage, not process/disk restart or production Durable Object durability.
+- Exact latest code head before docs writes: aacb33df326ffbe17c9bd46aab3cdc3d10e9d732.
+- Docs commits: evidence update 1a2699e67e4ecd754e5e5957a3b867ff57becf43; decision log c09f17524b71e1cecbae01431707d7299db76d37. Resume-state update is the next sequential write; recheck PR head after it.
+- Exact-head CI has not yet been returned for the new importer and regression. Do not claim the new test or full candidate is green until all workflows finish on the exact current PR head.
+- Next: verify latest PR head and run results; inspect importer for remaining identity/readback and source-owner parity gaps; run focused test and full offline CI. Keep PR draft and do not merge/deploy.
+- No production D1/DO/KV/AI/Workflow/Worker, migration, deployment, heartbeat, or public Moltbook action. No Barry Onions resources touched.
+
+---
+
+## 2027-01-01T21:03:05Z UTC — non-claimable reservation-history fixture importer added; exact-head CI pending
+
+- Added src/activity-control/offline-d1-reservation-history.js and tests/unit/offline-d1-reservation-history.test.js.
+- Importer verifies complete D1 snapshot; writes usage and community source rows to separate history-only table plus manifest in one fixture SQLite transaction; preserves complete source JSON, every state including released, fractional estimates, source job owner refs and derived community owner refs.
+- Explicit no-authority flags: createsAuthority=false, grantsAiAllowance=false, createsClaimableActions=false. Only history tables created; no operational AI/community reservation tables or claim/settle/release API.
+- Crash injection tests: after manifest, after usage family, after community family, before commit, after commit; intended proof includes rollback of every pre-commit interruption and exact replay after post-commit interruption. Also fingerprint conflict, target tamper, non-fixture and second-day rejection.
+- Exact code/test head: f4236dec20ff11fa04644f73619f42def52f01eb. At first check: writing regression, offline verification and offline CPU profile passed; fast feedback and Full Source CI still running. Targeted Source CI research/editorial tests passed, but full offline suite pending. Do not claim importer tests passed until exact-head checks finish.
+- Evidence: docs/evidence/2027-01-01-offline-reservation-history-import.md (commit 5e21e11b30df602ee002e7bb5ef7e1ed6d46d069); decision log commit bfbfc2ad9f4b6e79df985e45a7fc3d8300c747cd.
+- Next: recheck exact head and workflow outcomes. If failures, repair fixture/code without weakening verifier or safety assertions. If green, document exact results, then extend cross-ledger mapping tests. Keep PR #1675 draft/undeployed and projection planner blocked.
+- No live production resources, migrations, bindings, deployment, heartbeat or public action used or changed.
+
+---
+
+## 2027-01-01T21:00:01.910Z UTC — exact-head CI green; reservation lifecycle parity reviewed
+
+- PR #1675 exact head before this documentation checkpoint: df6c476dd9c34448aa5fa6fa1dd67ceadfc8c781; all five required workflows passed: Full Source CI, fast PR feedback, offline verification, first-pass writing regression and offline CPU profile.
+- PR remains open/draft/unmerged/undeployed. No live production resource changed.
+- Reviewed D1 community reservation SQL, D1 seed adapter, Activity-Control state machine/schema and AI accounting adapter.
+- Community lifecycle mismatch: D1 states pending/uncertain/settled/released; target additionally has started as the durable claim-before-POST state. D1 community rows do not carry target job_id; owner must be proven from job/intent/submission/receipt/readback/outcome. Seed adapter verifies unresolved owner evidence but seedDay rejects unresolved reservations; released D1 rows are not accepted by the current seed validator.
+- Usage/AI mismatch: D1 usage rows carry job_id, chain_json, fractional estimate/actual and pending/unknown/settled/released. Activity-Control AI ledger carries integer Neuron estimates, provider/model and pending/settled only, without job/chain or release semantics. Public-action usage owner inventory validates unresolved rows but does not import them into the AI ledger.
+- Decision/evidence: do not force source rows into operational AI/community stores. Added exact parity matrix and decision in docs/evidence/2027-01-01-reservation-history-reconciliation.md and DECISION-LOG.md.
+- Next: build a separate fixture-only, non-claimable reservation-history target for both source families; preserve full source rows and every state including released; add deterministic cross-ledger owner/chain validation; prove atomic transaction, crash injection, restart/replay, conflict rejection, full readback and zero claimability. Keep projection planner blocked.
+- Exact docs commits: evidence 1fc6f50d63a4ce3a47ac4b630dae30362c629dcc; decision log 4c4fe14d46b8fef07e4ec3297d75c8ce1f6cb3b4. Resume-state update is the next sequential write; recheck PR head after it.
+- Production D1/DO/KV/AI/Workflow/Worker, migration, deployment, heartbeat and public Moltbook actions remain prohibited without fresh explicit authorization. No Barry Onions resources touched.
+
+---
+
+## 2027-01-01T20:25:36.672Z UTC — fixture regression found and corrected; rerun outstanding
+
+- Fast PR feedback on code head 421fbd85db42200539f8b060482ef5376b217b0f ran 3,195 tests: 3,194 passed and one fixture assertion failed because Node SQLite returns null-prototype row objects while the fixture expected plain objects. This was a test comparison issue; the displayed row values matched.
+- Corrected four row assertions to compare plain-object copies. Added guards/tests for cross-day reuse of the single-snapshot target and for preserving non-zero pre-existing history generations.
+- Current branch head: 4aa184b79b238217eb668c8864abc95364228ef2. These corrections and added cases have not yet been validated by a fresh exact-head run. The previous Source CI run was cancelled before full suite completion; the previous fast-feedback run failed on the assertion described above.
+- Three other checks on code head 421fbd85: offline verification, first-pass writing and offline CPU profile passed. No complete green CI claim.
+- No production integration, deployment or live Cloudflare operations. Reservation history, runtime/action mappings, AI authority and account-wide DO headroom remain release blockers.
+
+---
+
+## 2027-01-01T20:24:13.660Z UTC — exact target readback and generation guard hardened
+
+- Hardened the fixture-only research projection readback to compare rows by stable identity rather than relying on SQL ordering matching JavaScript locale ordering.
+- Hardened the empty-target guard to reject non-zero pre-existing history generations as well as unknown/missing generation kinds. This prevents a fixture import from overwriting existing generation state.
+- Exact head: 421fbd85db42200539f8b060482ef5376b217b0f. At checkpoint, offline verification and first-pass writing checks passed; full Source CI, fast PR feedback and offline CPU profile were still running. The new exact-head suite is not yet fully green.
+- No production bindings, runtime wiring, live Cloudflare operations, or deployment. Reservation history and D1 runtime/action projection remain blocked.
+
+---
+
+## 2027-01-01T20:22:31.618Z UTC — five-section research projection fixture added
+
+- All five required PR workflows passed on prior exact head b1900452d1c36085d464c51390a785a3ea94cfa8: offline verification, writing regression, offline CPU profile, fast PR feedback and full Source CI. Source CI included full offline tests, one-day AI Neuron replay, reproducible production build/archive and isolated build checks; no deployment.
+- Added src/activity-control/offline-d1-research-projection.js and tests/unit/offline-d1-research-projection.test.js. The fixture-only importer maps all five research sections into SQLite tables matching the DO research-store schemas in one transaction, preserves every source field, stores the fingerprint/manifest and checks complete field-level readback.
+- Crash tests cover interruption after manifest and after each of the five section writes, plus before commit. Post-commit crash replay, tamper detection, fingerprint conflict and non-empty target rejection are covered.
+- This is explicitly fixture-only: it cannot run against production storage, does not import runtime/action/reservation records, and creates no AI allowance, public-action authority or claimable work.
+- New exact head: 3fac6bb2446fdf9c061bb0701a7152428968cae7. CI for this new head is pending; do not claim the fixture tests pass until exact-head checks complete.
+- Next: inspect exact-head test results, then extend only if mapping gaps are exposed. Reservation history and all runtime records remain separate blocked sections. No production integration/deployment/live operation.
+
+---
+
+## 2027-01-01T20:19:38.364Z UTC — projection readiness tightened for unpreserved reservation history
+
+- Exact-head CI on the prior head `3cb62aa8c4b3decd098cc203b42ae9fb08dc4dab`: all five required workflows passed.
+- Code change: projection plans now block readiness when any source reservation is classified historical-only but has no durable target. This prevents a future “ready” plan from silently omitting reservation history.
+- Regression added: a valid released community reservation is classified historical-only, the plan remains blocked, and authority/AI allowance/claimable-action invariants remain false.
+- Current PR head after code and test changes: `a7a4410dacc4600e5eb1ace458dc37cc6c6b3369`. Exact-head CI has not yet appeared; do not claim the new changes are validated until it completes.
+- No production integration, deployment, live Cloudflare operation, public action or resource-consuming test.
+
+## 2027-01-01T16:00:29.932Z UTC — retention-aware Workflow reconciliation and current CI checkpoint
+
+**Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; latest reviewed code head before this checkpoint: `df83645bd3aec3470a03e10ab5cd540baedfdef8`. Draft, unmerged, undeployed. **Production release remains 39%.**
+
+### Completed in this chunk
+
+- **Workflow inventory:** current retained list is 79 instances: 52 complete / 27 errored, zero queued/running/paused/waiting. All 27 retained errored IDs match exact immutable allowlist records. Resource aggregate remains 35 errored / 52 complete; eight are aggregate-only historical errors outside detail retention. One specific 29 Dec 15:45 instance disappeared between two read-only snapshots as it crossed the three-day Free retention boundary, while aggregate stayed 35.
+- **Retention-aware verifier:** commit `1f0f817829c70b9f4963741a6fcad882e60f6073` validates the status-filtered list against its own count, returned length, no cursor, exact ID format, binding trigger, errored status and uniqueness; verifies every retained detail; records aggregate-only count. Aggregate below retained list, incomplete pages and unknown retained details still fail closed. Regression commit `ab50827197aa954b0ac21b49fa6a6cc37a3d40da` tests 14 aggregate / 12 retained and rejects aggregate below list.
+- **10:15 cost-bound Workflow:** exact 31 Dec instance `rusty-online-20261231101500000` now has identity-specific allowlist entry, including all three failed step identities and errors. Candidate `research-record-upsert` bound is 2 reads / 7 writes; incident remains charged at 49 steps and source fix is not live-proven.
+- **Public visibility tests:** six CPU-profile failures were stale expectations requiring the green Verified badge. Test-only commits `294f5e03bbb5305d7278ab1cd3d36313bf02b39a` and `d53230e750c3cf74c3919dbabe8a4fefccd62bf4` align fresh exact public visibility with publication PASS, no badge required. No POST replay; recovery remains GET-only; persisted visible-unverified state without exact evidence remains uncertain.
+- **Dependency advisory triage:** `npm audit --audit-level=high` returned zero vulnerabilities on the same package and lockfile blobs; triage 100%.
+- **Durable Object storage:** 1 Jan analytics reports 47,702,016 bytes (45.49 MiB), 0.89% of 5 GiB. DO headroom 25% → 35%; requests/GB-seconds/SQLite rows remain unmeasured since 8 Dec.
+
+### Still open
+
+- Stale-D1 candidate admission has a validated full-gap x2 estimate and explicit natural-slot opt-in (90-minute retrieval / 95-minute window-end bounds); **natural status-only proof remains 0%**. 1 Jan Cron invocations had one subrequest and no Workflow instances; Worker logs did not identify status-only/D1 events.
+- D1-independent public activity runtime / production AI reservation adapter remains offline-only. Live runtime factory uses D1-backed AI repository. AI source hard ceiling/workload is 189/189, but live Neuron proof is absent.
+- Six retained errored Workflows with public write/readback cases remain held/quarantined. Complete durable `action_submission` inventory and GET-only public reconciliation remain required; no POST replay.
+- DO requests, GB-seconds, rows read/written are not current; overall account-wide DO headroom 35%, not a pass.
+- Blocked readback-saved→started trigger UPDATE provider attribution remains unknown; keep 2-read / 3-write bound.
+- Fresh live migration-ledger verification for 0012/0013 is outstanding.
+
+### CI on latest head
+
+- Offline verification regression: passed.
+- First-pass writing regression: passed.
+- Source CI, fast PR feedback and offline CPU profile: running. Earlier CPU profile failure was six badge-expectation assertions; corrected tests are being rerun on the current head. Do not claim pass until completed.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Retained Workflow inventory / drain | 0% | 100% |
+| Retained Workflow error detail verification | 27/28 | 27/27 |
+| Aggregate/detail retention reconciliation | 0% | 100% (8 aggregate-only; one expiry directly observed) |
+| Public visibility test alignment | 0% | 100% source tests updated; CI pending |
+| Dependency advisory triage | 0% | 100% |
+| DO headroom | 25% | 35% |
+| Natural status-only proof | 0% | 0% |
+| Production AI reservation integration | 0% | 0% |
+| Production release | 39% | 39% |
+
+No live Rusty D1, AI, Workflow, DO, KV, Worker, public Moltbook, migration, billing or Barry Onions resource was changed.
+
+---
+
+## 2027-01-01T15:57:00.878Z UTC — publication visibility classification corrected
+
+- Exact rendered public readback without a green Verified badge is **publication PASS**: state `visible`, reason `public-readback-confirmed`, retryable false, and counts against the daily public-action cap. Green Verified is separate challenge metadata.
+- The 10:15 `everyday-verdict` post was visible in public API readback; classify it as published, with badge metadata unverified. It is not held merely because the green badge was not found.
+- API-only profile metadata without an exact rendered listing remains insufficient.
+- The remaining unresolved retained cases are thread actions whose exact public readback was not visible and notification-reply recovery whose readback was unavailable. They remain held/quarantined, GET-only; no POST replay.
+- Durable D1 `action_submission` inventory is still required to reconcile all six retained Workflow cases and prove no orphaned/uncertain action remains.
+- Regression: `tests/unit/public-actions.test.js`, commit `f69371b522d804b6b106ebeeecd0a8a32ca53d5d`. Evidence clarification: `docs/evidence/2026-12-31-d1-stale-snapshot-fallback-design.md`, commit `03ccfe07a217d11373dce20e64c66c590db064dc`.
+- Before → after: public visibility vs badge classification 70% → 100% rule documented/tested; durable D1 action_submission reconciliation remains 70%; production release 39% → 39%.
+
+---
+
+## 2027-01-01T15:56:33.082Z UTC — live D1 ledger and complete action_submission inventory
+
+**Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; source-bearing head `72eaa4df182934a25a682e43b78f5e6b593bc5a2`; latest evidence commit `4e5181217c5c5bd59a14b660bbdda291304daad1`. Draft, unmerged, mergeable. No production deployment.
+
+### Live Rusty D1 read-only findings
+
+- Correct live DB identity: `rusty-balls-v1-live`, UUID `7d3e71bd-77c5-4840-9e72-f38686a900b6`. Initial candidate-test query was corrected and explicitly separated in audit #8284826594. No Barry Onions or AI commercial-factory DB was touched.
+- Fresh `d1_migrations` ledger: ID 12 `0012_research_scan_cursors_and_generations.sql` applied 2026-12-31 02:58:44; ID 13 `0013_rusty_terminal_job_updated_index.sql` applied 2026-12-31 03:43:57; IDs 1–13 present. Required runtime indexes exist. **Live migration-ledger verification 0012/0013: 0% → 100%.** No migration run.
+- Complete indexed action_submission inventory: **81 rows** (70 receipt-saved, 10 prepared, 1 readback-saved); all 81 have linked action_intent, job and action_outcome; no missing links. **All-state inventory: 0% → 100%.**
+- Of 70 receipt-saved rows, 60 have positive public visibility (21 posts + 39 notification replies); 10 do not (6 posts + 4 replies). Visible is publication PASS under user policy; green Verified badge remains separate and none is confirmed here. No resubmission.
+- 10 prepared notification replies have no receipt but remain uncertain; do not infer not-sent or retry. One readback-saved notification reply is terminal platform-rejected/not-visible.
+- Three legacy thread actions from retained errored Workflows have no action_submission marker but each has intent/outcome and completed job; all three outcomes are positive visible GET readbacks. They are not orphans and are publication PASS. Badge remains pending/unknown.
+- Across six retained errored Workflows, eight of ten unique actions are positively visible; two posts remain not-visible/uncertain/held. No POST replay.
+- Live D1 read-only query cost: **1,174 rows read / 0 written**. This cost is explicitly accounted. No D1 mutation, migration, Worker/Workflow/DO change, AI inference or public write.
+
+Evidence: `docs/evidence/2027-01-01-workflow-ai-do-dependency-reconciliation.md`; pre-change audit #8284899483; candidate-test identity correction #8284826594.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Live migration ledger 0012/0013 | 0% | 100% |
+| All-state action_submission inventory | 0% | 100% |
+| Submission→intent/job/outcome link integrity | 0% | 100% |
+| Six Workflow public-action reconciliation | 70% | 85% (8/10 unique actions positively visible; two held) |
+| Public-action retry safety | 70% | 100% (no uncertain action is replayed) |
+| Natural stale/status-only proof | 0% | 0% |
+| D1-independent public activity runtime | 20% | 20% |
+| Account-wide DO headroom | 25% | 35% (SQL storage observed; request/GB-s/SQLite row metrics unavailable) |
+| AI source hard ceiling | 100% | 100% |
+| AI provider/Rusty-only proof | 70% | 70% |
+| Dependency advisory triage | 100% | 100% triage; repeat npm audit at final exact head |
+| Production release | 39% | 39% |
+
+### Exact-head CI
+
+At source head `72eaa4df182934a25a682e43b78f5e6b593bc5a2`: first-pass writing and offline verification PASS; Source CI, fast PR feedback and offline CPU profile are in progress. Do not mark source/AI workload proof complete until all five required checks pass on the final PR head.
+
+Next: finish exact-head CI, then GET-only reconcile the two not-visible scheduled posts and ten prepared uncertain replies where safe, and pursue the missing natural status-only / DO usage telemetry. Keep the one consolidated PR draft/unmerged.
+---
+
+## 2027-01-01T15:53:43.353Z UTC — second blocked-start trigger probe: provider attribution unavailable
+
+- Second exact fixture-shaped `readback-saved → started` UPDATE probe on retired candidate-test D1 (`probe-authority-blocked-start-20270101-1549`) aborted with HTTP 400 / `SQLITE_CONSTRAINT_TRIGGER`; readback remained `readback-saved`; trigger/fence removed; probe row deleted; final cleanup check empty (26 reads / 0 writes).
+- Delayed Insights window 15:48:30Z–15:52:58Z showed setup/seed/trigger/readback/schema fingerprints but no UPDATE fingerprint and not yet the successful cleanup DELETE fingerprint. The window is incomplete. The first 15:21 probe also had no UPDATE fingerprint.
+- Immediate failed responses contain no row metadata. Do not infer 0/0. Keep the state-update cost bound at 2 reads / 3 writes; blocked-start billing attribution remains unknown due provider telemetry omission.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; pre/post audit #8284850919; evidence update commit `9087b6ea2ca838c474a80b1b2e56c783e69829ce`.
+- No live Rusty D1, Worker, public action, AI, Workflow, KV, DO, migration, deployment or Barry Onions resource touched. Production release remains 39%.
+
+---
+
+## 2027-01-01T15:48:30Z UTC — Durable Object current storage measurement
+
+Read-only GraphQL queries succeeded through the connected Cloudflare API session. On 1 January, `durableObjectsSqlStorageGroups` returned one daily maximum per each of the nine inventoried Rusty namespaces, totalling **47,702,016 bytes (45.49 MiB)**, about **0.89%** of the documented 5 GiB Free SQLite storage limit.
+
+The 2 December–1 January query returned invocation and periodic records only for 2–8 December (94 records each); there are no current records 9 December–1 January for requests, duration/GB-seconds, SQLite rows read or written. SQL storage has daily records through 1 January. This is analytics, not a billing completeness watermark. No inference of zero use.
+
+Before → after: current SQL storage observation 0% → 100%; overall account-wide DO headroom 25% → 35% (one current dimension measured, three missing); production release 39% → 39%. DO binding remains closed; no namespace/object changed or deleted.
+
+Evidence: `docs/evidence/2027-01-01-workflow-ai-do-dependency-reconciliation.md`; PR audit #8284600733/#8284750972.
+
+---
+
+## 2027-01-01T15:47:26.518Z UTC — stale-estimate, live usage and release-gate checkpoint
+
+**Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; observed head before this documentation commit `f52fdebe55783db05285b743af41c15860cfd9ba`. Open/draft/unmerged. Production release remains **39%**.
+
+### Candidate source changes and test status
+
+- D1 Insights does not provide a completeness watermark. Candidate admission now accepts either a fresh provider-verified snapshot or a validated estimate snapshot whose persisted calculation matches `post-release-observed-window-rate-x2`.
+- Stale estimated snapshots require explicit natural-slot opt-in and are bounded to 90 minutes from retrieval / 95 minutes from the reporting-window end. The estimate covers the complete gap, using the larger of the fixed post-release baseline and observed current-day rate, multiplied by two.
+- Reservation admission includes account-wide estimated usage, external database usage, pending reservations and the full heartbeat envelope under the 75% working ceilings; it does not override a budget denial.
+- A new integration regression exercises stale estimate admission through natural reservation and subsequent Workflow snapshot refresh. Boundary/over-ceiling denials are also covered.
+- Earlier fast-feedback run passed 3,072/3,072 after correcting fixtures to distinguish provider-verified fallback from estimate-only fallback. Later source changes have fresh checks running; do not claim final-head CI pass yet.
+
+### Read-only live evidence
+
+- Production Workflow API: 52 complete / 28 retained errored / 0 queued / 0 running. Summary counters show 35 errored / 52 complete; seven older terminal errors are outside the three-day detail retention. No Workflow was restarted, terminated or deleted.
+- Six retained errored Workflows contain public write/readback cases: accepted posts without rendered green Verified confirmation, not-visible thread actions, and unavailable reply recovery. They remain held/quarantined; no POST replay. The exact 10:15 post was visible in public API readback but its rendered green Verified badge was not found.
+- 1 Jan natural Cron invocations through 15:15 UTC each had one subrequest and no corresponding Workflow instance. Worker Logs contained 62 rows with no explicit status-only, stale, D1 or error message. The live Rusty D1 analytics query fingerprints total 125 reads / 16 writes, but generic runtime-record upserts do not expose record types; status-only persistence is not proven.
+- Nine Rusty-related Durable Object namespaces and 129 objects were fully paginated. No namespace is demonstrably unrelated; none was deleted. Historical GraphQL telemetry is not a current complete quota watermark for requests, GB-seconds, SQLite rows or storage.
+- Account D1 Analytics for 1 Jan at 15:36 UTC reported 6,669 reads / 68 writes across four databases (live Rusty 125/16; candidate test 712/52; restore scratch 5,255/0; isolated clean test 577/0). These are observed totals, not a remaining-capacity balance.
+- Account Workers AI analytics does not expose Worker/script identity; historical model totals cannot be attributed to Rusty or used as Rusty-only provider proof.
+
+### AI and dependencies
+
+- `AI_DAILY_WORKLOAD` sums to **189**, matching `AI_DAILY_INVOCATION_LIMIT`. The counter increments atomically with reservation admission before provider invocation and is not refunded on settlement/release. Gemma 4 26B remains the live writing brain; GLM handles independent checks; GPT-OSS is not selected for live writing or challenge solving.
+- Current lock retains Wrangler 4.172.1 with `undici@7.30.5` and `ws@8.23.4`. Blocking `npm audit --audit-level=high` reported zero vulnerabilities on the same lockfile; repeat on final head.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| D1 stale-estimate admission code/test path | 20% | 85% (exact-head CI pending) |
+| D1-independent stale public-activity runtime | 20% | 20% |
+| Natural status-only production proof | 0% | 0% |
+| D1 trigger billing evidence | 50% | 85% |
+| AI hard ceiling/source alignment | 0% | 100% (189) |
+| AI full workload/provider proof | 0% | 70% |
+| DO namespace/object inventory | 0% | 100% |
+| DO account-wide quota headroom | 0% | 25% (historical evidence only) |
+| Active Workflow drain | 0% | 100% |
+| Terminal public-action reconciliation | 0% | 70% (six retained cases classified; D1 inventory pending) |
+| Dependency advisory triage | 0% | 100% (zero high/critical in audit) |
+| Production release | 39% | 39% |
+
+### Next actions
+
+1. Finish exact-head Source CI, fast feedback and CPU profile after latest source/test changes.
+2. Continue offline implementation of the D1-independent activity-control gaps only after rereading the architecture and exact D1 lifecycle contracts: action_submission receipt/readback lifecycle, notification seed/synchronizer, discovery cursors, and independent runtime wiring. Do not create a production binding or seed.
+3. Obtain the durable `action_submission` inventory and reconcile six retained public-action cases by GET/readback only; no POST.
+4. Keep account-wide DO headroom, AI provider attribution, natural status-only proof, blocked-start trigger billing and migration 0012/0013 verification as release blockers.
+
+No live production D1 SQL, Worker/Workflow mutation, AI inference, public Moltbook write, migration, fence activation, Durable Object seed, deployment or Barry Onions operation occurred. Preserve the single consolidated candidate and do not merge/deploy.
+
+---
+
+## 2027-01-01T15:44:36.612Z UTC — retained Workflow / Durable Object inventory checkpoint
+
+**Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; reviewed head `6549a9e73a6bb94207f766341c5eea9a18bfeaa8`. Read-only live evidence is appended to `docs/evidence/2026-12-31-d1-stale-snapshot-fallback-design.md` (commit `6549a9e73a6bb94207f766341c5eea9a18bfeaa8`).
+
+- Workflow summary: 35 errored / 52 complete / 0 queued / 0 running. Detailed retained listing: 28 errored / 52 complete / 0 queued/running/paused. Three-day success/error retention (259,200,000 ms) explains why seven aggregate errors are absent from retained detail; individual expired records are not claimed reviewed.
+- 28 retained error classes: 17 D1 daily read-limit failures; 4 governor admission holds; 5 readback-recovery request-budget exhaustion; 1 legacy DO RPC `bind` mismatch; 1 `research-record-upsert` query-cost-bound violation.
+- Six retained errored workflows have public-write/readback steps. Accepted posts with rendered badge not confirmed, thread actions with not-visible readback, and reply recovery unavailable remain held/quarantined. No POST replay. Exact 10:15 post was visible via public API but its rendered green Verified badge was not found.
+- 9 Rusty-related DO namespaces; complete object pagination: 129 objects total (12,1,1,81,2,2,1,1,28). Object count does not prove requests/storage/GB-seconds headroom. No DO namespace/object deleted.
+- Stale fallback is admission-safe only for a previously provider-verified source; estimate-only/unverified stale snapshots cannot authorize D1 reservations. Live status-only event proof remains missing.
+- No Workflow was restarted/terminated/deleted. No D1 SQL, migration, DO mutation, Worker deployment, AI invocation, KV operation, public Moltbook write or Barry Onions operation.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Retained Workflow status inventory | 0% | 100% |
+| Retained Workflow error classification | 0% | 100% |
+| Public-action evidence classification in six errored Workflows | 0% | 100% (readback outcomes classified; durable D1 inventory still required) |
+| DO namespace inventory | 100% | 100% |
+| DO object inventory | 0% | 100% (129 listed; usage/headroom not proven) |
+| Account-wide DO usage/headroom proof | 0% | 0% |
+| Stale-D1 live status-only proof | 0% | 0% |
+| Production release | 39% | 39% |
+
+Next: reconcile the durable `action_submission` records without issuing public POSTs, then finish AI exact-head workload/provider evidence and the missing DO account-wide usage proof. Keep the single candidate draft/unmerged.
+---
+
+## 2027-01-01T15:30:21.590Z UTC — stale-D1 production history, AI ceiling and headroom checkpoint
+
+**Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`. Code-bearing head reviewed: `0a4ee0513302d9badd5227cf21d0efd3115c7448`; subsequent commits in this checkpoint are documentation-only.
+
+### Stale-D1 / Workflow evidence
+
+- 31 Dec 10:15 production Workflow `rusty-online-20261231101500000` failed after 28 durable steps: deployed `research-record-upsert` bound 1 read, provider metadata 2 reads / 4 writes. Candidate source already corrects this to 2 reads / 7 writes and has a regression assertion. Candidate fix is not yet live-proven.
+- 31 Dec 09:15, 08:15, 06:45 and 05:45 were governor admission holds; settlement succeeded and no normal business work was admitted.
+- 1 Jan through 15:15Z: natural Cron invocations appear in Worker analytics, but Workflow API lists zero 1 Jan instances. One subrequest per Cron. This suggests early preflight return; status-only event evidence is still required.
+- Current Workflow summary says 35 errored / 52 complete / 0 queued / 0 running. API errored filter returns 28, so seven historical errored instances are not reconciled. No Workflow was restarted, terminated or deleted.
+- 1 Jan 15:26:57Z D1 Insights: live Rusty DB 123 reads / 15 writes; candidate-test 712 / 52; restore scratch 5,255 / 0; isolated clean test 577 / 0. Account-wide total across those four databases: 6,667 reads / 67 writes. These are reported usage totals, not a provider completeness watermark or remaining balance.
+
+### AI reservation
+
+- Current workload call sum and `AI_DAILY_INVOCATION_LIMIT` are both **189**. Older audit sections saying 179 are historical and superseded.
+- Counter is monotonic and increments atomically with shared reservation admission before AI provider invocation. Shared reservation cap remains 1,000/day.
+- Current AI source and workload match. Full current workload/replay and all-callsite proof still require exact-head test verification; live provider Neuron usage remains separate.
+
+### Durable Objects
+
+- Current Cloudflare namespace inventory lists 9 namespaces/classes, all Rusty-related (main coordination, audit, recovery/test/rollback/cursor/readback/notification lab and staging). No non-Rusty namespace was identified. No namespace or object was deleted.
+- Namespace object inventory shows stored objects, including 81 in the retired real-DO recovery-test namespace and 28 in the rebuilt-staging namespace. Object count is not the same as request/storage usage.
+- GraphQL Durable Object invocation/storage query returned no rows for the attempted current window; this is not sufficient to certify zero usage or account-wide storage headroom. Need a supported complete usage metric or dashboard evidence. Current known Free class limit is 100; 9 namespaces/classes leaves 91 class slots, but storage/request headroom remains unproven.
+
+### Before → after
+
+| Work item | Before | After |
+|---|---:|---:|
+| Production stale-D1 failure diagnosis | 0% | 100% |
+| Candidate research-record-upsert cost correction | 0% | 100% source/test; not live-proven |
+| Natural 1 Jan Workflow/status-only proof | 0% | 0% pending |
+| Workflow historical errored-count reconciliation | 0% | 0% pending |
+| AI source/workload limit reconciliation | 0% | 100% (189 matches) |
+| AI full workload + provider usage proof | 0% | 0% pending |
+| DO namespace/class inventory | 0% | 100% |
+| DO request/storage headroom proof | 0% | 0% pending |
+| Production release | 39% | 39% |
+
+No live production D1 SQL, Workflow mutation, migration, Worker setting, deployment, AI invocation, public Moltbook action or Barry Onions operation occurred. Audit pre-change comment: #8284371451. Evidence: `docs/evidence/2026-12-31-d1-stale-snapshot-fallback-design.md` and `docs/evidence/2026-12-30-ai-invocation-hard-ceiling-audit.md`.
+
+---
+
+## 2027-01-01T15:20:51.571Z UTC — direct blocked DELETE attribution now observed
+
+- A separate earlier exact fixture-shaped BEFORE DELETE probe (`probe-authority-delete-20270101-1514`) now appears in D1 Insights: 1 reported execution, 0 rows read, 0 rows written. This is direct provider evidence for one blocked DELETE statement. Pre/post audit #8284078941/#8284084923.
+- The later 15:16 duplicate probe fingerprint is aggregated at 5 executions / 1 read / 1 write, consistent with its successful cleanup DELETE but not individually isolating the blocked attempt. Do not conflate the two probes.
+- Exact blocked INSERT remains direct Insights 0/0. Permitted evidence UPDATEs remain 2/2 each; candidate state-update bound remains 2 reads / 3 writes.
+- Blocked readback-saved→started UPDATE fingerprint remains absent; its cost is unknown. Do not infer zero.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; update audit #8284197885.
+- Before → after: exact blocked DELETE attribution 0% → 100% for observed statement; blocked UPDATE attribution 0% → 0% pending; production release 39% → 39%.
+- No production fence schema, migration, activation, Worker, live Rusty D1 or public action changed.
+
+---
+
+## 2027-01-01T15:18:56.100Z UTC — delayed DELETE Insights reconciled only at aggregate level
+
+- Exact BEFORE DELETE probe aborted with `SQLITE_CONSTRAINT_TRIGGER`; readback preserved the prepared row; trigger/fence were removed; probe row was deleted after fence removal; final cleanup check was empty.
+- Delayed Insights now shows the exact DELETE fingerprint at 5 reported executions / 1 read / 1 write total. The successful cleanup DELETE returned direct metadata 1/1, so the aggregate is consistent with cleanup accounting for all visible row usage and no additional rows from the blocked attempt. However, the failed attempt is not individually isolated; do not call this direct 0/0 proof.
+- Candidate database aggregate in that window was 86 reads / 9 writes; visible query fingerprints do not fully reconcile it.
+- Blocked readback-saved→started UPDATE fingerprint remains absent; its cost remains unknown.
+- No further query-bound changes. The candidate state-update bound remains 2 reads / 3 writes; exact-head CI still required.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; audit #8284162202.
+- Before → after: DELETE execution/cleanup 0% → 100%; DELETE billing attribution 0% → 50% (aggregate consistent, not individually isolated); blocked UPDATE billing attribution 0% → 0% pending; production release 39% → 39%.
+- No live Rusty D1, Worker, public action, migration, deployment or Barry Onions resource touched.
+
+---
+
+## 2027-01-01T15:17:45.621Z UTC — exact authority-fence DELETE probe executed; delayed billing pending
+
+- Exact fixture BEFORE DELETE trigger was tested only on Rusty's retired candidate-test D1 database. DELETE of a uniquely identified prepared action_submission aborted with `SQLITE_CONSTRAINT_TRIGGER` / `rusty-public-action-evidence-protected`; readback confirmed the row remained prepared.
+- Trigger and fence table were dropped; probe row was deleted after fence removal; final cleanup query returned no probe object or record (26 reads / 0 writes).
+- The failed DELETE response had no immediate row metadata. Delayed D1 Insights fingerprint remains pending; no zero-cost conclusion.
+- The blocked readback-saved→started UPDATE also returned the expected trigger error, but its delayed fingerprint remains unavailable.
+- Existing measured paths remain: exact blocked INSERT 0/0 in Insights; permitted evidence UPDATEs 2/2 each. Candidate state-update bound remains 2 reads / 3 writes with an exact test.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; pre/post DELETE probe audit #8284112718/#8284117477; checkpoint audit #8284142270.
+- Before → after: DELETE trigger execution/cleanup 0% → 100%; DELETE provider billing attribution 0% → 0% pending; blocked UPDATE billing attribution 0% → 0% pending; production release 39% → 39%.
+- No live Rusty D1, Worker, public action, AI, Workflow, KV, Durable Object, migration, deployment or Barry Onions resource was touched.
+
+---
+
+## 2027-01-01T15:17:32.087Z UTC — final D1 authority-fence trigger evidence; current exact-head CI
+
+- Retired Rusty candidate-test D1 only. Delayed Insights: exact fixture blocked INSERT 1 execution 0/0; exact fixture blocked DELETE 1 execution 0/0. Both temporary probe sets cleaned; final object/row check empty.
+- Permitted prepared→receipt-saved and receipt-saved→readback-saved transitions each measured 2 reads / 2 writes. Blocked readback-saved→started returned the expected trigger error; its individual fingerprint is absent. Combined window aggregate 201/17 across 19 successful statements matches successful metadata, so no additional rows are attributed to the blocked update in that window; keep the missing-fingerprint caveat.
+- Candidate query bounds: `heartbeat-action-submission-state-update-write` 2/3 and `heartbeat-runtime-record-replace` 2/11. Both corrections have regression coverage. Production migration history still has no active fence; candidate-only.
+- Exact current head `5a82fad9f68f23a1cdf6c8265ef51c2b244f859c`: offline verification, first-pass writing and offline CPU passed; Source CI and fast PR feedback still running. Offline CPU is not production CPU evidence.
+- Before→after: exact INSERT attribution 0→100%; exact DELETE attribution 0→100%; permitted UPDATE cost measurement 0→100%; candidate bound corrections/tests 0→100% (CI pending); production release 39→39%.
+- No live Rusty resources, migration, deployment, public action, AI inference or Barry Onions resource touched. PR #1675 remains draft/unmerged.
+- Next: finish exact-head Source CI and fast feedback, then review remaining independent release blockers. No further trigger D1 write probe is planned.
+
+---
+
+## 2027-01-01T15:17:01.600Z UTC — exact authority-fence INSERT/UPDATE/DELETE billing probes complete
+
+- Exact fixture BEFORE INSERT abort: D1 Insights shows 1 execution, 0 rows read / 0 rows written.
+- Exact fixture BEFORE UPDATE permitted receipt/readback transitions: direct provider metadata is 2 reads / 2 writes for each; Insights corroborates 4/4 across 2 estimated executions.
+- Exact fixture BEFORE UPDATE blocked readback-saved→started: expected `SQLITE_CONSTRAINT_TRIGGER`; its individual fingerprint is not visible. The combined exact insert/update Insights window is 201 reads / 17 writes across 19 successful statements and reconciles to successful statement metadata, so the blocked update adds no rows to that aggregate.
+- Exact fixture BEFORE DELETE abort: D1 Insights shows 1 execution, 0 rows read / 0 rows written. Readback confirmed the prepared record survived; trigger/table and test row were then removed and final absence check passed.
+- Candidate bounds: `heartbeat-action-submission-state-update-write` is now **2 reads / 3 writes** (was 1/3); `heartbeat-runtime-record-replace` is **2/11**. Regression assertion added for the state-update bound. No other bound changed.
+- Exact-head validation on PR head `5a82fad9f68f23a1cdf6c8265ef51c2b244f859c`: first-pass writing and offline verification passed; Source CI, fast PR feedback and offline CPU profile were in progress at last check. Recheck after the final docs commit.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; `docs/evidence/2026-12-31-d1-query-cost-contract.md`; PR #1675 audit comments #8284078941, #8284084923 and #8284120712.
+- Before → after: exact fixture INSERT abort attribution 0%→100%; allowed evidence-update cost proof 0%→100%; exact fixture DELETE abort attribution 0%→100%; blocked-start aggregate attribution 0%→100% (individual fingerprint unavailable); candidate state-update cost correction 0%→90% pending final CI; production release 39%→39%.
+- All probes ran only on Rusty's retired candidate-test D1 database. No live Rusty D1, production Worker, public action, AI, Workflow, KV, Durable Object, migration, deployment or Barry Onions resource was touched. All probe objects and records were removed.
+- The tested provider-billing work is complete. Production fence migration/activation remains a separate gated operation and is not authorised by these tests. Remaining release blockers: full stale-D1 runtime, AI reservation authority, account-wide DO headroom, exhaustive action inventory and natural Workflow drain, stable inventory passes/clean seed, fresh migration-ledger verification, and npm advisory triage.
+- Keep PR #1675 draft/unmerged. Next: finish exact-head CI, then update PR body with the current validation and closed provider-evidence gate.
+
+---
+
+## 2027-01-01T15:13:45.289Z UTC — exact authority-fence trigger measured; state-update cost bound corrected
+
+- Exact fixture-shaped BEFORE INSERT trigger was exercised in Rusty's retired candidate-test D1 database. Delayed D1 Insights now shows the blocked `action_submission` INSERT at 0 rows read / 0 rows written.
+- Exact fixture-shaped BEFORE UPDATE trigger was exercised with one test submission. Both permitted evidence transitions (prepared→receipt-saved and receipt-saved→readback-saved) returned 2 reads / 2 writes. Insights corroborates the receipt-saved query at 4/4 across 2 estimated executions (2/2 per execution).
+- The attempted readback-saved→started transition was blocked with `SQLITE_CONSTRAINT_TRIGGER`; its delayed query fingerprint was not yet visible. The BEFORE DELETE abort path has not been measured.
+- Candidate cost policy corrected `heartbeat-action-submission-state-update-write` from 1/3 to **2/3**; added a regression assertion. No other bound changed. Source/test commit: `468e1b6ff9de78b487b1315ad80253506a8ab33e` (source policy commit `8aa17bb3159d44abd44ff4cf5226b9ff6bd318f8`).
+- Exact-head CI on documentation head `d877469f5eecb2d9bea8ed4a74af7d7e67d47451`: offline verification, first-pass writing and offline CPU profile passed; Source CI and fast PR feedback were still running at 2027-01-01T15:13:45.289Z. Recheck before claiming final validation.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; cost contract updated; audit comments #8284014508 and #8284060199.
+- Before → after: generic trigger-abort attribution 0%→100% for tested shape; exact fixture insert-abort attribution 0%→100%; permitted evidence-update cost proof 0%→100%; blocked-start/delete attribution 0%→0% pending; state-update cost correction 0%→90% pending exact-head CI; production release 39%→39%.
+- All probe objects and records were removed and verified absent. No live Rusty D1, production Worker, migration, public action, AI inference, Workflow, KV, Durable Object, deployment or Barry Onions operation occurred.
+- Next: recheck delayed Insights for blocked-start fingerprint, confirm CI, then update completion register and PR body. Keep PR #1675 draft/unmerged.
+
+---
+
+## 2027-01-01T15:13:24.784Z UTC — exact authority-fence Insights reconciled; state-update cost bound corrected in candidate
+
+- Delayed D1 Insights now includes the exact fixture-shape blocked `action_submission` INSERT: 1 execution, 0 rows read, 0 rows written.
+- The exact fixture's permitted evidence UPDATE SQL ran twice under the active singleton fence and reported 4 reads / 4 writes total: 2/2 per execution. This covers prepared→receipt-saved and receipt-saved→readback-saved.
+- Wider candidate DB aggregate was 200 reads / 16 writes. The visible top-query Insights fingerprints do not account for every aggregate row, so do not claim complete reconciliation.
+- Candidate source now changes only `heartbeat-action-submission-state-update-write` from 1 read / 3 writes to 2 reads / 3 writes; basis includes the authority-fence trigger lookup. Exact assertion added in `tests/persistence/d1-usage-meter.test.js`. Compare from code head `2acd55f83da92d0bc993509eef87c9cdbe6dec90` to `d877469f5eecb2d9bea8ed4a74af7d7e67d47451` confirms these are the only source/test edits in the range; other changes are documentation.
+- Production migrations still do not install the authority fence. This is a candidate-only cost-bound correction; no live Rusty database, Worker, public action, AI, Workflow, KV, Durable Object, migration or deployment was touched.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; pre-change audit #8284056228.
+- Before → after: exact fixture blocked-INSERT attribution 0% → 100% for observed statement; allowed evidence-transition measurement 0% → 100% for observed paths; candidate bound correction/test 0% → 100% (CI pending); production release 39% → 39%.
+- Current PR head is advancing with documentation-only evidence updates; exact-head checks for the new cost-bound code are running on the code-bearing head. Do not rely on earlier checks from `2acd55f` for the new bound.
+- Next: poll all five checks for the cost-bound code head; retain draft/unmerged state until every release blocker is closed.
+
+---
+
+## 2027-01-01T15:10:43.109Z UTC — delayed D1 Insights: generic probe reconciled; exact fixture probe pending
+
+- The generic trigger-aborted INSERT now appears in candidate-test D1 Insights with 2 executions, `rows_read=0`, `rows_written=0`. Database aggregate for the window is 200 reads / 8 writes and reconciles to successful statement metadata. This proves zero rows read/written in Insights for the observed generic probe shape only.
+- A second probe used the exact authority-fence fixture shape against the same retired Rusty candidate-test database. The exact INSERT fingerprint has not yet appeared in Insights; its billing attribution remains pending.
+- Both experiments were run only against `rustybollocks-live-candidate-test` (`a36759d9-e4ec-4fd2-b564-a40ee51e6dcb`), not the live Rusty database. Both probes were cleaned up and verified absent. No Barry Onions resources touched.
+- Production D1 query bounds remain unchanged. Do not extrapolate generic-trigger evidence to the exact authority-fence trigger.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; exact fixture pre/post comments #8283983133/#8283990569; delayed Insights correction comment #8284000841.
+- Before → after: generic trigger provider attribution 0% → 100% for observed generic shape; exact authority-fence trigger provider attribution 0% → 0% pending; production release 39% → 39%.
+- Next: recheck delayed Insights for the exact fixture INSERT fingerprint, then reconcile it against the candidate DB aggregate. Keep PR #1675 draft/unmerged.
+
+---
+
+## 2027-01-01T15:08:28.053Z UTC — isolated D1 trigger-abort experiment completed; provider attribution pending
+
+- User explicitly authorised a production experiment where it helps close a deployment evidence gap.
+- Selected only Rusty's retired candidate-test D1 database `rustybollocks-live-candidate-test` (`a36759d9-e4ec-4fd2-b564-a40ee51e6dcb`), bound to `rustybollocks-ai-agent-candidate-test` tagged `retired-not-live`. Its public-action flag is false and its Moltbook key is a dummy value. The live Rusty Worker uses a different database; Barry Onions was not touched.
+- Created a uniquely named lookup table, parent table and BEFORE INSERT trigger; the trigger's matching insert aborted with HTTP 400 / `SQLITE_CONSTRAINT_TRIGGER`. Cloudflare returned no per-query `rows_read` or `rows_written` metadata for the failed statement.
+- The non-matching control insert succeeded with 2 rows read / 1 written. Readback showed only the control row. The trigger and both tables were dropped; the final `sqlite_master` check found zero probe objects.
+- First D1 Insights check at 15:07:11Z was too early: no probe statement or aggregate row appeared. This is not evidence of zero billing. Recheck after the documented ingestion delay and reconcile database totals; until then trigger-abort billing remains unproven.
+- Evidence: `docs/evidence/2027-01-01-d1-trigger-billing-experiment.md`; pre/post experiment audit comments #8283905791 and #8283938408.
+- Before → after: isolated experiment execution 0% → 100%; trigger-abort provider billing attribution 0% → 0% (pending delayed Insights); production release 39% → 39%.
+- No live Rusty D1 write, production migration, Worker/Workflow action, AI inference, public Moltbook activity, KV, Durable Object, deployment or Barry Onions operation occurred.
+- Next: repeat the exact candidate-database Insights query after ingestion delay; do not change production cost bounds unless provider evidence resolves the trigger-abort attribution.
+
+---
+
 ## 2026-12-31T05:05:17.464Z UTC — CPU acceptance remains pending for final Worker
 
 - Old-version preflight CPU: Cron p95 11.203 ms / max 12.364 ms, above strict <10 ms. This sample predates the final readback fixes and must not be attributed to current Worker `d9035d8e-8cb4-4d2d-844d-a649979ecad5`.
@@ -3376,3 +3995,834 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - Five old readback-recovery failures are recorded only by exact IDs/metadata and explicit zero failed steps. They remain errored and retain the full 49-step charge; no wildcard allowance.
 - Remaining work: wait for natural 05:15/05:45 UTC heartbeats, then review exact production Worker Observability for Cron CPU and Workflow-step CPU (<10ms acceptance), runtime completion, public rendered visibility and any new errors. Do not manually trigger heartbeats, Workflow instances, pollers or public actions. No automatic rollback; repair-forward only.
 - No open PRs at the 05:03Z check. No D1 migrations were rerun.
+
+
+## 2027-01-01T14:46:00Z UTC — local authority-fence two-order test checkpoint
+
+- Current branch: `feat/d1-query-cost-observability-20261231`; PR #1675 remains open/draft/unmerged.
+- The local-only authority-fence integration test now runs two independent Wrangler D1 instances: (1) submission write before fence activation, then later new writes and prepared-to-started transition blocked while existing started evidence advances; (2) fence activation before prepared/started/receipt-saved inserts, all rejected and no submission rows created.
+- The second ephemeral port is allocated after the first Worker is listening. Test-only source commits: `03c1f4a72f64d63850188453ba5b5780e3186164`, `2ea66074fc7217b4b88c8b39fd3218b133464de2`, `4a982ae6fe15162835e62202271833521d66bce3`.
+- Latest head at this checkpoint: `4a982ae6fe15162835e62202271833521d66bce3`. Rusty Source CI run `53153816283` is pending; exact-head fast feedback, offline CPU profile, offline verification and first-pass writing runs are not yet confirmed.
+- This is local serial-order coverage only, not a simultaneous race proof or production D1 billing/capacity evidence. Do not mark the concurrency gate complete.
+- Next: inspect exact-head CI, fix only evidence-backed failures with pre/post UTC audit, then add the remaining independent concurrency and trigger-cost proof. No production resources, deployment, live heartbeat or public action.
+
+
+
+## 2027-01-01T16:18:55.469Z UTC — current continuation checkpoint
+
+**Single candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`, code head `02abffea62fe7518602ad749631824ca51b98dea`. Draft, unmerged, undeployed. **Production release remains 39%.**
+
+### Fresh read-only production evidence
+
+- **Workflow drain:** resource aggregate 35 errored / 52 complete, with zero active, queued, paused, waiting, terminated or rolling-back instances. Complete cursor-paginated retained list is 78 (52 complete / 26 errored). The errored-only endpoint independently returns 26 IDs. All 26 are from the previously verified exact allowlist. Two old details have crossed the three-day Free retention boundary: `rusty-online-20261229154500000` and `rusty-online-20261229161500000`. Aggregate-only historical count is now 9; seven identities remain unavailable. No Workflow was mutated. Retained Workflow inventory/drain: **0% → 100%**.
+- Current 26-error classification: 15 D1 row-read-limit-before-governor, 1 old RPC receiver bind mismatch, 5 readback-recovery budget failures, 4 governor initialization deferrals, 1 research-record-upsert cost-bound incident.
+- The 13 public-write Workflow step attempts represent 10 unique action IDs; eight are positively visible, two scheduled posts remain not-visible/uncertain. Three legacy thread actions have positive visible action_outcome + completed job but no action_submission marker; they are not orphans. Public-action reconciliation remains **85%**, not closed.
+- **Live Rusty D1:** database `rusty-balls-v1-live`, UUID `7d3e71bd-77c5-4840-9e72-f38686a900b6`. Migrations 0012/0013 are applied and verified. Full all-state `action_submission` inventory is 81 rows, all linked to intent/job/outcome; 1,174 rows read / 0 written. No migration or write was run.
+- **Durable Objects:** nine SQLite namespaces, all Rusty-related. Current storage 47,702,016 bytes = 0.95% of the 5 GB Free allowance using Cloudflare's decimal-GB definition. Request, duration/GB-seconds and SQLite row analytics remain unavailable for 9 Dec–1 Jan; DO headroom remains 35%, not a pass.
+- **Dependencies:** current lockfile blob `d748133cd59b5cb31c1965927ab66930b7e46c19` locks undici 7.30.5 and ws 8.23.4; Wrangler 4.172.1. Prior exact-lockfile npm audit high returned zero. Exact-head Source CI is running.
+
+### Remaining release blockers
+
+1. Natural stale-D1 status-only admission proof.
+2. D1-independent public activity runtime and production AI reservation integration/provider proof.
+3. Account-wide DO request, duration and SQLite row headroom.
+4. Two uncertain scheduled posts / legacy action reconciliation and trigger billing attribution.
+5. Exact-head CI completion.
+
+No live D1/DO/Workflow/AI/KV mutation, namespace deletion, Worker deploy, public POST, billing change or Barry Onions operation.
+
+
+
+## 2027-01-01T16:30:00Z UTC — account-level AI usage evidence addendum
+
+Read-only Cloudflare AI Analytics for 31 Dec returned **100 invocations**: 60 Gemma 4 26B and 40 GLM 4.7 Flash, **607.2004 Neurons**, 55,761 input tokens, 6,366 output tokens and 271,743 ms inference time. All groups report `requestSource=unknown` and empty `tag`; no 1 Jan group was returned. This confirms aggregate provider consumption on 31 Dec but does not map it to a Worker/heartbeat/reservation ID. No AI inference was issued.
+
+Account-level AI usage observation: 0% → 100%. Production AI reservation integration remains 0%: live calls remain D1-backed and the candidate DO adapter is not live-wired. The 189-call source workload cap is not proof of 189 provider calls or of reservation attribution. Do not close the AI release gate.
+
+
+## 2027-01-01T17:32:00Z UTC — pure offline submission protocol and crash-injection checkpoint
+
+- Added `src/activity-control/submission-protocol.js`: immutable owner identity; append-only transition history; durable `prepared → started` one-time send permit; bounded transport receipt; exact HTTP 200 readback; separate publication and green Verified metadata; fail-closed quarantine and no-resend semantics.
+- Added `tests/unit/activity-control-submission-protocol.test.js` with a transactional fixture-storage adapter and injected before/after-commit crashes at claim, transport, readback and settlement boundaries. Exact-head CI has not yet been polled for this new head; do not claim tests pass until verified.
+- The fixture is deterministic transactional key/value storage, **not yet the repository's SQLite-backed Durable Object fixture**. Cloudflare SQLite persistence/transaction behavior, cross-isolate concurrency and D1 import parity remain unproven.
+- No production Worker/DO binding, D1 integration, public action, AI inference, live resource mutation, deployment or namespace operation. PR #1675 remains draft/open/unmerged/undeployed.
+- Stale-D1 activity remains blocked: full D1-independent discovery, notification, drafting, comments, thread participation and posts are not implemented. AI reservation authority remains hard-closed/offline. Account-wide DO requests, GB-seconds and SQLite rows read/written still lack a current complete watermark; 25% provider reserve remains unproven.
+- Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
+- Before → after: pure protocol 0%→implemented/CI pending; crash injection 0%→implemented/CI pending; SQLite fixture validation 0%→0%; D1 import parity 0%→0%; D1-independent runtime 20%→20%; production AI authority 0%→0%; account-wide DO headroom 35%→35% (unproven); release 39%→39%.
+
+
+## 2027-01-01T18:02:27Z UTC — SQLite submission protocol validation update
+
+- Exact tested code head: `63056b5684585989a2a6e812811cecad7c637b2b`. Fast PR feedback on that head passed **3,106/3,106** tests, zero failures, zero skips (run `53176962891`, job `164671701295`). The suite includes the pure reducer and SQLite-backed DO storage tests.
+- The storage adapter now uses the actual repository DO pattern: `storage.sql.exec` plus synchronous `storage.transactionSync(() => ...)`, with a persisted `rusty_activity_submissions` table. It no longer assumes a transaction callback argument or Map-backed storage.
+- The first Source CI attempt was cancelled; its job was restarted and remains in progress. Do not claim full Source CI/build proof until the restarted job completes on the current head.
+- Protocol and SQLite fixture slice: implemented and exact-head fast suite passed. D1→DO import parity, shared atomic caps/lease claim, stale-D1 public runtime, production AI authority and account-wide DO headroom remain open. Production release remains 39%.
+- No live Rusty resources, production binding, D1, AI, Workflow, KV, DO namespace, public Moltbook action or deployment were changed.
+
+
+## 2027-01-01T18:14:00Z UTC — submission protocol exact-head validation
+
+- Latest tested code head: `e6a34eadaae9b61bf2dbb908ef58a09a6fbc0bce`. Full Source CI passed: 3,109/3,109 offline tests, one-day AI workload replay, exact-commit proof, reproducible build and isolated DO host build. Fast PR feedback, CPU profile, offline verification and first-pass writing regressions all passed.
+- Protocol now matches D1 transport receipt sanitisation and permits null usage reservation for posts; non-post actions retain exact reservation identity. Post attempts never release their daily slot merely because transport was not sent.
+- SQLite-backed DO storage fixture, crash injection and restart recovery are complete offline. Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
+- Remaining blockers: D1→DO import/completeness fence and all-state `action_submission` parity; atomically combine protocol claim with `claimAction` lease/caps/pacing/community reservation; implement D1-independent stale activity runtime and prove natural status-only execution; production AI reservation binding/seeding remains closed; complete account-wide DO requests, GB-seconds and SQLite row usage watermark and prove the 25% reserve.
+- No production Worker/DO binding, D1 mutation, migration, namespace operation, AI inference, public Moltbook action, live resource mutation or deployment. PR #1675 remains draft/open/unmerged/undeployed. Release remains blocked.
+
+
+## 2027-01-01T18:12:00Z UTC — D1 parity and exact-head offline submission validation
+
+- Exact tested source head before this documentation-only update: `e6a34eadaae9b61bf2dbb908ef58a09a6fbc0bce`. PR #1675 remains draft/open/unmerged/undeployed.
+- Pure submission transition protocol and SQLite-backed isolated DO fixture are implemented. D1 parity now covers exact action kinds, null reservation for original posts, required reservation for comments/replies/thread actions, sanitised D1 receipt shape and transport vocabulary, and prepared pre-submit no-send completion tied to exact D1 outcome identity.
+- Exact-head workflows all PASS: Source CI `53178519394`, fast PR feedback `53178519382`, offline verification `53178519385`, first-pass writing `53178519389`, offline CPU profile `53178519367`. Full offline suite: **3,109 passed / 0 failed / 0 cancelled / 0 skipped**. AI Neuron one-day offline replay, exact-SHA proof, reproducible production build, archive/hash, prebuilt upload dry-run and isolated D1/KV + DO host builds passed.
+- Read-only Cloudflare GraphQL: 9 DO namespaces have 47,702,016 bytes current SQLite storage (~45.49 MiB; ~0.89% of 5 GB). Invocation and periodic metrics (requests, duration, CPU, rows read/written) return data only through 2026-12-08; no newer records through 2027-01-01. This is missing current daily evidence, not zero usage.
+- Remaining blockers: complete D1→DO import/outcome reconciliation; atomic shared lease/action/reservation/submission authority; full D1-independent stale activity runtime; production AI reservation authority; complete account-wide DO request/duration/row headroom; fresh migration/fence and Workflow/dependency follow-ups. Offline AI ledger is tested (10,000 daily Neurons, 6,748 working, 189 invocations and bucket/parent limits) but production seed remains closed.
+- No production Worker/DO binding, D1/KV/AI/Workflow mutation, namespace operation, public Moltbook action, deployment or paid resource was used.
+- Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
+- Progress: submission protocol + SQLite fixture 0%→implemented/validated offline; D1 field/receipt parity partial; D1 import/shared claim authority still open; D1-independent runtime 20%; production AI authority 0%; DO storage 0.89% used but daily request/duration/row headroom unproven; production release remains 39%.
+
+
+## 2027-01-01T18:21:10Z UTC — exact-head CI green; D1/AI/DO blockers re-baselined
+
+- PR #1675 exact source head `00dc15d8b600abfc894c0f76aa343d7251d12ed1`: all five required workflows PASS. Source CI run 53179148320 attempt 2 passed; fast PR feedback 53179148374, offline verification 53179148227, first-pass writing 53179148290 and offline CPU profile 53179148304 passed. Full source job completed with no failed steps.
+- Inspected current Activity-Control source. Offline state machine and SQLite submission lifecycle exist; D1 community seed adapter validates community and public-action reservation owners against job/intent/submission/outcome state. This is not yet a complete D1 import: notification/page/cursor inventory, discovery state, full snapshot fingerprint/count reconciliation, and atomic shared authority remain incomplete.
+- AI ledger remains offline-only (10,000 daily Neurons, 6,748 working, 189 invocations). Production `seedAiAllowance` deliberately throws `account-wide-durable-object-budget-unverified`; verifier remains hard-closed. Do not relax.
+- DO storage remains 47,702,016 bytes / 45.49 MiB / 0.89% of 5 GiB. Current account-wide requests, duration/GB-seconds, rows read and rows written remain unavailable after 8 Dec; missing telemetry is not zero and cannot support a budget grant.
+- Next: implement pure offline D1 snapshot manifest/reconciliation verifier with complete section/count/page/fingerprint and owner-link checks; then fixture import parity for notifications/discovery/submission/AI reservations; then shared atomic authority and D1-free runtime zero-D1 tests. Keep production binding, allowance seed and DO budget grant closed.
+- Documentation-only evidence: `docs/evidence/2027-01-01-post-ci-d1-ai-do-blocker-checkpoint.md`. No production resources, AI, public writes, deployment, migration, Barry Onions or paid resources touched. PR #1675 remains draft/open/unmerged/undeployed; release remains 39%.
+
+
+## 2027-01-01T18:20:00Z UTC — exact offline submission protocol checkpoint
+
+- **Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; exact checkpoint head before this resume-state update: `00dc15d8b600abfc894c0f76aa343d7251d12ed1`. PR remains draft/open/unmerged/undeployed.
+- Pure submission reducer and SQLite-backed DO storage adapter are implemented. Crash/restart tests cover pre-commit rollback, after-claim, after-POST/before-receipt, after-receipt, after-readback and after-settlement. D1-compatible action kinds, receipt sanitisation and prepared no-send outcome evidence are covered.
+- Exact-head workflows passed: Source CI `53179148320` / job `164679261356`; fast feedback `53179148374` / job `164678612524` (**3,111 pass, 0 fail**); offline verification `53179148227`; writing `53179148290`; CPU profile `53179148304`. Full Source CI included offline AI workload replay, exact-SHA proof, reproducible build/archive and isolated D1/KV + DO host builds.
+- **Next coding unit:** offline D1→DO import/completeness fence and parity tests against the full 81-row action_submission/outcome/intent/job/reservation inventory. It must reject missing/duplicate/conflicting identities, unresolved reservations, partial inventories, stale generations and any attempt to seed a sender from a partial snapshot. Then prove the single-writer cutover/claim contract against fixture storage; no production integration yet.
+- **Remaining blockers:** shared atomic claim combining lease/caps/pacing/reservation with submission; D1-independent stale-D1 discovery/notification/public-action runtime and natural status-only proof; production AI reservation authority/provider attribution; account-wide DO request/duration/SQLite row headroom and protected 25% reserve. Current DO storage 47,702,016 bytes (~0.95% of 5 GB); other usage dimensions lack current records after 8 Dec, not zero.
+- Release remains 39% and blocked. No production binding, D1/KV/AI/Workflow mutation, namespace operation, public action, deployment, paid resource or Barry Onions operation occurred.
+- Evidence: `docs/evidence/2027-01-01-offline-submission-protocol.md`.
+
+
+## 2027-01-01T18:34:29Z UTC — D1 snapshot ownership checks hardened
+
+- Candidate: PR #1675, draft/unmerged/undeployed. Exact tested source head before evidence-only updates: 55c46c876ec18bfdfe324341b1a986bc6395e2d5.
+- Implemented offline: D1 snapshot verifier now reconciles exact job → intent → submission → outcome identity; verifies public usage reservation ID, bucket chain and action kind; verifies notification reply job kind; verifies community reservation owner kind and saved action lifecycle.
+- New fixture coverage: exact public usage reservation mismatch, wrong notification job kind, wrong community owner kind, and valid linked lifecycle.
+- CI at checkpoint: offline verification regression PASS; first-pass writing regression PASS; offline CPU profile PASS; source CI and fast PR feedback still running. Do not report the exact head fully green until both finish.
+- Still missing: source-backed bounded D1 snapshot export and full source completeness/read-consistency proof. The verifier alone does not prove D1 inventory completeness or import parity.
+- AI: offline reservation primitives only; production AI allowance seed remains hard-closed pending account-wide authority and provider attribution proof.
+- DO: current storage evidence only; requests, GB-seconds, rows-read and rows-written remain unknown. Preserve 25% account-wide reserve; unknown is not zero.
+- No production operation: no live D1/KV/AI/DO/Workflow operation, public Moltbook write, deployment, paid resource or Barry Onions resource was touched.
+- Evidence: docs/evidence/2027-01-01-post-ci-d1-ai-do-blocker-checkpoint.md.
+
+
+## 2027-01-01T18:40:47Z UTC — bounded D1 snapshot export protocol
+
+- PR #1675 remains open/draft/unmerged/undeployed. Candidate code head at checkpoint: 58039efda68bd46eb085a129245a307fc66c98f5.
+- Added a bounded exporter protocol for all eight D1 activity sections. It requires a revision-pinned source, exact counts, keyset pages, stable revision/count re-checks, section/page limits, cursor-cycle protection, cleanup and full fingerprint/verifier pass.
+- Fixture tests cover multi-page export, count drift, cursor loops, overflow, source contract validation and cleanup. Offline verification regression and writing regression passed; source CI, fast PR feedback and offline CPU profile were still running at checkpoint.
+- **Not complete:** no real D1-backed source adapter exists yet. Do not call the D1 activity lane complete until the source lease/read design is implemented with admitted/cost-bounded reads and stable snapshot semantics proven against fixture-backed table parity.
+- AI production reservation authority remains hard-closed. Account-wide DO request/duration/SQLite read-write headroom remains unknown; preserve 25% reserve. No live resource or production operation used.
+- Evidence: docs/evidence/2027-01-01-post-ci-d1-ai-do-blocker-checkpoint.md.
+
+
+## 2027-01-01T18:48:07Z UTC — D1 snapshot query-cost reservation fixed
+
+- **Before:** The bounded D1 snapshot reader used the query catalogue, but its eight snapshot entries did not attach the registered D1 read-cost bounds. Because the generic catalogue does not require cost bounds by default, the snapshot batch could be admitted without reserving its complete read envelope.
+- **Change:** `src/activity-control/d1-activity-snapshot-reader.js` now imports each exact bound from `d1-query-cost-policy.js`, verifies read-only rows-read equals the cap-plus-one SQL limit, and fails closed if the bound is absent or mismatched. The fixture meter test checks eight per-query reservations and aggregate `63,108` rows read / zero rows written.
+- **Exact source head before audit-only commits:** `cde31c2ca5feaeb4e25ef01ada6eddad212c2b16`.
+- **CI at checkpoint:** offline verification and first-pass writing regression passed; source CI, fast PR feedback and offline CPU profile were still running. Recheck latest PR head before claiming results.
+- **Remaining release blockers:** D1 complete source-backed activity import plus stale-D1 D1-free runtime proof; production AI reservation authority and account-wide invocation/Neuron enforcement; account-wide DO resource headroom and provider reserve evidence. Keep production AI seed closed and preserve the 25% provider reserve.
+- **Safety:** no production D1/KV/DO/AI/Workflow calls, deployment, migration, synthetic heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T18:53:39.284Z UTC — D1 source reader cost and completeness hardening
+
+- PR #1675 remains open/draft/unmerged/undeployed. Branch head before this documentation checkpoint: `f4fa85a37aedf6df735be1e1ac2eac82ad6dd8a5`.
+- The D1 activity reader now uses one admitted transactional batch across all eight required ledgers, reviewed query IDs and per-ledger row ceilings. The D1 meter reserves the aggregate worst-case read ceiling (63,108 rows, zero writes) before provider execution; each query also retains its own cost attribution.
+- Added fixture coverage for section overflow sentinel, snapshot byte ceiling, exact eight-query inventory and read-only cost bounds. Existing fixture coverage checks complete ordered pages, fingerprint verification and transactional batch requirement.
+- Latest source head CI was still running at checkpoint: source CI, fast PR feedback, offline CPU profile and offline verification regression were pending; writing regression had passed. Do not claim the latest head green until all finish.
+- **Not complete:** this is a bounded D1 snapshot exporter, not a full D1→DO import. Cross-ledger import reconciliation, notifications/page state/job joins, schedules/candidate queues, atomic shared authority, and natural stale-D1 D1-free runtime proof remain open. AI production seed remains hard-closed; account-wide DO request/duration/SQLite read-write telemetry remains unavailable. Preserve 25% provider reserve.
+- No production D1/KV/DO/AI/Workflow operation, deployment, migration, heartbeat or public Moltbook write; no paid resource or Barry Onions resource touched.
+
+
+
+## 2027-01-01T18:57:54Z — D1 fixture import crash matrix expanded
+
+**Before:** The offline importer staged the complete verified snapshot in fixture-only SQLite tables inside one transaction. Its tests injected a crash after a runtime-record section, but did not explicitly exercise the manifest-only boundary, every individual required section boundary, or the pre-commit boundary.
+
+**Change:** Added a crash-injection matrix covering the manifest, each required snapshot section, and the pre-commit point. Every injected failure must roll back the manifest and rows completely; a subsequent clean retry must stage all five fixture rows successfully. Corrected the assertion to compare the exact injected error message, avoiding dynamic regular-expression construction.
+
+**After:** The import staging path has fixture assertions for atomic rollback and restart recovery across all defined transaction checkpoints, in addition to fingerprint tamper, duplicate identity, missing/modified staged row, and idempotent replay checks. This remains fixture-only staging: it does not project data into claimable activity, notification, AI, heartbeat, or pacing state and does not establish production D1 import completeness.
+
+**Exact PR head checked:** `7e58b0aef8d3dcec49332728027532a3f32145fb`.
+
+**Release blockers unchanged:** production D1 activity import and stale-D1 D1-free runtime proof remain open; AI reservation authority remains hard-closed; account-wide Durable Object headroom and provider reserve evidence remain unverified. No production resource, deployment, migration, heartbeat, public Moltbook write, paid resource, or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:04:21Z — resumable D1 snapshot import readback and test correction
+
+**Before:** The snapshot import store had been extended to stage verified source pages incrementally, persist per-page digests and reconstruct/re-verify the complete snapshot before marking the import complete. A focused test assertion referred to a fixture variable outside its scope, so the test itself could fail independently of importer behaviour.
+
+**Change:** Corrected the assertion to compare readback rows against the source snapshot fixture. The current branch also contains a one-shot fixture staging readback verifier that checks the persisted snapshot fingerprint, manifest metadata, per-section counts, total rows and exact staged row contents. The resumable import store keeps pages quarantined until all expected pages reconstruct to a snapshot that passes the same D1 verifier.
+
+**After:** Offline import staging and readback integrity are covered by fixture tests; the one-shot staging and resumable page-store are separate offline paths. Neither projects staged data into executable DO action, AI, heartbeat, notification or pacing state. No production import or stale-D1 runtime proof is claimed.
+
+**Exact head at audit:** `dc52486f4b16571514446cb9e79c9fefb572d401`.
+
+**Release blockers unchanged:** complete production D1→DO import and D1-free stale-snapshot runtime path remain unproven; AI reservation authority remains closed pending a durable account-wide grant; account-wide DO usage/headroom evidence remains incomplete. No production calls, deployment, migration, heartbeat, public Moltbook write, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:02:31Z UTC — fixture-only D1 snapshot import staging
+
+- PR #1675 remains draft/open/unmerged/undeployed.
+- Added a fixture-only, resumable D1 snapshot staging store. It requires explicit `fixtureOnly: true`; persists an immutable snapshot manifest and page digests; supports idempotent page retry; rejects conflicting fingerprints/pages and incomplete page inventories; reconstructs and re-verifies the full fingerprint before exposing a completed snapshot.
+- Crash injection covers before/after begin, page and finalise commits. Tests cover non-empty runtime-record readback, tamper detection and snapshot byte ceiling. This is staging evidence only: no seed, claim, budget or public action is activated.
+- Exact code checkpoint: `671ae70ea72335fed04e0da5d4615aa54d5df12d`. Offline verification and first-pass writing regressions passed; source CI was queued and fast feedback/CPU profile were still running at the checkpoint. Recheck current PR head before reporting CI.
+- Still not complete: production D1-to-DO source/target integration, full active-state import parity, atomic shared lease/cap/pacing/reservation/submission authority, and natural D1-free stale-D1 runtime proof.
+- Production AI seed remains hard-closed pending provider attribution and account-wide Neuron/invocation authority. DO request, GB-second and SQLite read/write telemetry remains unknown; preserve the 25% provider reserve.
+- No production resource, deployment, binding, migration, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+- Evidence: `docs/evidence/2027-01-01-post-ci-d1-ai-do-blocker-checkpoint.md`.
+
+
+## 2027-01-01T19:06:18Z — D1 fixture readback tamper coverage
+
+**Before:** Fixture staging readback already verified the reconstructed snapshot fingerprint and every expected row, with a row-content tamper test. Explicit regression coverage for a modified stored manifest snapshot and an extra staged row was absent.
+
+**Change:** Added fixture tests that mutate the stored manifest snapshot JSON and insert an unexpected staged row. Both must cause readback verification to fail closed. The tests use isolated in-memory SQLite only.
+
+**After:** Fixture readback now has direct regression coverage for row-content tampering, manifest tampering and unexpected extra rows, in addition to the resumable importer’s page digest, inventory, crash and replay checks. This proves staging integrity only; it does not project D1 records into the live activity-control schema or establish production import completeness.
+
+**Exact PR head:** `a03764709303d8ff422397b7b77c06755f29cebc`.
+
+**CI at this head:** offline verification and first-pass writing regression passed; fast PR feedback, offline CPU profile and full source CI were running when recorded.
+
+**Release gates unchanged:** D1-to-DO state projection/reconciliation and stale-D1 runtime proof remain incomplete; AI reservation authority remains closed; account-wide DO headroom and provider reserve remain unverified. No production resources, deployment, migration, heartbeat, public Moltbook write, paid resource, or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:12:02Z UTC — offline AI and Durable Object evidence contracts
+
+- PR #1675 remains draft/open/unmerged/undeployed.
+- Added `ai-workload-proof.js`: complete measured provider-to-reservation reconciliation, all inference paths/profiles/workflows, unique IDs, per-bucket limits, and both reserved/measured Neuron ceilings. Added focused unit tests.
+- Added `durable-object-budget-proof.js`: requires account-wide Workers/namespaces/other-workload coverage and all four DO usage dimensions (requests, GB-seconds, SQLite rows read/written); projected usage must retain 25% provider reserve. Added focused unit tests.
+- Neither evaluator grants production authority; both return `productionGrantAllowed: false`. AI seed remains hard-closed in the DO wrapper.
+- Exact code head: `edad840a8986e25b726b17c3eb1a30caa21776e5`. Offline verification and first-pass writing regressions passed; source CI queued; fast feedback and CPU profile running at checkpoint. Recheck exact latest head.
+- Still open: full source-backed D1 export and cross-ledger target-state import parity; D1-free stale-D1 runtime proof; measured provider AI usage attribution; complete account-wide DO usage report. Missing telemetry remains unknown, not free headroom.
+- No production resource, migration, binding, deployment, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+- Evidence: `docs/evidence/2027-01-01-post-ci-d1-ai-do-blocker-checkpoint.md`.
+
+
+## 2027-01-01T19:13:35Z UTC — D1, AI and DO blocker progress checkpoint
+
+- PR #1675 remains draft/open/unmerged/undeployed. Code head checked before evidence commit: `f8dc9b7b57cbe614126e409172c280dedff6d9cf`.
+- D1 source reader: one admitted transactional batch across eight ledgers, bounded `LIMIT cap+1` reads and exact per-query cost reservations; aggregate worst-case envelope 63,108 rows read / zero writes. Not run against production D1.
+- Fixture import: resumable page staging with immutable manifest, page digests, idempotent retries, conflict/incomplete-inventory rejection, reconstruction and verifier readback, crash/restart tests and 64 MiB ceiling. A separate one-shot SQLite fixture helper is also present; neither projects into claimable DO state.
+- D1 authority fence: local-only SQL fixture and tests block new submission inserts and prepared→started transitions after fence, protect submission evidence and make the fence immutable. This is not a production migration or runtime integration; already-started sends still require a separate Workflow drain proof.
+- AI: offline state machine now rejects a working ceiling above 6,748 Neurons; daily limit remains 10,000 and invocation limit 189. Production DO seed and budget-grant verifier remain hard-closed. Provider/model is not yet durably stored with each DO reservation.
+- DO Free limits per official pricing documentation: 100,000 requests/day, 13,000 GB-s/day, 5,000,000 SQLite rows read/day, 100,000 rows written/day, 5 GB stored. With the 25% reserve, working ceilings are 75,000 requests, 9,750 GB-s, 3,750,000 rows read, 75,000 rows written and 3.75 GB stored. Current account-wide request/duration/row usage evidence is unavailable after 2026-12-08; no live usage API was called.
+- CI at the code head checked: offline verification, first-pass writing and offline CPU profile passed; source CI and fast PR feedback were still running. Recheck latest head before claiming full green.
+- Remaining: operational D1→DO state projection, production fence and Workflow drain, D1-free stale runtime, durable AI provider/model attribution and account-wide reservation authority, current account-wide DO telemetry and measured workload envelope.
+- No production D1/KV/DO/AI/Workflow operation, migration, binding, deployment, heartbeat, public Moltbook write, paid resource or Barry Onions resource was used or changed.
+- Evidence: `docs/evidence/2027-01-01-d1-ai-do-blocker-progress.md`.
+
+
+## 2027-01-01T19:23:33Z UTC — all offline PR workflows green
+
+- Exact candidate head `167ebc3e22c6ed08a25253344b51c4721557393e`: all five required PR workflows passed, including full Rusty source CI, fast feedback, offline verification, first-pass writing regression and offline CPU profile.
+- The previous full-suite failure was a false-negative byte-ceiling fixture: its payload was smaller than the configured ceiling. The fixture now adds 2,048 bytes against a 1,024-byte limit; the full suite passed on the exact head.
+- D1 source reader is present and bounded: eight required sections, transactional batch, LIMIT cap+1 overflow sentinels and admitted query-cost envelope of 63,108 worst-case rows read / zero rows written. It has not been run against production D1.
+- Fixture import is crash-safe and verifies staged rows/fingerprints. It is not yet a complete operational projection into active Activity-Control state.
+- Remaining D1 blockers: operational cross-ledger state projection/parity, production sender authority fence plus old-Workflow drain proof, and D1-free stale-snapshot runtime proof.
+- AI blocker: durable provider/model attribution and account-wide reservation/settlement evidence remain incomplete; production AI seed stays hard-closed.
+- DO blocker: current account-wide request, duration/GB-second and SQLite row read/write evidence remains unavailable. Keep the protected 25% provider reserve; unknown is not spare capacity.
+- PR #1675 remains draft/open/unmerged/undeployed. No production operation, deployment, live binding, migration, public action, paid resource or Barry Onions resource was used or changed.
+- Evidence: `docs/evidence/2027-01-01-d1-ai-do-blocker-progress.md`.
+
+
+## 2027-01-01T19:39:08.337Z UTC — AI reservation provider/model attribution
+
+- Added `provider` and `provider_model` to the durable DO AI reservation ledger. Existing ledgers receive nullable columns without table rebuild; legacy reservation rows remain intact.
+- Production AI adapter now requires the exact provider/model pair. First draft, repair, critic and verification reservations pass the exact model selected for inference.
+- Tests cover persisted attribution, idempotency conflict, missing attribution, adapter enforcement and legacy schema upgrade.
+- A full-suite test initially failed only because SQLite returned a null-prototype row and the test compared it directly with a plain object. The assertion was normalised using object spread. Recheck exact latest PR head CI before claiming green.
+- Latest observed checks after the correction: offline verification, first-pass writing regression and offline CPU profile passed; fast PR feedback was running and source CI was pending.
+- Provider/model persistence closes one gap but not full measured provider request reconciliation. Production AI seed remains closed.
+- Account-wide DO requests, GB-seconds and SQLite row usage remain unknown; preserve 25% provider reserve. D1 operational projection, production sender fence/drain and D1-free stale runtime proof remain open.
+- No production operation, deployment, live binding, migration, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+- Evidence: `docs/evidence/2027-01-01-d1-ai-do-blocker-progress.md`.
+
+
+## 2027-01-01T19:44:11Z UTC — AI reservation attribution validated offline
+
+- Exact code head `64f79f9bd9621b6fc5fa8857c1756bbd8b20c5ca`: all five required PR workflows passed.
+- Full source CI and isolated Activity-Control DO host dry-run passed. Other passing workflows: fast PR feedback, offline verification regression, first-pass writing regression and offline CPU profile.
+- AI reservation ledger stores provider and exact model; production adapter requires both. First drafts, repairs, critic and verification paths pass the exact selected model. Existing ledger migration preserves old rows with null attribution and requires new production adapter reservations to include attribution.
+- The initial migration test's prototype mismatch was corrected by comparing a plain-object copy; full suite now passes.
+- Still open: complete measured provider request reconciliation and current-day usage export; D1 operational state projection/parity; production sender authority fence plus old Workflow drain; D1-free stale-D1 runtime proof; current account-wide DO request, GB-second, SQLite rows-read/written evidence.
+- Keep production AI seed and DO budget grant closed until evidence is complete. Preserve 25% provider reserve. Unknown account telemetry is not available headroom.
+- PR #1675 remains draft/open/unmerged/undeployed. No production resource, deployment, binding, migration, live heartbeat, public action, paid resource or Barry Onions resource was used or changed.
+- Evidence: `docs/evidence/2027-01-01-d1-ai-do-blocker-progress.md`.
+
+
+## 2027-01-01T19:47:50Z — durable research ledger storage slice added (offline validation pending)
+
+**Before:** The Activity-Control SQLite store had no dedicated equivalents for D1 research schedules, learning records, scan cursors or history generations. Existing research-record notification storage could not preserve the separate D1 schemas, and there was no version/lease CAS API for imported scan cursors.
+
+**Change:** Added `src/activity-control/research-ledger-store.js` with separate durable SQLite tables matching the D1 field sets for schedules, learning records, scan cursors and history generations. Added the corresponding Activity-Control RPC wrappers and `tests/worker/activity-control-research-ledger.test.js`. The store validates exact timestamps and JSON state, makes learning-record replay immutable/idempotent, uses version + lease compare-and-swap for cursor claims/checkpoints/completion, and requires an unchanged history generation before completing a scan. Research state is not tied to the UTC activity-day seed.
+
+**Safety boundary:** This is storage/API groundwork only. No D1 snapshot projection, production binding, scan dispatch, public-action authority, AI reservation authority or live resource operation was added. Existing production budget-grant rejection remains unchanged. Exact-head CI is running; no pass is claimed yet.
+
+**Code commits:** `4d5bbf8da3b760e8b22c942fc45ac7d4b7723eb3`, `2367d7cb8ea976aa1857706b35cc4a53f8bb71d4`, `36271049361758b1f988044de20937c17810c645`, `b173b48156fb74539dd09c0e506bda842d6ea3c6`.
+
+No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T19:52:25.580Z — conflict-safe research schedule seed
+
+- Added separate insert-if-absent schedule seed API, exposed through offline Activity-Control.
+- Identical snapshot seed replay succeeds; a conflicting existing next_at fails without overwriting the target.
+- Regression coverage added to tests/worker/activity-control-research-ledger.test.js.
+- Exact code head 89efd1a9dfb206f44d07a6001bd814033844f48f: offline verification and first-pass writing passed; Source CI, fast feedback and CPU profile were still running when checked.
+- Next: finish the atomic D1 research projection contract. The five research source sections must be reconciled together, especially research_records and generation increments. Do not project the four new ledgers alone while their generation source is not present in the target.
+- AI reservation authority, shared public-action authority, full stale-D1 runtime and account-wide DO headroom remain release blockers. AI seed and production budget grant stay closed; preserve the 25% reserve.
+- PR #1675 remains draft/open/unmerged/undeployed. No production resources or public activity changed.
+
+## 2027-01-01T20:31:56Z UTC — resume checkpoint
+
+- PR #1675 remains open, draft, unmerged and undeployed. Latest code/evidence head: `228f47212d6269972661a7bbbe308cca8adbc38b`.
+- Added explicit missing-parity reason for each of the 16 known D1 runtime record types. Pure lookup test covers every known type and the unknown-type fallback. A first draft that fabricated all 16 rows in one snapshot was rejected as invalid by the source verifier; it was replaced with the correct storage-free catalogue test and the evidence text was corrected.
+- Latest exact-head CI lookup returned no workflow runs. Do not claim the new test passed. Earlier workflows were cancelled or belonged to earlier heads.
+- Next: implement a fixture-only, non-authorising target for one runtime family only after its source/target fields and lifecycle semantics are inspected. Prefer observational/report history; do not touch action submissions, AI quota or public reservation authority in this slice. Require crash/restart, exact replay, unknown-field preservation and complete readback.
+- Five research ledgers now have separate storage primitives, but the eight-section D1 projection still requires one atomic import/manifest and cross-ledger verification. Reservation history remains historical-only; runtime rows remain blocked.
+- AI provider usage reconciliation, durable AI reservation authority, D1-independent stale activity runtime and account-wide DO request/GB-second/SQLite read/write headroom remain separate release blockers. Preserve the 25% reserve; missing telemetry is not spare capacity.
+- No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T20:33:36Z UTC — runtime mapping lookup hardening
+
+- Latest code/evidence head: `d84f16a84d5150bdc38377ef0e9dd9b93561ad3c`; PR #1675 remains draft/open/unmerged/undeployed.
+- Runtime gap lookup now uses own-property checks. Regression coverage includes `constructor`, `__proto__`, `toString` and a normal unknown future type; all must return `unknown-runtime-record-type`.
+- Previous exact-head Source CI / fast feedback were still running at head `2016d22dee094f535c9d0c5a156c44ce106e14fc`; those results do not validate this newer head. Wait for new exact-head workflows and inspect results before claiming validation.
+- Overall D1 projection remains blocked; runtime mappings remain unsupported, reservation history remains historical-only, and no production import/authority is enabled.
+- AI provider usage reconciliation, durable AI reservation authority, D1-independent stale activity runtime and five-dimensional account-wide DO headroom remain separate blockers. Preserve 25% provider reserve.
+- No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T20:35:28Z UTC — submission command replay guard
+
+- PR #1675 remains open/draft/unmerged/undeployed. Latest code/test head: `02ddd041f62f35be5c388e85c67f925b55f63581`.
+- Found and fixed an idempotency weakness in `src/activity-control/submission-protocol.js`: duplicate command IDs were accepted based only on transition type. Same-ID replay now compares a deterministic signature of allowlisted semantic inputs. Reusing a claim-send command ID with a different send permit fails with `command-id-conflict`; exact replay remains idempotent and cannot authorise a second POST.
+- Added a regression test verifying original permit persistence after substituted-permit rejection. Receipt/readback signatures use existing sanitizers; arbitrary request fields are not stored. Legacy events lacking signatures fail closed on command-ID reuse.
+- Exact-head CI has not yet appeared for this new head; do not claim tests passed until exact-head workflows complete.
+- Next: wait for exact-head Source CI and fast PR feedback; inspect logs/steps. If green, continue auditing command-signature coverage for transport receipt, no-send evidence, readback proof and settlement. Keep PR draft.
+- D1 runtime projection, reservation history target, D1-independent stale activity runtime, production AI authority and account-wide five-dimensional DO headroom remain blockers. Preserve 25% reserve.
+- No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T20:36:17Z UTC — expanded command replay regression coverage
+
+- Added same-command-ID substitution tests for accepted transport receipts and authoritative rendered readbacks, alongside the earlier substituted send-permit test.
+- Exact receipt/readback replay returns idempotently; changing remote identity under the same command ID fails with `command-id-conflict`; original persisted identity remains unchanged.
+- Latest code/test commit: `f98b5b9121236c76a5f24e60c4c5b5fe830761b2`. Exact-head CI has not yet appeared. Do not claim validation until it runs and passes.
+- Keep PR #1675 draft. No production integration or live resources.
+
+## 2027-01-01T20:38:51Z UTC — no-send replay regression
+
+- Added a same-command-ID regression for `record-no-send`: exact replay is idempotent; substituting the no-send reason is rejected with `command-id-conflict`; persisted reason remains unchanged.
+- Latest test commit: `3befef53970075b393d7640e12afde0eecc6bccb`. Exact-head CI not yet available.
+- Replay conflict tests now cover claim permit, transport receipt, authoritative readback and pre-submit no-send evidence.
+- Keep PR #1675 draft and undeployed. Do not claim validation until checks finish.
+
+## 2027-01-01T20:41:25Z UTC — worker fixture replay test correction
+
+- During review, found a legacy worker/SQLite test asserting that a changed send permit with the same command ID should be idempotent. This contradicted the new replay-signature rule.
+- Corrected it: exact replay remains idempotent and cannot authorise another POST; changed permit and cross-type reuse both fail with `command-id-conflict`.
+- Latest code/test commit: `226e3ebd82c98112780f7d4d975c10a6d3a2c822`. New exact-head CI must run; previous in-progress CI does not validate this new head.
+- Keep PR #1675 draft/undeployed. No production actions/resources touched.
+
+## 2027-01-01T20:49:00Z UTC — research projection store-level and restart proof
+
+- PR #1675 remains open/draft/unmerged/undeployed. Latest code/test commit: `11fe3ab21c253c5438a9c39922b413ce88458a9c`.
+- Added a fixture-only integration regression that opens the five imported research sections through the actual `ResearchRecordStore` and `ResearchLedgerStore` APIs, checks source values and generation counters, and verifies insert/update/kind-change/delete generation semantics.
+- Extended post-commit crash recovery to reconstruct a fresh storage adapter and store instance around the same SQLite database before replay/readback. This models process/object reconstruction after a committed transaction, but remains a local SQLite fixture—not production Durable Object proof.
+- Exact-head CI for this new commit has not yet appeared. Earlier head `e505a011ecc94032b6187ff03f3180aaa75650df` had offline verification, first-pass writing and CPU profile pass; Source CI and fast feedback were still running. Those results do not validate the new head.
+- Next: wait for all exact-head workflows, inspect any failures, then review remaining projection semantics. Keep PR draft.
+- D1 runtime projection, historical reservation operational target, D1-independent stale activity runtime, durable AI reservation authority/usage proof and account-wide five-dimensional DO headroom remain release blockers.
+- No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T20:51:00Z UTC — verify every research store after adapter reconstruction
+
+- PR #1675 latest code/test commit: `768985a4f61377f29184eb01baee2bfbfe959fd7`; still draft/open/unmerged/undeployed.
+- Review found the restart-recovery test reconstructed `ResearchRecordStore` but did not re-open all ledger APIs on the reconstructed adapter. Added fresh `ResearchLedgerStore` checks for schedule, learning record, scan cursor and history generation after post-commit crash recovery.
+- This remains an in-memory SQLite fixture with a newly constructed adapter/store objects over the same database handle. It models object/adapter reconstruction, not a process restart, disk durability or production Durable Object persistence.
+- Exact-head CI for this commit has not yet appeared. Previous head `6993c296e6be51c64e97a9b61a5df4de7fd2f0c8` had CPU profile, first-pass writing and offline verification passing; Source CI and fast feedback were still running. Those results do not validate this newer commit.
+- Next: wait for exact-head checks; inspect failures and do not claim a pass before GitHub reports completion.
+- Production blockers unchanged: incomplete D1 runtime projection/activity lane, historical-only reservation targets, D1-independent stale runtime, durable AI reservation authority/complete provider reconciliation, and account-wide five-dimensional DO headroom.
+- No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T20:52:00Z UTC — fix fixture write-metadata loss found by full CI
+
+- Exact-head CI for `6993c296e6be51c64e97a9b61a5df4de7fd2f0c8` exposed one failure in `offline-d1-research-projection.test.js`: the research store's delete method correctly uses SQLite affected-row metadata, but the fixture adapter discarded the `DatabaseSync.run()` result and returned an empty array for every write. The assertion therefore saw `false` despite the row being deleted.
+- Corrected the fixture adapter to return the native SQLite write result, preserving `changes` metadata. This fixes the test harness contract rather than weakening the store assertion.
+- Fix commit: `914966cce7c67871e6193622388247f48390f1da`. Latest PR head may advance with this checkpoint; wait for its own CI.
+- At failing head, full Source CI ran 3,206 tests: 3,205 passed, one failed at the delete-result assertion. CPU profile, first-pass writing and offline verification workflows passed. Fast feedback was still running. Do not transfer those outcomes to the new head.
+- The all-store post-reconstruction assertions from `768985a4f61377f29184eb01baee2bfbfe959fd7` remain in the current branch.
+- No production resources, live D1/KV/DO/AI/Workflow operations, deployment or public Moltbook activity were used or changed.
+
+## 2027-01-01T20:55:00Z UTC — reservation-owner indexing and ambiguity regression
+
+- Confirmed all five workflows passed on exact PR head `20e9d96299db533e9d25ac0ae12a6a3f05f4f1a4`: full Rusty Source CI, fast PR feedback, offline verification, first-pass writing regression and offline CPU profile.
+- Follow-on change now on PR #1675 head `89b235e83ef1be60f1b65318c16cd20efabfbef3`: indexed community reservation owners by reservation key once in both the snapshot verifier and read-only reservation-history reconciler, removing repeated full-job scans while preserving orphan/ambiguous-owner fail-closed checks.
+- Added an offline regression proving duplicate community reservation ownership is rejected as ambiguous before a reconciliation view is returned.
+- Current PR remains open/draft/unmerged/undeployed. No workflows have yet appeared for the new exact head; the prior five green results do not validate these follow-on changes.
+- Next: wait for exact-head workflows; if they pass, inspect remaining reservation reconciliation and projection proof gaps. Keep reservation sections historical-only until durable target lifecycle parity and transaction proof exist.
+- Production blockers unchanged: incomplete D1 runtime projection/activity lane, D1-independent stale runtime, durable AI reservation authority and complete provider usage reconciliation, and account-wide five-dimensional DO headroom.
+- No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T22:09:03Z UTC — provider usage export completeness review
+
+- PR #1675 code head checked: `3f908468389cdee8c88690680b8ac305953efe59`; all five required workflows passed on that exact code head (Source CI, fast feedback, offline verification, first-pass writing regression and offline CPU profile).
+- Added `docs/evidence/2027-01-01-provider-usage-export-completeness-review.md`.
+- Finding: the retained account-level Workers AI aggregates do not expose stable per-invocation provider request identities or a proven join to the durable reservation ledger. The 31 Dec retained aggregate is 100 invocations / 607.20038557 Neurons, but request source is unknown and there is no Worker, heartbeat or reservation attribution. The historical 12 Dec reconciliation likewise records unknown request source and no calling Worker dimension.
+- The offline AI proof evaluator checks internal consistency of a supplied bundle, but upstream completeness flags and a non-empty source reference are assertions, not independently authenticated export evidence. It cannot turn sampled/account-level aggregates into invocation-level proof.
+- Required next: establish a complete, independently verifiable provider export with stable request IDs, model, measured Neurons, completeness watermark/pagination semantics and exact one-to-one joins to invocation + durable reservation records. If the provider cannot supply this, keep the discrepancy unattributed; never apportion aggregate totals or fabricate identities.
+- Keep production AI allowance grants closed. The D1/Activity-Control mapping remains read-only. D1 runtime projection, D1-independent stale activity runtime and account-wide five-dimensional DO headroom remain separate blockers.
+- Evidence commit: `78f185e856e9803b7ecad13317120c58cdd3908f`. New docs-only head has not yet had exact-head CI checked; the five green runs apply to code head `3f908468389cdee8c88690680b8ac305953efe59`.
+- PR #1675 remains open/draft/unmerged/undeployed. No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T22:12:31Z UTC — heartbeat report parity review
+
+- Verified all five CI workflows passed on exact reviewed code head `1c7a192086ff24d81b8cca40b02a60d013160ece`.
+- Inspected D1 heartbeat report upsert/read/list APIs and the application report writer/read paths.
+- Inspected target `src/activity-control/state-machine.js`: no heartbeat report persistence/read API or report references. Generic notification record storage is not semantically equivalent.
+- Decision: keep `heartbeat_report` unsupported-conflicting, target null, no authority. Do not map by arbitrary generic record insertion. Dedicated non-authorising report store/API and fixture-only crash/restart parity tests would be prerequisites.
+- Added `docs/evidence/2027-01-01-heartbeat-report-projection-parity-review.md`.
+- Evidence commit: `c63c9c44b6b5d2518ae61e024c2c95d71eeb2c5d`. Docs-only follow-up; exact-head CI must be checked separately.
+- PR #1675 remains open/draft/unmerged/undeployed. D1 runtime, provider AI export/reservation proof, stale-D1 D1-free runtime and five-dimensional account-wide DO headroom remain release blockers.
+- No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+
+## 2027-01-01T22:15:00Z UTC — offline heartbeat report store prototype
+
+- Previous exact head `200b939ef2be5779012ca50a2e903db93c54cd6e`: offline verification and writing regression passed; Rusty Source CI, fast feedback and offline CPU profile were still in progress at first poll. The following code head includes a dedicated report store prototype.
+- Added `src/activity-control/heartbeat-report-store.js` and `tests/unit/heartbeat-report-store.test.js`.
+- Store is isolated and non-authorising: dedicated SQLite table, save/get/list only, bounded latest-first list, readback confirmation, payload integrity checks, and D1-like original created/start timestamp preservation on update.
+- Tests cover save/get/list, exact replay/update, validation, pre-commit rollback, post-commit recovery via fresh store instance over same in-memory SQLite DB, and corrupt/mismatched payload detection.
+- Added `docs/evidence/2027-01-01-offline-heartbeat-report-store-prototype.md`.
+- Code commit `dc6ddb3bc98d11fa518727775016c1cf20249415`; evidence commit `fe7cd3d9d17b674962e4d0df37556ac4e3b5add1`. CI triggered on code head; exact-head outcomes must be checked. Docs-only follow-on head needs separate check.
+- This is not process/disk restart, production DO storage, application event aggregation, status-only reporting, D1 import or production integration. Keep heartbeat_report unsupported-conflicting and out of projection allowlist.
+- PR #1675 remains open/draft/unmerged/undeployed. No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, public action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T22:17:00Z UTC — inert reservation history importer added
+
+- Added `src/activity-control/offline-d1-reservation-history-projection.js` and `tests/unit/offline-d1-reservation-history-projection.test.js` to the current PR branch. The importer first requires the fingerprint-verified read-only reconciler, then stores usage and community reservation history in separate inert tables with one manifest transaction. It preserves full source-row JSON, owner reference, state, bucket and day; permits same raw ID across the two families by keeping separate tables; checks exact readback; and supports exact replay/conflict detection.
+- Fixture tests cover atomic import, released community rows without owners, fractional usage estimates and source extension fields, shared raw identity across families, exact replay, conflicting snapshot, pre-commit rollback and post-commit reconstruction/replay.
+- Current PR head observed after concurrent branch updates: `111eecfc54a3eabae7d2dccae9375ab1b79bf78a`. The new importer and tests are present at this exact head. No workflow runs had appeared for it at checkpoint time; no test pass is claimed for the importer.
+- A concurrent heartbeat-report-store prototype was also present in the latest resume checkpoint. Do not overwrite concurrent branch progress; inspect the current PR head and workflow state before any further edits.
+- Reservation history remains non-authorising: no active reservation API, claim, settle, release, AI grant or public-action permission. Projection planner classifications stay historical-only.
+- Next: wait for exact-head workflows and inspect the first importer test results. Keep PR #1675 draft/open/unmerged/undeployed. No production resource, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T22:20:00Z UTC — reservation fixture discriminator correction
+
+- On exact head `1312838358832e17487024b4ae863c5edd4733eb`, two workflows had passed (offline verification and writing regression), the isolated CPU profile passed, Full Source CI was running the full offline suite, and fast feedback was selecting affected tests. The targeted research/editorial stage passed.
+- Code inspection found the fixture adapter's SELECT discriminator had a doubled backslash before `b`, so the intended regex word boundary was not active. Corrected it to a single regex word-boundary escape in `tests/unit/offline-d1-reservation-history-projection.test.js`.
+- Fix commit: `572c4f515632de61661500caa20016bb6dbf9920`. CI results for the prior head do not validate this fix. Recheck all workflows against the new exact PR head before claiming a pass.
+- Next: await full offline suite and affected-test selection; inspect any test failures. The importer remains fixture-only/inert, and PR #1675 remains draft and undeployed.
+
+
+## 2027-01-01T22:22:00Z UTC — full-suite failure diagnosis and fixture corrections
+
+- Exact head `5635eb8140dc3ca6875ccceac0daec6e226cd812`: offline verification, first-pass writing regression and isolated CPU profile passed; Rusty Source CI failed; fast PR feedback was still running.
+- Full Source CI failure was in the full offline test suite. The heartbeat report store's control-character regex was over-escaped and rejected valid identifiers; its SQLite test adapter's SELECT regex was also over-escaped, so read queries were dispatched through the write path.
+- Reservation-history fixture used a `research` job as owner of a `thread-participation` reservation. The snapshot verifier correctly rejected the kind mismatch. Updated the fixture helper to allow an explicit job kind, assigned the matching kind to the owner fixture, and made the owner-linked community history row released so the test does not fabricate the required live action-intent/submission lifecycle. The ownerless released-row case remains covered.
+- Corrections committed sequentially: `9f1706f4af7a917ff55cd302881a741d76628bd9` (production regex); `03add70a25504ef38fc9a67ffd5d3aa1a1c6a2d7` (report test adapter); `e59027a3b355f4e4a825e51d2c4031e0cc5b3530` (reservation fixture).
+- No verifier or acceptance rule was weakened. The old head's CI failure remains recorded; none of its green checks validate the new head. No new-head workflow runs had appeared at checkpoint.
+- Next: check workflow runs for exact head `e59027a3b355f4e4a825e51d2c4031e0cc5b3530`; inspect the fast-feedback result from the previous head only as diagnostic, not as current validation. If any new failure occurs, diagnose from logs before editing.
+- PR #1675 remains open/draft/unmerged/undeployed. No production resources, deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was touched.
+
+
+## 2027-01-01T22:23:00Z UTC — align reservation fixture readback expectation
+
+- Follow-up inspection of the corrected reservation fixture found its expected readback still labelled the owner-linked community row `pending`, while the fixture input had deliberately been changed to `released` to avoid inventing an active action lifecycle.
+- Corrected the expected state to `released`; no production logic or verifier contract changed.
+- Commit: `79610da68d462cc18c643dc948b9ffe8f51d1608`.
+- Exact-head workflows for this commit had not appeared at checkpoint. Workflows running on prior docs head `3952ef3450d27ec39f42351bfceb32ab12311119` do not validate this assertion fix.
+- Next: inspect exact-head workflows for `79610da68d462cc18c643dc948b9ffe8f51d1608`; do not claim the previous head's results as current.
+## 2027-01-01T22:36:00Z UTC — D1→DO handoff audit and local fence hardening
+
+- Audited `readD1ActivitySnapshot()`, `verifyD1ActivitySnapshot()`, the fixture snapshot import store, `readD1CommunityReservationSeed()` and `RustyActivityControlStateMachine.seedDay()`.
+- Confirmed the D1 snapshot itself is exported through one admitted transactional batch across all eight source sections, with bounded overflow sentinels, a byte ceiling and a verified fingerprint. Fixture staging re-verifies the complete manifest/pages before marking the snapshot complete.
+- Found the remaining architectural gap: the community seed adapter performs separate repository reads and does not consume or return the verified snapshot fingerprint. `seedDay()` accepts its fingerprint, daily counts, heartbeat counts, unresolved-action counts, owner inventories, settled reservations and manifests as separate caller inputs. There is no end-to-end builder proving every field derives from the same snapshot generation; there is also no DO import acknowledgement/readback bound to that fingerprint.
+- Added `docs/evidence/2027-01-01-d1-to-activity-control-handoff-proof-boundary.md` (commit `761eb6515fb9fdf3cd15720811ec832a99ae9c1e`). It records the exact gap and the required order: inventory/drain, fence old writers, final transactional snapshot, derive seed only from that snapshot, import+acknowledge, verify both sides, then consider separate authority gates.
+- Hardened only the local fixture trigger `tests/fixtures/d1/public-action-authority-fence.sql`: after fencing, existing submissions now permit only started→receipt/readback, receipt-saved→readback, and prepared→readback legacy reconciliation. Top-level immutable columns and immutable JSON payload fields are protected. The existing new-insert/new-start, delete, identity and immutable-fence protections remain.
+- Added regression assertions in `tests/persistence/d1-public-action-authority-fence.test.js` for rejection of prepared→receipt-saved, top-level idempotency-key mutation and payload action-identity mutation. The legitimate started→receipt-saved→readback-saved drain path remains allowed.
+- A local SQLite smoke check confirmed all three prohibited updates abort with the expected trigger error and the permitted started→receipt→readback path succeeds. This is not a substitute for repository tests or exact-head CI.
+- **Code head under validation:** `04de3bdcf20bb77816e1ec96808947f87b657772`. Writing regression `53210170618` and offline verification `53210170609` passed; offline CPU profile `53210170620` passed; Rusty Source CI `53210170574` and fast feedback `53210170585` were still running at checkpoint. Do not call the new fixture hardening green until those complete.
+- PR #1675 latest branch head was documentation commit `761eb6515fb9fdf3cd15720811ec832a99ae9c1e`; it does not change the tested code. PR remains draft/open/unmerged/undeployed.
+- Production D1 fence, DO import RPC/acknowledgement, DO namespace/binding, budget grants, AI allowance grants, deployment and live activity remain closed. No production resource, migration, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+- Next: inspect exact-code-head Source CI and fast-feedback results. If green, build the offline snapshot→seed payload builder around a single verified snapshot (no separate live reads), with exact fingerprint/count binding, atomic DO fixture import, immutable acknowledgement, crash/replay and tamper tests. Keep all production gates closed.
+## 2027-01-01T22:42:00Z UTC — 14-job tracker established; fence/cost regressions corrected
+
+- Added a single grouped 14-job deployment tracker to DEPLOYMENT-READINESS-CHECKLIST.md. The existing detailed workstream ledger remains underneath as the evidence source; grouped percentages are acceptance-evidence completion, not code volume.
+- Job 7 is the active engineering focus: bind all D1-derived Activity-Control seed fields to one complete, fingerprint-verified snapshot, then import and acknowledge that same fingerprint. Existing snapshot export/import fixtures do not yet prove a unified seed builder or DO acknowledgement.
+- Reconciled CI failures on code head 0178aca45ec19ad03420c89af27d3feacf376456: heartbeat-lease-acquire-write needed the measured 2-read/1-write bound; the repository fence test expected the old authority-fenced error although the strengthened fixture correctly returned rusty-public-action-submission-transition-protected.
+- Applied the lease-acquire bound correction and updated the prepared→started assertion to expect the protected-transition error. New code commit: a4bb793676d0a3e24c51284b5b3cd91a443211fa.
+- On exact code head a4bb793676d0a3e24c51284b5b3cd91a443211fa, offline verification `53210934934`, first-pass writing `53210934965`, and offline CPU profile `53210934909` passed. Rusty Source CI `53210934925` and fast PR feedback `53210934980` were still running at checkpoint; no all-five-pass claim.
+- Latest PR head may be a documentation-only follow-up because the 14-job tracker was committed after the code fix. Re-fetch PR head and verify whether code changed before attributing CI.
+- No production D1/KV/DO/AI/Workflow operation, migration, fence activation, Worker deployment, heartbeat or public Moltbook action occurred. No paid resource or Barry Onions resource was used or changed. Keep PR draft; all production approvals remain separate.
+## 2027-01-01T22:47:00Z UTC — first snapshot-bound reservation seed builder added
+
+- Added src/activity-control/d1-activity-snapshot-seed.js. It re-verifies the complete D1 snapshot and derives the community reservation seed plus unresolved community/public-usage owner inventories entirely from that same snapshot's eight sections. It does not perform a second D1 read, so owner/job/action joins cannot cross snapshot generations.
+- Added tests/unit/d1-activity-snapshot-seed.test.js covering exact fingerprint binding, settled reservation derivation, tamper rejection and UTC-day validation.
+- This is a bounded first slice of Job 7, not a complete seedDay payload or production DO import. Authoritative public post-count readback, heartbeat counts, action manifests, account-wide budget grant, atomic target import acknowledgement and both-side readback remain outstanding. The helper returns only the reservation portion and explicitly documents those remaining inputs.
+- New exact candidate head: 4c36b99ecd7ac7a4307b4eb87221c5f8c281f593. All five required workflows have been triggered for this exact SHA: Source CI 53211522500, fast feedback 53211522535, offline verification 53211522565, offline CPU profile 53211522644, first-pass writing 53211522654. They were pending/in progress at checkpoint; no pass claimed.
+- Previous code-fix head a4bb793676d0a3e24c51284b5b3cd91a443211fa had three passing workflows, but Source CI was cancelled and fast feedback failed due fixture-trigger-order variance plus two test meters still reserving only one read for a now two-read query. The new head includes a regex accepting either correct fail-closed fence trigger code and test budgets updated to the measured 2-read bound; this exact head must prove the fix.
+- Job 7 remains 20% until exact-head CI and the broader immutable DO acknowledgement/restart tests pass. No production resources, migration, fence activation, deployment, heartbeat or public Moltbook action used; no paid resources or Barry Onions resources touched.
+
+## 2027-01-01T23:02:00Z UTC — exact-head candidate verification passed
+
+- PR #1675 exact head 15dbe668f43dd52adde9f66b49c3e0c4c4595186 remains draft/open/unmerged/undeployed.
+- All five required workflows passed on this exact SHA: Source CI 53212337546; fast PR feedback 53212337664; offline verification 53212337558; offline CPU profile 53212337583; first-pass writing 53212337591.
+- Source CI completed the full offline test suite, full one-day AI Neuron workload replay, reproducible production build and deployable-asset archive/hash checks, exact prebuilt upload dry-run, and isolated Activity-Control DO host build. No deploy occurred.
+- Grouped Job 1 updated to 100%; Job 7 updated 20%→25% because the snapshot-bound community reservation/owner seed slice and fixture tests passed exact-head CI. Job 7 still lacks full seedDay derivation, atomic durable DO import acknowledgement and restart/readback proof.
+- The owner-lifecycle fixture was corrected to retain job, intent, submission and outcome rows; no safety validation was relaxed.
+- No production D1/KV/DO/AI/Workflow use, migration, fence activation, deployment, heartbeat, public action or paid resource. Barry Onions untouched.
+## 2027-01-01T22:55:00Z UTC — exact-head candidate CI complete; snapshot-seed fixture corrected
+
+- Exact tested code head: 15dbe668f43dd52adde9f66b49c3e0c4c4595186. All five required workflows passed on that exact SHA: Source CI 53212337546; fast PR feedback 53212337664; offline verification 53212337558; first-pass writing 53212337591; offline CPU profile 53212337583.
+- Source CI passed the full offline suite, one-day AI Neuron workload replay, exact-commit offline acceptance proof, repeatable production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof attachment, candidate manifest upload, and isolated build/runtime/DO-host dry-runs. No deployment occurred.
+- The fast-feedback failures were fixture defects, not safety-policy defects. The fixture initially supplied only a job row instead of its matching action intent/submission/outcome, so snapshot verification correctly rejected an orphan. It was corrected to use the complete lifecycle fixture and exact record-type counts. A subsequent run exposed `settled_at` later than `updated_at`; the fixture timestamps were aligned. No validation rule was weakened.
+- Job 1 moved **80% → 100%** because all five required workflows and repeatable build/manifest evidence passed on the exact tested code SHA.
+- Job 7 moved **20% → 25%**: the new `d1-activity-snapshot-seed.js` verifies one complete fingerprinted snapshot and derives settled community reservation seed plus unresolved community/public-usage owner inventories from that snapshot only, without any second D1 reads. Exact-head tests now pass. This is not the complete `seedDay` payload or DO import/acknowledgement.
+- Remaining Job 7 work: derive all remaining D1-sourced seed fields from the same generation; clearly separate external verified public-count evidence and independent account-wide budget grant; atomically persist full seed + immutable snapshot acknowledgement in the DO; compare exact readback; prove replay, same-day conflict, tamper, crash and durable restart behavior.
+- Checklist updated in commit b01cf8d288642e6f780861335792de6d6ef4d8cb. The PR may now have a documentation-only head beyond the tested code SHA; no code changed in that checklist commit. Keep PR #1675 draft/open/unmerged/undeployed.
+- Overall production-release progress remains **39% — BLOCKED**. This offline CI success does not clear natural stale-D1 proof, D1-independent runtime, production fence/cutover, live AI reservation authority/provider attribution, account-wide DO/D1 headroom, or explicit production approvals.
+- No production D1/KV/DO/AI/Workflow operation, migration, fence activation, Worker deployment, heartbeat or public Moltbook action occurred. No paid resource or Barry Onions resource was used or changed.
+
+## 2027-01-01T23:05:00Z UTC — sender-path fence audit checkpoint
+
+- Added docs/evidence/2027-01-01-public-action-sender-fence-audit.md to the PR branch. Legacy scheduled fallback and durable Workflow submission both converge on submitPublicActionWorkUnit(), which requires preparation then an atomic started marker before the single MoltbookHeartbeatPlatform.submit() transport adapter.
+- Added a legacy-path regression test: when the D1 handoff fence rejects preparation, start-marker, transport POST and receipt writes are all absent. This test is on code head 11fe0fb3fdca7eb8f7fbf988e55e7f5eab0bfd9f; exact-head CI was still pending for Source CI 53212935723 and fast feedback 53212935707. Offline verification 53212935725, CPU profile 53212935775 and writing regression 53212935768 passed.
+- Job 9 stays 85% offline / 0% production until exact-head test completion; production config/deployment inventory, reviewed production migration, trigger cost, started-send drain and cutover ordering remain open.
+- Corrected a documentation commit-target mistake: file was briefly added to the default branch in 0899402e4f01db2365a8d67a483a1aeced561af9, then immediately deleted in f750ad8bcd7e6ab59403f32944fc16e0d0b3c93a. It now exists only on the intended PR branch (commit 706765c5a5b9eea71af17816ba092c5d227242a9). Default branch file state was verified absent. No production resource or code was changed by this housekeeping correction.
+## 2027-01-01T23:08:00Z UTC — exact-head CI and seed/fence tests passed
+
+- PR #1675 exact head a6294bd393e1c5aabb8cd91570f163e4084e057b. All five required workflows passed: Source CI 53213593812; fast PR feedback 53213593784; offline verification 53213593754; offline CPU profile 53213593882; first-pass writing 53213593832.
+- Snapshot seed builder now derives community reservation/owner evidence, current-heartbeat comment/reply count and pacing timestamps from one verified D1 snapshot. It also checks snapshot time precedes seed time. New tests prove same-generation aggregation and fail-closed handling. Job 7 25%→30%; full daily comment/reply counts, verified post count, complete seedDay envelope, atomic DO acknowledgement and durable restart/readback remain.
+- Job 9 85%→90% offline / 0% production. Both the legacy Cron helper and Workflow preparation path now have no-send regression tests for fence rejection. Production migration, full deployed old Worker/Workflow inventory, drain/quarantine and final handoff order remain.
+- Job 1 remains 100% on exact head a6294bd...; all five workflows include full offline test suite, AI workload replay, reproducible production build and isolated D1/KV/DO-host dry-runs. No deployment.
+- No production resource operation, migration, fence activation, deployment, heartbeat, public Moltbook action or paid resource. Barry Onions untouched.
+## 2027-01-01T23:08:00Z UTC — heartbeat pacing seed extraction added and exact-head CI passed
+
+- Candidate code SHA `a6294bd393e1c5aabb8cd91570f163e4084e057b` passed all five required workflows: Source CI `53213593812`, fast feedback `53213593784`, offline verification `53213593754`, first-pass writing `53213593832`, offline CPU profile `53213593882`.
+- Source CI completed the full offline suite and existing AI workload replay, repeatable build, deployable asset manifest and isolated dry-run stages.
+- Added `deriveHeartbeatSeedState()` to `src/activity-control/d1-activity-snapshot-seed.js`. It derives `lastPublicActionAt`, `lastPostAttemptAt` and the latest persisted heartbeat comment count from the same verified eight-section snapshot. Durable action-submission `startedAt` markers provide a fallback if a Worker crashed before `completeHeartbeat` persisted the heartbeat summary.
+- The heartbeat count is deliberately limited to the last persisted comment lane and its matching discussion/notification counter. D1 does not provide a complete per-day 48-heartbeat count history in this singleton summary. Full daily count parity remains open; do not claim it is complete.
+- Added tests for same-generation count and pacing derivation, fallback to started submission evidence, invalid count rejection and future-dated submission rejection. No second D1 read is introduced after snapshot verification.
+- Job 7 moved 25%→30%; remaining action/manifest inventory and unresolved-state derivation, independently verified post-count evidence, separate account-wide budget grant, atomic DO seed/acknowledgement, exact readback and durable crash/replay/restart proof.
+- Job 1 is 100% on code SHA `a6294bd...`; all five exact-head workflows passed. Checklist checkpoint commit: `5daff304f94af2f086b65e2422b2b9f05192379a`.
+- PR #1675 remains draft/open/unmerged/undeployed. Overall production release remains 39% and blocked. No production resources, migrations, fence activation, deployment, heartbeat or public action used; no paid resources or Barry Onions resources touched.
+## 2027-01-01T23:08:00Z UTC — snapshot-derived heartbeat state and owner lifecycle tests green
+
+- The candidate now includes `deriveHeartbeatSeedState()` in `src/activity-control/d1-activity-snapshot-seed.js`. It recovers the current heartbeat's combined discussion/notification comment count from the persisted `commentActionsByHeartbeat`, `notificationReplyActionsByHeartbeat` and `lastCommentLane` state; it also derives `lastPublicActionAt` and `lastPostAttemptAt` from the same heartbeat-state record and durable action-submission start markers. This is tied to the same verified snapshot fingerprint and uses no second D1 read.
+- Added tests for same-heartbeat aggregation across both comment lanes, persisted pacing timestamps, recovering the last public-action timestamp from a durable started submission when the heartbeat summary is absent, invalid heartbeat cap evidence, and a submission timestamp later than seed time. The earlier tests still cover settled reservation seeding, pending community owner/lifecycle joins, snapshot tamper and UTC-day checks.
+- Exact PR head `93ac4c22aa9a83135d4dc828f91aa251688f1752` passed all five required workflows: Source CI `53214054822`, fast feedback `53214054798`, offline verification `53214054872`, first-pass writing `53214054779`, offline CPU profile `53214054781`. Source CI completed the full offline suite, one-day AI replay, acceptance proof, reproducible production build, deployable asset archive/hash, exact prebuilt upload dry-run, manifest/proof artifacts and isolated D1/KV/DO-host dry-runs.
+- Job 1 remains **100%**. Job 7 advanced **30% → 35%** because the snapshot-bound builder now includes tested heartbeat-cap and pacing state as well as community/public-usage reservation owner evidence. This still is not the complete `seedDay` envelope or a DO import acknowledgement.
+- Next Job 7 slice: derive the shared comment/reply daily committed total exactly as D1's `heartbeat-shared-comment-reply-budget-snapshot-read` query does (settled actual; pending/unknown estimate; released excluded), and derive pending/unknown public-action inventory from intents/submissions/outcomes. Then add authoritative public post-count readback evidence, validate/attach the independent account-wide budget grant, and build the complete seed envelope before atomic DO seed+snapshot acknowledgement/readback/crash/restart tests.
+- Overall production-release progress remains **39% — BLOCKED**. Natural stale-D1/status-only heartbeat proof, complete D1-independent activity runtime, production fence/cutover, production AI reservation authority/provider attribution, account-wide D1/DO headroom and explicit production approvals remain outstanding.
+- PR #1675 remains draft/open/unmerged/undeployed. The checklist update is a documentation-only follow-up to the tested candidate code; no production D1/KV/DO/AI/Workflow operation, migration, fence activation, Worker deployment, heartbeat or public Moltbook action occurred. No paid resource or Barry Onions resource was used or changed.
+## 2027-01-01T23:26:00Z UTC — public-action inventory and external public post-count proof added
+
+- Exact candidate code head `bb7391930d4e55ebb721cc5f16b2eb7b8cfec873` passed all five required workflows: Source CI `53215741196`, fast feedback `53215741109`, offline verification `53215741128`, first-pass writing `53215741188`, offline CPU profile `53215741140`. Source CI passed 3,268 tests with 0 failures.
+- The snapshot seed builder now derives the shared comment/reply budget totals exactly from the pinned D1 usage ledger: settled actual, pending/unknown estimate, released excluded. Pending or uncertain amounts keep D1 source readiness false.
+- Added a same-snapshot public-action inventory. Prepared/no-send intents are pending; started/receipt-saved/uncertain actions are unknown; a readback-saved visible action is resolved only with positive public visibility evidence; legacy completed visible threads remain supported. Green Verified badge is not required.
+- Critical evidence distinction fixed: D1 `postCountByUtcDate` is a count of started public-submission markers, not a public-profile feed count. It is now retained separately as `d1SubmittedPostAttempts`; it cannot set `dailyCounts.postCountReadbackVerified` or `postsCommitted`.
+- Added an explicit external public-profile readback contract: exact Rusty profile URL, complete pagination, profile/rendered listing confirmation, approved readback source, unique post IDs, valid UTC timestamps and count matching the target UTC day. Builder accepts this evidence as an input; no live profile request was made.
+- Tests cover shared budget status accounting, public feed proof validation, duplicate/mismatched counts, legacy visible thread, and unknown started submissions. First full-suite attempt exposed three test failures from the over-strict `available` flag; predicate was aligned to the existing `visible===true` proof contract, and the next exact-head suite passed.
+- Job 7 moved **35% → 40%**. Still open: full 48-heartbeat count parity; reviewed activity manifest batch or explicit-empty proof; real external public feed readback; independent DO budget grant; atomic DO import/acknowledgement; exact readback on both sides; crash/replay/conflict/tamper/restart proof.
+- `seedArguments.manifests` remains empty by design and `manifestImportStatus` remains withheld. `sourceReady` is only D1-source readiness, not DO seed authorisation. Overall production release remains 39% blocked.
+- Checklist updated in commit `b3de735305815f015cc8a40ab0ddc8c8f4ac772d`. PR #1675 remains draft/open/unmerged/undeployed. No production resources, migrations, fence activation, Worker deployment, heartbeat or public action used; no paid resources or Barry Onions resources touched.
+## 2027-01-01T23:27:00Z UTC — fixture-only snapshot staging and exact readback added
+
+- The existing `src/activity-control/d1-activity-snapshot-import.js` now provides a fixture-only resumable staging store for the verified eight-section snapshot. It pins a manifest to the original fingerprint, hashes every page, rejects conflicting retries, enforces a byte ceiling, and exposes a snapshot only after complete reconstruction and fingerprint verification.
+- Exact-head Source CI on code SHA `bb7391930d4e55ebb721cc5f16b2eb7b8cfec873` passed the full 3,268-test suite, one-day AI replay, repeatable production build, deployable-asset manifest, exact prebuilt upload dry-run and isolated D1/KV/DO-host dry-runs. All five required workflows passed: Source CI `53215741196`, fast feedback `53215741109`, offline verification `53215741128`, first-pass writing `53215741188`, CPU profile `53215741140`.
+- Import-store tests cover complete page inventory, digest/fingerprint readback, byte-ceiling rejection, duplicate/conflicting pages, UTC-day fingerprint conflict, tamper, and crash-before/after-commit replay. Storage is explicitly fixture-only; this does not seed or activate the live Durable Object.
+- Job 7 remains **40% offline**. This adds the staging/readback side of the handoff, but the actual DO `seedDay` import, durable fingerprint acknowledgement, exact DO-side readback, durable restart/replay/conflict proof, full heartbeat-count parity, reviewed action-manifest inventory, real public-profile readback and independent account-wide DO grant remain open.
+- Overall production release remains **39% — BLOCKED**. PR #1675 is draft/open/unmerged/undeployed. No production resource, migration, fence activation, Worker deployment, heartbeat or public Moltbook action occurred. No paid resource or Barry Onions resource was used.
+
+
+## 2027-01-01T23:54:00Z UTC — Job 7 fixture handoff complete; exact candidate CI passed
+
+- Exact candidate code SHA: `6f5dbc988250daf9aa0b122173ab8f98689f74e9`. All five required workflows passed: Source CI `53218917936`, fast feedback `53218917891`, offline verification `53218917919`, first-pass writing `53218917896`, isolated CPU profile `53218918004`.
+- Source CI passed 3,291 offline tests with 0 failures; the one-day AI replay, exact-commit proof, reproducible production build, deployable asset archive/manifest, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs also passed. No production deployment occurred.
+- Added and passed tests for all 48 daily heartbeat slots and rejection of a 49th distinct slot.
+- Added and passed an end-to-end fixture-only path: stage a complete eight-section D1 snapshot, verify page digests and reconstruct its fingerprint, build D1-owned seed fields, require a fingerprint-bound explicit-empty manifest inventory and independent fixture grant, atomically import into Activity-Control, and verify exact DO-side acknowledgement/readback after recreating the state machine.
+- Existing coordinator/state-machine tests prove pre-commit rollback, post-commit crash recovery, durable restart, exact replay, fingerprint conflict, stored-field tampering and immutable snapshot acknowledgement. The DO budget verifier remains closed in the Worker wrapper; this fixture grant is not production authority.
+- Job 7 moves from 40% offline to **50% offline / 0% production**. The complete fixture path is proven. Remaining: production D1 snapshot, real public-profile feed readback, independently verified account-wide DO grant, production fence/target integration and exact production-side readback/restart parity.
+- Job 1 is 100% on the exact code SHA above. Overall production release remains **39% — BLOCKED**.
+- PR #1675 remains open/draft/unmerged/undeployed. No live Cloudflare resources, D1/KV/DO/AI/Workflow writes, migrations, fence activation, Worker deployment, natural heartbeat or public Moltbook action occurred. No paid resources or Barry Onions resources were used or changed.
+- **Next engineering task:** resume the D1→DO handoff audit and production fence requirements, specifically legacy Workflow entrypoints/retries, started-send drain/quarantine, immutable snapshot/import acknowledgement and runtime/action parity. Keep PR #1675 draft. No production integration or deployment without fresh, explicit approval.
+
+
+## 2027-01-02T00:02:00Z UTC — Job 9 legacy public-send bypass discovered
+
+- Source audit followed the normal heartbeat path into `executeCommunityActionJob`. The older D1-backed follow-agent/thread-participation branch bypasses the `action_submission` marker and calls `communityActions.submit(intent)` directly. The Activity-Control adapter is fail-closed when `claimAction` exists, but D1 storage lacks that method, so this legacy path remains reachable.
+- The local fence fixture protects marker-backed submissions only. It cannot stop this direct external POST. This is a genuine gap; Job 9 is corrected from **90% offline to 65% offline / 0% production** rather than carrying forward an invalid completion claim.
+- Audit saved at `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`.
+- Required fix: move follow-agent/thread-participation through the durable prepared→started→receipt→readback lifecycle (or fail closed until shared claim integration), then add actual D1 repository/fence regression coverage. Started-before-fence sends remain GET/readback-only; uncertain sends are quarantined, never replayed.
+- No production resources, migration, fence activation, Worker deployment, heartbeat or public action used. PR #1675 remains draft and undeployed.
+
+
+## 2027-01-02T00:11:00Z UTC — Job 9 community sender now requires durable submission markers; CI pending
+
+- Current candidate code SHA: `4c146926cc64e1a338b262ffb0b692a10950223a`. Last fully green code SHA remains `6f5dbc988250daf9aa0b122173ab8f98689f74e9`. The current candidate has no returned GitHub Actions run or combined status yet; do not claim tests pass.
+- The D1 community executor now requires `savePublicActionPreparation`, `beginPublicActionSubmission`, `savePublicActionSubmissionReceipt` and `completePublicActionSubmissionReadback`. Preparation is bound to the community reservation and occurs before job→running; atomic start occurs after job→running; community POST is reached only when start returns exactly `started`.
+- Transport receipt is bounded through `createPublicActionSubmissionReceipt`. Definitive visible/not-visible readback closes the marker only after the outcome is persisted. Uncertain outcomes remain open for GET-only recovery. Missing marker authority returns safe-work-pending/held with zero public writes.
+- D1 preparation now accepts queued or running jobs; begin remains running-only. The local fixture legacy-community trigger permits a running transition only when an action_submission marker already exists for that job. The one-way fence still blocks prepared→started after activation. Added fixture coverage for marker-backed vs unmarked community job starts.
+- Updated unit/application test doubles and added missing-start fail-closed coverage. Audit note: `docs/evidence/2027-01-02-community-action-submission-marker-integration.md`.
+- Job 9 remains **65% offline / 0% production** until exact-head tests prove the implementation. Job 1 is **90%** pending exact-head CI/build; overall release remains **39% — BLOCKED**.
+- PR #1675 remains draft/open/unmerged/undeployed. No live Cloudflare resources, production migration/fence, Worker deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was touched.
+- **Next:** obtain exact-head Source CI and fast feedback for the current candidate; fix any failures, then audit every community sender and retry path, including vote POST, and add any newly discovered work to the 14-job master list. Keep the PR draft.
+
+
+## 2027-01-02T00:21:00Z UTC — community retries now have separate durable intent identities
+
+- Current candidate SHA: `47157fed0a541f30c43ee0ee47f5ee53ab2bb8f8`; last fully green SHA remains `6f5dbc988250daf9aa0b122173ab8f98689f74e9`.
+- Community follow/thread attempts now use unique intent IDs and idempotency keys per attempt. The job stores `communityActionIntentId`, `communityReservationKey` and `communityAttemptNumber`; confirmed no-send retry increments the attempt number and clears the previous pointer without overwriting old action-intent, submission-marker or outcome records.
+- Readback-only recovery loads the saved current intent ID, with a legacy fallback to the original job ID when older jobs lack the pointer.
+- Added D1 runtime retry regression coverage. Added explicit cost bound 4 reads / 2 writes for `heartbeat-public-action-community-submission-start-write`, which previously had no policy entry and caused the atomic start to fail closed.
+- Previous head `b14e1be...` CPU profile passed 154/155 tests; the remaining failure was legacy readback-only recovery without the saved intent pointer. Fixed in current candidate. Source CI on previous head was cancelled during the branch advance; current SHA has not yet returned exact-head workflow evidence.
+- Job 9 remains 65% offline / 0% production; Job 1 90%; overall release 39% blocked. No production action/resource used.
+- Next: validate the new exact candidate, fix any remaining failures, then rerun the sender/Workflow bypass audit. Keep PR #1675 draft.
+
+
+## 2027-01-02T00:23:00Z UTC — regression fixes after 15 fast-feedback and one CPU-profile failure
+
+- Current candidate code SHA: `b4d18454816bcd39b1d0a748758e8fd6ffacba06`; last fully green code SHA remains `6f5dbc988250daf9aa0b122173ab8f98689f74e9`.
+- Previous candidate fast feedback: 3,282/3,297 passed, 15 failed. CPU profile: 154/155 passed. Full Source CI was cancelled during branch advancement.
+- Fixed the missing marker methods in test adapters, D1 fixtures that prepared thread-participation markers without binding the community reservation, and the missing explicit D1 cost bound for community atomic start (4 reads / 2 writes).
+- Community retries now use distinct action-intent IDs and idempotency keys per attempt. Confirmed no-send retry increments attempt number and stores the current intent ID on the job; old records are preserved. Added D1 runtime regression for this.
+- Fixed readback-only legacy recovery to load the saved original intent ID when no per-attempt pointer exists.
+- Corrected the publication rule: authoritative public visibility is PASS even when the green Verified badge is absent; badge status remains separate metadata. This is required to avoid holding publicly visible comments.
+- Current exact-head CI has not yet returned. Job 9 remains 65% offline / 0% production; Job 1 90%; overall release 39% blocked.
+
+
+## 2027-01-02T00:32:00Z UTC — latest stale-comment visibility regression
+
+- Current branch work corrected a false-positive publication proof: a rendered badge/card on a post page is not enough to prove a comment is visible in its exact thread. The proof now requires an authoritative thread listing, or a profile listing with explicit parent-relation confirmation.
+- The previous CPU-profile run 53223130798 exposed this issue in the existing page-only badge regression. The source correction is committed but exact-head CI has not yet confirmed it.
+- Current source-fix commit: ecce4bf957479d81a325bb24044d308c79eab832. Evidence note is in docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md.
+- Job 9 remains 65% offline / 0% production; Job 1 remains 90%; overall release remains 39% blocked. Do not increase percentages until exact-head checks pass.
+- Next: confirm fresh exact-head Source CI, CPU profile and fast feedback; inspect failures, then continue complete direct-sender/Workflow bypass and fence migration proof. PR #1675 remains draft and undeployed.
+- No live Cloudflare resources, production D1/KV/DO/AI/Workflow, heartbeats or Moltbook actions were used.
+
+
+## 2027-01-02T00:33:00Z UTC — public-card visibility policy clarification
+
+- The strict-thread-only source change from 00:31 was superseded. Exact rendered public target-post comment-card evidence is accepted as publication visibility when the expected comment ID, author and content have been matched by the platform readback. It does not claim a green Verified badge.
+- Exact thread listing or a confirmed profile-parent relation also remains valid. Badge status is separate metadata; no badge is required for publication PASS.
+- Regression coverage now asserts that page-card-only positive visibility settles the community reservation and completes the job without any POST during stale recovery.
+- Source-policy correction: 4c8687c0a8b1ac4944aa551ea93e5a947ee43f80. Evidence detail is in docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md.
+- Exact-head CI remains pending. Job 9 remains 65% offline / 0% production; Job 1 90%; overall release 39% blocked. No production resources or public actions used.
+
+
+## 2027-01-02T00:47:15Z UTC — Job 9 POST-path audit checkpoint
+
+- Candidate SHA before this documentation checkpoint: `210cf52f3771749cb304f419d47e8e7086ee45b8`.
+- Confirmed the two platform HTTP POST implementations reviewed are guarded by durable marker lifecycles: community executor requires prepared + started before `communityActions.submit`; heartbeat/Cron and Workflow paths use `submitPublicActionWorkUnit`, which requires the same durable preparation/start methods and returns GET-only recovery on an already-started marker.
+- D1 fence fixture regression blocks legacy unmarked community running transitions, readback-label bypass, same-update key stripping and already-running insertion. Marker-backed prepared→started is also blocked after fence activation; terminal GET-only updates remain permitted. Actual D1 repository/executor test proves the post-fence marker-backed community executor makes zero external submissions.
+- First-pass writing, offline verification, fast feedback and offline CPU profile passed on candidate SHA `210cf52f3771749cb304f419d47e8e7086ee45b8`. Source CI run `53224821467` was queued/running; no full exact-head CI pass claimed.
+- Audit detail appended to `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`; master tracker refreshed at the same checkpoint. Job 9 stays **65% offline / 0% production**; Job 1 90%; overall release 39% blocked.
+- Next: wait for Source CI on the exact code head, inspect result/logs. If green, continue migration/fence parity and started-send drain evidence. Keep PR #1675 draft/open/unmerged/undeployed. No production resources, migrations, public Moltbook actions or Barry Onions resources were used.
+
+
+## 2027-01-02T00:50:00Z UTC — follow-agent D1 fence regression added; audit corrected
+
+- Latest PR head at this checkpoint: `91d5f64a8d5c52468735035d4ccaf84dd718ae27`; PR #1675 remains open, draft, unmerged and undeployed.
+- Added an actual-D1 repository/fence regression for `follow-agent` in `tests/persistence/d1-heartbeat-repository.test.js`. It persists the job and immutable attempt intent, activates the local one-way fence fixture, invokes the real executor, and asserts held-before-submit, zero public writes, zero external submit calls and no submission marker. Existing actual-D1 thread-participation regression remains.
+- Corrected the Job 9 evidence document: the earlier suspected unmarked D1 community path was superseded by durable prepared→started markers. D1 executor requires durable preparation and an atomic started result before POST. Heartbeat/Cron and Workflow submission paths use the shared guarded submission work unit. The separate DO/Activity-Control adapter still fails closed until atomic claim integration.
+- The new follow-agent test has not yet passed exact-head CI. Previous exact-head checks on older SHA `210cf52f3771749cb304f419d47e8e7086ee45b8` passed first-pass writing, offline verification, fast feedback and CPU profile; Source CI was cancelled during candidate advancement, not a test failure. No all-five pass is claimed for the current head.
+- Tracker: Job 9 remains **65% offline / 0% production**; Job 1 **90%**; overall production release **39% — BLOCKED**. No percentage increased from fixture-only work.
+- Next: inspect fresh workflow runs for the latest PR head, confirm the follow-agent test, complete Source CI and all five checks; then continue the all-entrypoint/Workflow audit, production fence migration design, immutable started-send drain and D1→DO parity.
+- No production D1/KV/DO/AI/Workflow operation, migration, fence activation, binding, seed, deployment, heartbeat, public action, paid resource or Barry Onions resource was used.
+
+
+## 2027-01-02T00:54:26Z UTC — Job 9 follow-agent fence proof passed
+
+- Candidate code commit: `4fd3015eb92a64ae1f8c7b7c40e6f7dbd145653e`; latest documentation checkpoint is being appended after this code commit.
+- Actual-D1 repository/executor fence regression now covers both follow-agent and thread-participation. Each case activates the fixture fence and asserts the executor is held before external submit, with zero public writes and no submission marker.
+- Four candidate checks passed on the exact code commit: first-pass writing, offline verification, fast PR feedback and isolated CPU profile. Fast feedback ran the full offline suite: **3,299 passed, 0 failed**.
+- Source CI run `53225364897` was cancelled before release build/proof completion. It is not a test failure, but is not a pass. Job 1 remains 90%; overall release remains 39% blocked.
+- Job 9 advances **65% → 70% offline / 0% production** because both legacy community action kinds now have actual-D1 fence regressions passing the full offline suite. Remaining: production fence migration and separately approved activation, deployed old Worker/Workflow inventory, pre-fence started-send immutable drain/quarantine, and production target parity.
+- Updated the master dashboard and evidence note. PR #1675 remains draft/open/unmerged/undeployed. No live Cloudflare resources, migration, heartbeat, AI inference, public Moltbook action, paid resource or Barry Onions resource was used.
+- Next: investigate why Source CI attempts are being cancelled during PR progression; obtain a completed Source CI build/proof run without changing production. Then continue production migration design and started-send drain evidence.
+
+
+---
+
+## 2027-01-02T00:57:00Z UTC — exact-head CI green; Job 1 complete; resume Job 9
+
+- PR #1675 exact tested head: `fb9f184ce166ac57bc934c9f3df0dafa5d559eff`. All five required workflows passed: Source CI `53225937570`; fast PR feedback `53225937588`; offline verification `53225937618`; first-pass writing `53225937635`; isolated CPU profile `53225937589`.
+- Source CI passed full offline suite, one-day AI Neuron replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs.
+- Actual-D1 follow-agent and thread-participation fence regressions passed. Job 9 advances to **70% offline / 0% production**. Its two explicit community POST routes are guarded in the current candidate source, but the deployed old Worker/Workflow version inventory, production fence migration, pre-fence started-send drain/quarantine, immutable production snapshot/import acknowledgement and target parity remain open.
+- Job 1 advances to **100%**. Overall production release remains **39% — BLOCKED**; offline CI/build proof does not close production blockers.
+- Documentation reconciliation commits: dashboard `72b87b2834e67acaf726ccd63f29bb1ad0b26e74`; public-action audit `cbdc99be680060f8915807d891722a3454c87953`. PR remains draft/open/unmerged/undeployed.
+- No production D1/KV/DO/AI/Workflow operation, migration, binding, Worker deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was changed.
+- Next: continue Job 9 by mapping every currently deployed Worker/Workflow entrypoint and retry path to the guarded call sites; then specify the one-way production fence migration and pre-fence started-send reconciliation. Keep the PR draft and production untouched.
+
+
+## 2027-01-02T00:59:00Z UTC — Job 15 migration source lineage reconciliation
+
+- Identified that candidate branch migration 0010/0011 definitions differed from canonical `main` versions even though prior read-only evidence records production migration ledger IDs 1–13 applied.
+- Restored exact canonical `main` contents for `0010_d1_recovery_path_indexes.sql`, `0011_pending_action_submission_order_index.sql`, `0012_research_scan_cursors_and_generations.sql` and `0013_rusty_terminal_job_updated_index.sql`. Existing migrations 0001–0009 remain unchanged. No migration was executed or applied.
+- Added Job 15 to the dashboard: migration source lineage reconciliation, **100% offline / 0% production change** after exact file-content verification. New authority-fence migration must be numbered after 0013 and remains separate under Job 9.
+- Previous exact head `fb9f184ce166ac57bc934c9f3df0dafa5d559eff` passed all five required workflows: Source CI `53225937570`, fast feedback `53225937588`, offline verification `53225937618`, first-pass writing `53225937635`, CPU profile `53225937589`. Source CI passed 3,299/3,299 tests, one-day AI replay, exact-SHA proof, reproducible build and isolated dry-runs; artifact retained.
+- Source alignment changes the candidate SHA, so Job 1 is **90%** pending all five checks on the new exact head. Job 9 remains 70% offline / 0% production; overall release remains 39% blocked. PR #1675 remains draft/open/unmerged/undeployed.
+- No production resource, migration, fence activation, binding, seed, deployment, heartbeat, public action, paid resource or Barry Onions resource was used.
+
+
+---
+
+## 2027-01-02T01:02:00Z UTC — migration lineage job closed; exact-head CI green
+
+- New Job 15 was added because candidate migrations 0010–0013 did not match canonical production-applied source history. Candidate files now match the main branch blobs exactly: 0010 `dccb85ea0dc0a33b87e2302dfb4c29a990b40a3f`, 0011 `ab8188ff7a1c94e1c1c042e5da0444473d2d923a`, 0012 `70b27786d4cef55c77d436bf4f7a4347fba162c9`, 0013 `510d0639d306983a2a4daec706bfd81016bb4161`. The compare shows 0001–0009 unchanged in this reconciliation. No migration was executed.
+- Exact PR head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5` passed all five workflows: Source CI `53226443294`, fast feedback `53226443236`, offline verification `53226443275`, first-pass writing `53226443304`, offline CPU profile `53226443260`.
+- Source CI passed 3,299 tests with 0 failures, one-day AI replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs.
+- Job 15: **100% offline / 0% production change**. Job 1: **100%** on exact PR head above. Job 9 remains **70% offline / 0% production**. Overall production release remains **39% — BLOCKED**.
+- PR #1675 remains draft/open/unmerged/undeployed. No production migration, D1/KV/DO/AI/Workflow operation, binding, Worker deployment, heartbeat, public Moltbook action or Barry Onions resource was changed.
+- Next: continue Job 9 cutover proof. The current source config and entrypoints are mapped; still missing are the deployed Worker-version/config inventory, existing Workflow instance inventory, immutable started-send drain/quarantine, production fence migration review and target D1→DO parity. Keep production untouched pending separate explicit authorisation.
+
+
+---
+
+## 2027-01-02T01:03:00Z UTC — Job 9 fence review specification completed offline
+
+- Added design-only `docs/evidence/2027-01-02-proposed-production-fence-migration-review.md`. It defines the one-way production fence requirements, permitted terminal GET/readback transitions, cutover preconditions and offline test matrix. No production migration file was created or applied.
+- Current source-level Worker/Workflow entrypoints and both POST transport routes are mapped. The repo config declares one Cron schedule and the `RustyResearchWorkflow` class; the scheduled direct fallback remains in source when the Workflow-required flag is false. Deployed Worker versions/configuration and current Workflow instances are not proven by repo source.
+- Job 9 advances to **75% offline / 0% production**. Job 15 is **100% offline / 0% production change**. Job 1 is **100%** on code head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5`, with all five workflows passed and 3,299 offline tests.
+- Overall production release remains **39% — BLOCKED**. Remaining Job 9: separately authorised deployed Worker/Workflow inventory; final production fence migration review/implementation and offline tests; immutable started-send drain/quarantine; production D1→DO import acknowledgement, restart/readback and parity.
+- PR #1675 remains draft/open/unmerged/undeployed. No production D1/KV/DO/AI/Workflow operation, migration, fence activation, binding, deployment, heartbeat, public Moltbook action or Barry Onions resource was used or changed.
+- Next: complete the offline fence-trigger test matrix against the actual D1 fixture and review migration atomicity/trigger coverage. Do not create or apply the production migration until deployed old-version inventory and started-send reconciliation are evidenced and separately authorised.
+
+
+---
+
+## 2027-01-02T01:10:00Z UTC — Job 9 proposed fence SQL and exact-head CI checkpoint
+
+- Current PR #1675 head: `8ae465fbbcac0702dc597c8bd656f7d7c9f1865b`; branch remains `feat/d1-query-cost-observability-20261231`, open/draft/unmerged/undeployed.
+- Worker/Workflow source entrypoint and legacy fallback map recorded in `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`. Current production config requires the durable Workflow, but direct scheduled fallback remains in source when the flag is false. The archived RustyCoordination DO returns 410/no-op; no public HTTP trigger is exported.
+- Proposed fence SQL is stored only in `docs/evidence/proposed-0014_public_action_authority_fence.sql`, outside `migrations/`. It creates dormant triggers and does not insert/activate the singleton. The temporary `migrations/0014...` source file was removed; no production migration was created or applied.
+- Actual-D1 tests now apply the proposed SQL draft directly. They cover submission insert/start denial, record_type alias conversion, immutable SQL identity/ownership fields, receipt object/timestamp requirements, matching action_outcome before terminal readback, no-send prepared closure, legacy community job start denial, and actual repository/executor follow-agent + thread-participation denial.
+- Review found a remaining design dependency: the legacy-community trigger allows job-running when any linked prepared marker exists because current D1 repository order is job-running then prepared→started. An older deployed version that creates a prepared marker but skips beginPublicActionSubmission may bypass the trigger. Before activation, either drain all such versions/instances or redesign the ordering so the DB can require a started marker atomically. This is documented as an explicit blocker.
+- Job 9 remains **75% offline / 0% production**. Job 15 remains **100% offline / 0% production change**. Overall production release remains **39% — BLOCKED**.
+- Previous exact head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5` passed all five workflows. Intermediate head `805d974f6fcb2855034c378f0695d6eff9532fdb`: fast feedback `53226970474`, offline verification `53226970533`, first-pass writing `53226970459`, CPU profile `53226970515` passed; Source CI `53226970523` was cancelled before completion. Current PR head has no exact-head run set, so Job 1 is **90%**.
+- No production D1/KV/DO/AI/Workflow read/write, migration, fence activation, binding, seed, Worker deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was used or changed.
+- Next: complete the proposed trigger matrix and resolve the prepared-marker legacy bypass; then obtain all five checks on the exact current candidate head. Keep PR draft and production untouched.
+
+
+---
+
+## 2027-01-02T01:12:00Z UTC — duplicate migration lineage corrected; test guard added
+
+- Current PR #1675 head at this checkpoint: `3e0fda9fbd2ca067536252bd08441ae5eceba778`. PR remains open/draft/unmerged/undeployed.
+- Found and retired duplicate active migration files `0010_pending_action_submissions_index.sql` and `0011_recoverable_held_jobs_due_index.sql`. Their history/replacement is registered in `docs/evidence/2027-01-02-retired-duplicate-migration-candidates.md`; contents remain in Git history.
+- `tests/helpers/d1.js` now applies canonical migration files 0010–0013. Candidate and `main` blob SHAs match exactly for all four canonical files. Added `tests/persistence/migration-source-lineage.test.js` to guard unique IDs, canonical filenames, canonical helper paths and no unapproved 0014.
+- Job 15 remains **100% offline / 0% production change**. No migration ran. Job 1 is **90%** until current exact-head checks return. Job 9 remains **75% offline / 0% production**; the evidence-only fence SQL draft and its actual-D1 tests remain outside `migrations/`.
+- Current unresolved fence risk: a legacy community job can enter `running` when any linked prepared marker exists because current repository order requires job-running before prepared→started. Older deployed code that bypasses `beginPublicActionSubmission()` must be drained, or the order must be redesigned before activation.
+- Overall release remains **39% — BLOCKED**. No live D1 query, production migration, fence activation, binding, seed, Worker deployment, heartbeat, public action or Barry Onions resource was used or changed.
+- Next: complete current exact-head CI and the prepared-marker legacy bypass design review. Keep PR draft and production untouched.
+
+
+---
+
+## 2027-01-02T01:16:00Z UTC — generic public-action D1 fence draft
+
+- Current PR #1675 head: `83d07f534ee7ce0899b690b7f30add154a4ec871`. PR remains open/draft/unmerged/undeployed.
+- Evidence-only fence SQL now blocks insert or transition into `running` for all five public-action job kinds (`post`, `ordinary-comment`, `notification-reply`, `follow-agent`, `thread-participation`) after activation, even if an old sender omits submission markers or a prepared marker exists. Both old and new job-kind payload values are checked. Same-state progress on jobs already running before activation remains allowed for drain/readback evidence; all active instances and started sends must be drained/quarantined before activation.
+- `executeCommunityActionJob` catches the fence error, persists a held state and returns zero public writes. Actual-D1 tests cover marker-backed community starts, no-marker post/comment/reply starts, reservation-key stripping, reason spoofing, running-job inserts, same-state pre-fence progress and GET-only terminal updates.
+- The prepared-marker bypass is now closed in the proposed draft. Job 9 remains **75% offline / 0% production** until exact-head test proof and remaining migration/rollback/billing/deployed-inventory evidence. Job 15 remains **100% offline / 0% production change**; duplicate migration IDs are retired, helper applies canonical 0010–0013, blob SHAs match `main`, and a regression test guards unique IDs. Job 1 remains **90%** until current exact-head CI/build proof.
+- The proposed fence SQL remains under `docs/evidence/`, not `migrations/`; no production migration or fence activation occurred. No live D1 query/write, binding, seed, Worker deployment, heartbeat, public action, paid resource or Barry Onions resource was used.
+- Next: complete current exact-head CI, then finish trigger/alias/rollback/billing review and production old-Worker/Workflow drain evidence. Keep PR draft and production untouched.
+
+
+---
+
+## 2027-01-02T01:18:00Z UTC — generic public-action fence and relabel guard
+
+- Current PR #1675 head: `4b03498682f105ef91845fd532f8bd54c0f8f9b6`. PR remains open/draft/unmerged/undeployed.
+- Evidence-only fence draft blocks insert/transition into `running` for all five public-action job kinds after activation, whether markers are present or not. It also blocks an already-running non-public job being relabelled into a public-action kind while remaining running, with null-safe old/new kind checks.
+- Actual-D1 tests cover marker-backed community starts, unmarked post/comment/reply starts, key stripping, reason spoofing, running-job insert, discovery→post relabel, same-state progress for pre-fence running jobs and GET-only terminal recovery. `executeCommunityActionJob` catches the fence error, persists held state and returns zero public writes.
+- Job 9 remains **75% offline / 0% production** until exact-head CI validates the latest source/test changes and the remaining full trigger/rollback/billing/cutover proof is complete. Job 15 remains **100% offline / 0% production change**; canonical migrations 0010–0013 match `main`, helper uses them, and the unique-ID regression is added. Job 1 remains **90%** until current exact-head CI/build proof.
+- The proposed fence SQL remains under `docs/evidence/`, not `migrations/`; no production migration or activation. No live D1, Worker, heartbeat, public action or Barry Onions resource was used.
+- Next: complete exact-head CI, then close the remaining trigger/rollback/billing matrix and separately authorised deployed Worker/Workflow drain and snapshot/import parity evidence. Keep PR draft and production untouched.
+
+
+---
+
+## 2027-01-02T01:19:00Z UTC — latest exact candidate checkpoint
+
+- Current PR #1675 head: `403ab6c5acf49fa9b6abf22a01881693cacaaacd`. No workflow runs have been returned for this exact SHA. Last fully green exact SHA remains `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5`.
+- The current fence draft blocks all five public-action job kinds from entering running, regardless of marker presence, and blocks relabelling a running non-public job into a public-action kind. Executor fails closed to held/zero-public-write. Actual-D1 tests cover those paths. Job 9 remains 75% offline / 0% production pending exact-head CI and remaining full review.
+- Job 15 remains 100% offline / 0% production change: unique migration IDs, canonical 0010–0013 blob matches, canonical D1 helper, and a source-lineage regression test.
+- Job 1 remains 90%; overall release remains 39% blocked. No production resources, migration, fence activation, deployment, heartbeat, public action or Barry Onions resource used or changed.
+- Next: obtain all required checks on the current exact head, then complete the remaining trigger rollback/billing matrix and production cutover prerequisites. Keep PR draft and production untouched.
+
+
+## 2027-01-02T01:26:00Z UTC — exact-head CI green; Job 9 fence regressions corrected
+
+- Current PR #1675 head: `28ad177b2eab3e2b5be49eb46b5c9b4ae839c927`; PR remains draft/open/unmerged/undeployed.
+- All five required exact-head workflows passed: Source CI `53228992403`, fast PR feedback `53228992368`, offline verification `53228992369`, first-pass writing `53228992388`, offline CPU profile `53228992411`.
+- Source CI full suite: 3,302/3,302 passed. One-day AI workload replay, exact-SHA proof generation, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload, isolated D1/KV/DO-host dry-runs passed. Retained artifact `rusty-production-candidate-28ad177b2eab3e2b5be49eb46b5c9b4ae839c927` (3,164,826 bytes).
+- Fast lane initially exposed three failures: stale repository test expected post-fence queued→running to succeed, and both actual-D1 community executor tests expected the wrong preparation-denied reason. The fence now blocks job start before marker preparation, the executor recognises both fence error families and returns held with `public-action-authority-fenced`, zero public writes and no marker. The application test expects that explicit reason. All tests pass on the exact current head.
+- Job 1 is **100%**. Job 9 is **80% offline / 0% production**. Job 15 is **100% offline / 0% production change**. Overall release remains **39% — BLOCKED**. The next Job 9 slice is full trigger/SQL alias/rollback/billing validation, followed by separately authorised deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine and D1→DO target parity.
+- No live production resource, migration, fence activation, binding, seed, deployment, heartbeat, public action, paid resource or Barry Onions resource was used.
+
+
+## 2027-01-02T01:31:00Z UTC — fence test fixture ordering fix
+
+- Current exact head `fabe92d24cfa6f9c6bd3ab15ba388d8c11487000` Source CI: 3,303/3,304 passed. Failure was test setup: the new accepted-outcome prepared marker was inserted after fence activation, so the correct submission-insert trigger blocked it before the intended transition assertion.
+- Moved the test marker and accepted transport outcome setup before fence activation. The test still asserts the prepared marker cannot be closed as a no-send readback when the durable outcome says transport was accepted. No trigger is weakened.
+- Previous green head `28ad177b2eab3e2b5be49eb46b5c9b4ae839c927` had all five workflows green. Current head has offline verification, CPU profile and first-pass writing green; Source CI failed one test; fast feedback was still running at last check. Rerun all five on the new correction before Job 1 is 100%.
+- Job 9 remains 80% offline / 0% production; Job 15 100% offline / 0% production change; overall release 39% blocked. PR #1675 remains draft/open/unmerged/undeployed.
+- No production resource, migration, fence activation, binding, seed, deployment, heartbeat, public action or Barry Onions resource was used.
+
+
+## 2027-01-02T01:34:00Z UTC — exact-head validation and fence matrix progress
+
+- Current PR #1675 head `2b1f9d6f52a6708194aa913dd403071aac74a872`; PR remains draft/open/unmerged/undeployed.
+- All five exact-head workflows passed: Source CI `53229885725`, fast feedback `53229885747`, offline verification `53229885768`, first-pass writing `53229885780`, offline CPU profile `53229885826`.
+- Source CI passed 3,304/3,304 tests, one-day AI replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs. Artifact `rusty-production-candidate-2b1f9d6f52a6708194aa913dd403071aac74a872` retained (3,164,825 bytes).
+- Offline fence test matrix now passes REPLACE/UPSERT alias attempts and rollback of the proposed schema/triggers after a forced constraint failure. Prepared→readback no-send closure now requires the matching outcome transport field to be `not-sent` or `disabled`; an accepted outcome cannot be misrepresented as no-send.
+- Job 1 is **100%**. Job 9 is **85% offline / 0% production**. Job 15 is **100% offline / 0% production change**. Overall release remains **39% — BLOCKED**.
+- Next Job 9 work: action_outcome append-only provenance and D1 trigger billing attribution, then separately authorised deployed Worker/Workflow inventory, started-send drain/quarantine and D1→DO target parity. No production operation occurred.
+
+
+## 2027-01-02T01:39:00Z UTC — outcome provenance protected; exact-head checks green
+
+- Current PR #1675 head `1931b07f6af6c0b4a4cc918316023ef38eb10c16`; PR remains draft/open/unmerged/undeployed.
+- All five required exact-head workflows passed: Source CI `53230407635`, fast feedback `53230407611`, offline verification `53230407627`, first-pass writing `53230407640`, offline CPU profile `53230407598`.
+- Source CI passed 3,305/3,305 tests, one-day AI replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs. Artifact `rusty-production-candidate-1931b07f6af6c0b4a4cc918316023ef38eb10c16` retained (3,164,829 bytes).
+- Proposed fence protects `action_outcome`: inserts require a matching pre-fence submission; prepared markers accept only explicit not-sent/disabled outcomes; updates must append exactly one history entry, preserve previous entries and keep top-level fields equal to the appended entry; delete and replacement are blocked. Tests cover valid append, top-level rewrite, history tampering, delete, replacement and orphan outcome insertion.
+- Job 1 is **100%**. Job 9 is **90% offline / 0% production**. Job 15 is **100% offline / 0% production change**. Overall release remains **39% — BLOCKED**.
+- Next: D1 provider billing attribution, then separately authorised deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine, immutable snapshot/import acknowledgement and D1→DO target parity. Legacy outcome rows without append-only history must be classified and drained/quarantined before activation. No production operation occurred.
+
+
+## 2027-01-02T01:40:00Z UTC — current PR pointer
+
+- PR #1675 current head `fd5171f4e8211252130f4eac42b1dfedbe027064` is documentation-only. Latest validated code/test head remains `1931b07f6af6c0b4a4cc918316023ef38eb10c16`, with all five workflows green and 3,305/3,305 tests passing.
+- Job 1 100%; Job 9 90% offline / 0% production; Job 15 100% offline / 0% production change; overall release 39% blocked. No production resources changed.
+
+
+## 2027-01-02T01:42:00Z UTC — Job 10 atomic Activity-Control gap mapped
+
+- RustyActivityControlStateMachine.claimAction() already uses one SQLite transaction for heartbeat lease ownership, seeded day/grant, daily and per-heartbeat caps, profile pacing, global spacing and action start; thread reservation start is included and read back inside the same transaction.
+- But reserveCommunityAction() is separate and does not check heartbeat lease; submissionProtocol.prepare() and .apply() each use separate transactions; wrapper methods are exposed independently; action claim does not atomically transition submission prepared→started. Thread reservation linkage is stronger than ordinary-comment/notification-reply linkage.
+- Production config has no Activity-Control DO binding; Worker exports only retired RustyCoordination, while src/activity-control/index.js is a plain class with default 404 and is not wired into runtime-factory.js. Budget verifier is hard-coded false, so seedDay cannot pass. No binding or seed was added.
+- Job 10 stays 20% until a single transaction atomically verifies lease/caps/owner, consumes reservation, claims action, writes submission send permit and transitions prepared→started. Add crash/replay and legacy-bypass tests; keep production binding absent and verifier closed.
+- Job 9 remains 90% offline / 0% production; Job 1 100%; Job 15 100% offline / 0% production change; overall release 39% blocked.
+
+
+## 2027-01-02T01:47:00Z UTC — transaction-internal submission primitive green
+
+- Current PR #1675 head `865a3d5aed03bb9f5fdf6578adff9dbd28e5269e`; PR remains draft/open/unmerged/undeployed.
+- All five exact-head workflows passed: Source CI `53231314859`, fast feedback `53231314776`, offline verification `53231314769`, first-pass writing `53231314761`, offline CPU profile `53231314824`.
+- Source CI passed 3,306/3,306 tests, one-day AI replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs. Artifact `rusty-production-candidate-865a3d5aed03bb9f5fdf6578adff9dbd28e5269e` retained (3,164,828 bytes).
+- Submission store now exposes transaction-internal read/apply primitives and its public methods delegate to them. Test proves the prepared→started write rolls back with an outer transaction crash and exact replay returns no second POST permit.
+- Job 10 is **25%**. The combined atomic claim remains to be implemented. Job 9 90% offline / 0% production; Job 1 100%; Job 15 100% offline / 0% production change; overall release 39% blocked.

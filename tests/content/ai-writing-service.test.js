@@ -50,7 +50,7 @@ test('writing routes first drafts and repairs to their assigned specialist model
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) { models.push(model); inputs.push(input); return outputs.shift(); } },
-    repository: repo, clock,
+    repository: repo, clock, requireStableReservationIds: true,
     modelsByPurpose: {
       'community-comment': '@cf/zai-org/glm-4.7-flash',
       'community-comment-repair': '@cf/google/gemma-4-26b-a4b-it'
@@ -65,6 +65,7 @@ test('writing routes first drafts and repairs to their assigned specialist model
   }));
   const result = await writer.draft({
     kind: 'comment', purpose: 'community-comment',
+    reservationScopeId: 'heartbeat-15:discussion:arrival-thread',
     subject: 'A thread about queue arrival times',
     context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
     sourceText: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
@@ -78,6 +79,11 @@ test('writing routes first drafts and repairs to their assigned specialist model
   assert.equal(result.model, '@cf/google/gemma-4-26b-a4b-it',
     'the returned proof identifies the model that produced the accepted repair');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  const reservationIds = repo.calls.filter(call => call[0] === 'reserve').map(call => call[3]);
+  const firstScope = reservationIds[0].match(/^ai-writing:community-comment:scope-([0-9a-f]{64}):attempt-0$/u)?.[1];
+  const repairScope = reservationIds[1].match(/^ai-writing:community-comment-repair:scope-([0-9a-f]{64}):attempt-1$/u)?.[1];
+  assert.ok(firstScope, 'the first draft uses a SHA-256 reservation scope');
+  assert.equal(repairScope, firstScope, 'recursive repair retains the exact same durable task scope');
   assert.equal(repo.calls[0][1], 'aiCommunityComments');
   assert.equal(repo.calls[2][1], 'aiCommunityCommentRepairs');
   for (let index = 0; index < inputs.length; index += 1) {
@@ -86,6 +92,9 @@ test('writing routes first drafts and repairs to their assigned specialist model
     assert.equal(repo.calls[index * 2][2], estimateWritingReservation({
       model: models[index], maxInputChars: inputChars, maxOutputTokens: outputTokens
     }), 'each call reserves against the exact model that will run it');
+    assert.equal(repo.calls[index * 2][5].providerModel, models[index],
+      'the durable reservation records the exact provider model for each attempt');
+    assert.equal(repo.calls[index * 2][5].provider, 'cloudflare-workers-ai');
   }
 });
 
@@ -168,6 +177,10 @@ test('AI writer reserves before inference and settles measured neurons', async (
   assert.equal(result.neurons, 23.75);
   assert.equal(result.usageVerified, true);
   assert.equal(repo.calls[0][0], 'reserve');
+  assert.deepEqual(repo.calls[0][5], {
+    provider: 'cloudflare-workers-ai',
+    providerModel: '@cf/google/gemma-4-26b-a4b-it'
+  });
   assert.equal(repo.calls[1][0], 'settle');
   assert.equal(repo.calls[1][2], 23.75);
 });
@@ -841,6 +854,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
   const result = await writer.draft({
     kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    reservationScopeId: 'r:heartbeat-15:post:scheduled-job-1:draft-0',
     maxInputChars: 4_000,
     writingBrief: { kind: 'post', instruction: premise, rules: ['Preserve the approved central premise.'] },
     subject: premise,
@@ -959,6 +973,53 @@ test('AI writer holds a post that remains incomplete after two bounded repairs',
   assert.equal(result.repairAttempts, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 3);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 3);
+});
+
+test('strict accounted verification runner holds replayed solver reservations before inference', async () => {
+  const calls = [];
+  const reserved = new Set();
+  const repo = {
+    calls,
+    async reserveUsage(...args) {
+      calls.push(['reserve', ...args]);
+      const id = args[2];
+      if (reserved.has(id)) return { ok: false, reason: 'ai-reservation-replay-held' };
+      reserved.add(id);
+      return { ok: true, reservation: { id, status: 'pending' } };
+    },
+    async settleUsage(...args) { calls.push(['settle', ...args]); return true; },
+    async getAiQuotaLock() { return null; },
+    async saveAiQuotaLock(lock) { return { saved: true, lock }; }
+  };
+  let inferenceCalls = 0;
+  const runner = createAccountedAiRunner({
+    ai: { async run(_model, input) {
+      inferenceCalls += 1;
+      assert.equal(Object.hasOwn(input, 'reservationScopeId'), false,
+        'the internal reservation identity must not be sent to the provider');
+      return { response: '{"operandA":2}', usage: { neurons: 7 } };
+    } },
+    repository: repo, clock, purpose: 'verification', maxInputChars: 4_000,
+    maxOutputTokens: 256, requireStableReservationIds: true
+  });
+  const request = { messages: [{ role: 'user', content: 'Solve 1 + 1.' }], max_completion_tokens: 256 };
+  await assert.rejects(() => runner.run('@cf/google/gemma-4-26b-a4b-it', request),
+    /stable AI reservation scope is required/u);
+  assert.equal(inferenceCalls, 0);
+  const scoped = { ...request, reservationScopeId: 'verification:action-1:pass-1:repair-0' };
+  await runner.run('@cf/google/gemma-4-26b-a4b-it', scoped);
+  await assert.rejects(() => runner.run('@cf/google/gemma-4-26b-a4b-it', scoped),
+    /ai-neuron-budget-reservation-denied/u);
+  assert.equal(inferenceCalls, 1, 'replaying the same verification pass must not call Workers AI twice');
+  await runner.run('@cf/google/gemma-4-26b-a4b-it', {
+    ...request, reservationScopeId: 'verification:action-1:pass-1:repair-1'
+  });
+  assert.equal(inferenceCalls, 2, 'the explicit correction pass has its own durable reservation');
+  const reservationIds = calls.filter(call => call[0] === 'reserve').map(call => call[3]);
+  assert.equal(reservationIds[0], reservationIds[1]);
+  assert.notEqual(reservationIds[0], reservationIds[2]);
+  assert.match(reservationIds[0], /^ai-verification:scope-[0-9a-f]{64}$/u,
+    'the runner stores a bounded SHA-256 identity, not a Promise or raw action ID');
 });
 
 test('shared accounted AI runner reserves by actual prompt size and settles measured usage', async () => {
@@ -1131,6 +1192,9 @@ test('notification reply writer respects a caller-provided remaining repair budg
     compactPrompt: true, maxInputChars: 1_800, maxRewriteAttempts: 1
   });
   assert.equal(prompts.length, 2, 'one initial inference and one remaining repair are allowed');
+  assert.deepEqual(repo.calls.filter(([kind]) => kind === 'reserve').map(([, bucket]) => bucket), [
+    'aiNotificationReplies', 'aiNotificationReplyRepairs'
+  ], 'notification repairs must spend from their separately reserved repair allowance');
   assert.equal(result.accepted, false);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Repair attempt 1 of 1/u);
@@ -2814,6 +2878,7 @@ test('independent critic reviews a high-value first draft and records its separa
   const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
   const result = await writer.draft({
     kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    reservationScopeId: 'r:heartbeat-15:post:critic-job-1:draft-0',
     maxInputChars: 4_000,
     writingBrief: { kind: 'post', instruction: premise, rules: ['Preserve the approved central premise.'] },
     subject: premise,
@@ -2836,6 +2901,9 @@ test('independent critic reviews a high-value first draft and records its separa
   assert.doesNotMatch(criticBrief.instruction, /8\/10/u);
   assert.ok(calls[1].input.messages[1].content.length + 180 <= 1_800, 'critic prompt plus reservation allowance fits the protected lane');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve' && call[1] === 'aiWritingCritiques').length, 1);
+  const criticReservationId = repo.calls.find(call => call[0] === 'reserve' && call[1] === 'aiWritingCritiques')?.[3];
+  assert.match(criticReservationId, /^ai-writing-critic:scheduled-post:scope-[0-9a-f]{64}:attempt-0$/u,
+    'critic reservation identity must be purpose-qualified and stable for this scheduled post');
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
@@ -3713,4 +3781,60 @@ test('initial discussion prompts use a minimal source-first fallback when the re
   assert.ok(user.includes('SOURCE_DETAIL_MARKER'), 'the current source detail remains in the user reservation');
   assert.ok(system.length + user.length <= 2_500,
     'system instructions and the retained source fit the exact reserved input budget');
+});
+
+
+test('strict AI writing reservations require durable scope and hold exact Workflow replay before inference', async () => {
+  const calls = [];
+  const reserved = new Set();
+  const repo = {
+    calls,
+    async reserveUsage(...args) {
+      calls.push(['reserve', ...args]);
+      const id = args[2];
+      if (reserved.has(id)) return { ok: false, reason: 'ai-reservation-replay-held', reservation: { id, status: 'pending' } };
+      reserved.add(id);
+      return { ok: true, reservation: { id, status: 'pending' } };
+    },
+    async settleUsage(...args) { calls.push(['settle', ...args]); return true; },
+    async getAiQuotaLock() { return null; },
+    async saveAiQuotaLock(lock) { return { saved: true, lock }; }
+  };
+  let inferenceCalls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      inferenceCalls += 1;
+      return { response: 'The queue needs a clear owner; otherwise every delay becomes somebody else’s problem.', usage: { neurons: 12 } };
+    } },
+    repository: repo,
+    clock,
+    requireStableReservationIds: true
+  });
+  const request = {
+    kind: 'comment',
+    purpose: 'community-comment',
+    subject: 'Who owns the delayed queue?',
+    context: 'The discussion asks who should own delays in the queue.',
+    sourceText: 'The discussion asks who should own delays in the queue.',
+    maxRewriteAttempts: 0
+  };
+  await assert.rejects(() => writer.draft(request), /stable AI reservation scope is required/u);
+  assert.equal(inferenceCalls, 0, 'missing durable identity must fail before inference');
+
+  const scopedRequest = { ...request, reservationScopeId: 'r:heartbeat-15:comment:job-123' };
+  const first = await writer.draft(scopedRequest);
+  assert.equal(first.accepted, true, JSON.stringify(first));
+  const replay = await writer.draft(scopedRequest);
+  assert.equal(replay.accepted, false);
+  assert.equal(replay.reason, 'ai-reservation-replay-held');
+  assert.equal(inferenceCalls, 1, 'an exact Workflow replay must not invoke the model again');
+
+  const nextAttempt = await writer.draft({ ...scopedRequest, reservationScopeId: 'r:heartbeat-15:comment:job-123:retry-1' });
+  assert.equal(nextAttempt.accepted, true, JSON.stringify(nextAttempt));
+  assert.equal(inferenceCalls, 2, 'a genuinely new persisted attempt receives a distinct reservation');
+  const reservationIds = calls.filter(call => call[0] === 'reserve').map(call => call[3]);
+  assert.equal(reservationIds.length, 3);
+  assert.equal(reservationIds[0], reservationIds[1], 'Workflow replay must reuse exactly the same reservation ID');
+  assert.notEqual(reservationIds[0], reservationIds[2], 'a new persisted attempt must not collide with the earlier reservation');
+  assert.match(reservationIds[0], /^ai-writing:community-comment:scope-[0-9a-f]{64}:attempt-0$/u);
 });

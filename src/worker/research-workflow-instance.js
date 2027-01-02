@@ -21,6 +21,10 @@ import {
   d1StepClassForName,
   evaluateD1StepBudget
 } from '../persistence/d1-daily-governor.js';
+import {
+  createD1HeartbeatStatusReportQueryCatalogue,
+  saveD1HeartbeatStatusReport
+} from '../persistence/d1-heartbeat-repository.js';
 export const createMeteredD1GovernorDatabase = (db, meter) =>
   createMeteredD1Database(db, meter, {
     queryCatalogue: createD1QueryCatalogue(
@@ -29,6 +33,7 @@ export const createMeteredD1GovernorDatabase = (db, meter) =>
   });
 
 import { createD1MeteredWorkflowStep } from './d1-metered-workflow-step.js';
+import { canAdmitHeartbeatWorkflowStep } from './workflow-step-admission.js';
 import { mergeWorkflowPublicActionHeartbeatState } from '../domain/workflow-heartbeat-state.js';
 import {
   advanceHeartbeatWorkflowEnvelope,
@@ -51,8 +56,22 @@ import {
 import {
   runPublicActionPreparationStep,
   runPublicActionSubmissionStep,
-  runPublicActionReadbackStep
+  runPublicActionReadbackStep,
+  checkIdleNaturalSlotProfile
 } from './public-action-workflow-coordinator.js';
+
+function safePostSchedulingFailureClass(error) {
+  const sourceCode = safeErrorSourceCodeFromError(error);
+  if (typeof sourceCode === 'string' && /^[A-Z0-9_-]{1,64}$/u.test(sourceCode)) return sourceCode;
+  const message = String(error?.message ?? error ?? '').toLowerCase();
+  if (/is not a function|missing .* method|method .* unavailable/u.test(message)) return 'missing-repository-method';
+  if (/no such table|no such column|sqlite|d1_error|sql syntax/u.test(message)) return 'database-schema-or-sql';
+  if (/invalid job state transition/u.test(message)) return 'invalid-job-state-transition';
+  if (/unique constraint|constraint failed/u.test(message)) return 'database-constraint';
+  if (/must be|invalid |requires /u.test(message)) return 'validation-error';
+  const name = String(error?.name ?? 'Error');
+  return /^[A-Za-z][A-Za-z0-9_$]{0,39}$/u.test(name) ? name : 'unknown-error';
+}
 
 const COMMENT_PUBLIC_ACTION_KINDS = new Set([
   'ordinary-comment', 'notification-reply', 'thread-participation'
@@ -200,7 +219,8 @@ function hasExactPublicListing(kind, saved) {
 export function createWorkflowNotificationSyncSummary({
   notificationOutcome,
   postQueueOutcome,
-  replyOutcome
+  replyOutcome,
+  wakeSlot = null
 } = {}) {
   const available = notificationOutcome?.status === 'pending-cursor-commit';
   // replyWorkPendingCount is captured before eligibility/expiry filtering. Once
@@ -212,10 +232,14 @@ export function createWorkflowNotificationSyncSummary({
     (Array.isArray(replyOutcome?.jobIds) && replyOutcome.jobIds.length > 0) ||
     (!replySelectionCompletedEmpty && Number.isInteger(postQueueOutcome?.replyWorkPendingCount) &&
       postQueueOutcome.replyWorkPendingCount > 0);
-  return Object.freeze({ available, durableBacklogAvailable });
+  return Object.freeze({
+    available,
+    durableBacklogAvailable,
+    ...(typeof wakeSlot === 'string' && wakeSlot.trim() ? { wakeSlot: wakeSlot.trim() } : {})
+  });
 }
 
-function validatePreflightD1Usage(value) {
+export function validatePreflightD1Usage(value) {
   if (value === undefined || value === null) return null;
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       value.version !== 1 ||
@@ -231,13 +255,44 @@ function validatePreflightD1Usage(value) {
   if (value.status !== expectedStatus) {
     throw new TypeError('research Workflow preflight D1 usage status does not match its counters');
   }
+  let queryCostFields = {};
+  if (value.queryCosts !== undefined) {
+    if (!Array.isArray(value.queryCosts) || value.queryCosts.length > 32 ||
+        !Number.isSafeInteger(value.queryCostCount) || value.queryCostCount < value.queryCosts.length ||
+        typeof value.queryCostSummaryIncomplete !== 'boolean' ||
+        (!value.queryCostSummaryIncomplete && value.queryCostCount !== value.queryCosts.length) ||
+        (value.queryCount > 0 && value.queryCosts.length === 0 && !value.queryCostSummaryIncomplete)) {
+      throw new TypeError('research Workflow preflight D1 query-cost summary is invalid');
+    }
+    const queryCosts = value.queryCosts.map(item => {
+      const counterKeys = [
+        'calls', 'reservedRowsRead', 'reservedRowsWritten', 'actualRowsRead',
+        'actualRowsWritten', 'maxActualRowsRead', 'maxActualRowsWritten',
+        'maxBoundRowsRead', 'maxBoundRowsWritten', 'unknownMetadataCount', 'overBoundCount'
+      ];
+      if (!item || typeof item.queryId !== 'string' ||
+          !/^[a-z0-9][a-z0-9-]{0,95}$/u.test(item.queryId) ||
+          typeof item.phase !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/u.test(item.phase) ||
+          typeof item.workUnitKind !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/u.test(item.workUnitKind) ||
+          !counterKeys.every(key => Number.isSafeInteger(item[key]) && item[key] >= 0)) {
+        throw new TypeError('research Workflow preflight D1 query-cost entry is invalid');
+      }
+      return Object.freeze({ ...item });
+    });
+    queryCostFields = {
+      queryCosts: Object.freeze(queryCosts),
+      queryCostCount: value.queryCostCount,
+      queryCostSummaryIncomplete: value.queryCostSummaryIncomplete
+    };
+  }
   return Object.freeze({
     version: 1,
     rowsRead: value.rowsRead,
     rowsWritten: value.rowsWritten,
     queryCount: value.queryCount,
     unknownMetadataCount: value.unknownMetadataCount,
-    status: value.status
+    status: value.status,
+    ...queryCostFields
   });
 }
 
@@ -317,16 +372,80 @@ function validateWorkflowPayload(event) {
   if (preflightD1Reservation && !preflightD1Usage) {
     throw new TypeError('research Workflow D1 reservation requires a complete preflight usage snapshot');
   }
+  const d1WorkAdmission = validateD1WorkAdmission(
+    payload.d1WorkAdmission, preflightD1Reservation
+  );
+  const d1ReportPoolAdmission = validateD1ReportPoolAdmission(
+    payload.d1ReportPoolAdmission, expectedHeartbeatId, normalizedScheduledAt,
+    d1WorkAdmission, preflightD1Reservation
+  );
   return Object.freeze({
     heartbeatId: expectedHeartbeatId,
     scopeId: expectedHeartbeatId,
     scheduledAt: normalizedScheduledAt,
     workProfile: expectedProfile,
     ...(preflightD1Usage ? { preflightD1Usage } : {}),
-    ...(preflightD1Reservation ? { preflightD1Reservation } : {})
+    ...(preflightD1Reservation ? { preflightD1Reservation } : {}),
+    ...(d1WorkAdmission ? { d1WorkAdmission } : {}),
+    ...(d1ReportPoolAdmission ? { d1ReportPoolAdmission } : {})
   });
 }
 
+
+function validateD1ReportPoolAdmission(value, heartbeatId, scheduledAt, d1WorkAdmission, reservation) {
+  if (value === undefined || value === null) return null;
+  const date = new Date(scheduledAt);
+  const expectedSlot = date.getUTCHours() * 2 + (date.getUTCMinutes() === 45 ? 1 : 0);
+  const expectedExpiry = new Date(Date.parse(scheduledAt.slice(0, 10) + 'T00:00:00.000Z') +
+    86_400_000).toISOString();
+  if (!d1WorkAdmission || d1WorkAdmission.status !== 'held' || reservation ||
+      !value || typeof value !== 'object' || Array.isArray(value) ||
+      value.status !== 'available' || value.poolId !== 'daily-status-report-v1' ||
+      value.dayUtc !== scheduledAt.slice(0, 10) || value.heartbeatId !== heartbeatId ||
+      value.slotIndex !== expectedSlot ||
+      value.reservedRowsRead !== D1_DAILY_GOVERNOR_LIMITS.statusReportSlotTotalRowsRead ||
+      value.reservedRowsWritten !== D1_DAILY_GOVERNOR_LIMITS.statusReportSlotTotalRowsWritten ||
+      value.expiresAt !== expectedExpiry) {
+    throw new TypeError('research Workflow status report pool admission is invalid');
+  }
+  return Object.freeze({
+    status: 'available',
+    poolId: value.poolId,
+    dayUtc: value.dayUtc,
+    heartbeatId: value.heartbeatId,
+    slotIndex: value.slotIndex,
+    reservedRowsRead: value.reservedRowsRead,
+    reservedRowsWritten: value.reservedRowsWritten,
+    expiresAt: value.expiresAt
+  });
+}
+
+function validateD1WorkAdmission(value, reservation) {
+  if (value === undefined || value === null) {
+    return reservation ? Object.freeze({ status: 'reserved' }) : null;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new TypeError('research Workflow D1 work-admission state must be an object');
+  }
+  if (value.status === 'reserved') {
+    if (!reservation) throw new TypeError('reserved D1 work-admission requires a confirmed reservation');
+    return Object.freeze({ status: 'reserved' });
+  }
+  if (value.status !== 'held' || reservation ||
+      typeof value.reason !== 'string' ||
+      !/^[a-z][a-z0-9-]{0,95}$/u.test(value.reason) ||
+      typeof value.errorCode !== 'string' ||
+      !/^[A-Z0-9-]{1,32}$/u.test(value.errorCode) ||
+      value.resumeCondition !== 'fresh-account-wide-d1-snapshot') {
+    throw new TypeError('research Workflow D1 held work-admission state is invalid');
+  }
+  return Object.freeze({
+    status: 'held',
+    reason: value.reason,
+    errorCode: value.errorCode,
+    resumeCondition: value.resumeCondition
+  });
+}
 
 function validatePreflightD1Reservation(value, heartbeatId, scheduledAt) {
   if (value === undefined || value === null) return null;
@@ -413,7 +532,9 @@ async function runResearchWorkflowWork({
   env,
   runtimeFactory = createRustyWorkerRuntime,
   publicActionPreparationStep = runPublicActionPreparationStep,
-  publicActionReadbackStep = runPublicActionReadbackStep
+  publicActionReadbackStep = runPublicActionReadbackStep,
+  nowProvider = Date.now,
+  includeContinuationDiagnostics = false
 } = {}) {
   if (!step || typeof step.do !== 'function') {
     throw new TypeError('research Workflow instance requires durable step.do');
@@ -472,6 +593,7 @@ async function runResearchWorkflowWork({
             postScheduling = {
               status: 'failed',
               reason: safeErrorSourceCodeFromError(error) ?? 'post-slot-scheduling-failed',
+              failureClass: safePostSchedulingFailureClass(error),
               localDate: null,
               slotsChecked: 0,
               jobsCreated: 0
@@ -664,15 +786,50 @@ async function runResearchWorkflowWork({
     return workflowEnvelope;
   };
 
-  // Notification reads and cursor commits are independent of public discovery.
-  // If this lane is held or exhausts its protected request budget, keep its
-  // durable cursor uncommitted and release only the in-memory work-unit lease;
-  // the saved D1 item/page is retried by the next natural heartbeat.
-  if (workflowEnvelope.workUnit !== null) {
-    deferNotificationLane(workflowEnvelope, 'notification-inbox-work-unit-pending');
+  // Commit a fully persisted inbox page before comment-page scanning or
+  // reply work. Inbox items are durable in D1; their post/comment work remains
+  // independently resumable and must not pin the inbox pagination cursor.
+  if (notificationOutcome.pageCommit && workflowEnvelope.workUnit === null) {
+    pageCursorOutcome = await runNotificationInboxPageCursorCommitStep({
+      step,
+      envelope: workflowEnvelope,
+      pageCommit: notificationOutcome.pageCommit,
+      env,
+      runtimeFactory
+    });
+    workflowEnvelope = pageCursorOutcome.envelope;
+    if (workflowEnvelope.workUnit !== null ||
+        ['step-ceiling', 'failed'].includes(pageCursorOutcome.status)) {
+      deferNotificationLane(workflowEnvelope,
+        pageCursorOutcome.reason ?? ('notification-cursor-' + pageCursorOutcome.status));
+      pageCursorOutcome = Object.freeze({
+        ...pageCursorOutcome,
+        status: 'held',
+        reason: notificationLaneDeferredReason,
+        envelope: workflowEnvelope,
+        persistedPageCursor: null
+      });
+    }
+  } else {
+    pageCursorOutcome = Object.freeze({
+      status: notificationOutcome.pageCommit ? 'held' : 'skipped',
+      reason: notificationOutcome.pageCommit ? 'notification-inbox-work-unit-pending' : null,
+      envelope: workflowEnvelope,
+      persistedPageCursor: null
+    });
+  }
+
+  // Post/comment work is a separate durable lane and can continue after the
+  // inbox cursor advances because its notification and retry records are saved.
+  // If inbox-item persistence or the cursor commit is held, the saved page
+  // cursor remains unchanged; post/comment retries remain independently durable.
+  if (notificationLaneDeferredReason || workflowEnvelope.workUnit !== null) {
+    if (!notificationLaneDeferredReason) {
+      deferNotificationLane(workflowEnvelope, 'notification-inbox-work-unit-pending');
+    }
     postQueueOutcome = Object.freeze({
       status: 'deferred',
-      reason: 'notification-inbox-work-unit-pending',
+      reason: notificationLaneDeferredReason ?? 'notification-inbox-work-unit-pending',
       envelope: workflowEnvelope,
       postsProcessed: 0,
       replyWorkPendingCount: 0,
@@ -688,6 +845,8 @@ async function runResearchWorkflowWork({
       now: payload.scheduledAt,
       homeActivityRows: [],
       currentPagePostIds: notificationOutcome.pagePostIds ?? [],
+      inboxPageCursor: notificationOutcome.pageCommit?.pageCursorAtStart ??
+        notificationOutcome.envelope?.cursor?.notificationPageCursor ?? null,
       limit: payload.workProfile === 'b' ? 1 : 3,
       maxCommentWorkUnits: payload.workProfile === 'b' ? 3 : 12,
       runtimeFactory
@@ -706,9 +865,8 @@ async function runResearchWorkflowWork({
         notificationDeferredWorkUnits.push(releasedPostWork.deferredWorkUnit);
       }
     }
-    // A bounded post/comment page may remain pending, but already-saved
-    // notification replies are independent public work. Keep the page cursor
-    // unchanged below; do not let its remaining inventory starve reply work.
+    // A bounded comment page may remain pending, but already-saved notification
+    // replies are independent public work and can continue on this heartbeat.
   }
 
   if (!notificationLaneDeferredReason) {
@@ -763,55 +921,6 @@ async function runResearchWorkflowWork({
     }
   }
 
-  if (notificationLaneDeferredReason) {
-    pageCursorOutcome = Object.freeze({
-      status: 'held',
-      reason: notificationLaneDeferredReason,
-      envelope: workflowEnvelope,
-      persistedPageCursor: null
-    });
-  } else {
-    const postWorkRemains = postQueueOutcome.status === 'more-pending' ||
-      postQueueOutcome.hasMore === true ||
-      (Number.isInteger(postQueueOutcome.remainingCount) && postQueueOutcome.remainingCount > 0);
-    const postWorkBlocksInboxCursor =
-      ['deferred', 'held', 'step-ceiling', 'failed', 'unavailable'].includes(postQueueOutcome.status) ||
-      (postWorkRemains && postQueueOutcome.cursorCheckpointed !== true);
-    // The post queue has its own durable scan cursor. Once the selected post
-    // batch has been checkpointed, later queued posts can resume independently;
-    // only uncheckpointed comment-page work may keep this inbox page open.
-    // Saved notification replies are also independently selected on later wakes.
-    pageCursorOutcome = notificationOutcome.pageCommit &&
-        !postWorkBlocksInboxCursor
-      ? await runNotificationInboxPageCursorCommitStep({
-          step,
-          envelope: workflowEnvelope,
-          pageCommit: notificationOutcome.pageCommit,
-          env,
-          runtimeFactory
-        })
-      : Object.freeze({
-          status: notificationOutcome.pageCommit ? 'held' : 'skipped',
-          reason: postWorkBlocksInboxCursor ? 'notification-post-work-remains' : null,
-          envelope: workflowEnvelope,
-          persistedPageCursor: null
-        });
-    workflowEnvelope = pageCursorOutcome.envelope;
-    if (workflowEnvelope.workUnit !== null ||
-        ['step-ceiling', 'failed'].includes(pageCursorOutcome.status)) {
-      deferNotificationLane(workflowEnvelope, pageCursorOutcome.reason ?? `notification-cursor-${pageCursorOutcome.status}`);
-      pageCursorOutcome = Object.freeze({
-        ...pageCursorOutcome,
-        status: 'held',
-        reason: notificationLaneDeferredReason,
-        envelope: workflowEnvelope,
-        persistedPageCursor: null
-      });
-    }
-  }
-
-  workflowEnvelope = pageCursorOutcome.envelope;
-
   let publicActionOutcome = null;
   let publicReadbackOutcome = null;
   let publicActionRecoveryEvidenceCarry = [];
@@ -822,6 +931,40 @@ async function runResearchWorkflowWork({
   // readback, at least one research unit, and heartbeat completion. When the
   // notification lane has consumed that allowance, defer public work safely.
   if (workflowEnvelope.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
+    let ceilingProfileCheckSummary = publicActionOutcome?.profileCheckSummary ?? null;
+    if (publicActionWorkflowAvailable &&
+        workflowEnvelope.stepCount === HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
+      const profileRuntime = runtimeFactory(env, {
+        workProfile: workflowEnvelope.workProfile,
+        budgetScopeId: workflowEnvelope.scopeId,
+        subrequestBudgetSnapshot: workflowEnvelope.subrequestBudgetSnapshot
+      });
+      const profileCheckRuntime = {
+        ...profileRuntime,
+        ports: {
+          ...profileRuntime.ports,
+          storage: {
+            ...(profileRuntime.ports.storage ?? {}),
+            // No durable Workflow steps remain. Keep this final ownership
+            // check GET-only; its summary is returned with the step-ceiling result.
+            recordHeartbeatEvent: undefined
+          }
+        }
+      };
+      ceilingProfileCheckSummary = await checkIdleNaturalSlotProfile(
+        profileCheckRuntime,
+        workflowEnvelope,
+        profileRuntime.ports.clock.now(),
+        ceilingProfileCheckSummary
+      );
+      const profileBudgetSnapshot = profileRuntime.getSubrequestBudgetSnapshot?.() ?? null;
+      if (profileBudgetSnapshot) {
+        workflowEnvelope = Object.freeze({
+          ...workflowEnvelope,
+          subrequestBudgetSnapshot: profileBudgetSnapshot
+        });
+      }
+    }
     return Object.freeze({
       status: 'step-ceiling',
       postScheduling,
@@ -834,6 +977,7 @@ async function runResearchWorkflowWork({
       notificationLaneDeferredReason,
       notificationPageCursorStatus: pageCursorOutcome.status,
       publicActionStatus: 'deferred-step-ceiling',
+      profileCheckSummary: ceilingProfileCheckSummary,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
       executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
@@ -841,7 +985,7 @@ async function runResearchWorkflowWork({
     });
   }
 
-  if (publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 38) {
+  if (publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 48) {
     publicActionOutcome = await publicActionPreparationStep({
       step,
       envelope: workflowEnvelope,
@@ -849,14 +993,20 @@ async function runResearchWorkflowWork({
       notificationSyncSummary: createWorkflowNotificationSyncSummary({
         notificationOutcome,
         postQueueOutcome,
-        replyOutcome
+        replyOutcome,
+        wakeSlot: payload.scheduledAt
       }),
+      profileCheckOnly: workflowEnvelope.stepCount > 38,
       runtimeFactory
     });
     workflowEnvelope = publicActionOutcome.envelope;
 
     if (workflowEnvelope.phase === 'public-submit') {
-      publicActionOutcome = await runPublicActionSubmissionStep({
+      // Submission is a separate durable step, but it must not discard the
+      // profile check already completed by preparation. Later continuations
+      // reuse that check for this same natural heartbeat.
+      const initialProfileCheckSummary = publicActionOutcome.profileCheckSummary ?? null;
+      const submissionOutcome = await runPublicActionSubmissionStep({
         step,
         envelope: workflowEnvelope,
         env,
@@ -864,6 +1014,10 @@ async function runResearchWorkflowWork({
         workflowHeartbeatState: publicActionOutcome.heartbeatState ?? null,
         runtimeFactory
       });
+      publicActionOutcome = {
+        ...submissionOutcome,
+        profileCheckSummary: initialProfileCheckSummary
+      };
       workflowEnvelope = publicActionOutcome.envelope;
     }
 
@@ -931,7 +1085,7 @@ async function runResearchWorkflowWork({
   );
   const leaseDeadlineStillValid = publicActionCompletion
     ? publicActionCompletion.deadlineReached === false
-    : Date.now() < leaseExpiresAtMs;
+    : nowProvider() < leaseExpiresAtMs;
   const leaseOwnedAtPublicActionCompletion = continuationActiveRun?.runId === payload.heartbeatId &&
     Number.isFinite(leaseStartedAtMs) &&
     Number.isFinite(leaseExpiresAtMs) &&
@@ -1014,6 +1168,17 @@ async function runResearchWorkflowWork({
 
   workflowEnvelope = outcome.envelope;
 
+  let continuationAttemptStatus = null;
+  let continuationAttemptJobId = null;
+  let continuationAttemptJobKind = null;
+  let continuationAttemptPublicWrites = 0;
+  let continuationAttemptPhase = null;
+  let continuationAttemptReason = null;
+  let continuationAttemptPrepared = false;
+  let continuationAttemptJobState = null;
+  let continuationAttemptJobReason = null;
+  let continuationAttemptCompletion = null;
+
   // Keep the first public-action slot recovery-first. Its same-heartbeat
   // continuation may publish one independent comment/reply; when that first
   // slot was GET-only recovery, allow one further comment-only pass so recovery
@@ -1067,7 +1232,8 @@ async function runResearchWorkflowWork({
       notificationSyncSummary: createWorkflowNotificationSyncSummary({
         notificationOutcome,
         postQueueOutcome,
-        replyOutcome
+        replyOutcome,
+        wakeSlot: payload.scheduledAt
       }),
       leaseContinuation: {
         runId: payload.heartbeatId,
@@ -1111,6 +1277,22 @@ async function runResearchWorkflowWork({
       });
       workflowEnvelope = continuationReadbackOutcome.envelope;
     }
+    continuationAttemptStatus = continuationOutcome?.status ?? null;
+    continuationAttemptJobId = continuationOutcome?.job?.id ?? null;
+    continuationAttemptJobKind = continuationOutcome?.job?.kind ?? null;
+    continuationAttemptPublicWrites = Number(continuationOutcome?.publicWrites ?? 0);
+    continuationAttemptPhase = workflowEnvelope.phase;
+    continuationAttemptReason = continuationOutcome?.reason ?? null;
+    continuationAttemptPrepared = Boolean(continuationOutcome?.preparedPublicAction);
+    continuationAttemptJobState = continuationOutcome?.job?.state ?? null;
+    continuationAttemptJobReason = continuationOutcome?.job?.reason ?? null;
+    continuationAttemptCompletion = continuationOutcome?.pendingHeartbeatCompletion
+      ? {
+          finalStatus: continuationOutcome.pendingHeartbeatCompletion.finalStatus ?? null,
+          completionReason: continuationOutcome.pendingHeartbeatCompletion.completionReason ?? null,
+          deadlineReached: continuationOutcome.pendingHeartbeatCompletion.deadlineReached ?? null
+        }
+      : null;
 
     publicActionRecoveryEvidenceCarry = [
       ...publicActionRecoveryEvidenceCarry,
@@ -1176,7 +1358,7 @@ async function runResearchWorkflowWork({
     );
     const followOnDeadlineStillValid = followOnCompletion
       ? followOnCompletion.deadlineReached === false
-      : Date.now() < followOnLeaseExpiresAtMs;
+      : nowProvider() < followOnLeaseExpiresAtMs;
     const followOnLeaseStillOwned = followOnActiveRun?.runId === payload.heartbeatId &&
       Number.isFinite(followOnLeaseStartedAtMs) &&
       Number.isFinite(followOnLeaseExpiresAtMs) &&
@@ -1234,10 +1416,11 @@ async function runResearchWorkflowWork({
           envelope: workflowEnvelope,
           env,
           notificationSyncSummary: createWorkflowNotificationSyncSummary({
-            notificationOutcome,
-            postQueueOutcome,
-            replyOutcome
-          }),
+        notificationOutcome,
+        postQueueOutcome,
+        replyOutcome,
+        wakeSlot: payload.scheduledAt
+      }),
           leaseContinuation: {
             runId: payload.heartbeatId,
             startedAt: followOnActiveRun.startedAt,
@@ -1280,7 +1463,6 @@ async function runResearchWorkflowWork({
           });
           workflowEnvelope = additionalReadbackOutcome.envelope;
         }
-
         publicActionRecoveryEvidenceCarry = [
           ...publicActionRecoveryEvidenceCarry,
           ...createWorkflowPublicActionRecoveryEvidence(additionalOutcome.readbackRecoveries)
@@ -1356,6 +1538,20 @@ async function runResearchWorkflowWork({
       ? notificationOutcome.status : pageCursorOutcome.status,
     postQueueStatus: postQueueOutcome.status,
     postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+    postQueueSelectedPostIds: Array.isArray(postQueueOutcome.selectedPostIds)
+      ? postQueueOutcome.selectedPostIds : [],
+    postQueueSelectedPostDetails: Array.isArray(postQueueOutcome.selectedPostDetails)
+      ? postQueueOutcome.selectedPostDetails : [],
+    postQueueCurrentPagePendingPostIds: Array.isArray(postQueueOutcome.currentPagePendingPostIds)
+      ? postQueueOutcome.currentPagePendingPostIds : [],
+    postQueueCurrentPageRemainingCount: Number.isInteger(postQueueOutcome.currentPageRemainingCount)
+      ? postQueueOutcome.currentPageRemainingCount : null,
+    postQueuePagePostIds: Array.isArray(postQueueOutcome.pagePostIds)
+      ? postQueueOutcome.pagePostIds : [],
+    postQueueInboxPageCursor: postQueueOutcome.inboxPageCursor ?? null,
+    postQueueNextScanCursor: postQueueOutcome.nextScanCursor ?? null,
+    postQueueCursorCheckpointed: postQueueOutcome.cursorCheckpointed === true,
+    notificationPersistedPageCursor: pageCursorOutcome.persistedPageCursor ?? null,
     replyWorkPendingCount: postQueueOutcome.replyWorkPendingCount ?? 0,
     notificationReplyStatus: replyOutcome.status,
     notificationReplySelectedCount: Number.isSafeInteger(replySelectionOutcome.selectedCount)
@@ -1420,7 +1616,33 @@ async function runResearchWorkflowWork({
     heartbeatId: payload.heartbeatId,
     workProfile: payload.workProfile,
     executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
-    envelope: workflowEnvelope
+    envelope: workflowEnvelope,
+    ...(includeContinuationDiagnostics === true ? {
+      continuationDiagnostics: Object.freeze({
+        publicActionWorkflowAvailable,
+        initialPublicWrites: Number(initialPublicActionOutcome?.publicWrites ?? 0),
+        readbackOnlyRecovery: initialPublicActionOutcome?.readbackOnlyRecovery === true,
+        activeRunPresent: Boolean(continuationActiveRun),
+        activeRunIdMatches: continuationActiveRun?.runId === payload.heartbeatId,
+        leaseDeadlineStillValid,
+        leaseOwnedAtPublicActionCompletion,
+        completedPublicActionContinuationEligible,
+        readbackRecoveryContinuationEligible,
+        canContinueAfterPublicAction,
+        continuationAttemptStatus,
+        continuationAttemptJobId,
+        continuationAttemptJobKind,
+        continuationAttemptPublicWrites,
+        continuationAttemptPhase,
+        continuationAttemptReason,
+        continuationAttemptPrepared,
+        continuationAttemptJobState,
+        continuationAttemptJobReason,
+        continuationAttemptCompletion,
+        stepCountAfterResearch: workflowEnvelope.stepCount,
+        publicWritesAfterInitialAction: workflowEnvelope.publicWrites
+      })
+    } : {})
   });
 }
 
@@ -1738,6 +1960,14 @@ export function workflowHeartbeatReportStatus(result, envelope, completionStatus
 
 function workflowPendingWork(result, envelope, reportStatus) {
   const pending = [];
+  if (typeof result?.budgetHoldReason === 'string' &&
+      /^[a-z][a-z0-9-]{0,95}$/u.test(result.budgetHoldReason)) {
+    const stepClass = typeof result.budgetHoldStepClass === 'string' &&
+      /^[a-z][a-z0-9-]{0,63}$/u.test(result.budgetHoldStepClass)
+      ? result.budgetHoldStepClass : 'next';
+    pending.push('The next D1 ' + stepClass + ' step was held before it started (' +
+      result.budgetHoldReason + '); saved work remains available for a later natural heartbeat.');
+  }
   if (result?.postScheduling && !['complete', 'not-applicable'].includes(result.postScheduling.status)) {
     pending.push('Original post-slot scheduling remains ' + result.postScheduling.status +
       ' (' + (result.postScheduling.reason ?? 'no-reason-recorded') + '); scheduled slots were not confirmed.');
@@ -1897,7 +2127,8 @@ async function runWorkflowHeartbeatReportStep({
   step, envelope, env, runtimeFactory, result,
   pendingHeartbeatCompletion = null,
   heartbeatState = null,
-  researchPhaseCheckpointed = false
+  researchPhaseCheckpointed = false,
+  stepNameOverride = null
 } = {}) {
   const current = validateHeartbeatWorkflowEnvelope(envelope);
   const publicActionHistory = Array.isArray(result?.publicActionEvidenceHistory)
@@ -1906,7 +2137,9 @@ async function runWorkflowHeartbeatReportStep({
     ...current,
     phase: current.workUnit === null ? 'report' : current.phase
   });
-  const stepName = getHeartbeatWorkflowStepName(reportEnvelope);
+  const stepName = typeof stepNameOverride === 'string' && stepNameOverride.trim()
+    ? stepNameOverride.trim()
+    : getHeartbeatWorkflowStepName(reportEnvelope);
   const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
     const runtime = runtimeFactory(env, {
       workProfile: current.workProfile,
@@ -2116,8 +2349,8 @@ async function runWorkflowHeartbeatReportStep({
         workflowStepCount: reportEnvelope.stepCount + 1,
         workflowStatus: typeof result?.status === 'string' ? result.status.slice(0, 64) : 'unknown',
         workflowSummary,
-        publicWrites: Number.isFinite(Number(result?.publicActionWrites))
-          ? Math.max(0, Number(result.publicActionWrites)) : 0,
+        publicWrites: Number.isSafeInteger(result?.publicActionWrites)
+          ? Math.max(0, result.publicActionWrites) : null,
         ...(publicActionEvents.length === 1
           ? { publicActionEvent: publicActionEvents[0] }
           : publicActionEvents.length > 1 ? { publicActionEvents } : {}),
@@ -2152,8 +2385,8 @@ async function runWorkflowHeartbeatReportStep({
         workProfile: current.workProfile,
         workflowStepCount: reportEnvelope.stepCount + 1,
         workflowSummary,
-        publicWrites: Number.isFinite(Number(result?.publicActionWrites))
-          ? Math.max(0, Number(result.publicActionWrites)) : 0,
+        publicWrites: Number.isSafeInteger(result?.publicActionWrites)
+          ? Math.max(0, result.publicActionWrites) : null,
         ...(result?.publicActionEvidence ? { publicActionEvidence: result.publicActionEvidence } : {}),
         ...(Array.isArray(result?.publicActionRecoveryEvidence) && result.publicActionRecoveryEvidence.length
           ? { publicActionRecoveryEvidence: result.publicActionRecoveryEvidence } : {}),
@@ -2290,6 +2523,82 @@ async function runWorkflowHeartbeatFailureReportStep({
   );
 }
 
+export function d1StepCostBudgetForClass(stepClass) {
+  const budgets = {
+    initialization: {
+      maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead,
+      maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten
+    },
+    'work-unit': {
+      maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead,
+      maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten
+    },
+    'public-action-preparation': {
+      maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsRead,
+      maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsWritten
+    },
+    finalization: {
+      maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsRead,
+      maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsWritten
+    },
+    settlement: {
+      maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve,
+      maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve
+    }
+  };
+  const budget = budgets[stepClass];
+  return budget ? Object.freeze(budget) : null;
+}
+
+function createD1BudgetHoldWorkflowResult(payload, checkpoint, error) {
+  const envelope = checkpoint?.envelope;
+  if (!envelope || typeof envelope !== 'object') return null;
+  const phase = typeof envelope.phase === 'string' ? envelope.phase : 'unknown';
+  const publicWrites = Number.isSafeInteger(envelope.publicWrites)
+    ? envelope.publicWrites : null;
+  const publicReadbackPending = phase === 'public-readback' ||
+    checkpoint.pendingHeartbeatCompletion !== null;
+  const publicActionStatus = checkpoint.publicActionStatus ??
+    (publicReadbackPending ? 'readback-recovery-pending' : 'deferred');
+  const publicActionReadbackStatus = checkpoint.publicActionReadbackStatus ??
+    (phase === 'public-readback' ? 'readback-recovery-pending' : 'not-run');
+  const hold = error?.d1PreExecutionHold;
+  return Object.freeze({
+    ...(checkpoint.latestStepResult ?? {}),
+    status: 'deferred',
+    notificationStatus: checkpoint.notificationStatus ?? 'deferred',
+    postQueueStatus: checkpoint.postQueueStatus ?? 'deferred',
+    notificationReplyStatus: checkpoint.notificationReplyStatus ?? 'deferred',
+    notificationReplyAcknowledgementStatus:
+      checkpoint.notificationReplyAcknowledgementStatus ?? 'deferred',
+    notificationPageCursorStatus: checkpoint.notificationPageCursorStatus ?? 'deferred',
+    notificationDeferredWorkUnits: checkpoint.notificationDeferredWorkUnits ?? [],
+    publicActionStatus,
+    publicActionReadbackStatus,
+    publicActionWrites: publicWrites,
+    publicActionEvidence: checkpoint.publicActionEvidence,
+    publicActionEvidenceHistory: checkpoint.publicActionEvidenceHistory,
+    publicActionRecoveryEvidence: checkpoint.publicActionRecoveryEvidence,
+    publicActionJobIds: checkpoint.publicActionJobIds,
+    publicActionJobId: checkpoint.publicActionJobIds.at(-1) ?? null,
+    researchJobIds: checkpoint.researchJobIds,
+    pendingHeartbeatCompletion: null,
+    heartbeatState: checkpoint.heartbeatState,
+    heartbeatCompletionStatus: 'not-pending',
+    notificationInboxReadStatus: 'not-recorded',
+    researchPhaseCheckpointed: false,
+    researchStepStatus: 'deferred',
+    researchStepsExecuted: Number.isSafeInteger(envelope.stepCount) ? envelope.stepCount : null,
+    protectedResearchStatus: 'deferred',
+    heartbeatId: payload.heartbeatId,
+    workProfile: payload.workProfile,
+    executedSteps: Number.isSafeInteger(envelope.stepCount) ? envelope.stepCount : 0,
+    budgetHoldReason: hold?.reason ?? error?.code ?? 'd1-budget-held',
+    budgetHoldStepClass: hold?.stepClass ?? 'unknown',
+    envelope
+  });
+}
+
 async function settleD1GovernorReservation({ step, env, reservation, usageSnapshot, stepMeter } = {}) {
   if (!reservation) return null;
   if (!env?.DB || !step || typeof step.do !== 'function') {
@@ -2313,11 +2622,303 @@ async function settleD1GovernorReservation({ step, env, reservation, usageSnapsh
   return result;
 }
 
+function createStatusReportPoolQueryCatalogue() {
+  const governorCatalogue = createD1QueryCatalogue(
+    createD1DailyGovernorQueryCatalogueEntries(), { requireCostBounds: true }
+  );
+  const heartbeatCatalogue = createD1HeartbeatStatusReportQueryCatalogue();
+  return Object.freeze({
+    admit(id, values) {
+      return id.startsWith('daily-governor-')
+        ? governorCatalogue.admit(id, values)
+        : heartbeatCatalogue.admit(id, values);
+    },
+    cost(id, values) {
+      return id.startsWith('daily-governor-')
+        ? governorCatalogue.cost(id, values)
+        : heartbeatCatalogue.cost(id, values);
+    }
+  });
+}
+
+async function persistD1StatusReportFromPool({
+  env, payload, admission, preflightUsage, nowProvider = Date.now
+} = {}) {
+  if (!admission || admission.status !== 'available') {
+    return Object.freeze({ status: 'unavailable', persisted: false, usage: null });
+  }
+  if (!Number.isFinite(Date.parse(admission.expiresAt)) ||
+      nowProvider() >= Date.parse(admission.expiresAt)) {
+    return Object.freeze({ status: 'expired', persisted: false, usage: null });
+  }
+  let database;
+  try {
+    database = env?.DB;
+  } catch {
+    return Object.freeze({ status: 'unavailable', persisted: false, usage: null });
+  }
+  if (!database) return Object.freeze({ status: 'unavailable', persisted: false, usage: null });
+
+  const meter = createD1UsageMeter({
+    maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead,
+    maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten
+  });
+  const queryCatalogue = createStatusReportPoolQueryCatalogue();
+  const meteredDb = createMeteredD1Database(database, meter, { queryCatalogue });
+  const governor = createD1DailyGovernor(meteredDb);
+  const usage = () => meter.snapshot({ includeQueryCosts: true });
+  const poison = async reason => {
+    try {
+      return await governor.poisonStatusReportPool({
+        heartbeatId: payload.heartbeatId,
+        scheduledAt: payload.scheduledAt,
+        reason
+      });
+    } catch {
+      return Object.freeze({ status: 'unknown', reason: 'report-pool-poison-unconfirmed' });
+    }
+  };
+
+  let claim;
+  try {
+    claim = await governor.claimStatusReportSlot({
+      heartbeatId: payload.heartbeatId,
+      scheduledAt: payload.scheduledAt,
+      poolId: admission.poolId,
+      now: new Date(nowProvider()).toISOString()
+    });
+  } catch {
+    const poisonResult = await poison('status-report-claim-unknown');
+    return Object.freeze({
+      status: 'unknown',
+      persisted: false,
+      usage: usage(),
+      poisonStatus: poisonResult.status
+    });
+  }
+  if (claim.status !== 'claimed') {
+    if (claim.status === 'unknown') {
+      const poisonResult = await poison('status-report-claim-unknown');
+      return Object.freeze({
+        status: 'unknown',
+        persisted: false,
+        usage: usage(),
+        poisonStatus: poisonResult.status
+      });
+    }
+    return Object.freeze({
+      status: claim.status,
+      persisted: false,
+      usage: usage(),
+      reason: claim.reason ?? null
+    });
+  }
+
+  const updatedAt = new Date().toISOString();
+  const report = Object.freeze({
+    heartbeatId: payload.heartbeatId,
+    startedAt: payload.scheduledAt,
+    updatedAt,
+    status: 'completed-with-holds',
+    heartbeatStatus: 'completed-with-holds',
+    reportType: 'status-only',
+    statusOnly: true,
+    workProfile: payload.workProfile,
+    reason: payload.d1WorkAdmission.reason,
+    errorCode: payload.d1WorkAdmission.errorCode,
+    resumeCondition: payload.d1WorkAdmission.resumeCondition,
+    workflowD1WorkStarted: false,
+    publicActionsStarted: false,
+    publicWrites: 0,
+    d1Usage: preflightUsage,
+    statusReportPool: Object.freeze({
+      poolId: admission.poolId,
+      rowsRead: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead,
+      rowsWritten: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten
+    }),
+    pendingWork: Object.freeze([
+      'D1-dependent work is held until a fresh account-wide snapshot confirms sufficient headroom.'
+    ]),
+    reportDurability: 'd1-status-report'
+  });
+
+  try {
+    await saveD1HeartbeatStatusReport(meteredDb, report);
+  } catch {
+    const poisonResult = await poison('status-report-upsert-unknown');
+    return Object.freeze({
+      status: 'unknown',
+      persisted: false,
+      usage: usage(),
+      poisonStatus: poisonResult.status
+    });
+  }
+
+  const measured = usage();
+  const overBoundCount = Array.isArray(measured.queryCosts)
+    ? measured.queryCosts.reduce((total, item) => total + item.overBoundCount, 0)
+    : null;
+  if (measured.status !== 'complete' || measured.unknownMetadataCount !== 0 ||
+      measured.queryCostSummaryIncomplete !== false ||
+      !Number.isSafeInteger(overBoundCount) || overBoundCount !== 0 ||
+      measured.rowsRead > D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead ||
+      measured.rowsWritten > D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten) {
+    const poisonResult = await poison('status-report-usage-unknown');
+    return Object.freeze({
+      status: 'saved-usage-unknown',
+      persisted: true,
+      usage: usage(),
+      poisonStatus: poisonResult.status
+    });
+  }
+  return Object.freeze({ status: 'saved', persisted: true, usage: measured });
+}
+
+async function runD1StatusOnlyWorkflow({ step, payload, env, logger = console, nowProvider = Date.now } = {}) {
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('D1-held heartbeat requires a durable Workflow status-only step');
+  }
+  const admission = payload.d1WorkAdmission;
+  if (!admission || admission.status !== 'held') {
+    throw new TypeError('status-only Workflow requires a validated held D1 work-admission state');
+  }
+  const stepName = 'rusty-research:' + payload.heartbeatId + ':status-only';
+  const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
+    const preflightUsage = payload.preflightD1Usage ?? Object.freeze({
+      status: 'unknown',
+      rowsRead: null,
+      rowsWritten: null,
+      queryCount: null,
+      unknownMetadataCount: null
+    });
+    let reportOutcome;
+    try {
+      reportOutcome = await persistD1StatusReportFromPool({
+        env,
+        payload,
+        admission: payload.d1ReportPoolAdmission,
+        preflightUsage,
+        nowProvider
+      });
+    } catch {
+      reportOutcome = Object.freeze({
+        status: 'unknown',
+        persisted: false,
+        usage: null,
+        poisonStatus: 'unknown'
+      });
+    }
+    const reportPersisted = reportOutcome.persisted === true;
+    const reportStatus = reportOutcome.status === 'saved-usage-unknown'
+      ? 'persisted-usage-unknown'
+      : reportPersisted ? 'persisted'
+        : reportOutcome.status === 'unknown' ? 'unknown' : 'observability-only';
+    const result = Object.freeze({
+      status: 'completed-with-holds',
+      heartbeatStatus: 'completed-with-holds',
+      ran: true,
+      action: 'status-only',
+      operationMode: 'online',
+      statusOnly: true,
+      workflowStarted: true,
+      workflowD1WorkStarted: false,
+      publicActionsStarted: false,
+      publicWrites: 0,
+      heartbeatId: payload.heartbeatId,
+      scheduledAt: payload.scheduledAt,
+      workProfile: payload.workProfile,
+      d1WorkAdmissionStatus: 'held',
+      d1WorkAdmissionReason: admission.reason,
+      errorCode: admission.errorCode,
+      reason: admission.reason,
+      resumeCondition: admission.resumeCondition,
+      reportDurability: reportPersisted ? 'd1-status-report' : 'cloudflare-worker-observability',
+      heartbeatReportStatus: reportStatus,
+      heartbeatReportPersisted: reportPersisted,
+      statusReportPoolStatus: reportOutcome.status,
+      statusReportPoolPoisonStatus: reportOutcome.poisonStatus ?? null,
+      statusReportPoolUsage: reportOutcome.usage ?? null,
+      heartbeatCompletionStatus: 'not-required',
+      d1GovernorStatus: 'held-no-reservation',
+      d1Usage: preflightUsage,
+      researchStepStatus: 'not-started',
+      researchStepsExecuted: 0,
+      protectedResearchStatus: 'not-started',
+      notificationStatus: 'not-started',
+      postQueueStatus: 'not-started',
+      notificationReplyStatus: 'not-started',
+      publicActionStatus: 'not-started',
+      publicActionReadbackStatus: 'not-required',
+      pendingWork: Object.freeze([
+        'D1-dependent work is held until a fresh account-wide snapshot confirms sufficient headroom.'
+      ]),
+      executedSteps: 1,
+      workflowInstanceId: payload.heartbeatId
+    });
+    if (typeof logger?.info === 'function') {
+      logger.info({
+        event: 'rusty-heartbeat-status-only-completed',
+        heartbeatId: result.heartbeatId,
+        scheduledTime: result.scheduledAt,
+        workProfile: result.workProfile,
+        ran: true,
+        status: 'completed-with-holds',
+        d1WorkAdmissionStatus: 'held',
+        reason: result.reason,
+        errorCode: result.errorCode,
+        workflowD1WorkStarted: false,
+        publicActionsStarted: false,
+        publicWrites: 0,
+        reportDurability: result.reportDurability,
+        heartbeatReportStatus: result.heartbeatReportStatus,
+        heartbeatReportPersisted: result.heartbeatReportPersisted,
+        statusReportPoolStatus: result.statusReportPoolStatus,
+        statusReportPoolPoisonStatus: result.statusReportPoolPoisonStatus,
+        resumeCondition: result.resumeCondition,
+        d1UsageStatus: result.d1Usage?.status ?? 'unknown',
+        statusReportRowsRead: Number.isSafeInteger(result.statusReportPoolUsage?.rowsRead)
+          ? result.statusReportPoolUsage.rowsRead : null,
+        statusReportRowsWritten: Number.isSafeInteger(result.statusReportPoolUsage?.rowsWritten)
+          ? result.statusReportPoolUsage.rowsWritten : null,
+        d1RowsRead: Number.isSafeInteger(result.d1Usage?.rowsRead) ? result.d1Usage.rowsRead : null,
+        d1RowsWritten: Number.isSafeInteger(result.d1Usage?.rowsWritten) ? result.d1Usage.rowsWritten : null,
+        d1QueryCount: Number.isSafeInteger(result.d1Usage?.queryCount) ? result.d1Usage.queryCount : null,
+        d1UnknownMetadataCount: Number.isSafeInteger(result.d1Usage?.unknownMetadataCount)
+          ? result.d1Usage.unknownMetadataCount : null
+      });
+    }
+    return result;
+  });
+  if (!persisted || persisted.heartbeatId !== payload.heartbeatId ||
+      persisted.status !== 'completed-with-holds' ||
+      persisted.d1WorkAdmissionStatus !== 'held' ||
+      persisted.d1WorkAdmissionReason !== admission.reason ||
+      persisted.resumeCondition !== admission.resumeCondition ||
+      persisted.workflowD1WorkStarted !== false ||
+      persisted.publicActionsStarted !== false ||
+      persisted.publicWrites !== 0 ||
+      !['cloudflare-worker-observability', 'd1-status-report'].includes(persisted.reportDurability) ||
+      persisted.heartbeatReportPersisted !== (persisted.reportDurability === 'd1-status-report')) {
+    throw new TypeError('durable D1 status-only Workflow result did not match its held admission');
+  }
+  return persisted;
+}
+
 export async function runResearchWorkflowInstance(input = {}) {
   const runtimeFactory = input.runtimeFactory ?? createRustyWorkerRuntime;
+  const nowProvider = typeof input.nowProvider === 'function' ? input.nowProvider : Date.now;
   // Invalid or mismatched events are rejected before any runtime construction
   // or best-effort failure-reporting work is attempted.
   const payload = validateWorkflowPayload(input.event);
+  if (payload.d1WorkAdmission?.status === 'held') {
+    return runD1StatusOnlyWorkflow({
+      step: input.step,
+      payload,
+      env: input.env,
+      logger: input.logger ?? console,
+      nowProvider
+    });
+  }
   if (input.env?.RUSTY_D1_DAILY_GOVERNOR_REQUIRED === 'true' && !payload.preflightD1Reservation) {
     throw new D1DailyGovernorError('d1-governor-reservation-missing', 'A confirmed daily D1 reservation is required before this Workflow can run.');
   }
@@ -2328,63 +2929,205 @@ export async function runResearchWorkflowInstance(input = {}) {
   const heartbeatUsageMeter = createD1UsageMeter();
   if (payload.preflightD1Usage) heartbeatUsageMeter.addSnapshot(payload.preflightD1Usage);
   else heartbeatUsageMeter.recordUnknown();
-  const beforeStep = payload.preflightD1Reservation
-    ? async ({ stepName, stepMeter, aggregateMeter }) => {
-        if (!input.env?.DB) {
-          throw new D1DailyGovernorError(
-            'd1-governor-usage-unknown',
-            'Rusty cannot refresh account-wide D1 usage before this Workflow step.'
-          );
-        }
-        const latestSnapshot = await createD1DailyGovernor(createMeteredD1GovernorDatabase(input.env.DB, stepMeter)).readLatestSnapshot({ reservation: payload.preflightD1Reservation });
-        const stepClass = d1StepClassForName(stepName);
-        const stepCostBudget = {
-          initialization: {
-            maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead,
-            maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten
-          },
-          'work-unit': {
-            maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead,
-            maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten
-          },
-          finalization: {
-            maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsRead,
-            maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsWritten
-          },
-          settlement: {
-            maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve,
-            maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve
-          }
-        }[stepClass];
-        if (stepCostBudget) stepMeter.setCostBudget(stepCostBudget);
-        const aggregateUsage = aggregateMeter.snapshot();
-        const guardUsage = stepMeter.snapshot();
-        const usageSnapshot = {
-          status: aggregateUsage.status === 'complete' && guardUsage.status === 'complete'
-            ? 'complete' : 'unknown',
-          rowsRead: aggregateUsage.rowsRead + guardUsage.rowsRead,
-          rowsWritten: aggregateUsage.rowsWritten + guardUsage.rowsWritten,
-          queryCount: aggregateUsage.queryCount + guardUsage.queryCount,
-          unknownMetadataCount: aggregateUsage.unknownMetadataCount + guardUsage.unknownMetadataCount
-        };
-        const decision = evaluateD1StepBudget({
-          reservation: payload.preflightD1Reservation,
-          usageSnapshot,
-          preflightUsage: payload.preflightD1Usage,
-          stepClass,
-          latestAccountWideRowsRead: latestSnapshot.estimatedAccountWideRowsRead,
-          latestAccountWideRowsWritten: latestSnapshot.estimatedAccountWideRowsWritten
+  const checkpoint = {
+    finalReportPersisted: false,
+    envelope: null,
+    latestStepResult: null,
+    publicActionEvidence: null,
+    publicActionEvidenceHistory: [],
+    publicActionRecoveryEvidence: [],
+    publicActionJobIds: [],
+    researchJobIds: [],
+    pendingHeartbeatCompletion: null,
+    heartbeatState: null,
+    publicActionStatus: null,
+    publicActionReadbackStatus: null,
+    notificationStatus: null,
+    postQueueStatus: null,
+    notificationReplyStatus: null,
+    notificationReplyAcknowledgementStatus: null,
+    notificationPageCursorStatus: null,
+    notificationDeferredWorkUnits: []
+  };
+  const rememberStepResult = (value, { stepName } = {}) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+    if (value.kind === 'rusty-workflow-sleep-checkpoint' &&
+        typeof stepName === 'string' && stepName.startsWith('public-action-minimum-gap:')) {
+      if (checkpoint.envelope && Number.isSafeInteger(checkpoint.envelope.stepCount)) {
+        checkpoint.envelope = createHeartbeatWorkflowEnvelope({
+          ...checkpoint.envelope,
+          stepCount: checkpoint.envelope.stepCount + 1
         });
-        if (!decision.allowed) {
-          throw new D1DailyGovernorError(
-            decision.reason,
-            'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.'
-          );
+      }
+      return;
+    }
+    checkpoint.latestStepResult = value;
+    const stepPhase = typeof stepName === 'string' ? stepName.split(':')[2] : null;
+    if (['report', 'budget-hold-report'].includes(stepPhase) &&
+        value.heartbeatReport && typeof value.heartbeatReport === 'object' &&
+        value.heartbeatReport.heartbeatId === payload.heartbeatId &&
+        typeof value.heartbeatReport.status === 'string') {
+      checkpoint.finalReportPersisted = true;
+    }
+    if (value.envelope && typeof value.envelope === 'object') checkpoint.envelope = value.envelope;
+    if (Object.hasOwn(value, 'pendingHeartbeatCompletion')) {
+      checkpoint.pendingHeartbeatCompletion = value.pendingHeartbeatCompletion;
+    }
+    if (value.heartbeatState && typeof value.heartbeatState === 'object') {
+      checkpoint.heartbeatState = value.heartbeatState;
+    }
+    if (value.publicActionEvidence && typeof value.publicActionEvidence === 'object') {
+      checkpoint.publicActionEvidence = value.publicActionEvidence;
+      checkpoint.publicActionEvidenceHistory = [
+        ...checkpoint.publicActionEvidenceHistory.filter(item =>
+          item.actionId !== value.publicActionEvidence.actionId),
+        value.publicActionEvidence
+      ].slice(-3);
+    }
+    if (Array.isArray(value.publicActionEvidenceHistory)) {
+      for (const item of value.publicActionEvidenceHistory) {
+        if (item && typeof item.actionId === 'string') {
+          checkpoint.publicActionEvidenceHistory = [
+            ...checkpoint.publicActionEvidenceHistory.filter(existing => existing.actionId !== item.actionId),
+            item
+          ].slice(-3);
         }
       }
-    : null;
+    }
+    if (Array.isArray(value.publicActionRecoveryEvidence)) {
+      checkpoint.publicActionRecoveryEvidence = [
+        ...checkpoint.publicActionRecoveryEvidence,
+        ...value.publicActionRecoveryEvidence
+      ].filter((item, index, items) =>
+        typeof item?.actionId === 'string' &&
+        items.findIndex(candidate => candidate?.actionId === item.actionId) === index
+      ).slice(-3);
+    }
+    if (typeof value.publicActionStatus === 'string') checkpoint.publicActionStatus = value.publicActionStatus;
+    if (typeof value.publicActionReadbackStatus === 'string') checkpoint.publicActionReadbackStatus = value.publicActionReadbackStatus;
+    if (typeof value.notificationStatus === 'string') checkpoint.notificationStatus = value.notificationStatus;
+    if (typeof value.postQueueStatus === 'string') checkpoint.postQueueStatus = value.postQueueStatus;
+    if (typeof value.notificationReplyStatus === 'string') checkpoint.notificationReplyStatus = value.notificationReplyStatus;
+    if (typeof value.notificationReplyAcknowledgementStatus === 'string') {
+      checkpoint.notificationReplyAcknowledgementStatus = value.notificationReplyAcknowledgementStatus;
+    }
+    if (typeof value.notificationPageCursorStatus === 'string') checkpoint.notificationPageCursorStatus = value.notificationPageCursorStatus;
+    if (Array.isArray(value.notificationDeferredWorkUnits)) {
+      checkpoint.notificationDeferredWorkUnits = value.notificationDeferredWorkUnits.slice(0, 12);
+    }
+    if (Array.isArray(value.publicActionJobIds)) {
+      checkpoint.publicActionJobIds = [...new Set([...checkpoint.publicActionJobIds, ...value.publicActionJobIds])]
+        .filter(id => typeof id === 'string').slice(0, 3);
+    }
+    if (typeof value.publicActionJobId === 'string') {
+      checkpoint.publicActionJobIds = [...new Set([...checkpoint.publicActionJobIds, value.publicActionJobId])].slice(0, 3);
+    }
+    if (Array.isArray(value.researchJobIds)) {
+      checkpoint.researchJobIds = [...new Set([...checkpoint.researchJobIds, ...value.researchJobIds])]
+        .filter(id => typeof id === 'string').slice(0, 12);
+    }
+    const phase = typeof stepName === 'string' ? stepName.split(':')[2] : null;
+    if (['public-write', 'public-submit'].includes(phase) &&
+        typeof value.status === 'string') {
+      checkpoint.publicActionStatus = value.status;
+    }
+    if (phase === 'public-readback' && typeof value.status === 'string') {
+      checkpoint.publicActionReadbackStatus = value.status;
+      if (!checkpoint.publicActionStatus) checkpoint.publicActionStatus = value.status;
+    }
+  };
+  const beforeStep = async ({ stepName, stepOrdinal, stepRole, stepMeter, aggregateMeter }) => {
+    if (!canAdmitHeartbeatWorkflowStep({ stepOrdinal, role: stepRole })) {
+      const reason = 'workflow-step-budget-exhausted';
+      const error = new D1DailyGovernorError(
+        reason,
+        'Rusty deferred this Workflow step to preserve report, public-readback and D1 settlement capacity.'
+      );
+      Object.defineProperty(error, 'd1PreExecutionHold', {
+        value: {
+          version: 1,
+          reason,
+          stepName,
+          stepClass: stepRole
+        },
+        enumerable: false
+      });
+      throw error;
+    }
+    if (!payload.preflightD1Reservation) return;
+
+    const stepClass = d1StepClassForName(stepName);
+    const stepCostBudget = d1StepCostBudgetForClass(stepClass);
+    if (stepCostBudget) stepMeter.setCostBudget(stepCostBudget);
+    if (!input.env?.DB) {
+      throw new D1DailyGovernorError(
+        'd1-governor-usage-unknown',
+        'Rusty cannot refresh account-wide D1 usage before this Workflow step.'
+      );
+    }
+    // Finalization and settlement consume their already-reserved tail. They
+    // must remain possible when a later Insights refresh is stale; no new
+    // business work is admitted on that basis.
+    let latestSnapshot = null;
+    if (!['finalization', 'settlement'].includes(stepClass)) {
+      try {
+        latestSnapshot = await createD1DailyGovernor(
+          createMeteredD1GovernorDatabase(input.env.DB, stepMeter)
+        ).readLatestSnapshot({ reservation: payload.preflightD1Reservation });
+      } catch (error) {
+        if (error instanceof D1DailyGovernorError &&
+            error.code === 'd1-account-usage-snapshot-stale') {
+          Object.defineProperty(error, 'd1PreExecutionHold', {
+            value: { version: 1, reason: error.code, stepName, stepClass },
+            enumerable: false,
+            configurable: true
+          });
+        }
+        throw error;
+      }
+    }
+    const aggregateUsage = aggregateMeter.snapshot();
+    const guardUsage = stepMeter.snapshot();
+    const usageSnapshot = {
+      status: aggregateUsage.status === 'complete' && guardUsage.status === 'complete'
+        ? 'complete' : 'unknown',
+      rowsRead: aggregateUsage.rowsRead + guardUsage.rowsRead,
+      rowsWritten: aggregateUsage.rowsWritten + guardUsage.rowsWritten,
+      queryCount: aggregateUsage.queryCount + guardUsage.queryCount,
+      unknownMetadataCount: aggregateUsage.unknownMetadataCount + guardUsage.unknownMetadataCount
+    };
+    const decision = evaluateD1StepBudget({
+      reservation: payload.preflightD1Reservation,
+      usageSnapshot,
+      preflightUsage: payload.preflightD1Usage,
+      stepClass,
+      latestAccountWideRowsRead: latestSnapshot?.estimatedAccountWideRowsRead,
+      latestAccountWideRowsWritten: latestSnapshot?.estimatedAccountWideRowsWritten
+    });
+    if (!decision.allowed) {
+      const error = new D1DailyGovernorError(
+        decision.reason,
+        'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.'
+      );
+      if ([
+        'd1-governor-heartbeat-read-budget-exhausted',
+        'd1-governor-heartbeat-write-budget-exhausted',
+        'd1-governor-step-read-budget-exhausted',
+        'd1-governor-step-write-budget-exhausted'
+      ].includes(decision.reason)) {
+        Object.defineProperty(error, 'd1PreExecutionHold', {
+          value: { version: 1, reason: decision.reason, stepName, stepClass },
+          enumerable: false
+        });
+      }
+      throw error;
+    }
+  };
   const meteredStep = input.step && typeof input.step.do === 'function'
-    ? createD1MeteredWorkflowStep(input.step, stepUsageMeter, heartbeatUsageMeter, { beforeStep })
+    ? createD1MeteredWorkflowStep(input.step, stepUsageMeter, heartbeatUsageMeter, {
+        beforeStep,
+        onStepResult: rememberStepResult
+      })
     : input.step;
   const meteredRuntimeFactory = typeof runtimeFactory === 'function'
     ? (env, options = {}) => {
@@ -2424,7 +3167,7 @@ export async function runResearchWorkflowInstance(input = {}) {
     });
     return Object.freeze({
       ...result,
-      d1Usage: heartbeatUsageMeter.snapshot(),
+      d1Usage: heartbeatUsageMeter.snapshot({ includeQueryCosts: true }),
       d1GovernorStatus: d1GovernorSettlement?.status ?? 'not-required',
       heartbeatReportStatus: finalization.reportStatus,
       heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
@@ -2435,16 +3178,77 @@ export async function runResearchWorkflowInstance(input = {}) {
       executedSteps: result.executedSteps + 1 + (d1GovernorSettlement ? 1 : 0)
     });
   } catch (error) {
-    try {
-      await runWorkflowHeartbeatFailureReportStep({
-        step: meteredStep,
-        event: { payload },
-        env: input.env,
-        runtimeFactory: meteredRuntimeFactory,
-        error
-      });
-    } catch {
-      // Failure reporting is best-effort; preserve the original Workflow error.
+    const preExecutionHold = error?.d1PreExecutionHold;
+    if (preExecutionHold?.version === 1 &&
+        preExecutionHold.reason === error.code &&
+        checkpoint.envelope) {
+      try {
+        const heldResult = createD1BudgetHoldWorkflowResult(payload, checkpoint, error);
+        const canCompleteWithoutPublicUncertainty =
+          heldResult?.publicActionWrites === 0 &&
+          checkpoint.pendingHeartbeatCompletion === null;
+        const holdCompletion = canCompleteWithoutPublicUncertainty
+          ? {
+            finishedAt: new Date().toISOString(),
+            finalStatus: 'partial',
+            completionReason: 'd1-budget-held',
+            deadlineReached: false
+          }
+          : null;
+        const finalization = await runWorkflowHeartbeatReportStep({
+          step: meteredStep,
+          envelope: heldResult.envelope,
+          env: input.env,
+          runtimeFactory: meteredRuntimeFactory,
+          result: heldResult,
+          pendingHeartbeatCompletion: holdCompletion,
+          heartbeatState: heldResult.heartbeatState,
+          researchPhaseCheckpointed: false,
+          stepNameOverride: 'rusty-research:' + payload.heartbeatId + ':budget-hold-report'
+        });
+        if (finalization.reportStatus !== 'completed-with-holds' ||
+            finalization.heartbeatCompletionStatus === 'failed') {
+          throw new D1DailyGovernorError(
+            'd1-governor-hold-report-unconfirmed',
+            'The D1 budget hold report could not be confirmed.'
+          );
+        }
+        const d1GovernorSettlement = await settleD1GovernorReservation({
+          step: meteredStep,
+          env: input.env,
+          reservation: payload.preflightD1Reservation,
+          usageSnapshot: heartbeatUsageMeter.snapshot(),
+          stepMeter: stepUsageMeter
+        });
+        return Object.freeze({
+          ...heldResult,
+          d1Usage: heartbeatUsageMeter.snapshot({ includeQueryCosts: true }),
+          d1GovernorStatus: d1GovernorSettlement?.status ?? 'not-required',
+          heartbeatReportStatus: finalization.reportStatus,
+          heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
+          heartbeatState: finalization.heartbeatState ?? heldResult.heartbeatState ?? null,
+          pendingHeartbeatCompletion: null,
+          heartbeatReport: finalization.heartbeatReport,
+          envelope: finalization.envelope,
+          executedSteps: heldResult.executedSteps + 1 + (d1GovernorSettlement ? 1 : 0)
+        });
+      } catch {
+        // If the protected finalization or settlement cannot be confirmed,
+        // fall through to the existing fail-closed error report and reservation hold.
+      }
+    }
+    if (!checkpoint.finalReportPersisted) {
+      try {
+        await runWorkflowHeartbeatFailureReportStep({
+          step: meteredStep,
+          event: { payload },
+          env: input.env,
+          runtimeFactory: meteredRuntimeFactory,
+          error
+        });
+      } catch {
+        // Failure reporting is best-effort; preserve the original Workflow error.
+      }
     }
     if (payload.preflightD1Reservation) {
       try {
@@ -2462,7 +3266,7 @@ export async function runResearchWorkflowInstance(input = {}) {
     if (error !== null && (typeof error === 'object' || typeof error === 'function')) {
       try {
         Object.defineProperty(error, 'd1UsageSnapshot', {
-          value: heartbeatUsageMeter.snapshot(),
+          value: heartbeatUsageMeter.snapshot({ includeQueryCosts: true }),
           enumerable: false,
           configurable: true
         });

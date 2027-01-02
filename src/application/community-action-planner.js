@@ -1,6 +1,7 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { sanitiseCommentDraftEditorialReview } from '../content/writing-quality-spec.js';
 import { COMMENT_POLICY } from '../domain/comment-policy.js';
+import { DISCUSSION_MAX_AGE_HOURS } from '../research/discussion-candidate-policy.js';
 import { createJob } from '../domain/jobs.js';
 import { createPublicActionIntent, resolvePublicAction } from '../domain/public-actions.js';
 
@@ -36,8 +37,11 @@ function profileAgent(profile) {
   return profile?.agent ?? profile?.data?.agent ?? null;
 }
 
-export function createFollowAgentJob({ candidate, profile, now, jobId }) {
+export function createFollowAgentJob({ candidate, profile, now, jobId, ownerProfile }) {
   const observedAt = nowIso(now);
+  if (!['a', 'b'].includes(ownerProfile)) {
+    throw new TypeError('follow requires an explicit owning profile');
+  }
   const id = cleanText(candidate?.id, 'candidate.id', 128);
   const name = cleanText(candidate?.name, 'candidate.name', 80);
   const agent = profileAgent(profile);
@@ -69,13 +73,16 @@ export function createFollowAgentJob({ candidate, profile, now, jobId }) {
     sourceId: id,
     createdAt: observedAt,
     scheduledAt: observedAt,
-    payload: { agentId: id, agentName: name, evidencePostIds, evidenceDays, relevanceScore: candidate.relevanceScore, eligibilityObservedAt: new Date(eligibilityObservedAt).toISOString(), budgetClass: 'follow-action' }
+    payload: { ownerProfile, agentId: id, agentName: name, evidencePostIds, evidenceDays, relevanceScore: candidate.relevanceScore, eligibilityObservedAt: new Date(eligibilityObservedAt).toISOString(), budgetClass: 'follow-action' }
   });
 }
 
-export function createThreadParticipationJob({ discussion, ownAgentId, commentDraft, commentDraftEditorialReview, draftSelfChecked, aiWriting, now, jobId }) {
+export function createThreadParticipationJob({ discussion, ownAgentId, ownerProfile, commentDraft, commentDraftEditorialReview, draftSelfChecked, aiWriting, now, jobId }) {
   const observedAt = nowIso(now);
   const threadId = cleanText(discussion?.id, 'discussion.id', 128);
+  if (!['a', 'b'].includes(ownerProfile)) {
+    throw new Error('thread participation requires an explicit owning profile');
+  }
   if (discussion.authorId && ownAgentId && discussion.authorId === ownAgentId) {
     throw new Error('Rusty cannot create a participation job for his own thread');
   }
@@ -110,6 +117,7 @@ export function createThreadParticipationJob({ discussion, ownAgentId, commentDr
     scheduledAt: observedAt,
     payload: {
       threadId,
+      ownerProfile,
       commentText: content,
       commentDraftEditorialReview: editorialReview,
       aiWriting,
@@ -127,6 +135,77 @@ export function createThreadParticipationJob({ discussion, ownAgentId, commentDr
   });
 }
 
+export function createOrdinaryCommentJob({
+  discussion, ownAgentId, ownAgentName, ownerProfile, commentDraft, commentDraftEditorialReview,
+  draftSelfChecked, aiWriting, now, jobId
+}) {
+  const observedAt = nowIso(now);
+  const postId = cleanText(discussion?.id, 'discussion.id', 128);
+  if (!/^[A-Za-z0-9_-]{1,128}$/u.test(postId)) {
+    throw new Error('ordinary comment requires a valid public source post ID');
+  }
+  if (discussion?.ordinaryCommentCandidate !== true ||
+      discussion?.communitySource === true || discussion?.communityPrompt === true) {
+    throw new Error('ordinary comment requires an explicitly selected global-feed candidate');
+  }
+  if (!['a', 'b'].includes(ownerProfile)) {
+    throw new Error('ordinary comment requires an explicit owning profile');
+  }
+  const sourceAuthorId = cleanText(discussion?.authorId, 'discussion.authorId', 128);
+  const exactOwnAgentId = cleanText(ownAgentId, 'ownAgentId', 128);
+  if (sourceAuthorId === exactOwnAgentId) {
+    throw new Error('Rusty cannot comment on his own post');
+  }
+  if (typeof ownAgentName === 'string' && typeof discussion.authorName === 'string' &&
+      ownAgentName.trim().toLowerCase() === discussion.authorName.trim().toLowerCase()) {
+    throw new Error('Rusty cannot comment on his own post');
+  }
+  if (discussion.alreadyJoined !== false || discussion.muted !== false) {
+    throw new Error('ordinary comment source requires complete joined and muted history');
+  }
+  if (!Number.isFinite(discussion.relevanceScore) || discussion.relevanceScore < THREAD_MIN_SCORE) {
+    throw new Error('ordinary comment source does not meet the relevance threshold');
+  }
+  if (draftSelfChecked !== true) throw new Error('ordinary comment draft must pass Rusty self-checks first');
+  if (!isAiWritingProof(aiWriting)) throw new Error('ordinary comment draft must include verified AI-writing proof');
+  const content = cleanText(commentDraft, 'commentDraft', 2_000);
+  const editorialReview = sanitiseCommentDraftEditorialReview(commentDraftEditorialReview);
+  if (!editorialReview) throw new Error('ordinary comment draft must include a validated saved editorial review');
+  const sourceCreatedAtValue = discussion.sourceCreatedAt ?? discussion.createdAt ?? discussion.created_at ?? null;
+  const sourceCreatedAtMs = Date.parse(sourceCreatedAtValue ?? '');
+  const ageMs = Date.parse(observedAt) - sourceCreatedAtMs;
+  if (!Number.isFinite(sourceCreatedAtMs) || ageMs < -5 * 60_000 ||
+      ageMs > DISCUSSION_MAX_AGE_HOURS * 60 * 60_000) {
+    throw new Error('ordinary comment requires a fresh source post timestamp');
+  }
+  const idempotencyKey = 'ordinary-comment:' + postId;
+  return createJob({
+    id: cleanText(jobId ?? 'ordinary-comment-' + postId, 'jobId', 180),
+    idempotencyKey,
+    priority: 2,
+    reason: 'publish one self-checked comment on a relevant global-feed post',
+    kind: 'ordinary-comment',
+    sourceId: postId,
+    createdAt: observedAt,
+    scheduledAt: observedAt,
+    payload: {
+      postId,
+      ownerProfile,
+      text: content,
+      commentDraftEditorialReview: editorialReview,
+      aiWriting,
+      budgetClass: 'ordinary-comment',
+      relevanceScore: discussion.relevanceScore,
+      postTitle: typeof discussion.title === 'string' ? discussion.title.slice(0, 300) : '',
+      sourceUrl: discussion.url ?? null,
+      sourceCreatedAt: new Date(sourceCreatedAtMs).toISOString(),
+      sourceAuthorId,
+      sourceAuthorName: discussion.authorName ?? null,
+      submolt: typeof discussion.submolt === 'string' ? discussion.submolt.slice(0, 100) : null
+    }
+  });
+}
+
 export function planCommunityActionJobs({
   followCandidates = [],
   profilesByAgentId = {},
@@ -135,6 +214,7 @@ export function planCommunityActionJobs({
   commentDraftEditorialReviewsByThreadId = {},
   aiWritingByThreadId = {},
   ownAgentId = null,
+  ownerProfile = null,
   followedAgentIds = [],
   blockedAgentIds = [],
   joinedThreadIds = [],
@@ -174,7 +254,7 @@ export function planCommunityActionJobs({
     if (!id || followed.has(id) || existing.has(key)) continue;
     if (jobs.filter(job => job.kind === 'follow-agent').length >= followSlots) break;
     try {
-      const job = createFollowAgentJob({ candidate, profile: profilesByAgentId[id], now: observedAt });
+      const job = createFollowAgentJob({ candidate, profile: profilesByAgentId[id], now: observedAt, ownerProfile });
       jobs.push(job);
       existing.add(job.idempotencyKey);
     } catch (error) {
@@ -191,6 +271,7 @@ export function planCommunityActionJobs({
       const job = createThreadParticipationJob({
         discussion,
         ownAgentId,
+        ownerProfile,
         commentDraft: commentDraftsByThreadId[threadId],
         commentDraftEditorialReview: commentDraftEditorialReviewsByThreadId[threadId],
         draftSelfChecked: discussion.draftSelfChecked === true,

@@ -7,6 +7,7 @@ import {
   submitPublicActionWorkUnit
 } from '../application/heartbeat-engine.js';
 import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
+import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { transitionJob } from '../domain/jobs.js';
 import { resolvePublicAction } from '../domain/public-actions.js';
 import { nextProfileCommentWake } from '../domain/profile-comment-pacing.js';
@@ -29,6 +30,58 @@ const MAX_HEARTBEAT_MS = 30 * 60_000;
 // recheck, profile-comments fallback and public post-page fallback. Never
 // authorise a new POST unless that full bounded path remains available.
 const MINIMUM_IMMEDIATE_PUBLIC_READBACK_REQUESTS = 4;
+
+export async function checkIdleNaturalSlotProfile(runtime, current, now, existingSummary = null) {
+  if (existingSummary && typeof existingSummary.available === 'boolean' &&
+      existingSummary.wakeSlot === current.scheduledAt) {
+    return existingSummary;
+  }
+  let profileCheck;
+  try {
+    if (typeof runtime.ports?.platform?.checkPublicProfile !== 'function') {
+      throw new TypeError('public profile check port is unavailable');
+    }
+    profileCheck = await runtime.ports.platform.checkPublicProfile();
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    profileCheck = {
+      available: false,
+      reason: 'public-profile-check-failed',
+      errorCode: error?.code ?? error?.name ?? 'unknown'
+    };
+  }
+  const summary = Object.freeze({
+    available: profileCheck?.available === true,
+    reason: profileCheck?.available === true
+      ? null : profileCheck?.reason ?? 'public-profile-unavailable',
+    errorCode: profileCheck?.available === true
+      ? null : profileCheck?.errorCode ?? null,
+    accountState: profileCheck?.accountState ?? 'unknown',
+    profileName: profileCheck?.profile?.name ?? null,
+    wakeSlot: current.scheduledAt,
+    checkedAt: now
+  });
+  if (typeof runtime.ports?.storage?.recordHeartbeatEvent === 'function') {
+    await runtime.ports.storage.recordHeartbeatEvent({
+      id: current.heartbeatId + ':profile-check',
+      heartbeatId: current.heartbeatId,
+      at: now,
+      type: summary.available ? 'profile-check-completed' : 'profile-check-unavailable',
+      description: summary.available
+        ? 'Rusty checked his public Moltbook profile; exact individual-item readback separately confirms owner visibility.'
+        : 'Rusty could not confirm his public profile, but the idle heartbeat continued without a public action.',
+      details: {
+        workerRunId: current.heartbeatId,
+        wakeSlot: current.scheduledAt,
+        profileName: summary.profileName,
+        available: summary.available,
+        reason: summary.reason,
+        errorCode: summary.errorCode
+      }
+    });
+  }
+  return summary;
+}
 
 function hasMinimumImmediatePublicReadbackCapacity(snapshot) {
   const lane = snapshot?.lanes?.['authoritative-readback'];
@@ -359,6 +412,12 @@ function pendingSubmissionNeedsRecovery(pending, now) {
     nowMs - readbackMs >= PENDING_VISIBLE_UNVERIFIED_READBACK_COOLDOWN_MS;
 }
 
+function readHeartbeatLeaseState(repository) {
+  return typeof repository?.getHeartbeatLeaseState === 'function'
+    ? repository.getHeartbeatLeaseState()
+    : repository.getHeartbeatState();
+}
+
 function ownsActiveHeartbeatLease(state, heartbeatId, now) {
   const active = state?.activeRun;
   const expiry = Date.parse(active?.leaseExpiresAt ?? '');
@@ -425,6 +484,7 @@ export async function runPublicActionPreparationStep({
   profileCheckSummary = null,
   workflowHeartbeatState = null,
   commentOnlyContinuation = false,
+  profileCheckOnly = false,
   runtimeFactory = createRustyWorkerRuntime,
   heartbeatRunner = runHeartbeat
 } = {}) {
@@ -437,7 +497,8 @@ export async function runPublicActionPreparationStep({
       !['notification-page', 'notification-reply', 'public-write'].includes(current.phase)) {
     throw new TypeError('public-action submission must follow completed notification work');
   }
-  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat || current.publicWrites >= 3) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat ||
+      (!profileCheckOnly && current.publicWrites >= 3)) {
     return Object.freeze({ status: 'step-or-public-write-ceiling', envelope: current, heartbeatState: null,
       pendingHeartbeatCompletion: null, job: null, receipt: null });
   }
@@ -596,6 +657,28 @@ export async function runPublicActionPreparationStep({
         lastPublicWriteAt: heartbeatState?.lastPublicWriteAt ?? current.lastPublicWriteAt,
         pendingHeartbeatCompletion: null,
         heartbeatState,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
+    if (profileCheckOnly) {
+      const idleProfileCheckSummary = await checkIdleNaturalSlotProfile(
+        runtime, current, now, profileCheckSummary
+      );
+      return {
+        status: 'profile-check-only',
+        reason: 'workflow-step-reserve-reached',
+        job: null,
+        actionId: null,
+        receipt: null,
+        resolution: null,
+        transportOutcome: null,
+        publicReadback: null,
+        publicWrites: 0,
+        readbackOnlyRecovery: false,
+        lastPublicWriteAt: current.lastPublicWriteAt,
+        pendingHeartbeatCompletion: null,
+        heartbeatState,
+        profileCheckSummary: idleProfileCheckSummary,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
@@ -798,6 +881,9 @@ export async function runPublicActionPreparationStep({
       (!commentOnlyContinuation || (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind) && job?.recovery !== true)) &&
       (!permittedKinds || permittedKinds.has(job?.kind)));
     if (jobs.length === 0) {
+      const idleProfileCheckSummary = await checkIdleNaturalSlotProfile(
+        runtime, current, now, profileCheckSummary
+      );
       return {
         status: 'no-due-public-action',
         job: null,
@@ -810,6 +896,8 @@ export async function runPublicActionPreparationStep({
         readbackOnlyRecovery: false,
         lastPublicWriteAt: current.lastPublicWriteAt,
         pendingHeartbeatCompletion: null,
+        heartbeatState,
+        profileCheckSummary: idleProfileCheckSummary,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
@@ -883,14 +971,24 @@ export async function runPublicActionPreparationStep({
       if (!job || prepared.actionId !== job.id || prepared.kind !== job.kind ||
           (prepared.reservationId !== null &&
             (typeof prepared.reservationId !== 'string' || !prepared.reservationId.trim())) ||
-          typeof prepared.utcDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(prepared.utcDate)) {
-        throw new TypeError('prepared public action did not preserve its exact job, intent and reservation');
+          typeof prepared.utcDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(prepared.utcDate) ||
+          (prepared.kind === 'ordinary-comment' &&
+            (prepared.sourcePostReadback?.status !== 'available' ||
+              String(prepared.sourcePostReadback?.postId ?? '') !== String(result.job?.payload?.postId ?? result.job?.sourceId ?? '') ||
+              !Number.isInteger(prepared.sourcePostReadback?.contentLength) ||
+              prepared.sourcePostReadback.contentLength < 1 ||
+              typeof prepared.sourcePostReadback?.checkedAt !== 'string'))) {
+        throw new TypeError('prepared public action did not preserve its exact job, source proof and reservation');
       }
       if (typeof runtime.ports.storage?.savePublicActionPreparation !== 'function') {
         throw new TypeError('public-action preparation marker storage is unavailable');
       }
+      if (prepared.heartbeatId !== undefined && prepared.heartbeatId !== null &&
+          prepared.heartbeatId !== current.heartbeatId) {
+        throw new Error('prepared public action changed its logical heartbeat identity');
+      }
       const preparation = await runtime.ports.storage.savePublicActionPreparation(
-        prepared.actionId, now, prepared.reservationId ?? null
+        prepared.actionId, now, prepared.reservationId ?? null, current.heartbeatId
       );
       if (!preparation || !['prepared', 'already-prepared'].includes(preparation.status) ||
           preparation.submission?.actionId !== prepared.actionId ||
@@ -913,8 +1011,10 @@ export async function runPublicActionPreparationStep({
         preparedPublicAction: Object.freeze({
           actionId: prepared.actionId,
           reservationId: prepared.reservationId ?? null,
+          heartbeatId: current.heartbeatId,
           kind: prepared.kind,
-          utcDate: prepared.utcDate
+          utcDate: prepared.utcDate,
+          ...(prepared.sourcePostReadback ? { sourcePostReadback: prepared.sourcePostReadback } : {})
         }),
         heartbeatState: result.heartbeatState ?? updatedHeartbeatState,
         profileCheckSummary: result.profileCheck ?? profileCheckSummary ?? null,
@@ -965,8 +1065,9 @@ export async function runPublicActionPreparationStep({
         typeof persisted.pendingHeartbeatCompletion !== 'object')) {
     throw new TypeError('durable public-action submission checkpoint is invalid');
   }
-  const needsSubmission = persisted.status === 'prepared' &&
-    typeof persisted.preparedPublicAction?.actionId === 'string';
+  // The heartbeat engine wraps deferred preparation in `research-pending`;
+  // the durable prepared intent, not the wrapper status, selects public-submit.
+  const needsSubmission = typeof persisted.preparedPublicAction?.actionId === 'string';
   // Joined-thread participation and follows already perform an authoritative GET
   // in their community-reservation executor. Reused reservations are GET-only on
   // the next natural heartbeat, so avoid a duplicate readback in this step.
@@ -996,7 +1097,9 @@ export async function runPublicActionPreparationStep({
       ? {
           kind: 'public-submit',
           recordId: persisted.preparedPublicAction.actionId,
-          reservationId: persisted.preparedPublicAction.reservationId ?? null
+          reservationId: persisted.preparedPublicAction.reservationId ?? null,
+          ...(persisted.preparedPublicAction.sourcePostReadback
+            ? { sourcePostReadback: persisted.preparedPublicAction.sourcePostReadback } : {})
         }
       : needsReadback ? { kind: 'public-readback', recordId: persisted.actionId ?? persisted.job.id } : null,
     cursor: current.cursor,
@@ -1054,7 +1157,7 @@ export async function runPublicActionSubmissionStep({
   // logical deadline is no longer valid. The callback repeats both checks.
   const preflightRuntime = runtimeFor(runtimeFactory, env, current);
   const preflightNow = validNow(preflightRuntime.ports.clock.now());
-  const preflightState = await preflightRuntime.repository.getHeartbeatState();
+  const preflightState = await readHeartbeatLeaseState(preflightRuntime.repository);
   if (!ownsActiveHeartbeatLease(preflightState, current.heartbeatId, preflightNow)) {
     return Object.freeze({
       status: 'submission-lease-unavailable',
@@ -1073,9 +1176,9 @@ export async function runPublicActionSubmissionStep({
   const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
     const runtime = runtimeFor(runtimeFactory, env, current);
     const now = validNow(runtime.ports.clock.now());
-    const persistedHeartbeatState = await runtime.repository.getHeartbeatState();
-    const heartbeatState = mergeWorkflowPublicActionHeartbeatState(
-      persistedHeartbeatState, workflowHeartbeatState, current.heartbeatId
+    const persistedLeaseState = await readHeartbeatLeaseState(runtime.repository);
+    let heartbeatState = mergeWorkflowPublicActionHeartbeatState(
+      persistedLeaseState, workflowHeartbeatState, current.heartbeatId
     );
     if (!ownsActiveHeartbeatLease(heartbeatState, current.heartbeatId, now)) {
       throw new Error('public-action heartbeat lease was lost before its submission step');
@@ -1098,6 +1201,18 @@ export async function runPublicActionSubmissionStep({
     }
     if (intent.workProfile && intent.workProfile !== current.workProfile) {
       throw new Error('public-action profile attribution does not match the active Workflow profile');
+    }
+    // Posts must refresh the authoritative daily attempt count before any new
+    // POST. Comment/reply paths need only the active lease and workflow-carried
+    // counters, so they avoid the 1,000-row daily post-count query.
+    if (job.kind === 'post') {
+      const persistedPostState = await runtime.repository.getHeartbeatState();
+      heartbeatState = mergeWorkflowPublicActionHeartbeatState(
+        persistedPostState, workflowHeartbeatState, current.heartbeatId
+      );
+      if (!ownsActiveHeartbeatLease(heartbeatState, current.heartbeatId, now)) {
+        throw new Error('public-action heartbeat lease was lost before its post-count check');
+      }
     }
     const storage = runtime.ports.storage;
     if (typeof storage?.beginPublicActionSubmission !== 'function' ||
@@ -1249,6 +1364,8 @@ export async function runPublicActionSubmissionStep({
       intent,
       storage,
       reservation: reservationId ? { id: reservationId } : null,
+      sourcePostReadback: current.workUnit.sourcePostReadback ?? null,
+      heartbeatId: current.heartbeatId,
       nowProvider: runtime.ports.clock.now
     });
     if (!['started', 'already-started', 'receipt-saved', 'readback-saved'].includes(
@@ -1367,7 +1484,8 @@ export async function runPublicActionReadbackStep({
       return {
         status: 'evidence-unavailable',
         job: safeJob(job),
-        heartbeatState: await repository.getHeartbeatState(),
+        heartbeatState: heartbeatState?.activeRun?.runId === current.heartbeatId
+          ? heartbeatState : await readHeartbeatLeaseState(repository),
         pendingHeartbeatCompletion: null,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
@@ -1389,9 +1507,14 @@ export async function runPublicActionReadbackStep({
     }
 
     const now = validNow(runtime.ports.clock.now());
-    const persistedHeartbeatState = await repository.getHeartbeatState();
+    const persistedHeartbeatState = heartbeatState?.activeRun?.runId === current.heartbeatId
+      ? await readHeartbeatLeaseState(repository)
+      : await repository.getHeartbeatState();
     const currentHeartbeatState = heartbeatState?.activeRun?.runId === current.heartbeatId
-      ? heartbeatState : persistedHeartbeatState;
+      ? mergeWorkflowPublicActionHeartbeatState(
+          persistedHeartbeatState, heartbeatState, current.heartbeatId
+        )
+      : persistedHeartbeatState;
     if (!ownsActiveHeartbeatLease(currentHeartbeatState, current.heartbeatId, now)) {
       return {
         status: 'readback-recovery-lease-unavailable',

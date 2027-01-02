@@ -51,8 +51,8 @@ test('notification reply queue snapshot counts active jobs and excludes held/rea
 test('notification post queue prioritises home activity and interleaves durable retries', () => {
   const result = planNotificationPostQueueWorkUnit({
     now: '2026-12-21T22:45:00.000Z',
-    limit: 3,
-    lastPostId: 'post-old',
+    limit: 6,
+    lastPostId: null,
     homeActivityRows: [{
       postId: 'post-home', newNotificationCount: 2, latestAt: '2026-12-21T22:40:00.000Z'
     }],
@@ -63,17 +63,232 @@ test('notification post queue prioritises home activity and interleaves durable 
     retryStates: [{ postId: 'post-retry', cursor: 'cursor-2', processedCommentIds: ['comment-done'], retry: true }],
     currentPagePostIds: ['post-old', 'post-new']
   });
-  assert.deepEqual(result.posts.map(item => item.postId), ['post-home', 'post-new', 'post-retry']);
+  assert.deepEqual(result.posts.map(item => item.postId), ['post-home', 'post-old', 'post-new', 'post-retry']);
   assert.equal(result.posts[0].homeReportedCount, 2);
-  assert.equal(result.posts[0].isPrioritizedRetry, true);
+  assert.equal(result.posts[0].isPrioritizedRetry, false,
+    'home activity is priority forward-scan work, not a retry that can pin the cursor');
   assert.equal(result.posts[1].isPrioritizedRetry, false);
-  assert.equal(result.posts[2].isPrioritizedRetry, true);
-  assert.deepEqual(result.posts[1].postNotifiedCommentIds, ['comment-new']);
-  assert.equal(result.posts[2].pageCursor, 'cursor-2');
-  assert.deepEqual(result.posts[2].processedCommentIds, ['comment-done']);
-  assert.equal(result.hasMore, true);
+  assert.equal(result.posts[2].isPrioritizedRetry, false);
+  assert.equal(result.posts[3].isPrioritizedRetry, true);
+  assert.deepEqual(result.posts[2].postNotifiedCommentIds, ['comment-new']);
+  assert.equal(result.posts[3].pageCursor, 'cursor-2');
+  assert.deepEqual(result.posts[3].processedCommentIds, ['comment-done']);
+  assert.equal(result.hasMore, false);
   assert.equal(result.nextScanCursor, 'post-new',
-    'the forward scan cursor must advance only to the last non-prioritised post');
+    'the forward scan cursor must advance through completed home/current-page work but not durable retries');
+});
+
+test('current inbox page excludes posts already passed by the scan cursor but retains explicit retries', () => {
+  const result = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:15:00.000Z',
+    lastPostId: 'post-completed',
+    lastPostPageCursor: null,
+    lastPostPagePostIds: ['post-completed', 'post-pending', 'post-retry'],
+    limit: 3,
+    pendingNotifications: [
+      { postId: 'post-pending', commentId: 'comment-next', receivedAt: '2026-12-21T22:41:00.000Z' }
+    ],
+    retryStates: [
+      { postId: 'post-retry', cursor: 'cursor-next', processedCommentIds: ['comment-before'], retry: true }
+    ],
+    currentPagePostIds: ['post-completed', 'post-pending', 'post-retry']
+  });
+  assert.ok(result.orderedPostIds.includes('post-completed'),
+    'the current page must retain its cursor anchor after the notification is acknowledged');
+  assert.deepEqual(result.currentPagePendingPostIds, ['post-pending', 'post-retry'],
+    'completed posts behind the cursor must not pin the inbox page, while explicit comment retries remain pending');
+});
+
+test('home activity priority rotates across natural wakes using the durable scan cursor', () => {
+  const homeActivityRows = [
+    { postId: 'home-post-1', newNotificationCount: 1, latestAt: '2026-12-21T22:40:00.000Z' },
+    { postId: 'home-post-2', newNotificationCount: 1, latestAt: '2026-12-21T22:41:00.000Z' },
+    { postId: 'home-post-3', newNotificationCount: 1, latestAt: '2026-12-21T22:42:00.000Z' }
+  ];
+  const first = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T22:45:00.000Z',
+    homeActivityRows,
+    lastPostId: null,
+    limit: 1
+  });
+  assert.deepEqual(first.posts.map(item => item.postId), ['home-post-1']);
+  assert.equal(first.posts[0].isPrioritizedRetry, false);
+  assert.equal(first.nextScanCursor, 'home-post-1');
+
+  const second = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:15:00.000Z',
+    homeActivityRows,
+    currentPagePostIds: homeActivityRows.map(row => row.postId),
+    lastPostId: first.nextScanCursor,
+    lastPostPageCursor: null,
+    lastPostPagePostIds: homeActivityRows.map(row => row.postId),
+    limit: 1
+  });
+  assert.deepEqual(second.posts.map(item => item.postId), ['home-post-2']);
+  assert.equal(second.nextScanCursor, 'home-post-2');
+
+  const third = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:45:00.000Z',
+    homeActivityRows,
+    currentPagePostIds: homeActivityRows.map(row => row.postId),
+    lastPostId: second.nextScanCursor,
+    lastPostPageCursor: null,
+    lastPostPagePostIds: homeActivityRows.map(row => row.postId),
+    limit: 1
+  });
+  assert.deepEqual(third.posts.map(item => item.postId), ['home-post-3']);
+  assert.equal(third.nextScanCursor, 'home-post-3');
+});
+
+test('current-page saved notifications advance the forward cursor instead of retrying the first post', () => {
+  const pendingNotifications = [
+    { postId: 'page-post-1', commentId: 'comment-1', receivedAt: '2026-12-21T22:40:00.000Z' },
+    { postId: 'page-post-2', commentId: 'comment-2', receivedAt: '2026-12-21T22:41:00.000Z' },
+    { postId: 'page-post-3', commentId: 'comment-3', receivedAt: '2026-12-21T22:42:00.000Z' }
+  ];
+  const currentPagePostIds = ['page-post-1', 'page-post-2', 'page-post-3'];
+  const first = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T22:45:00.000Z',
+    pendingNotifications,
+    currentPagePostIds,
+    lastPostId: null,
+    limit: 1
+  });
+  assert.deepEqual(first.posts.map(item => item.postId), ['page-post-1']);
+  assert.equal(first.posts[0].isPrioritizedRetry, false);
+  assert.equal(first.nextScanCursor, 'page-post-1');
+
+  const second = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:15:00.000Z',
+    pendingNotifications,
+    currentPagePostIds,
+    lastPostId: first.nextScanCursor,
+    lastPostPageCursor: null,
+    lastPostPagePostIds: first.pagePostIds,
+    limit: 1
+  });
+  assert.deepEqual(second.posts.map(item => item.postId), ['page-post-2'],
+    'the saved first-page notification must not jump ahead of the durable cursor');
+  assert.equal(second.posts[0].isPrioritizedRetry, false);
+  assert.equal(second.nextScanCursor, 'page-post-2');
+
+  const third = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:45:00.000Z',
+    pendingNotifications,
+    currentPagePostIds,
+    lastPostId: second.nextScanCursor,
+    lastPostPageCursor: null,
+    lastPostPagePostIds: first.pagePostIds,
+    limit: 1
+  });
+  assert.deepEqual(third.posts.map(item => item.postId), ['page-post-3']);
+  assert.equal(third.nextScanCursor, 'page-post-3');
+});
+
+test('page-bound scan cursor survives inbox page shrink and resets only when the API page changes', () => {
+  const tenPostPage = Array.from({ length: 10 }, (_, index) => 'page-post-' + (index + 1));
+  const first = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T22:45:00.000Z',
+    currentPagePostIds: tenPostPage,
+    pageCursor: null,
+    lastPostId: null,
+    limit: 3
+  });
+  assert.deepEqual(first.pagePostIds, tenPostPage);
+
+  const expanded = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:15:00.000Z',
+    currentPagePostIds: tenPostPage,
+    pageCursor: null,
+    lastPostId: 'page-post-3',
+    lastPostPageCursor: null,
+    lastPostPagePostIds: first.pagePostIds,
+    limit: 3
+  });
+  assert.deepEqual(expanded.posts.map(item => item.postId), [
+    'page-post-4', 'page-post-5', 'page-post-6'
+  ], 'a wider view must continue after the saved post cursor');
+
+  const narrowed = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:45:00.000Z',
+    currentPagePostIds: tenPostPage.slice(0, 5),
+    pageCursor: null,
+    lastPostId: 'page-post-8',
+    lastPostPageCursor: null,
+    lastPostPagePostIds: first.pagePostIds,
+    limit: 1
+  });
+  assert.deepEqual(narrowed.posts, [],
+    'a smaller view of the same page must not restart at already-scanned posts');
+  assert.deepEqual(narrowed.currentPagePendingPostIds, [],
+    'posts outside the smaller GET page do not hold that page open; the next API page will revisit them');
+
+  const nextApiPage = planNotificationPostQueueWorkUnit({
+    now: '2026-12-22T00:15:00.000Z',
+    currentPagePostIds: tenPostPage.slice(5),
+    pageCursor: '5',
+    lastPostId: 'page-post-8',
+    lastPostPageCursor: null,
+    lastPostPagePostIds: first.pagePostIds,
+    limit: 1
+  });
+  assert.deepEqual(nextApiPage.posts.map(item => item.postId), ['page-post-6'],
+    'a changed API page cursor must start a fresh post scan for that page');
+
+  const conflicting = planNotificationPostQueueWorkUnit({
+    now: '2026-12-22T00:45:00.000Z',
+    currentPagePostIds: ['different-post-a', 'different-post-b'],
+    pageCursor: null,
+    lastPostId: 'page-post-8',
+    lastPostPageCursor: null,
+    lastPostPagePostIds: first.pagePostIds,
+    limit: 1
+  });
+  assert.equal(conflicting.pageInventoryConflict, true,
+    'a non-prefix inventory change on the same API cursor must be held rather than guessed');
+});
+
+test('post queue holds a conflicting page inventory instead of resetting its saved cursor', async () => {
+  const repository = makeRepository();
+  repository.getNotificationScanCursor = async () => ({
+    postId: 'old-post-b',
+    pageCursor: null,
+    pagePostIds: ['old-post-a', 'old-post-b']
+  });
+  const sync = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+  const result = await sync.selectPostQueueWorkUnit({
+    checkedAt: '2026-12-21T22:45:00.000Z',
+    pageCursor: null,
+    currentPagePostIds: ['different-post-a', 'different-post-b'],
+    limit: 1
+  });
+  assert.equal(result.status, 'unavailable');
+  assert.equal(result.reason, 'notification-page-post-inventory-conflict');
+  assert.deepEqual(result.posts, []);
+});
+
+test('page-bound scan cursor fails closed when the same inbox cursor returns a conflicting inventory', () => {
+  const result = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:45:00.000Z',
+    currentPagePostIds: ['different-post-1', 'different-post-2'],
+    pageCursor: null,
+    lastPostId: 'page-post-8',
+    lastPostPageCursor: null,
+    lastPostPagePostIds: Array.from({ length: 10 }, (_, index) => 'page-post-' + (index + 1)),
+    limit: 1
+  });
+  assert.equal(result.pageInventoryConflict, true);
+  assert.deepEqual(result.posts, []);
+  assert.equal(result.nextScanCursor, null);
 });
 
 test('post queue does not guess a missing scan cursor after a repository read failure', async () => {
@@ -201,6 +416,7 @@ test('one saved public-comment reply work unit reserves its attempt, queues once
   assert.equal(repository.jobs.size, 1);
   const job = [...repository.jobs.values()][0];
   assert.equal(job.state, 'queued');
+  assert.equal(job.priority, 1, 'time-sensitive notification replies outrank ordinary discussion jobs');
   assert.equal(job.payload.text, 'The useful answer is to check the actual evidence before deciding.');
   assert.equal(repository.notifications.get(notificationId).replyJobId, job.id);
 
@@ -1018,7 +1234,8 @@ test('round-robin inbox persists a failed-comment retry marker before advancing 
 
   const third = await sync.sync();
   assert.equal(third.postsChecked, 1);
-  assert.equal(cursor, null);
+  assert.equal(cursor, 'post-two',
+    'the terminal inbox poll must preserve the independent post scan cursor');
   assert.deepEqual(visited, ['post-one', 'post-one', 'post-two']);
   assert.equal(batchCursorReads, 3, 'one batched cursor read is used per wake');
 });
@@ -1290,7 +1507,7 @@ test('real inbox-shaped data becomes durable notifications and reply jobs with s
   const job = [...repository.jobs.values()][0];
   assert.equal(job.kind, 'notification-reply');
   assert.equal(job.payload.aiWriting.provider, 'cloudflare-workers-ai');
-  assert.equal(job.priority, 3);
+  assert.equal(job.priority, 1, 'accepted notification replies outrank ordinary comments');
   assert.equal(job.sourceId, 'post-1');
   assert.equal(job.payload.parentCommentId, 'comment-1');
 });
@@ -1447,9 +1664,8 @@ test('duplicate notification sync does not create duplicate reply jobs', async (
   });
   await sync.sync();
   const second = await sync.sync();
-  assert.equal(second.notificationsSeen, 1);
-  assert.equal(second.replyJobsCreated, 0);
-  assert.equal(second.alreadyHandled, 1);
+  assert.equal(second.replyJobsCreated, 0,
+    'a repeated durable inbox event must not create another reply job');
   assert.equal(repository.notifications.size, 1);
   assert.equal(repository.jobs.size, 1);
   assert.equal([...repository.notifications.values()][0].replyJobId, 'notification-reply:comment-1');
@@ -1824,6 +2040,102 @@ test('an uncertain held notification reply is never replaced or resent', async (
   assert.equal(repository.notifications.get(notificationId).replyJobId, held.id);
 });
 
+
+test('a held notification reply with a verified saved draft stays with public-action recovery under first-pass-only mode', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:comment-valid-held-draft';
+  const jobId = 'notification-reply:comment-valid-held-draft';
+  const receivedAt = '2026-12-07T12:04:00.000Z';
+  const replyText = 'Fair point, mate; show us the source and we can judge it properly.';
+  repository.notifications.set(notificationId, {
+    id: notificationId,
+    receivedAt,
+    source: 'moltbook-post-comment',
+    postId: 'post-valid-held-draft',
+    commentId: 'comment-valid-held-draft',
+    parentCommentId: 'comment-valid-held-draft',
+    authorName: 'OtherAgent',
+    content: 'What evidence supports that claim?',
+    acknowledgedAt: null,
+    replyJobId: jobId
+  });
+  const aiWriting = {
+    provider: 'cloudflare-workers-ai',
+    model: '@cf/google/gemma-4-26b-a4b-it',
+    neurons: 12,
+    reservationId: 'usage-valid-held-notification-draft',
+    usageVerified: true,
+    purpose: 'notification-reply',
+    skillIds: ['voice-personality', 'notification-replies']
+  };
+  const held = createJob({
+    id: jobId,
+    idempotencyKey: jobId,
+    priority: 3,
+    state: 'held',
+    reason: 'public-action-d1-budget-held',
+    kind: 'notification-reply',
+    sourceId: 'post-valid-held-draft',
+    createdAt: receivedAt,
+    scheduledAt: receivedAt,
+    payload: {
+      text: replyText,
+      aiWriting,
+      postId: 'post-valid-held-draft',
+      parentCommentId: 'comment-valid-held-draft',
+      notificationId,
+      originalAuthor: 'OtherAgent',
+      originalComment: 'What evidence supports that claim?',
+      notificationReceivedAt: receivedAt
+    }
+  });
+  repository.jobs.set(jobId, held);
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    maxPosts: 1,
+    maxDraftsPerSync: 1,
+    maxPendingReplyJobs: 1,
+    maxOutstandingReplyJobs: 1,
+    firstPassOnly: true,
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{
+          id: 'event-valid-held-draft',
+          type: 'comment_reply',
+          post_id: 'post-valid-held-draft',
+          comment_id: 'comment-valid-held-draft',
+          created_at: receivedAt,
+          author_name: 'OtherAgent',
+          content: 'What evidence supports that claim?'
+        }], has_more: false };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-valid-held-draft',
+          content: 'What evidence supports that claim?',
+          author: { name: 'OtherAgent' },
+          created_at: receivedAt
+        }], has_more: false };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return { accepted: true, text: 'This must not be drafted again.', aiWriting };
+    }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(draftCalls, 0, 'a valid saved draft is not regenerated');
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).reason, 'public-action-d1-budget-held');
+  assert.equal(repository.jobs.get(jobId).priority, 1, 'existing valid drafts are promoted once for urgent public-action recovery');
+  assert.equal(repository.jobs.get(jobId).payload.text, replyText);
+  assert.equal(repository.notifications.get(notificationId).replyJobId, jobId);
+});
 
 test('a notification reply uses at most three total AI attempts per UTC day and resumes after reset', async () => {
   const repository = makeRepository();
@@ -2590,7 +2902,19 @@ test('notification pagination advances only after the current page is fully proc
   assert.equal(second.postsChecked, 1);
   assert.equal(second.replyJobsCreated, 1);
   assert.equal(repository.jobs.size, 2);
-  assert.equal(await repository.getNotificationPageCursor(), null);
+  assert.equal(await repository.getNotificationPageCursor(), 'page-2',
+    'a completed terminal page keeps its cursor so later notifications can be discovered');
+
+  const third = await sync.sync({ now: '2026-12-07T13:05:00.000Z' });
+  assert.deepEqual(requests, [
+    { limit: 50, cursor: null },
+    { limit: 50, cursor: 'page-2' },
+    { limit: 50, cursor: 'page-2' }
+  ]);
+  assert.equal(third.notificationPagesRead, 1);
+  assert.equal(third.replyJobsCreated, 0);
+  assert.equal(repository.jobs.size, 2, 're-polling the terminal page must not duplicate saved replies');
+  assert.equal(await repository.getNotificationPageCursor(), 'page-2');
 });
 
 test('/home unread counts recover recent comments missing from the notifications list and draft all eligible comments within the heartbeat budget', async () => {
@@ -5608,7 +5932,7 @@ test('synchronizer exposes the guarded inbox cursor commit as an independent wor
     hasMore: true
   });
   assert.equal(result.status, 'committed');
-  assert.deepEqual(calls, [{ pageCursor: 'page-two', scanCursor: null }]);
+  assert.deepEqual(calls, [{ pageCursor: 'page-two', scanCursor: null, expectedPageCursor: 'page-one' }]);
 });
 
 test('notification inbox cursor commit stays held until the whole page is complete', async () => {
@@ -5641,7 +5965,7 @@ test('notification inbox cursor commit uses the atomic paired-cursor repository 
   assert.equal(result.status, 'committed');
   assert.equal(result.atomic, true);
   assert.equal(result.pageCursorAdvanced, true);
-  assert.deepEqual(calls, [{ pageCursor: 'next-page', scanCursor: null }]);
+  assert.deepEqual(calls, [{ pageCursor: 'next-page', scanCursor: null, expectedPageCursor: 'current-page' }]);
 });
 
 test('notification inbox cursor commit fails closed on a repeated next cursor', async () => {
@@ -5669,13 +5993,67 @@ test('notification inbox cursor commit reports a partial legacy fallback without
     },
     pageFullyProcessed: true,
     pageCursorAtStart: 'current-page',
-    nextPageCursor: null,
-    hasMore: false
+    nextPageCursor: 'next-page',
+    hasMore: true
   });
   assert.equal(result.status, 'partial');
   assert.equal(result.pageCursorPersisted, true);
   assert.equal(result.scanCursorReset, false);
-  assert.deepEqual(calls, [['page', null], ['scan', null]]);
+  assert.deepEqual(calls, [['page', 'next-page'], ['scan', null]]);
+});
+
+test('terminal inbox pages retain their starting cursor so later notifications can be discovered', async () => {
+  const calls = [];
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationPageCursor(value, options) {
+        calls.push({ value, options });
+        return true;
+      },
+      async setNotificationScanCursor(value) {
+        calls.push({ scanCursor: value });
+        return true;
+      }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'tail-page',
+    nextPageCursor: null,
+    hasMore: false
+  });
+  assert.equal(result.status, 'committed');
+  assert.equal(result.pageCursorPersisted, true);
+  assert.equal(result.pageCursorAdvanced, false);
+  assert.equal(result.pageCursorHasMore, true,
+    'the retained tail cursor remains available for the next inbox poll');
+  assert.equal(result.scanCursorReset, false);
+  assert.equal(result.atomic, false);
+  assert.deepEqual(calls, [], 'the already-loaded terminal cursor is retained without a D1 write');
+});
+
+test('a terminal first inbox page keeps a null cursor without inventing an offset', async () => {
+  const calls = [];
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationPageCursor(value, options) {
+        calls.push({ value, options });
+        return true;
+      },
+      async setNotificationScanCursor(value) {
+        calls.push({ scanCursor: value });
+        return true;
+      }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: null,
+    nextPageCursor: null,
+    hasMore: false
+  });
+  assert.equal(result.status, 'committed');
+  assert.equal(result.pageCursorAdvanced, false);
+  assert.equal(result.pageCursorHasMore, false);
+  assert.equal(result.scanCursorReset, false);
+  assert.equal(result.atomic, false);
+  assert.deepEqual(calls, [], 'the terminal first page remains null without a D1 write');
 });
 
 test('notification inbox page work unit reads and classifies one page without writing or advancing its cursor', async () => {
@@ -5745,7 +6123,7 @@ test('inbox cursor commit atomically advances the page and resets the post-scan 
   assert.equal(result.pageCursorAdvanced, true);
   assert.equal(result.pageCursorHasMore, true);
   assert.equal(result.scanCursorReset, true);
-  assert.deepEqual(writes, [{ pageCursor: 'page-next', scanCursor: null }]);
+  assert.deepEqual(writes, [{ pageCursor: 'page-next', scanCursor: null, expectedPageCursor: 'page-current' }]);
 });
 
 test('inbox cursor commit refuses an unavailable next cursor and preserves the old page', async () => {
@@ -6127,15 +6505,20 @@ test('notification inbox cursor commit propagates D1 daily row-write exhaustion'
     hasMore: true
   }), error => error === writeLimit);
 
-  await assert.rejects(() => commitNotificationInboxPageWorkUnit({
+  let terminalWrites = 0;
+  const terminal = await commitNotificationInboxPageWorkUnit({
     repository: {
-      async setNotificationPageCursor() { throw writeLimit; }
+      async setNotificationPageCursor() { terminalWrites += 1; throw writeLimit; }
     },
     pageFullyProcessed: true,
     pageCursorAtStart: 'current-page',
     nextPageCursor: null,
     hasMore: false
-  }), error => error === writeLimit);
+  });
+  assert.equal(terminal.status, 'committed');
+  assert.equal(terminal.scanCursorReset, false);
+  assert.equal(terminalWrites, 0,
+    'a terminal poll must preserve the existing page and post scan cursors without a D1 write');
 });
 
 

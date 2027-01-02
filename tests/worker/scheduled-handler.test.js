@@ -25,7 +25,7 @@ test('workflow-required Cron wake creates one deterministic durable instance wit
   const expectedId = 'rusty-online-20261222041500000';
   assert.equal(runtimeCreated, false);
   assert.equal(created.length, 1);
-  assert.deepEqual(created[0], { id: expectedId, params: { heartbeatId: expectedId, scheduledAt: '2026-12-22T04:15:00.000Z', workProfile: 'a', preflightD1Usage: { version: 1, rowsRead: 0, rowsWritten: 0, queryCount: 0, unknownMetadataCount: 0, status: 'complete' } } });
+  assert.deepEqual(created[0], { id: expectedId, params: { heartbeatId: expectedId, scheduledAt: '2026-12-22T04:15:00.000Z', workProfile: 'a', preflightD1Usage: { version: 1, rowsRead: 0, rowsWritten: 0, queryCount: 0, unknownMetadataCount: 0, status: 'complete', queryCosts: [], queryCostCount: 0, queryCostSummaryIncomplete: false } } });
   assert.equal(result.action, 'workflow-started');
   assert.equal(result.heartbeatStatus, 'workflow-started');
   assert.equal(result.logicalHeartbeatId, expectedId);
@@ -99,7 +99,8 @@ test('a replayed workflow-required Cron delivery reuses the existing determinist
   assert.equal(result.workflowDuplicate, true);
   assert.equal(result.workflowStatus, 'running');
   assert.equal(result.workflowInstanceId, id);
-  assert.equal(result.publicWrites, 0);
+  assert.equal(result.publicWrites, null, 'duplicate Workflow public-write count is unknown until its result is read');
+  assert.equal(result.stepBatch.publicWrites, null);
   assert.equal(events.length, 1);
   assert.equal(events[0].duplicate, true);
 });
@@ -148,6 +149,87 @@ test('workflow-required Cron preflight holds emit a truthful status-only heartbe
   assert.equal(logs[0].statusOnly, true);
   assert.equal(logs[0].workflowStarted, false);
   assert.equal(logs[0].heartbeatId, 'rusty-online-20261222041500000');
+});
+
+test('stale D1 preflight creates one deterministic status-only Workflow instead of suppressing the heartbeat', async () => {
+  let createCalls = 0;
+  let getCalls = 0;
+  let workflowParams = null;
+  let preflightCalls = 0;
+  const logs = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => { throw new Error('legacy runtime must not start'); },
+    preflight: async () => {
+      preflightCalls += 1;
+      if (preflightCalls === 1) {
+        return {
+          skip: true,
+          result: {
+            ran: false,
+            action: 'stay-off',
+            operationMode: 'online',
+            heartbeatStatus: 'd1-budget-deferred',
+            publicWrites: 0,
+            reason: 'd1-account-usage-snapshot-stale',
+            errorCode: 'RST-RES-006',
+            severity: 'warning',
+            retryable: true
+          }
+        };
+      }
+      return { skip: false, d1Reservation: { version: 1, heartbeatId: 'reserved-on-duplicate' } };
+    },
+    logger: { info(entry) { logs.push(entry); } }
+  });
+  const env = {
+    RUSTY_WORKFLOW_REQUIRED: 'true',
+    RUSTY_RESEARCH_WORKFLOW: {
+      async create(args) {
+        createCalls += 1;
+        if (createCalls > 1) throw new Error('Workflow instance already exists (instance.already_exists)');
+        workflowParams = args.params;
+        return { id: args.id };
+      },
+      async get(id) {
+        getCalls += 1;
+        return { id, async status() { return { status: 'complete' }; } };
+      }
+    }
+  };
+  const controller = tick(Date.parse('2026-12-22T04:15:00.000Z'));
+  const result = await handler(controller, env);
+  const duplicate = await handler(controller, env);
+
+  assert.equal(createCalls, 2);
+  assert.equal(getCalls, 1);
+  assert.equal(workflowParams.heartbeatId, 'rusty-online-20261222041500000');
+  assert.equal(workflowParams.preflightD1Reservation, undefined);
+  assert.deepEqual(workflowParams.d1WorkAdmission, {
+    status: 'held',
+    reason: 'd1-account-usage-snapshot-stale',
+    errorCode: 'RST-RES-006',
+    resumeCondition: 'fresh-account-wide-d1-snapshot'
+  });
+  assert.equal(result.statusOnly, true);
+  assert.equal(result.workflowStarted, true);
+  assert.equal(result.workflowD1WorkStarted, false);
+  assert.equal(result.publicActionsStarted, false);
+  assert.equal(result.reportDurability, 'cloudflare-worker-observability');
+  assert.equal(result.resumeCondition, 'fresh-account-wide-d1-snapshot');
+  assert.equal(result.heartbeatStatus, 'workflow-started-with-work-held');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(duplicate.heartbeatStatus, 'workflow-already-exists');
+  assert.equal(duplicate.d1WorkAdmissionStatus, 'existing-instance');
+  assert.equal(duplicate.statusOnly, null);
+  assert.equal(duplicate.workflowD1WorkStarted, null);
+  assert.equal(duplicate.publicActionsStarted, null);
+  assert.equal(duplicate.publicWrites, null);
+  assert.equal(duplicate.stepBatch.publicWrites, null);
+  assert.equal(logs.length, 2);
+  assert.equal(logs[0].event, 'rusty-workflow-instance-started');
+  assert.equal(logs[0].d1WorkAdmissionStatus, 'held');
+  assert.equal(logs[0].resumeCondition, 'fresh-account-wide-d1-snapshot');
+  assert.equal(logs[1].d1WorkAdmissionStatus, 'existing-instance');
 });
 
 test('non-duplicate Workflow creation errors stop the wake without falling back to legacy work', async () => {
@@ -1322,7 +1404,10 @@ test('workflow launch carries the measured D1 preflight usage into the durable p
     rowsWritten: 1,
     queryCount: 1,
     unknownMetadataCount: 0,
-    status: 'complete'
+    status: 'complete',
+    queryCosts: [],
+    queryCostCount: 0,
+    queryCostSummaryIncomplete: true
   });
 });
 

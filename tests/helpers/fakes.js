@@ -19,12 +19,16 @@ export function createFakePlatform() {
   const writes = [];
   const readbacks = [];
   const profileChecks = [];
+  const sourcePostReads = [];
+  const remoteIdFor = actionId =>
+    'remote-' + String(actionId).replace(/[^A-Za-z0-9_-]/g, '-');
   let profileAvailable = true;
   let publicProfileSnapshot = null;
   return {
     writes,
     readbacks,
     profileChecks,
+    sourcePostReads,
     setProfileAvailable(value) { profileAvailable = value === true; },
     setPublicProfileSnapshot(value) { publicProfileSnapshot = structuredClone(value); },
     async checkPublicProfile() {
@@ -32,11 +36,17 @@ export function createFakePlatform() {
       if (publicProfileSnapshot) return structuredClone(publicProfileSnapshot);
       return { available: profileAvailable, profile: 'fake-public-profile' };
     },
+    async readSourcePost(postId) {
+      const id = String(postId);
+      sourcePostReads.push(id);
+      return { available: true, postId: id, contentLength: 64 };
+    },
     async submit(action) {
       writes.push(structuredClone(action));
       return {
         accepted: true,
         actionId: action.id,
+        remoteId: remoteIdFor(action.id),
         verificationRequired: true,
         verificationStatus: 'verified',
         verified: true,
@@ -45,6 +55,7 @@ export function createFakePlatform() {
     },
     async readPublic(actionId, intent) {
       const visible = readbacks.includes(actionId);
+      const remoteId = remoteIdFor(actionId);
       const base = {
         available: true,
         authoritative: true,
@@ -52,7 +63,7 @@ export function createFakePlatform() {
         verified: visible,
         verificationStatus: visible ? 'verified' : 'unknown',
         actionId,
-        ...(visible ? { remoteId: actionId } : {})
+        ...(visible ? { remoteId } : {})
       };
       if (!visible) return base;
       if (intent?.kind === 'post') {
@@ -75,7 +86,7 @@ export function createFakePlatform() {
           readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
           renderedVerificationStatus: 'verified',
           renderedBadgeEvidence: {
-            source: 'public-post-page-html', commentId: actionId, found: true, verified: true
+            source: 'public-post-page-html', commentId: remoteId, found: true, verified: true
           }
         };
       }
@@ -103,11 +114,96 @@ export function createFakeStorage() {
   const jobs = [];
   const outcomes = [];
   const heartbeatEvents = [];
+  const submissions = new Map();
   return {
     intents,
     jobs,
     outcomes,
     heartbeatEvents,
+    submissions,
+    async savePublicActionPreparation(actionId, preparedAt, usageReservationId = null, heartbeatId = null, communityReservationId = null) {
+      const existing = submissions.get(actionId);
+      if (existing) {
+        if (existing.usageReservationId !== usageReservationId ||
+            (existing.communityReservationId ?? null) !== communityReservationId ||
+            (heartbeatId && existing.heartbeatId && existing.heartbeatId !== heartbeatId)) {
+          return { status: 'conflict', submission: structuredClone(existing) };
+        }
+        return {
+          status: existing.state === 'prepared' ? 'already-prepared' :
+            existing.state === 'receipt-saved' ? 'receipt-saved' :
+              existing.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+          submission: structuredClone(existing)
+        };
+      }
+      const intent = [...intents].reverse().find(item => item.id === actionId);
+      if (!intent) return { status: 'not-found', submission: null };
+      const submission = {
+        actionId,
+        jobId: actionId,
+        idempotencyKey: intent.idempotencyKey,
+        state: 'prepared',
+        preparedAt,
+        startedAt: null,
+        receipt: null,
+        receiptSavedAt: null,
+        usageReservationId,
+        ...(communityReservationId ? { communityReservationId } : {}),
+        ...(heartbeatId ? { heartbeatId } : {})
+      };
+      submissions.set(actionId, submission);
+      return { status: 'prepared', submission: structuredClone(submission) };
+    },
+    async beginPublicActionSubmission(actionId, startedAt, usageReservationId = null, heartbeatId = null, communityReservationId = null) {
+      const existing = submissions.get(actionId);
+      if (!existing) return { status: 'not-prepared', submission: null };
+      if (existing.usageReservationId !== usageReservationId ||
+          (existing.communityReservationId ?? null) !== communityReservationId ||
+          (heartbeatId && existing.heartbeatId && existing.heartbeatId !== heartbeatId)) {
+        return { status: 'conflict', submission: structuredClone(existing) };
+      }
+      if (existing.state !== 'prepared') {
+        return {
+          status: existing.state === 'receipt-saved' ? 'receipt-saved' :
+            existing.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+          submission: structuredClone(existing)
+        };
+      }
+      existing.state = 'started';
+      existing.startedAt = startedAt;
+      if (heartbeatId) existing.heartbeatId = heartbeatId;
+      return { status: 'started', submission: structuredClone(existing) };
+    },
+    async savePublicActionSubmissionReceipt(actionId, receipt, receivedAt) {
+      const existing = submissions.get(actionId);
+      if (!existing) return false;
+      if (existing.state === 'receipt-saved' || existing.state === 'readback-saved') {
+        return JSON.stringify(existing.receipt) === JSON.stringify(receipt);
+      }
+      if (existing.state !== 'started') return false;
+      existing.state = 'receipt-saved';
+      existing.receipt = structuredClone(receipt);
+      existing.receiptSavedAt = receivedAt;
+      return true;
+    },
+    async getPublicActionSubmission(actionId) {
+      const existing = submissions.get(actionId);
+      return existing ? structuredClone(existing) : null;
+    },
+    async completePublicActionSubmissionReadback(actionId, resolution) {
+      const existing = submissions.get(actionId);
+      if (!existing) return { status: 'not-found' };
+      if (existing.state === 'readback-saved') return { status: 'already-completed' };
+      if (resolution?.state === 'uncertain') return { status: 'pending' };
+      if (!['prepared', 'started', 'receipt-saved'].includes(existing.state)) return { status: 'conflict' };
+      const outcome = [...outcomes].reverse().find(item => item.actionId === actionId);
+      if (!outcome || outcome.resolution?.state !== resolution?.state) {
+        return { status: 'outcome-not-confirmed' };
+      }
+      existing.state = 'readback-saved';
+      existing.resolutionState = resolution?.state ?? 'unknown';
+      return { status: 'completed' };
+    },
     async recordHeartbeatEvent(event) {
       heartbeatEvents.push(structuredClone(event));
       return true;

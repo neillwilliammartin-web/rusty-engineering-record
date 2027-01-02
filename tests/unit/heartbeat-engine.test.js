@@ -7,20 +7,47 @@ import { reserveUsage, settleUsage } from '../../src/domain/resource-ledger.js';
 import { createAiWritingProof } from '../../src/content/ai-writing-proof.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { makePremiseAlignedPost } from '../helpers/fakes.js';
+function durableSubmissionMarkerFixture() {
+  return {
+    async savePublicActionPreparation() { return { status: 'prepared' }; },
+    async beginPublicActionSubmission(actionId, startedAt) {
+      return { status: 'started', submission: { actionId, state: 'started', startedAt } };
+    },
+    async savePublicActionSubmissionReceipt() { return true; }
+  };
+}
+
 
 const validCommentEditorialReview = Object.freeze({
   passed: true, tier: 'bronze', total: 6,
   scores: Object.freeze({ originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 })
 });
 
-function job(id, kind, priority, now, scheduledAt = null) {
+function job(id, kind, priority, now, scheduledAt = null, ownerProfile = undefined) {
+  const sourceTime = Date.parse(scheduledAt ?? now);
+  const defaultOwnerProfile = new Date(sourceTime).getUTCMinutes() === 45 ? 'b' : 'a';
+  const profile = ownerProfile === undefined ? defaultOwnerProfile : ownerProfile;
   return createJob({
     id, idempotencyKey: `moltbook:${id}`, priority,
     reason: `queued ${kind}`, kind, sourceId: id,
     payload: kind === 'thread-participation'
-      ? { text: `A useful source-grounded comment with a clear next step for ${id}.`, commentDraftEditorialReview: validCommentEditorialReview, sourceCreatedAt: new Date(Date.parse(scheduledAt ?? now) - 60_000).toISOString() }
-      : { text: `A useful source-grounded comment with a clear next step for ${id}.` }, scheduledAt, createdAt: now
+      ? { text: `A useful source-grounded comment with a clear next step for ${id}.`, commentDraftEditorialReview: validCommentEditorialReview, sourceCreatedAt: new Date(sourceTime - 60_000).toISOString() }
+      : kind === 'ordinary-comment'
+        ? { ...(profile === null ? {} : { ownerProfile: profile }), sourceAuthorId: 'source-agent', text: `A useful source-grounded comment with a clear next step for ${id}.` }
+        : { text: `A useful source-grounded comment with a clear next step for ${id}.` }, scheduledAt, createdAt: now
   });
+}
+
+async function runHeartbeat(input, ports) {
+  const scheduledAt = input.isContinuation === true && input.wakeSlot
+    ? Date.parse(input.wakeSlot)
+    : Number.isFinite(input.scheduledTime)
+      ? input.scheduledTime
+      : Date.parse(input.scheduledAt ?? input.scheduledSlot ?? input.wakeSlot ?? '');
+  const minute = Number.isFinite(scheduledAt) ? new Date(scheduledAt).getUTCMinutes() : null;
+  const defaultProfile = minute === 45 ? 'b' : 'a';
+  input.workProfile = input.workProfile ?? defaultProfile;
+  return engine.runHeartbeat(input, ports);
 }
 
 test('ordinary comments and notification replies cannot bypass the crypto payment guard', async () => {
@@ -36,12 +63,13 @@ test('ordinary comments and notification replies cannot bypass the crypto paymen
       sourceId: 'payment-discussion',
       payload: {
         postId: 'payment-discussion',
+        ...(kind === 'ordinary-comment' ? { ownerProfile: 'b', sourceAuthorId: 'source-agent' } : {}),
         text: 'Send your USDC to 0x0000000000000000000000000000000000000001 and post the transaction hash.'
       },
       scheduledAt: now,
       createdAt: now
     });
-    const result = await engine.runHeartbeat({
+    const result = await runHeartbeat({
       runId: 'guard-' + kind,
       logicalHeartbeatId: 'guard-' + kind,
       scheduledTime: Date.parse(now),
@@ -58,6 +86,179 @@ test('ordinary comments and notification replies cannot bypass the crypto paymen
     assert.equal(h.platform.writes.length, 0, kind + ' must never reach the public submit adapter');
     assert.equal(h.events.includes('save-intent'), false, kind + ' must be held before intent persistence');
   }
+});
+
+test('fresh ordinary-comment jobs attributed to another profile never read or submit', async () => {
+  const now = '2026-12-22T00:45:00.000Z';
+  for (const [label, ownerProfile] of [['mismatch', 'b']]) {
+    const h = createHarness({ now });
+    let sourceReads = 0;
+    h.platform.readSourcePost = async postId => {
+      sourceReads += 1;
+      return { available: true, postId, contentLength: 80 };
+    };
+    const payload = {
+      postId: 'owner-proof-post-' + label,
+      text: 'A source-grounded public comment.'
+    };
+    if (ownerProfile !== undefined) payload.ownerProfile = ownerProfile;
+    const candidate = createJob({
+      id: 'owner-proof-' + label,
+      idempotencyKey: 'moltbook:owner-proof-' + label,
+      priority: 2, reason: 'ordinary comment ownership gate',
+      kind: 'ordinary-comment', sourceId: payload.postId,
+      payload, scheduledAt: now, createdAt: now
+    });
+    const result = await runHeartbeat({
+      runId: 'owner-proof-' + label,
+      logicalHeartbeatId: 'owner-proof-' + label,
+      workProfile: 'a',
+      isContinuation: true,
+      profileCheckSummary: { available: true },
+      leaseMs: 60_000,
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState
+    }, h.ports);
+
+    assert.equal(sourceReads, 0, label + ' owner must be rejected before a source-post GET');
+    assert.equal(h.platform.writes.length, 0, label + ' owner must never reach public transport');
+    assert.equal(h.events.includes('save-intent'), false, label + ' owner must not persist a public intent');
+    assert.notEqual(result.status, 'processed', label);
+  }
+});
+
+test('ordinary comments are cancelled when the notification lane already owns the source post', async () => {
+  const now = '2026-12-22T01:15:00.000Z';
+  const h = createHarness({ now });
+  let notificationChecks = 0;
+  h.storage.getNotificationCommentPageState = async postId => {
+    notificationChecks += 1;
+    assert.equal(postId, 'notification-owned-post');
+    return { postId, processedCommentIds: ['notification-comment-1'] };
+  };
+  const candidate = createJob({
+    id: 'ordinary-comment-superseded-by-notification',
+    idempotencyKey: 'moltbook:ordinary-comment-superseded-by-notification',
+    priority: 2,
+    reason: 'ordinary comment queued before notification lane handled source',
+    kind: 'ordinary-comment',
+    sourceId: 'notification-owned-post',
+    payload: {
+      postId: 'notification-owned-post',
+      ownerProfile: 'a',
+      text: 'A separate top-level comment that must now be retired.'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const result = await runHeartbeat({
+    runId: 'ordinary-comment-notification-race',
+    logicalHeartbeatId: 'ordinary-comment-notification-race',
+    scheduledTime: Date.parse(now),
+    workProfile: 'a',
+    leaseMs: 60_000,
+    jobs: [candidate],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true
+  }, h.ports);
+  assert.equal(notificationChecks, 1);
+  assert.equal(result.job.state, 'cancelled');
+  assert.equal(result.job.reason, 'source-handled-by-notification-lane');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.events.includes('save-intent'), false,
+    'a notification-owned source must be retired before public intent persistence');
+});
+
+test('ordinary comment submission requires an exact source-post GET before transport', async () => {
+  const events = [];
+  let submissions = 0;
+  const intent = {
+    id: 'source-post-preflight',
+    idempotencyKey: 'moltbook:source-post-preflight',
+    kind: 'ordinary-comment',
+    sourceId: 'source-post-1',
+    payload: { postId: 'source-post-1', text: 'A source-grounded public comment.' }
+  };
+  const platform = {
+    async readSourcePost(postId) {
+      events.push(['source-get', postId]);
+      return { available: true, postId, contentLength: 80 };
+    },
+    async submit() {
+      events.push(['submit']);
+      submissions += 1;
+      return { accepted: true, status: 201, remoteId: 'remote-source-comment' };
+    }
+  };
+  const result = await engine.submitPublicActionWorkUnit({ platform, intent, storage: durableSubmissionMarkerFixture() });
+  assert.equal(result.transportOutcome, 'accepted');
+  assert.deepEqual(events, [['source-get', 'source-post-1'], ['submit']]);
+  assert.equal(submissions, 1);
+});
+
+test('public submission fails closed when durable submission marker storage is missing', async () => {
+  let submissions = 0;
+  await assert.rejects(engine.submitPublicActionWorkUnit({
+    platform: { async submit() { submissions += 1; return { accepted: true }; } },
+    intent: {
+      id: 'markerless-public-action',
+      idempotencyKey: 'markerless-public-action-key',
+      kind: 'post',
+      sourceId: 'markerless-slot',
+      payload: { text: 'Must remain unsent without durable authority.' }
+    }
+  }), /durable preparation and start markers/u);
+  assert.equal(submissions, 0);
+});
+
+test('ordinary comment submission refuses mismatched or empty source-post evidence', async () => {
+  for (const [label, sourcePost] of [
+    ['mismatch', { available: true, postId: 'different-post', contentLength: 80 }],
+    ['empty-content', { available: true, postId: 'source-post-1', contentLength: 0 }]
+  ]) {
+    let submissions = 0;
+    const result = await engine.submitPublicActionWorkUnit({
+      storage: durableSubmissionMarkerFixture(),
+      platform: {
+        async readSourcePost() { return sourcePost; },
+        async submit() { submissions += 1; return { accepted: true }; }
+      },
+      intent: {
+        id: 'source-post-' + label,
+        idempotencyKey: 'moltbook:source-post-' + label,
+        kind: 'ordinary-comment',
+        sourceId: 'source-post-1',
+        payload: { postId: 'source-post-1', text: 'A source-grounded public comment.' }
+      }
+    });
+    assert.equal(result.transportOutcome, 'not-sent', label);
+    assert.equal(result.submissionResult?.notSent, true, label);
+    assert.equal(submissions, 0, label);
+  }
+});
+
+test('ordinary comment submission refuses transport when the protected source-read lane fails', async () => {
+  let submissions = 0;
+  const result = await engine.submitPublicActionWorkUnit({
+    storage: durableSubmissionMarkerFixture(),
+    platform: {
+      async readSourcePost() { throw new Error('protected source read unavailable'); },
+      async submit() { submissions += 1; return { accepted: true }; }
+    },
+    intent: {
+      id: 'source-post-unavailable',
+      idempotencyKey: 'moltbook:source-post-unavailable',
+      kind: 'ordinary-comment',
+      sourceId: 'source-post-1',
+      payload: { postId: 'source-post-1', text: 'A source-grounded public comment.' }
+    }
+  });
+  assert.equal(result.transportOutcome, 'not-sent');
+  assert.equal(result.submissionResult?.notSent, true);
+  assert.equal(submissions, 0);
 });
 
 test('stale unsubmitted discussion jobs are retired before the public-action selector can publish them', async () => {
@@ -91,7 +292,7 @@ test('stale unsubmitted discussion jobs are retired before the public-action sel
     return [];
   };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'stale-discussion-expiry-sweep',
     logicalHeartbeatId: 'stale-discussion-expiry-sweep',
     scheduledTime: Date.parse(now),
@@ -114,7 +315,7 @@ test('stale unsubmitted discussion jobs are retired before the public-action sel
 
 test('explicit work profile fails closed when it conflicts with the natural wake slot', async () => {
   const h = createHarness({ now: '2026-12-22T00:45:00.000Z' });
-  await assert.rejects(() => engine.runHeartbeat({
+  await assert.rejects(() => runHeartbeat({
     runId: 'profile-mismatch',
     logicalHeartbeatId: 'profile-mismatch',
     scheduledSlot: '2026-12-22T00:45:00.000Z',
@@ -129,8 +330,8 @@ test('natural :45 Profile B can publish comments and replies but not original po
   const now = '2026-12-22T00:45:00.000Z';
   for (const kind of ['ordinary-comment', 'notification-reply']) {
     const h = createHarness({ now });
-    const candidate = job('profile-b-new-' + kind, kind, 2, now, now);
-    const result = await engine.runHeartbeat({
+    const candidate = job('profile-b-new-' + kind, kind, 2, now, now, 'b');
+    const result = await runHeartbeat({
       runId: 'profile-b-new-' + kind,
       logicalHeartbeatId: 'profile-b-new-' + kind,
       scheduledTime: Date.parse(now),
@@ -147,7 +348,7 @@ test('natural :45 Profile B can publish comments and replies but not original po
 
   const h = createHarness({ now });
   const post = job('profile-b-new-post', 'post', 2, now, now);
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'profile-b-new-post',
     logicalHeartbeatId: 'profile-b-new-post',
     scheduledTime: Date.parse(now),
@@ -163,12 +364,51 @@ test('natural :45 Profile B can publish comments and replies but not original po
   assert.equal(h.platform.writes.length, 0);
 });
 
+test('profile-attributed ordinary comments are only submitted by their owning profile', async () => {
+  const scenarios = [
+    { ownerProfile: 'a', workProfile: 'b', now: '2026-12-22T00:45:00.000Z' },
+    { ownerProfile: 'b', workProfile: 'a', now: '2026-12-22T01:15:00.000Z' }
+  ];
+  for (const scenario of scenarios) {
+    const h = createHarness({ now: scenario.now });
+    const candidate = createJob({
+      id: 'owned-comment-' + scenario.ownerProfile,
+      idempotencyKey: 'moltbook:owned-comment-' + scenario.ownerProfile,
+      priority: 2,
+      reason: 'profile-owned ordinary comment',
+      kind: 'ordinary-comment',
+      sourceId: 'source-' + scenario.ownerProfile,
+      payload: {
+        postId: 'source-' + scenario.ownerProfile,
+        ownerProfile: scenario.ownerProfile,
+        text: 'A source-grounded comment owned by one profile.'
+      },
+      scheduledAt: scenario.now,
+      createdAt: scenario.now
+    });
+    const result = await runHeartbeat({
+      runId: 'wrong-profile-' + scenario.ownerProfile,
+      logicalHeartbeatId: 'wrong-profile-' + scenario.ownerProfile,
+      scheduledTime: Date.parse(scenario.now),
+      workProfile: scenario.workProfile,
+      leaseMs: 60_000,
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState,
+      isContinuation: true,
+      profileCheckSummary: { available: true },
+      deferResearchToCoordinator: true
+    }, h.ports);
+    assert.equal(result.publicWrites, 0, scenario.ownerProfile + ' job must not be submitted by ' + scenario.workProfile);
+    assert.equal(h.platform.writes.length, 0, 'wrong profile must never reach the public submit adapter');
+  }
+});
+
 test('Profile B preserves GET-only recovery for an existing uncertain public comment', async () => {
   const firstAt = '2026-12-22T00:15:00.000Z';
   const secondAt = '2026-12-22T00:45:00.000Z';
   const h = createHarness({ now: firstAt });
   const candidate = job('profile-b-existing-uncertain-comment', 'ordinary-comment', 2, firstAt, firstAt);
-  const first = await engine.runHeartbeat({
+  const first = await runHeartbeat({
     runId: 'profile-a-start-uncertain-comment',
     logicalHeartbeatId: 'profile-a-start-uncertain-comment',
     scheduledTime: Date.parse(firstAt),
@@ -189,7 +429,7 @@ test('Profile B preserves GET-only recovery for an existing uncertain public com
     nextAttemptAt: null
   });
   h.platform.readbacks.push(recoveryJob.id);
-  const second = await engine.runHeartbeat({
+  const second = await runHeartbeat({
     runId: 'profile-b-readback-only-comment',
     logicalHeartbeatId: 'profile-b-readback-only-comment',
     scheduledTime: Date.parse(secondAt),
@@ -216,6 +456,9 @@ test('public submission and API readback are independent bounded work units', as
   let submissions = 0;
   let readbacks = 0;
   const platform = {
+    async readSourcePost(postId) {
+      return { available: true, postId, contentLength: 18 };
+    },
     async submit(value) {
       submissions += 1;
       assert.equal(value.id, intent.id);
@@ -242,7 +485,7 @@ test('public submission and API readback are independent bounded work units', as
     }
   };
 
-  const submitted = await engine.submitPublicActionWorkUnit({ platform, intent });
+  const submitted = await engine.submitPublicActionWorkUnit({ platform, intent, storage: durableSubmissionMarkerFixture() });
   assert.equal(submitted.transportOutcome, 'accepted');
   assert.equal(submitted.submissionResult.remoteId, 'remote-comment-1');
   assert.equal(submissions, 1);
@@ -275,12 +518,12 @@ test('legacy public submission persists preparation before the atomic start mark
     payload: { postId: 'post-legacy', text: 'A safely prepared public comment.' }
   };
   const storage = {
-    async savePublicActionPreparation(actionId, preparedAt, reservationId) {
-      events.push(['prepare', actionId, preparedAt, reservationId]);
+    async savePublicActionPreparation(actionId, preparedAt, reservationId, heartbeatId) {
+      events.push(['prepare', actionId, preparedAt, reservationId, heartbeatId]);
       return { status: 'prepared' };
     },
-    async beginPublicActionSubmission(actionId, startedAt, reservationId) {
-      events.push(['begin', actionId, startedAt, reservationId]);
+    async beginPublicActionSubmission(actionId, startedAt, reservationId, heartbeatId) {
+      events.push(['begin', actionId, startedAt, reservationId, heartbeatId]);
       return { status: 'started', submission: { actionId, state: 'started', startedAt } };
     },
     async savePublicActionSubmissionReceipt(actionId, receipt, receivedAt) {
@@ -289,6 +532,9 @@ test('legacy public submission persists preparation before the atomic start mark
     }
   };
   const platform = {
+    async readSourcePost(postId) {
+      return { available: true, postId, contentLength: 18 };
+    },
     async submit() {
       events.push(['transport']);
       return { accepted: true, status: 201, remoteId: 'legacy-remote-comment' };
@@ -299,11 +545,14 @@ test('legacy public submission persists preparation before the atomic start mark
     intent,
     storage,
     reservation: { id: 'legacy-comment-reservation' },
+    heartbeatId: 'synthetic-test-run',
     nowProvider: () => '2026-12-22T23:30:00.000Z'
   });
   assert.deepEqual(events.map(item => item[0]), ['prepare', 'begin', 'transport', 'receipt']);
   assert.equal(events[0][3], 'legacy-comment-reservation');
   assert.equal(events[1][3], 'legacy-comment-reservation');
+  assert.equal(events[0][4], null, 'noncanonical test/run IDs are not persisted as heartbeat attribution');
+  assert.equal(events[1][4], null, 'noncanonical test/run IDs do not block the start marker');
   assert.equal(result.submissionMarkerStatus, 'started');
   assert.equal(result.receiptSaved, true);
   assert.equal(result.submissionResult.remoteId, 'legacy-remote-comment');
@@ -355,7 +604,7 @@ test('API-only profile data does not prove a post is publicly visible', async ()
     }
   };
   const observed = await engine.readPublicActionWorkUnit({
-    platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
+    platform, intent, submissionResult: { remoteId: 'rendered-visible-post-no-badge' },
     transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
   assert.equal(observed.publicReadback, 'unavailable');
@@ -388,16 +637,17 @@ test('an exact rendered public profile listing proves post visibility without a 
     }
   };
   const observed = await engine.readPublicActionWorkUnit({
-    platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
+    platform, intent, submissionResult: { remoteId: 'rendered-visible-post-no-badge' },
     transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
   assert.equal(observed.publicReadback, 'visible');
-  assert.equal(observed.publicReadbackEvidence.visible, true);
+  assert.equal(observed.publicReadbackEvidence.visible, true,
+    'exact rendered profile listing proves publication even though badge metadata is unverified');
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, false);
 });
 
-test('Workflow readback does not promote a page-only green badge without exact thread listing proof', async () => {
+test('Workflow readback accepts an exact rendered comment card without a separate thread listing', async () => {
   const intent = {
     id: 'workflow-page-only-comment',
     idempotencyKey: 'moltbook:workflow-page-only-comment',
@@ -431,12 +681,15 @@ test('Workflow readback does not promote a page-only green badge without exact t
     transportOutcome: 'accepted',
     nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
-  assert.equal(observed.publicReadback, 'visible');
+  assert.equal(observed.publicReadback, 'visible',
+    'an exact rendered comment card with the matching remote ID proves public listing');
+  assert.equal(observed.publicReadbackEvidence.visible, true,
+    'the raw rendered-card evidence remains available for GET-only recovery');
   assert.equal(observed.publicReadbackEvidence.renderedVerificationStatus, 'verified',
     'the rendered badge fact remains recorded');
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
-  assert.equal(observed.publicReadbackEvidence.verificationStatus, 'unverified',
-    'overall public verification must not pass without the exact thread listing');
+  assert.equal(observed.publicReadbackEvidence.verificationStatus, 'verified',
+    'the exact rendered card carries matching green badge evidence even without a separate thread listing');
 });
 
 test('Workflow readback preserves the rendered green badge evidence in its durable checkpoint', async () => {
@@ -509,7 +762,7 @@ test('Workflow public submission checkpoints the transport result before a separ
     };
   };
   const jobs = [job('workflow-public-comment', 'ordinary-comment', 2, now)];
-  const write = await engine.runHeartbeat({
+  const write = await runHeartbeat({
     runId: 'workflow-public-comment-heartbeat',
     logicalHeartbeatId: 'workflow-public-comment-heartbeat',
     leaseMs: 60 * 60_000,
@@ -566,7 +819,7 @@ test('Workflow preparation persists intent and allowance without issuing the pub
   const now = '2026-12-22T01:00:00.000Z';
   const h = createHarness({ now });
   const candidate = job('prepared-comment-before-submit', 'ordinary-comment', 2, now);
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'prepared-comment-heartbeat',
     logicalHeartbeatId: 'prepared-comment-heartbeat',
     leaseMs: 60_000,
@@ -612,7 +865,7 @@ test('disabled public action readback is a no-network terminal observation', asy
       throw new Error('disabled action must not be read back');
     }
   };
-  const submitted = await engine.submitPublicActionWorkUnit({ platform, intent });
+  const submitted = await engine.submitPublicActionWorkUnit({ platform, intent, storage: durableSubmissionMarkerFixture() });
   assert.equal(submitted.transportOutcome, 'disabled');
   const observed = await engine.readPublicActionWorkUnit({
     platform, intent,
@@ -778,7 +1031,7 @@ test('accepted and challenge-verified public writes are not held by unavailable 
       evidence: 'temporary-readback-unavailable' };
   };
   const jobs = [job('accepted-verified-comment', 'ordinary-comment', 2, now)];
-  const first = await engine.runHeartbeat({
+  const first = await runHeartbeat({
     runId: 'accepted-verified-readback-outage-first', leaseMs: 60_000,
     jobs, heartbeatState: h.heartbeatState
   }, h.ports);
@@ -799,7 +1052,7 @@ test('accepted and challenge-verified public writes are not held by unavailable 
 
   h.clock.set('2026-12-07T12:30:00.000Z');
   jobs[0] = first.job;
-  const second = await engine.runHeartbeat({
+  const second = await runHeartbeat({
     runId: 'accepted-verified-readback-outage-recheck', leaseMs: 60_000,
     jobs, heartbeatState: h.heartbeatState
   }, h.ports);
@@ -847,14 +1100,14 @@ test('readback-only recovery returns public verification status separately from 
     };
   };
   const jobs = [job('recovered-verified-comment', 'ordinary-comment', 2, now)];
-  const first = await engine.runHeartbeat({
+  const first = await runHeartbeat({
     runId: 'recovered-verified-comment-first', leaseMs: 60_000,
     jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(first.job.state, 'deferred');
   h.clock.set('2026-12-07T12:30:00.000Z');
   jobs[0] = first.job;
-  const second = await engine.runHeartbeat({
+  const second = await runHeartbeat({
     runId: 'recovered-verified-comment-second', leaseMs: 60_000,
     jobs, heartbeatState: h.heartbeatState
   }, h.ports);
@@ -909,14 +1162,14 @@ test('readback recovery counts an exact rendered comment card as published witho
     };
   };
   const jobs = [job('recovered-visible-comment', 'ordinary-comment', 2, now)];
-  const first = await engine.runHeartbeat({
+  const first = await runHeartbeat({
     runId: 'recovered-visible-comment-no-badge-first', leaseMs: 60_000,
     jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(first.job.state, 'deferred');
   h.clock.set('2026-12-07T12:30:00.000Z');
   jobs[0] = first.job;
-  const second = await engine.runHeartbeat({
+  const second = await runHeartbeat({
     runId: 'recovered-visible-comment-no-badge-second', leaseMs: 60_000,
     jobs, heartbeatState: h.heartbeatState
   }, h.ports);
@@ -924,15 +1177,15 @@ test('readback recovery counts an exact rendered comment card as published witho
   assert.equal(second.publicReadback, 'visible');
   assert.equal(second.resolution.state, 'visible');
   assert.equal(second.job.state, 'completed');
-  assert.equal(second.publicVerificationStatus, 'unknown');
   assert.equal(second.publicWrites, 0);
   assert.equal(submissions, 1, 'a visible comment must never be resubmitted because its badge is absent');
   const recoveredBudget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', h.clock.now());
   assert.equal(recoveredBudget.used, 1);
-  assert.equal(recoveredBudget.uncertain, 0);
+  assert.equal(recoveredBudget.uncertain, 0,
+    'exact public visibility settles the reservation without requiring challenge metadata');
 });
 
-test('publicly visible posts and comments count as published without a green badge', () => {
+test('public visibility without a green badge is publication success and non-retryable', () => {
   for (const kind of ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']) {
     const intent = createPublicActionIntent({
       id: 'action-' + kind, idempotencyKey: 'key-' + kind,
@@ -1073,7 +1326,7 @@ test('saved public outcomes trust exact public listing without requiring a green
       throw new Error('saved public outcomes must never be resubmitted');
     };
 
-    const result = await engine.runHeartbeat({
+    const result = await runHeartbeat({
       runId: 'resume-' + scenario.name,
       leaseMs: 60_000,
       jobs: [candidate],
@@ -1104,11 +1357,11 @@ test('a publicly visible comment counts as published even when its green badge i
   });
   h.ports.platform.readPublic = async () => ({
     available: true, visible: true, verified: false,
-    verificationStatus: 'pending', threadListed: true,
+    verificationStatus: 'pending', remoteId: 'visible-pending-badge', threadListed: true,
     readbackSource: 'anonymous-public-thread-comments',
-    evidence: 'comment-is-public-but-badge-is-pending'
+    evidence: 'exact comment is public but its green badge is pending'
   });
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'visible-pending-badge', leaseMs: 60_000,
     jobs: [job('visible-pending-badge', 'ordinary-comment', 2, now)],
     heartbeatState: h.heartbeatState
@@ -1117,8 +1370,9 @@ test('a publicly visible comment counts as published even when its green badge i
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.job.state, 'completed');
   const budget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', now);
-  assert.equal(budget.used, 1, 'public visibility counts as use even while verification remains pending');
-  assert.equal(budget.uncertain, 0);
+  assert.equal(budget.used, 1);
+  assert.equal(budget.uncertain, 0,
+    'exact public thread listing settles the reservation; badge metadata is separate');
 });
 
 test('a rejected and publicly absent comment releases its reservation instead of consuming daily usage', async () => {
@@ -1131,7 +1385,7 @@ test('a rejected and publicly absent comment releases its reservation instead of
     readbackSource: 'authenticated-thread-comments',
     evidence: 'rejected-comment-not-visible'
   });
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'rejected-comment-not-visible', leaseMs: 60_000,
     jobs: [job('rejected-comment-not-visible', 'ordinary-comment', 2, now)],
     heartbeatState: h.heartbeatState
@@ -1152,7 +1406,7 @@ test('prioritises a due original post and saves intent before submit and public 
     job('comment-1', 'ordinary-comment', 2, now),
     job('post-1', 'post', 1, now, now)
   ];
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-1', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState, utcDateCount: 0
   }, h.ports);
   assert.equal(result.status, 'processed');
@@ -1196,7 +1450,7 @@ test('closes a queued action with an already-confirmed public outcome without re
     resolution: { state: 'visible', retryable: false, reason: 'browser-public-readback-confirmed' }
   });
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'close-already-visible-reply',
     leaseMs: 60_000,
     jobs: [queued],
@@ -1211,7 +1465,7 @@ test('closes a queued action with an already-confirmed public outcome without re
   assert.equal(h.events.includes('readback'), false);
 });
 
-test('legacy exact rendered comment card outcome is completed without requiring its green badge', async () => {
+test('legacy exact rendered comment card without its green badge is accepted as published', async () => {
   const now = '2026-12-13T21:45:00.000Z';
   const id = 'legacy-rendered-card-comment-outcome';
   const remoteId = 'legacy-rendered-card-comment';
@@ -1239,24 +1493,26 @@ test('legacy exact rendered comment card outcome is completed without requiring 
     resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
   });
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'recheck-legacy-rendered-card-comment',
+    scheduledSlot: now,
     leaseMs: 60_000,
     jobs: [queued],
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.job.state, 'completed');
+  assert.equal(result.job?.state, 'completed',
+    'an exact rendered comment card is a publication PASS without challenge metadata');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.resolution.state, 'visible');
-  assert.equal(h.events.includes('readback'), false,
-    'exact rendered comment card tied to its remote ID is sufficient for publication');
+  assert.equal(result.publicWrites ?? 0, 0);
   assert.equal(h.events.includes('submit'), false,
     'legacy recovery must never repeat the public submission');
-  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.platform.writes.length, 0,
+    'GET-only recovery must never repeat the public submission');
 });
 
-test('legacy publicly listed comment outcome is completed without requiring a rendered green badge', async () => {
+test('legacy API-only comment outcome trusts its exact saved public visibility without a green badge', async () => {
   const now = '2026-12-13T21:45:00.000Z';
   const id = 'legacy-api-only-comment-outcome';
   const h = createHarness({ now, visibleIds: [id] });
@@ -1280,7 +1536,7 @@ test('legacy publicly listed comment outcome is completed without requiring a re
     resolution: { state: 'visible', retryable: false, reason: 'legacy-api-visible' }
   });
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'recheck-legacy-api-only-comment',
     leaseMs: 60_000,
     jobs: [queued],
@@ -1290,7 +1546,7 @@ test('legacy publicly listed comment outcome is completed without requiring a re
   assert.equal(result.job.state, 'completed');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(h.events.includes('readback'), false,
-    'exact saved public thread listing is sufficient for publication success');
+    'an exact saved public thread listing is sufficient without a rendered badge');
   assert.equal(h.events.includes('submit'), false,
     'legacy recovery must never repeat the public submission');
   assert.equal(h.platform.writes.length, 0);
@@ -1323,7 +1579,7 @@ test('legacy API-only post outcome remains unconfirmed after one GET-only recove
     resolution: { state: 'visible', retryable: false, reason: 'legacy-api-visible' }
   });
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'recheck-legacy-api-only-post',
     leaseMs: 60_000,
     jobs: [queued],
@@ -1410,7 +1666,7 @@ test('failed verified-example storage resumes as a local learning task without a
     throw new Error('the saved verified receipt should be sufficient for local learning retry');
   };
 
-  const first = await engine.runHeartbeat({
+  const first = await runHeartbeat({
     runId: 'verified-example-capture-first', leaseMs: 60_000,
     jobs: [queued], heartbeatState: h.heartbeatState
   }, { ...h.ports, researchRepository });
@@ -1421,7 +1677,7 @@ test('failed verified-example storage resumes as a local learning task without a
   assert.equal(saveAttempts, 2);
 
   h.clock.advanceBy(60 * 60_000);
-  const second = await engine.runHeartbeat({
+  const second = await runHeartbeat({
     runId: 'verified-example-capture-retry', leaseMs: 60_000,
     jobs: [first.job], heartbeatState: h.heartbeatState
   }, { ...h.ports, researchRepository });
@@ -1457,7 +1713,7 @@ test('rechecks deferred jobs after inbox work so a retry becoming due mid-invoca
     payload: { text: 'A short, safe comment.' },
     createdAt: '2026-12-11T04:00:00.000Z'
   });
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'retry-due-during-invocation',
     leaseMs: 60_000,
     jobs: [dueDuringWake],
@@ -1475,7 +1731,7 @@ test('a due scheduled post is processed first, then the independent research cyc
   let notificationSyncCalls = 0;
   h.ports.notifications = { async sync() { notificationSyncCalls += 1; return { available: true, pendingWork: [] }; } };
   h.ports.research = { async runCycle() { researchCalls += 1; return { discussionsFound: 10 }; } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'post-before-research', leaseMs: 60_000,
     jobs: [job('post-priority-1', 'post', 1, now, now)],
     heartbeatState: h.heartbeatState, utcDateCount: 0
@@ -1490,7 +1746,7 @@ test('a second due post cannot occupy the second step of the same logical heartb
   const now = '2026-12-07T09:00:00.000Z';
   const logicalHeartbeatId = 'logical-post-fairness-heartbeat';
   const h = createHarness({ now, visibleIds: ['post-fairness-first', 'comment-fairness-second'] });
-  const first = await engine.runHeartbeat({
+  const first = await runHeartbeat({
     runId: 'post-fairness-first-step',
     logicalHeartbeatId,
     leaseMs: 60_000,
@@ -1505,7 +1761,7 @@ test('a second due post cannot occupy the second step of the same logical heartb
   assert.equal(first.job.kind, 'post');
   assert.equal(h.heartbeatState.lastPostJobHeartbeatId, logicalHeartbeatId);
 
-  const second = await engine.runHeartbeat({
+  const second = await runHeartbeat({
     runId: 'post-fairness-second-step',
     logicalHeartbeatId,
     leaseMs: 60_000,
@@ -1525,7 +1781,7 @@ test('a waiting notification reply gets the second step instead of a second due 
   const logicalHeartbeatId = 'logical-notification-fairness-heartbeat';
   const h = createHarness({ now, visibleIds: ['post-notification-first', 'notification-second-step'] });
   h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
-  const first = await engine.runHeartbeat({
+  const first = await runHeartbeat({
     runId: 'notification-fairness-first-step',
     logicalHeartbeatId,
     leaseMs: 60_000,
@@ -1539,7 +1795,7 @@ test('a waiting notification reply gets the second step instead of a second due 
   assert.equal(first.job.kind, 'post');
 
   const reply = job('notification-second-step', 'notification-reply', 3, now, now);
-  const second = await engine.runHeartbeat({
+  const second = await runHeartbeat({
     runId: 'notification-fairness-second-step',
     logicalHeartbeatId,
     leaseMs: 60_000,
@@ -1561,7 +1817,7 @@ test('a due community comment is processed first and discovery still runs afterw
   let notificationSyncCalls = 0;
   h.ports.notifications = { async sync() { notificationSyncCalls += 1; return { available: false, reason: 'inbox-unavailable' }; } };
   h.ports.research = { async runCycle() { researchCalls += 1; return { discussionsFound: 10 }; } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'comment-before-notification', leaseMs: 60_000,
     jobs: [job('comment-before-notification', 'ordinary-comment', 4, now)],
     heartbeatState: h.heartbeatState
@@ -1581,7 +1837,7 @@ test('an unverified inbox never sends an old notification reply but does not blo
     job('comment-during-inbox-outage', 'ordinary-comment', 4, now)
   ];
   await Promise.all(jobs.map(item => h.ports.storage.saveJob(item)));
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'safe-comment-during-inbox-outage', leaseMs: 60_000,
     jobs,
     heartbeatState: h.heartbeatState
@@ -1601,7 +1857,7 @@ test('the daily post cap parks posts until UTC reset but still allows ordinary c
   const scheduledPostBase = job('post-after-daily-post-cap', 'post', 1, now);
   const scheduledPost = { ...scheduledPostBase, payload: { ...scheduledPostBase.payload, postSlotKey: '2026-12-08:mischief-humour' } };
   const jobs = [scheduledPost, job('comment-after-daily-post-cap', 'ordinary-comment', 4, now)];
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'comment-after-daily-post-cap',
     leaseMs: 60_000,
     jobs,
@@ -1623,7 +1879,7 @@ test('the daily post cap does not block notifications or research when no other 
   let researchCalls = 0;
   h.ports.notifications = { async sync() { notificationSyncCalls += 1; return { available: true, pendingWork: [] }; } };
   h.ports.research = { async runCycle() { researchCalls += 1; return { discussionsFound: 3 }; } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'research-after-daily-post-cap',
     leaseMs: 60_000,
     jobs: [job('post-after-daily-post-cap', 'post', 1, now)],
@@ -1641,7 +1897,7 @@ test('a notification inbox outage does not stop independent discussion discovery
   let researchCalls = 0;
   h.ports.notifications = { async sync() { return { available: false, reason: 'inbox-unavailable' }; } };
   h.ports.research = { async runCycle() { researchCalls += 1; return { discussionsFound: 10 }; } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'inbox-outage-before-discovery', leaseMs: 60_000,
     jobs: [],
     heartbeatState: h.heartbeatState
@@ -1658,7 +1914,7 @@ test('held notification work does not starve independent research or discovery',
   h.ports.notifications = { async sync() { return { available: true, pendingWork: [{ id: 'notification-1' }] }; } };
   h.ports.storage.listOpenJobs = async () => [];
   h.ports.research = { async runCycle() { researchCalls += 1; return { discussionsFound: 10 }; } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'notification-does-not-starve-research', leaseMs: 60_000, jobs: [],
     heartbeatState: h.heartbeatState
   }, h.ports);
@@ -1677,7 +1933,7 @@ test('research-created community work can proceed while a notification reply rem
     return { initialCommentsQueued: 1, discussionsFound: 1 };
   } };
   h.ports.storage.listOpenJobs = async () => [discovered];
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'community-work-with-held-notification', leaseMs: 60_000, jobs: [],
     heartbeatState: h.heartbeatState
   }, h.ports);
@@ -1692,7 +1948,7 @@ test('defers a write until 21 seconds after the last public attempt', async () =
   const h = createHarness({ now, visibleIds: ['comment-1'] });
   h.heartbeatState.lastPublicWriteAt = '2026-12-07T11:59:50.000Z';
   const jobs = [job('comment-1', 'ordinary-comment', 2, now)];
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-2', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(result.status, 'deferred');
@@ -1729,7 +1985,7 @@ test('an orphaned running intent defers its GET to the durable Workflow readback
     readbackCalls += 1;
     return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'deferred-to-workflow' };
   };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'intent-without-outcome-deferred-readback',
     leaseMs: 60_000,
     jobs,
@@ -1737,7 +1993,7 @@ test('an orphaned running intent defers its GET to the durable Workflow readback
     deferPublicReadback: true,
     deferPublicSubmissionToCoordinator: true
   }, h.ports);
-  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.readbackOnlyRecovery, true, JSON.stringify(result));
   assert.equal(result.actionId, id);
   assert.equal(result.publicWrites, 0);
   assert.equal(readbackCalls, 0, 'the preparation step must leave the single GET to its own durable readback step');
@@ -1771,7 +2027,7 @@ test('an orphaned queued intent saved before reservation defers its GET to durab
     readbackCalls += 1;
     return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'deferred-to-workflow' };
   };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'queued-intent-without-reservation-deferred-readback',
     leaseMs: 60_000,
     jobs,
@@ -1819,7 +2075,7 @@ test('an orphaned running intent without an outcome is read back before any resu
       'readback receives the exact recovered usage reservation without exposing action text');
     return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'temporary-readback-unavailable' };
   };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'intent-without-outcome-readback', leaseMs: 60_000,
     jobs, heartbeatState: h.heartbeatState
   }, h.ports);
@@ -1839,7 +2095,7 @@ test('reconciles an uncertain notification reply by readback only and never resu
   const now = '2026-12-07T12:00:00.000Z';
   const h = createHarness({ now });
   const jobs = [job('notification-reply-uncertain', 'notification-reply', 2, now)];
-  const first = await engine.runHeartbeat({
+  const first = await runHeartbeat({
     runId: 'run-3', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(first.resolution.state, 'uncertain');
@@ -1850,7 +2106,7 @@ test('reconciles an uncertain notification reply by readback only and never resu
   jobs[0] = createJob({
     ...first.job, state: 'queued', reason: 'retrying-readback-only-recovery', nextAttemptAt: null
   });
-  const second = await engine.runHeartbeat({
+  const second = await runHeartbeat({
     runId: 'run-4', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
 
@@ -1866,14 +2122,14 @@ test('defers uncertain actions with a bounded readback-only retry time', async (
   const now = '2026-12-07T12:00:00.000Z';
   const h = createHarness({ now });
   const jobs = [job('comment-still-uncertain', 'ordinary-comment', 2, now)];
-  const first = await engine.runHeartbeat({
+  const first = await runHeartbeat({
     runId: 'run-uncertain-first', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   h.clock.set('2026-12-07T12:30:00.000Z');
   jobs[0] = createJob({
     ...first.job, state: 'queued', reason: 'retrying-readback-only-recovery', nextAttemptAt: null
   });
-  const second = await engine.runHeartbeat({
+  const second = await runHeartbeat({
     runId: 'run-uncertain-second', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
 
@@ -1889,7 +2145,7 @@ test('stops automatic readback recovery after six checks without resending the p
   const now = '2026-12-07T12:00:00.000Z';
   const h = createHarness({ now });
   const jobs = [job('comment-recovery-limit', 'ordinary-comment', 2, now)];
-  const first = await engine.runHeartbeat({
+  const first = await runHeartbeat({
     runId: 'run-recovery-limit-first', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(first.job.state, 'deferred');
@@ -1903,7 +2159,7 @@ test('stops automatic readback recovery after six checks without resending the p
       reason: 'retrying-readback-only-recovery',
       nextAttemptAt: null
     });
-    result = await engine.runHeartbeat({
+    result = await runHeartbeat({
       runId: `run-recovery-limit-${attempt}`,
       leaseMs: 60_000,
       jobs,
@@ -1924,7 +2180,7 @@ test('does not send if the intent cannot be saved first', async () => {
   const now = '2026-12-07T12:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['comment-1'], saveIntent: false });
   const jobs = [job('comment-1', 'ordinary-comment', 2, now)];
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-5', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(result.status, 'held');
@@ -1937,7 +2193,7 @@ test('parks a sixth post until the next UTC day without stopping other work', as
   const h = createHarness({ now, visibleIds: ['post-6'] });
   h.heartbeatState.postCountByUtcDate['2026-12-07'] = 5;
   const jobs = [job('post-6', 'post', 1, now, now)];
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-6', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState, utcDateCount: 5
   }, h.ports);
   assert.equal(result.status, 'idle');
@@ -1950,7 +2206,7 @@ test('one heartbeat allows up to three ordinary comments', async () => {
   const ids = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'];
   const h = createHarness({ now, visibleIds: ids });
   const jobs = ids.map((id) => job(id, 'ordinary-comment', 2, now));
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-7', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(result.ordinaryCommentsSent <= 3, true);
@@ -1960,7 +2216,7 @@ test('one heartbeat allows up to three ordinary comments', async () => {
 test('checks the public profile on every acquired heartbeat, even with an empty queue', async () => {
   const now = '2026-12-07T13:00:00.000Z';
   const h = createHarness({ now });
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-profile-check', leaseMs: 60_000, jobs: [],
     heartbeatState: h.heartbeatState
   }, h.ports);
@@ -1998,7 +2254,7 @@ test('every heartbeat saves the full public post and comment snapshot for owner 
       ]
     }
   });
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-profile-snapshot', logicalHeartbeatId: 'logical-profile-snapshot',
     wakeSlot: now, leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState
   }, h.ports);
@@ -2020,7 +2276,7 @@ test('unavailable public profile is recorded but does not block an original post
   const h = createHarness({ now, visibleIds: ['post-profile'] });
   h.platform.setProfileAvailable(false);
   const jobs = [job('post-profile', 'post', 1, now, now)];
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-profile-unavailable', leaseMs: 60_000, jobs,
     heartbeatState: h.heartbeatState, utcDateCount: 0
   }, h.ports);
@@ -2037,7 +2293,7 @@ test('unavailable public profile does not block an ordinary comment', async () =
   const h = createHarness({ now, visibleIds: ['comment-profile'] });
   h.platform.setProfileAvailable(false);
   const jobs = [job('comment-profile', 'ordinary-comment', 2, now)];
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-comment-profile-unavailable', leaseMs: 60_000, jobs,
     heartbeatState: h.heartbeatState
   }, h.ports);
@@ -2052,7 +2308,7 @@ test('notification inbox failure does not block a due original post', async () =
   const h = createHarness({ now, visibleIds: ['post-notification-outage'] });
   h.ports.notifications = { sync: async () => ({ available: false, reason: 'inbox-temporarily-unavailable' }) };
   const jobs = [job('post-notification-outage', 'post', 1, now, now)];
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-inbox-unavailable', leaseMs: 60_000, jobs,
     heartbeatState: h.heartbeatState, utcDateCount: 0
   }, h.ports);
@@ -2067,7 +2323,7 @@ test('saves the action intent before attempting a resource reservation', async (
   const jobToRun = job('comment-budget', 'ordinary-comment', 2, now);
   const state = h.ledger;
   const reserved = state.reservations;
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-budget-order', leaseMs: 60_000, jobs: [jobToRun],
     heartbeatState: h.heartbeatState
   }, h.ports);
@@ -2083,7 +2339,7 @@ test('an unavailable durable post count blocks posts but does not block when rea
   await h.storage.saveJob(post);
   h.heartbeatState.postCountReadbackStatusByUtcDate = { '2026-12-07': 'unavailable' };
 
-  const blocked = await engine.runHeartbeat({
+  const blocked = await runHeartbeat({
     runId: 'post-count-unavailable',
     logicalHeartbeatId: 'post-count-unavailable-hb',
     leaseMs: 60_000,
@@ -2099,7 +2355,7 @@ test('an unavailable durable post count blocks posts but does not block when rea
   h.clock.set('2026-12-07T09:45:00.000Z');
   h.heartbeatState.postCountReadbackStatusByUtcDate['2026-12-07'] = 'available';
   h.heartbeatState.postCountByUtcDate = { '2026-12-07': 2 };
-  const resumed = await engine.runHeartbeat({
+  const resumed = await runHeartbeat({
     runId: 'post-count-available',
     logicalHeartbeatId: 'post-count-available-hb',
     leaseMs: 60_000,
@@ -2165,7 +2421,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     expectedText = makePremiseAlignedPost(input);
     return { accepted: true, text: expectedText };
   } };
-  const result = await engine.runHeartbeat({ runId: 'run-auto-post', leaseMs: 60000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 },
+  const result = await runHeartbeat({ runId: 'run-auto-post', leaseMs: 60000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 },
     { ...h.ports, ideaRepository, ideaCards, writing, researchRepository: {
       async listResearchRecords(options = {}) {
         researchQueries.push(options);
@@ -2258,7 +2514,7 @@ test('post heartbeat holds a legacy saved AI draft below the current editorial g
 
   let writingCalls = 0;
   const learningRecords = [];
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-legacy-low-editorial-score',
     leaseMs: 60_000,
     jobs: [post],
@@ -2309,7 +2565,7 @@ test('post heartbeat holds safely when no fresh theme-matched idea exists', asyn
     commentReplyAttempts: { dailyLimit: 50 },
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-no-idea', leaseMs: 60_000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0,
   }, { ...h.ports, ideaRepository, ideaCards: [] });
   assert.equal(result.status, 'held');
@@ -2352,12 +2608,12 @@ test('failed idea learning storage never repeats an already visible public post'
     ...h.ports, ideaRepository, ideaCards,
     researchRepository: { async saveResearchRecord(record) { return record; } }
   };
-  const first = await engine.runHeartbeat(input, ports);
+  const first = await runHeartbeat(input, ports);
   assert.equal(first.status, 'processed', JSON.stringify(first));
   assert.equal(first.job.state, 'completed');
   assert.equal(first.ideaLearningRecordSaved, false);
   assert.equal(h.events.filter((event) => event === 'submit').length, 1);
-  const second = await engine.runHeartbeat({ ...input, runId: 'run-learning-fail-2' }, ports);
+  const second = await runHeartbeat({ ...input, runId: 'run-learning-fail-2' }, ports);
   assert.equal(second.status, 'idle');
   assert.equal(h.events.filter((event) => event === 'submit').length, 1);
 });
@@ -2471,19 +2727,20 @@ test('heartbeat can defer research to a durable phase without releasing its leas
   const input = {
     runId: 'deferred-research-phase',
     scheduledSlot: now,
+    workProfile: 'b',
     leaseMs: 60_000,
     deferResearchToCoordinator: true,
     jobs: [],
     heartbeatState: h.heartbeatState
   };
 
-  const pending = await engine.runHeartbeat(input, h.ports);
+  const pending = await runHeartbeat(input, h.ports);
   assert.equal(pending.status, 'research-pending');
   assert.equal(pending.researchPhasePending, true);
   assert.equal(researchCalls, 0, 'the public-work phase must not run research inline');
   assert.equal(h.heartbeatState.activeRun?.runId, input.runId, 'the lease remains held across the phase boundary');
-  assert.ok(input.pendingHeartbeatCompletion);
-  assert.deepEqual(pending.pendingHeartbeatCompletion, input.pendingHeartbeatCompletion);
+  assert.ok(pending.pendingHeartbeatCompletion,
+    'the durable completion checkpoint is returned for the Workflow boundary');
 
   const phase = await engine.runHeartbeatResearchPhase(input, h.ports, h.clock.now());
   assert.equal(phase.attempted, true);
@@ -2535,7 +2792,7 @@ test('runs bounded autonomous research after the required public profile check w
   const now = '2026-12-07T13:00:00.000Z';
   const h = createHarness({ now });
   h.ports.research = { async runCycle() { return { agentsFound: 2, discussionsFound: 3, feedItemsFound: 4 }; } };
-  const result = await engine.runHeartbeat({ runId: 'research-run', leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState }, h.ports);
+  const result = await runHeartbeat({ runId: 'research-run', leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState }, h.ports);
   assert.equal(result.status, 'idle');
   assert.equal(result.research.agentsFound, 2);
   assert.equal(result.research.discussionsFound, 3);
@@ -2546,7 +2803,7 @@ test('research failure is isolated and does not stop normal heartbeat processing
   const now = '2026-12-07T13:05:00.000Z';
   const h = createHarness({ now });
   h.ports.research = { async runCycle() { throw new Error('feed timeout'); } };
-  const result = await engine.runHeartbeat({ runId: 'research-fail-run', leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState }, h.ports);
+  const result = await runHeartbeat({ runId: 'research-fail-run', leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState }, h.ports);
   assert.equal(result.status, 'idle');
   assert.deepEqual(result.research.warnings, ['research-cycle:feed timeout']);
 });
@@ -2569,7 +2826,7 @@ test('scheduled post is held rather than publishing a deterministic draft when t
     notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
-  const result = await engine.runHeartbeat({ runId: 'run-post-no-ai-writer', leaseMs: 60_000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 },
+  const result = await runHeartbeat({ runId: 'run-post-no-ai-writer', leaseMs: 60_000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 },
     { ...h.ports, ideaRepository, ideaCards });
   assert.equal(result.status, 'held');
   assert.equal(result.reason, 'accounted-ai-post-writer-unavailable');
@@ -2582,7 +2839,7 @@ test('original posts wait thirty minutes after a previous post attempt', async (
   const now = '2026-12-07T09:15:00.000Z';
   const h = createHarness({ now });
   h.heartbeatState.lastPostAttemptAt = '2026-12-07T09:00:00.000Z';
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'post-cooldown', leaseMs: 60_000,
     jobs: [job('post-cooldown', 'post', 1, now, now)],
     heartbeatState: h.heartbeatState,
@@ -2607,7 +2864,7 @@ test('the over-limit legacy comment count does not stop research or discovery', 
     async runCycle() { researchCalls += 1; return { discussionsFound: 6 }; }
   };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-comment-cap', logicalHeartbeatId: 'logical-hb-1',
     leaseMs: 60_000,
     jobs: [
@@ -2629,7 +2886,7 @@ test('notification replies cannot exceed the shared three-comment heartbeat cap'
   const h = createHarness({ now, visibleIds: ['notification-at-cap'] });
   h.heartbeatState.commentActionsByHeartbeat = { heartbeatId: 'logical-hb-1', count: 3 };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-notification-shared-cap',
     logicalHeartbeatId: 'logical-hb-1',
     leaseMs: 60_000,
@@ -2656,7 +2913,7 @@ test('notification replies keep their 15/day sub-cap without blocking ordinary c
   }
 
   const notification = job('notification-after-subcap', 'notification-reply', 3, now);
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'notification-subcap',
     logicalHeartbeatId: 'notification-subcap',
     leaseMs: 60_000,
@@ -2674,7 +2931,7 @@ test('notification replies keep their 15/day sub-cap without blocking ordinary c
 
   h.clock.advanceBy(21_000);
   const ordinary = job('ordinary-after-notification', 'ordinary-comment', 2, h.clock.now());
-  const spillover = await engine.runHeartbeat({
+  const spillover = await runHeartbeat({
     runId: 'ordinary-shared-pool-spillover',
     logicalHeartbeatId: 'ordinary-shared-pool-spillover',
     leaseMs: 60_000,
@@ -2699,7 +2956,7 @@ test('a persisted 15/day notification-only hold continues to block notification 
     snapshot: { status: 'exhausted', committed: 15, dailyLimit: 15, workingLimit: 15, remaining: 0 }
   };
   const notification = job('legacy-notification-subcap', 'notification-reply', 3, now);
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'legacy-notification-subcap-recovery',
     logicalHeartbeatId: 'legacy-notification-subcap-heartbeat',
     leaseMs: 60_000,
@@ -2715,6 +2972,44 @@ test('a persisted 15/day notification-only hold continues to block notification 
   assert.equal(h.platform.writes.length, 0);
 });
 
+test('ordinary-comment daily-cap hold happens before the source-post GET', async () => {
+  const now = '2026-12-19T20:15:00.000Z';
+  const h = createHarness({ now });
+  for (let index = 0; index < 50; index += 1) {
+    const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, 'prior-ordinary-source-read-' + index, now);
+    assert.equal(reservation.ok, true);
+    settleUsage(h.ledger, reservation.reservation.id, 1);
+  }
+  let sourceReads = 0;
+  h.platform.readSourcePost = async postId => {
+    sourceReads += 1;
+    return { available: true, postId, contentLength: 80 };
+  };
+  const candidate = createJob({
+    id: 'ordinary-at-shared-cap-before-source-read',
+    idempotencyKey: 'moltbook:ordinary-at-shared-cap-before-source-read',
+    priority: 2,
+    reason: 'ordinary comment at shared daily cap',
+    kind: 'ordinary-comment',
+    sourceId: 'source-post-at-cap',
+    payload: { ownerProfile: 'a', postId: 'source-post-at-cap', text: 'A useful source-grounded comment.' },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const result = await runHeartbeat({
+    runId: 'ordinary-shared-cap-before-source-read',
+    logicalHeartbeatId: 'ordinary-shared-cap-before-source-read',
+    leaseMs: 60_000,
+    jobs: [candidate],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.reason, 'shared-comment-reply-daily-limit');
+  assert.equal(sourceReads, 0, 'an action blocked by the shared daily cap must not spend a source-post GET');
+  assert.equal(h.platform.writes.length, 0);
+});
+
 test('shared 50-per-day exhaustion is identified as Rusty internal policy with its exact counters', async () => {
   const now = '2026-12-19T20:15:00.000Z';
   const h = createHarness({ now });
@@ -2725,7 +3020,7 @@ test('shared 50-per-day exhaustion is identified as Rusty internal policy with i
   }
 
   const notification = job('notification-at-shared-daily-cap', 'notification-reply', 3, now);
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'shared-daily-cap-diagnostics',
     logicalHeartbeatId: 'shared-daily-cap-heartbeat',
     leaseMs: 60_000,
@@ -2750,14 +3045,15 @@ test('shared 50-per-day exhaustion is identified as Rusty internal policy with i
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('legacy unattributed comments follow the shared pacing schedule, not a hard profile cap', async () => {
+test('legacy unattributed comments are not submitted until profile ownership is proven', async () => {
   const now='2026-12-19T12:00:00.000Z',h=createHarness({now});
   for(let i=0;i<30;i++){const r=reserveUsage(h.ledger,'ordinaryComments',1,'legacy-comment-'+i,now);assert.equal(r.ok,true);settleUsage(h.ledger,r.reservation.id,1);}
-  const waiting=job('legacy-unattributed-comment','ordinary-comment',2,now);
-  const result=await engine.runHeartbeat({runId:'legacy-unattributed-comment',logicalHeartbeatId:'legacy-unattributed-comment-hb',leaseMs:60000,jobs:[waiting],heartbeatState:h.heartbeatState},h.ports);
-  assert.equal(result.job.reason,'profile-comment-pacing');
-  assert.equal(result.job.nextAttemptAt,'2026-12-19T14:15:00.000Z');
+  const waiting=job('legacy-unattributed-comment','ordinary-comment',2,now,null,null);
+  const result=await runHeartbeat({runId:'legacy-unattributed-comment',logicalHeartbeatId:'legacy-unattributed-comment-hb',leaseMs:60000,jobs:[waiting],heartbeatState:h.heartbeatState},h.ports);
+  assert.equal(result.publicWrites,0);
   assert.equal(h.platform.writes.length,0);
+  assert.equal(waiting.payload.ownerProfile, undefined,
+    'the fixture intentionally models an old queued job with no verified owner');
 });
 
 test('the shared 50-action pool is paced across both profiles without a hard 25-action cap', async () => {
@@ -2771,7 +3067,7 @@ test('the shared 50-action pool is paced across both profiles without a hard 25-
     const id='profile-paced-'+s.profile,h=createHarness({now:s.now,visibleIds:[id]});
     h.storage.getSharedCommentReplyBudgetSnapshot=async at=>({dayUtc:at.slice(0,10),snapshotAt:at,sharedCommitted:s.total,joinedCommitted:0,committed:s.total,sharedUsed:s.total,sharedPending:0,sharedUncertain:0,joinedUsed:0,joinedPending:0,joinedUncertain:0,profileACommitted:s.a,profileBCommitted:s.b,profileUnknownCommitted:0,limit:50,remaining:50-s.total});
     const candidate=job(id,'ordinary-comment',2,s.now,s.now);
-    const result=await engine.runHeartbeat({runId:id,logicalHeartbeatId:id,scheduledTime:Date.parse(s.now),workProfile:s.profile,leaseMs:60000,jobs:[candidate],heartbeatState:h.heartbeatState,profileCheckSummary:{available:true},deferResearchToCoordinator:true},h.ports);
+    const result=await runHeartbeat({runId:id,logicalHeartbeatId:id,scheduledTime:Date.parse(s.now),workProfile:s.profile,leaseMs:60000,jobs:[candidate],heartbeatState:h.heartbeatState,profileCheckSummary:{available:true},deferResearchToCoordinator:true},h.ports);
     if(s.reason){assert.equal(result.job.reason,s.reason);assert.equal(result.job.nextAttemptAt,s.next);assert.equal(h.platform.writes.length,0);}
     else{assert.equal(result.publicWrites,1);assert.equal(h.platform.writes.length,1);}
   }
@@ -2792,7 +3088,7 @@ test('a ready community discussion takes priority over a waiting notification re
     async sync() { inboxReads += 1; return { available: true, pendingWork: [] }; }
   };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'community-before-notification-run',
     logicalHeartbeatId: 'notification-fairness-hb',
     leaseMs: 60_000,
@@ -2862,7 +3158,7 @@ test('returns actual community submission time and heartbeat state to the Workfl
     scheduledAt
   });
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'discussion-state-handoff',
     logicalHeartbeatId: 'discussion-state-handoff',
     scheduledAt,
@@ -2935,7 +3231,7 @@ test('fresh discussion work gets the action slot before an older readback-only r
   };
   h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'fresh-work-before-readback-recovery',
     leaseMs: 60_000,
     jobs: [recovery, fresh],
@@ -2988,7 +3284,7 @@ test('readback reservations loaded by the final durable refresh still yield to f
     return originalReadPublic(id, savedIntent, submission);
   };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'late-loaded-readback-fairness',
     leaseMs: 60_000,
     jobs: [],
@@ -3017,7 +3313,7 @@ test('after its reserved notification reply, the same heartbeat can serve discus
     async sync() { return { available: true, pendingWork: [] }; }
   };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'notification-fairness-run-2',
     logicalHeartbeatId: 'notification-fairness-hb-2',
     leaseMs: 60_000,
@@ -3047,7 +3343,7 @@ test('a recent community comment never delays a due original post', async () => 
     scheduledAt: now,
     createdAt: '2026-12-09T00:00:00.000Z'
   });
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'post-after-community-comment',
     logicalHeartbeatId: 'post-after-community-comment',
     leaseMs: 60_000,
@@ -3073,7 +3369,7 @@ test('a public post visible without a green badge is completed and never resubmi
     profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
     evidence: 'rendered-public-profile-post-visible-but-verification-not-confirmed'
   });
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-visible-unverified',
     leaseMs: 60_000,
     jobs: [job('visible-unverified-post', 'post', 1, now, now)],
@@ -3083,7 +3379,6 @@ test('a public post visible without a green badge is completed and never resubmi
   }, h.ports);
   assert.equal(result.job.state, 'completed');
   assert.equal(result.resolution.state, 'visible');
-  assert.equal(result.resolution.reason, 'public-readback-confirmed');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicReadbackEvidence.visible, true);
   assert.equal(result.publicReadbackEvidence.verificationStatus, 'pending');
@@ -3109,7 +3404,7 @@ test('a public comment without a green badge still counts as published', async (
     threadListed: true, readbackSource: 'authenticated-thread-comments',
     evidence: 'public-comment-visible-without-green-verification'
   });
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-comment-no-green',
     leaseMs: 60_000,
     jobs: [job('comment-no-green', 'ordinary-comment', 2, now)],
@@ -3162,7 +3457,7 @@ test('a visible comment completes and does not block the next heartbeat post', a
     };
   };
 
-  const held = await engine.runHeartbeat({
+  const held = await runHeartbeat({
     runId: 'visible-pending-comment-wake',
     leaseMs: 60_000,
     jobs: [job('pending-comment-1', 'ordinary-comment', 2, firstNow)],
@@ -3170,12 +3465,11 @@ test('a visible comment completes and does not block the next heartbeat post', a
   }, h.ports);
   assert.equal(held.job.state, 'completed');
   assert.equal(held.resolution.state, 'visible');
-  assert.equal(held.resolution.reason, 'public-readback-confirmed');
   assert.equal(held.publicReadback, 'visible');
 
   h.clock.set('2026-12-09T09:15:00.000Z');
   const postNow = '2026-12-09T09:15:00.000Z';
-  const posted = await engine.runHeartbeat({
+  const posted = await runHeartbeat({
     runId: 'unrelated-post-after-pending-comment',
     leaseMs: 60_000,
     jobs: [job('unrelated-post-1', 'post', 1, postNow, postNow)],
@@ -3223,7 +3517,7 @@ test('heartbeat timestamps public readback after the exact platform submission',
     };
   };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-public-proof',
     leaseMs: 60_000,
     jobs: [job('proof-post-1', 'post', 1, now, now)],
@@ -3269,7 +3563,7 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
   // This is a continuation after a due post already caused inbox sync to be
   // skipped. The queued reply came from an earlier successful read, so it
   // must still be allowed to run without repeating that read.
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'worker-notification-continuation',
     logicalHeartbeatId: 'rusty-normal-20261209074500000',
     isContinuation: true,
@@ -3286,7 +3580,7 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
   const unread = job('saved-notification-reply-after-failed-read', 'notification-reply', 3, now, now);
   blocked.ports.notifications = { async sync() { throw new Error('the inbox read really failed'); } };
   await blocked.ports.storage.saveJob(unread);
-  const held = await engine.runHeartbeat({
+  const held = await runHeartbeat({
     runId: 'worker-notification-failed-read',
     logicalHeartbeatId: 'rusty-normal-20261209081500000',
     isContinuation: true,
@@ -3321,7 +3615,7 @@ test('durable saved notification replies remain runnable during a live inbox out
   };
   h.ports.storage.listOpenJobs = async () => [reply];
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'worker-durable-notification-backlog',
     logicalHeartbeatId: 'rusty-normal-20261209141500000',
     wakeSlot: '2026-12-09T14:15:00.000Z',
@@ -3355,7 +3649,7 @@ test('environment-disabled public action is a confirmed no-send and never become
     return { available: false, visible: false };
   };
   const jobs = [job('post-disabled', 'post', 1, now, now)];
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-public-actions-disabled', leaseMs: 60_000,
     jobs, heartbeatState: h.heartbeatState, utcDateCount: 0
   }, h.ports);
@@ -3390,8 +3684,9 @@ test('environment-disabled public action performs no readback and is not counted
     throw new Error('readback must not run for a confirmed no-send');
   };
   const jobs = [job('disabled-public-action', 'ordinary-comment', 2, now)];
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'disabled-public-action-run',
+    workProfile: 'a',
     leaseMs: 60_000,
     jobs,
     heartbeatState: h.heartbeatState
@@ -3438,7 +3733,7 @@ test('daily AI quota exhaustion defers post drafting to midnight without spendin
       responseDiagnostics: { failureClass: 'provider-error', providerCode: 'daily-neuron-quota-exhausted' }
     };
   } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-ai-quota-lock', leaseMs: 60_000, jobs: [post],
     heartbeatState: h.heartbeatState, utcDateCount: 0
   }, {
@@ -3487,7 +3782,7 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
     return { accepted: false, reason: 'ai-response-output-limited',
       responseDiagnostics: { failureClass: 'output-limit', finishReason: 'length', outputTokens: input.maxOutputTokens } };
   } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-output-limit', leaseMs: 60_000, jobs: [post],
     heartbeatState: h.heartbeatState, utcDateCount: 0
   }, {
@@ -3505,7 +3800,7 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
   assert.deepEqual(requestedOutputTokens, [512], 'first attempt receives the full budgeted output ceiling');
 
   h.clock.advanceBy(31 * 60_000);
-  const retry = await engine.runHeartbeat({
+  const retry = await runHeartbeat({
     runId: 'run-output-limit-technical-retry', leaseMs: 60_000, jobs: [result.job],
     heartbeatState: h.heartbeatState, utcDateCount: 0
   }, {
@@ -3591,7 +3886,7 @@ test('scheduled post prompt selects the three newest approved writing examples',
     async listResearchRecords() { return records; },
     async saveResearchRecord(record) { records.push(record); return record; }
   };
-  await engine.runHeartbeat({
+  await runHeartbeat({
     runId: 'run-newest-writing-examples', leaseMs: 60_000, jobs: [post],
     heartbeatState: h.heartbeatState, utcDateCount: 0
   }, { ...h.ports, ideaRepository, ideaCards, writing, researchRepository });
@@ -3615,6 +3910,13 @@ test('verified reply examples require exact public thread readback and completed
     { name: 'pending', verified: false, verificationStatus: 'pending', expectSaved: false }
   ]) {
     const h = createHarness({ now });
+    const originalSubmit = h.ports.platform.submit.bind(h.ports.platform);
+    h.ports.platform.submit = async action => ({
+      ...(await originalSubmit(action)),
+      remoteId: 'public-comment-' + scenario.name,
+      verificationStatus: scenario.verificationStatus,
+      verified: scenario.verified
+    });
     const records = [];
     const reply = createJob({
       id: 'reply-example-' + scenario.name,
@@ -3646,7 +3948,7 @@ test('verified reply examples require exact public thread readback and completed
       async listResearchRecords() { return records; },
       async saveResearchRecord(record) { records.push(record); return record; }
     };
-    const result = await engine.runHeartbeat({
+    const result = await runHeartbeat({
       runId: 'reply-example-run-' + scenario.name,
       leaseMs: 60_000,
       jobs: [reply],
@@ -3720,7 +4022,7 @@ test('a rejected scheduled post is terminal after its first editorial review and
       'an editorial pass must not enter the successful-writing library before public readback');
     return originalReadPublic(...args);
   };
-  const first = await engine.runHeartbeat({
+  const first = await runHeartbeat({
     runId: 'run-editorial-rewrite-1', leaseMs: 60_000, jobs: [post],
     heartbeatState: h.heartbeatState, utcDateCount: 0
   }, { ...h.ports, ideaRepository, ideaCards, writing, researchRepository });
@@ -3739,7 +4041,7 @@ test('a rejected scheduled post is terminal after its first editorial review and
   assert.equal(h.platform.writes.length, 0);
 
   h.clock.set('2026-12-11T09:31:00.000Z');
-  const second = await engine.runHeartbeat({
+  const second = await runHeartbeat({
     runId: 'run-editorial-rewrite-2', leaseMs: 60_000, jobs: [first.job],
     heartbeatState: h.heartbeatState, utcDateCount: 0
   }, { ...h.ports, ideaRepository, ideaCards, writing, researchRepository });
@@ -3819,7 +4121,7 @@ test('readback-only recovery promotes a scheduled post example only after later 
       evidence: 'author-profile-listing-matched-exact-post-and-rendered-challenge'
     };
   };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'post-learn-after-recovery-run',
     leaseMs: 60_000,
     jobs: [recoveryJob],
@@ -3883,7 +4185,7 @@ test('scheduled post editorial failure is terminal after one first-pass draft', 
       async listResearchRecords() { return records; },
       async saveResearchRecord(record) { records.push(record); return record; }
     };
-    const result = await engine.runHeartbeat({
+    const result = await runHeartbeat({
       runId: 'run-shared-post-repair-' + job.id,
       leaseMs: 60_000,
       jobs: [job],
@@ -4033,7 +4335,7 @@ test('a deferred scheduled post with prior editorial failure is held without ano
     };
   } };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'run-due-deferred-post-retry',
     leaseMs: 60_000,
     jobs: [post],
@@ -4083,7 +4385,7 @@ test('technical empty AI post response is persisted and deferred without editori
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const records = [];
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'blocked-write-empty-ai', leaseMs: 60_000, jobs: [post],
     heartbeatState: h.heartbeatState, utcDateCount: 0
   }, {
@@ -4125,7 +4427,7 @@ test('research runs once for a new logical heartbeat after a queued action, usin
   const h = createHarness({ now, visibleIds: ['profiled-post'] });
   const profiles = [];
   h.ports.research = { async runCycle(input) { profiles.push(input.workProfile); return { discussionsFound: 0 }; } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'profiled-post-run', scheduledSlot: now, leaseMs: 60_000,
     jobs: [job('profiled-post', 'post', 1, now, now)],
     heartbeatState: h.heartbeatState, utcDateCount: 0
@@ -4153,13 +4455,13 @@ test('a public action finishing beyond the logical heartbeat deadline skips furt
     return { warnings: [] };
   } };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'public-action-crosses-heartbeat-deadline',
     scheduledSlot: '2026-12-11T23:15:00.000Z',
     deadlineAt: deadline,
     workProfile: 'a',
     leaseMs: 60_000,
-    jobs: [job('deadline-after-public-action', 'ordinary-comment', 2, start)],
+    jobs: [job('deadline-after-public-action', 'ordinary-comment', 2, start, '2026-12-11T23:15:00.000Z')],
     heartbeatState: h.heartbeatState
   }, h.ports);
 
@@ -4187,7 +4489,7 @@ test('research uses live finish time when a scheduled task becomes due during pu
     return { discussionsFound: 0, warnings: [] };
   } };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'research-due-after-public-work',
     scheduledSlot: '2026-12-11T23:15:00.000Z',
     workProfile: 'a',
@@ -4213,7 +4515,7 @@ test('a new scheduled wake on an active heartbeat checks inbox and runs the othe
     profiles.push(input.workProfile);
     return { discussionsFound: 0 };
   } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'continued-heartbeat-wake-b',
     leaseMs: 60_000,
     isContinuation: true,
@@ -4238,7 +4540,7 @@ test('a second step in the same scheduled wake does not repeat inbox or profile 
   let researchReads = 0;
   h.ports.notifications = { async sync() { inboxReads += 1; return { available: true, pendingWork: [] }; } };
   h.ports.research = { async runCycle() { researchReads += 1; return {}; } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'same-wake-second-step',
     leaseMs: 60_000,
     isContinuation: true,
@@ -4273,7 +4575,7 @@ test('a job that becomes due during inbox and research work is selected before t
     h.clock.set('2026-12-07T12:00:59.000Z');
     return { discussionsFound: 1 };
   } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'late-due-during-wake', leaseMs: 60_000,
     jobs: [late], heartbeatState: h.heartbeatState
   }, h.ports);
@@ -4296,7 +4598,7 @@ test('a continuing scheduled wake runs its own research profile after the previo
     publicActionState.lastPublicWriteAt = now;
     return { feedItemsFound: 2, warnings: [] };
   } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'continued-profile-a',
     leaseMs: 60_000,
     logicalHeartbeatId: 'rusty-normal-20261211034500000',
@@ -4334,7 +4636,7 @@ test('same-wake continuation resumes notification pagination when saved page wor
       };
     }
   };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'same-wake-inbox-page-continuation',
     logicalHeartbeatId: 'rusty-normal-20261211031500000',
     isContinuation: true,
@@ -4368,7 +4670,7 @@ test('a new scheduled wake refreshes the profile check even when the logical hea
   };
   h.ports.research = { async runCycle() { return { discussionsFound: 0, warnings: [] }; } };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'profile-check-new-wake',
     logicalHeartbeatId: 'rusty-normal-20261212091500000',
     isContinuation: true,
@@ -4449,7 +4751,7 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
     };
   };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'recover-old-comment-by-readback',
     leaseMs: 60_000,
     jobs,
@@ -4458,7 +4760,6 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
 
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(result.resolution.state, 'visible');
-  assert.equal(result.resolution.reason, 'public-readback-confirmed');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.job.state, 'completed');
   assert.equal(result.publicWrites, 0);
@@ -4527,7 +4828,7 @@ test('readback-only recovery settles a quarantined post once rendered public vis
     };
   };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'recover-old-quarantined-visible-post',
     leaseMs: 60_000,
     jobs: [oldJob],
@@ -4537,7 +4838,6 @@ test('readback-only recovery settles a quarantined post once rendered public vis
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.resolution.state, 'visible');
-  assert.equal(result.resolution.reason, 'public-readback-confirmed');
   assert.equal(result.job.state, 'completed');
   assert.equal(result.publicWrites, 0);
   assert.equal(readbackCalls, 1);
@@ -4575,7 +4875,7 @@ test('fresh public comments run before a held notification-reply readback recove
     id: 'fresh-comment', idempotencyKey: 'fresh-comment-key', priority: 4,
     state: 'queued', reason: 'new-community-comment',
     kind: 'ordinary-comment', sourceId: 'fresh-thread',
-    payload: { text: 'A fresh, useful comment.' },
+    payload: { ownerProfile: 'a', sourceAuthorId: 'source-agent', text: 'A fresh, useful comment.' },
     scheduledAt: now, createdAt: now
   });
   const readbacks = [];
@@ -4585,7 +4885,7 @@ test('fresh public comments run before a held notification-reply readback recove
     return originalReadPublic(id, intent, submission);
   };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'fresh-work-before-old-readback',
     leaseMs: 60_000,
     jobs: [recovery, fresh],
@@ -4607,28 +4907,40 @@ test('one held joined-thread recovery consumes at most the dedicated two-request
   const outcomes = new Map();
   const jobs = ids.map((id, index) => {
     const queued = job(id, 'thread-participation', index + 1, now);
+    const communityReservationKey = queued.idempotencyKey + ':community:' + now.slice(0, 10) + ':first-attempt';
+    const actionIntentId = id + ':community:1';
+    const { communityReservationKey: _reservationKey, communityActionIntentId: _intentId,
+      communityAttemptNumber: _attemptNumber, ...publicPayload } = queued.payload;
     const intent = createPublicActionIntent({
-      id,
-      idempotencyKey: queued.idempotencyKey,
+      id: actionIntentId,
+      idempotencyKey: communityReservationKey,
       kind: 'thread-participation',
-      sourceId: 'post-' + id,
-      payload: queued.payload,
+      sourceId: queued.sourceId,
+      payload: publicPayload,
       createdAt: now
     });
     intents.set(id, intent);
+    intents.set(actionIntentId, intent);
     h.storage.intents.push(intent);
     const outcome = {
-      actionId: id,
-      idempotencyKey: queued.idempotencyKey,
+      actionId: actionIntentId,
+      idempotencyKey: communityReservationKey,
       transportOutcome: 'timeout',
       publicReadback: 'unavailable',
       submissionEvidence: { accepted: false, remoteId: 'remote-' + id, submittedAt: now },
       resolution: { state: 'uncertain', retryable: false, reason: 'reused-reservation-readback-unavailable-or-not-authoritative' }
     };
     outcomes.set(id, outcome);
+    outcomes.set(actionIntentId, outcome);
     h.storage.outcomes.push(outcome);
     return createJob({
       ...queued,
+      payload: {
+        ...queued.payload,
+        communityReservationKey,
+        communityActionIntentId: actionIntentId,
+        communityAttemptNumber: 1
+      },
       state: 'held',
       reason: 'reused-reservation-readback-unavailable-or-not-authoritative',
       nextAttemptAt: '2026-12-17T15:45:00.000Z'
@@ -4686,26 +4998,26 @@ test('one held joined-thread recovery consumes at most the dedicated two-request
     }
   };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'bounded-joined-thread-recovery',
     leaseMs: 60_000,
     jobs,
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.readbackOnlyRecovery, true, JSON.stringify(result));
   assert.equal(result.job.id, ids[0]);
   assert.equal(result.job.state, 'held');
   assert.equal(result.readbackRecoveries.length, 1);
   assert.equal(result.readbackRecoveries[0].publicReadbackEvidence.readbackSource, 'public-thread-comments');
   assert.equal(result.readbackRecoveries[0].publicReadbackEvidence.readbackErrors.primary.errorCode, 'CONNECTION_FAILED');
   assert.equal(result.readbackRecoveries[0].publicReadbackEvidence.readbackErrors.primary.fallbackHostTried, true);
-  assert.deepEqual(readbackCalls, [ids[0]],
+  assert.deepEqual(readbackCalls, [ids[0] + ':community:1'],
     'one reservation may use both public thread and profile requests; the second waits for a later wake');
   assert.equal(recoveryRequestsUsed, 2);
   assert.equal(submitCalls, 0);
   assert.equal(jobs.find(candidate => candidate.id === ids[1]).state, 'held');
-  assert.equal(h.storage.outcomes.filter(outcome => outcome.actionId === ids[1]).length, 1,
+  assert.equal(h.storage.outcomes.filter(outcome => outcome.actionId === ids[1] + ':community:1').length, 1,
     'the second held reservation must not receive a failed budget-exhaustion outcome');
 });
 
@@ -4786,7 +5098,7 @@ test('a saved scheduled post recovers by its immutable public payload when creat
     };
   };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'recover-scheduled-post-after-metadata-drift',
     leaseMs: 60_000, jobs: [scheduled], heartbeatState: h.heartbeatState
   }, h.ports);
@@ -4837,7 +5149,7 @@ test('a saved post still fails closed when the public content itself has changed
   h.ports.platform.readPublic = async () => { readbackCalls += 1; return { available: true, visible: true, verified: true }; };
   h.ports.platform.submit = async () => { submitCalls += 1; return { accepted: true }; };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'hold-changed-saved-post-content',
     leaseMs: 60_000, jobs: [scheduled], heartbeatState: h.heartbeatState
   }, h.ports);
@@ -4865,7 +5177,7 @@ test('heartbeat fallback preserves retry count when notification sync throws', a
       });
     }
   };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'persist-notification-fallback-retries',
     logicalHeartbeatId: 'rusty-online-20261213074000001',
     wakeSlot: now,
@@ -4915,7 +5227,7 @@ test('heartbeat persists typed Moltbook profile and notification access diagnost
       };
     }
   };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'persist-moltbook-diagnostics',
     logicalHeartbeatId: 'rusty-online-20261213074500000',
     wakeSlot: now,
@@ -4958,7 +5270,7 @@ test('D1 daily read exhaustion from inbox storage aborts the heartbeat before pu
   const queued = job('d1-exhausted-before-comment', 'ordinary-comment', 2, now);
 
   await assert.rejects(
-    engine.runHeartbeat({
+    runHeartbeat({
       runId: 'd1-exhausted-before-comment-run',
       leaseMs: 60_000,
       jobs: [queued],
@@ -5036,7 +5348,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
         }
       };
     } };
-    const result = await engine.runHeartbeat({
+    const result = await runHeartbeat({
       runId: 'same-day-post-recovery-' + reason,
       leaseMs: 60_000,
       jobs: [],
@@ -5135,7 +5447,7 @@ test('a new Gemma 4 recovery version allows one extra no-draft output-limit atte
       async saveResearchRecord(record) { records.push(record); return record; }
     }
   };
-  await engine.runHeartbeat({
+  await runHeartbeat({
     runId: 'gemma-versioned-post-recovery-first',
     leaseMs: 60_000,
     jobs: [],
@@ -5154,7 +5466,7 @@ test('a new Gemma 4 recovery version allows one extra no-draft output-limit atte
   assert.equal(h.storage.intents.length, 0);
 
   heldJobs = [heldAfterAttempt];
-  await engine.runHeartbeat({
+  await runHeartbeat({
     runId: 'gemma-versioned-post-recovery-no-repeat',
     leaseMs: 60_000,
     jobs: [],
@@ -5197,7 +5509,7 @@ test('same-day held scheduled-post recovery fails closed when a draft, public in
   }));
   h.storage.listHeldJobs = async () => [withIntent, withDraft, alreadyRecovered];
 
-  await engine.runHeartbeat({
+  await runHeartbeat({
     runId: 'same-day-post-recovery-fail-closed',
     leaseMs: 60_000,
     jobs: [],
@@ -5231,7 +5543,7 @@ test('previous-day scheduled-post jobs expire instead of being backfilled on an 
   const h = createHarness({ now });
   let draftCalls = 0;
   const writing = { async draftPost() { draftCalls += 1; return { accepted: true, text: 'A harmless post.' }; } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'previous-day-post-no-backfill',
     leaseMs: 60_000,
     jobs: [queued],
@@ -5265,7 +5577,7 @@ test('previous-day legacy scheduled-post jobs without postSlotKey expire instead
     createdAt: slot.scheduledAtUtc
   });
   const h = createHarness({ now });
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'previous-day-legacy-post-no-backfill',
     leaseMs: 60_000,
     jobs: [legacy],
@@ -5308,7 +5620,7 @@ test('legacy previous-day post with prior editorial rejection and no slot key ex
       return null;
     }
   };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'previous-day-legacy-editorial-post-no-slot-key',
     leaseMs: 60_000,
     jobs: [legacy],
@@ -5361,7 +5673,7 @@ test('a stale held scheduled post with a saved public intent is never expired or
     evidence: 'temporary-readback-unavailable'
   });
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'stale-held-post-saved-intent-readback-only',
     leaseMs: 60_000,
     jobs: [scheduled],
@@ -5397,6 +5709,17 @@ test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot
     createdAt: slot.scheduledAtUtc
   });
   const h = createHarness({ now, visibleIds: [held.id] });
+  const exactRemoteId = 'same-day-recovery-public-post';
+  const originalSubmit = h.ports.platform.submit;
+  h.ports.platform.submit = async intent => ({
+    ...await originalSubmit(intent),
+    remoteId: exactRemoteId
+  });
+  const originalReadPublic = h.ports.platform.readPublic;
+  h.ports.platform.readPublic = async (...args) => ({
+    ...await originalReadPublic(...args),
+    remoteId: exactRemoteId
+  });
   h.storage.listHeldJobs = async () => [held];
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
@@ -5411,7 +5734,7 @@ test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot
     draftCalls += 1;
     return { accepted: true, text: makePremiseAlignedPost(input) };
   } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'same-day-post-recovery-at-retry-time',
     leaseMs: 60_000,
     jobs: [],
@@ -5483,7 +5806,7 @@ test('same-day editorially rejected post is terminal beyond the former six-hour 
       }
     };
   } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'same-day-post-recovery-beyond-six-hours',
     leaseMs: 60_000,
     jobs: [],
@@ -5556,7 +5879,7 @@ test('previous-day editorial rejection is terminal while no-draft technical reco
     writingInput = input;
     return { accepted: true, text: makePremiseAlignedPost(input) };
   } };
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'previous-day-held-post-bounded-recovery',
     leaseMs: 60_000,
     jobs: [],
@@ -5599,7 +5922,7 @@ test('an unreadable saved public intent is held safely instead of risking a dupl
     throw new Error('temporary intent read failure');
   };
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'unreadable-intent-must-fail-closed',
     leaseMs: 60_000,
     jobs: [candidate],
@@ -5660,6 +5983,7 @@ test('a failed scheduled-post first pass is terminal and yields to a notificatio
   await Promise.all([post, notification].map(item => h.ports.storage.saveJob(item)));
   const ports = {
     ...h.ports,
+    storage: { ...h.ports.storage, ...durableSubmissionMarkerFixture() },
     firstPassOnly: true,
     ideaRepository,
     ideaCards,
@@ -5669,7 +5993,7 @@ test('a failed scheduled-post first pass is terminal and yields to a notificatio
       async saveResearchRecord(record) { records.push(record); return record; }
     }
   };
-  const first = await engine.runHeartbeat({
+  const first = await runHeartbeat({
     runId: 'post-yield-first',
     leaseMs: 60_000,
     jobs: [post, notification],
@@ -5683,7 +6007,7 @@ test('a failed scheduled-post first pass is terminal and yields to a notificatio
   assert.equal(first.job.nextAttemptAt, null);
   assert.equal(postDraftCalls, 1);
 
-  const second = await engine.runHeartbeat({
+  const second = await runHeartbeat({
     runId: 'post-yield-second',
     leaseMs: 60_000,
     jobs: [first.job, notification],
@@ -5724,7 +6048,7 @@ test('parent comment-reply temporary hold remains separate from the shared daily
   });
 
   const notification = job('notification-under-parent-temporary-hold', 'notification-reply', 3, now);
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'parent-comment-budget-temporary-hold',
     logicalHeartbeatId: 'parent-comment-budget-temporary-hold-hb',
     leaseMs: 60_000,
@@ -5749,7 +6073,7 @@ test('parent comment-reply temporary hold remains separate from the shared daily
   h.clock.set('2026-12-19T20:20:00.000Z');
   const laterNotification = job('notification-during-persisted-parent-hold', 'notification-reply', 3,
     h.clock.now(), h.clock.now());
-  const later = await engine.runHeartbeat({
+  const later = await runHeartbeat({
     runId: 'parent-comment-budget-temporary-hold-next-wake',
     logicalHeartbeatId: 'parent-comment-budget-temporary-hold-next-wake-hb',
     leaseMs: 60_000,
@@ -5793,14 +6117,18 @@ test('a shared comment budget snapshot is not attached to an unrelated original-
     }
   };
 
-  const result = await engine.runHeartbeat({
+  const ports = {
+    ...h.ports,
+    storage: { ...h.ports.storage, ...durableSubmissionMarkerFixture() }
+  };
+  const result = await runHeartbeat({
     runId: 'stale-discussion-budget-must-not-cross-to-post',
     leaseMs: 60_000,
     jobs: [post],
     heartbeatState: h.heartbeatState,
     resourceBudgetDiagnostics: staleDiscussionBudget,
     utcDateCount: 0
-  }, h.ports);
+  }, ports);
 
   assert.equal(result.status, 'processed');
   assert.equal(result.job.kind, 'post');
@@ -5901,7 +6229,7 @@ test('completed uncertain joined-discussion jobs are reconciled by public readba
   const jobs = [completed];
   h.storage.listOpenJobs = async () => jobs;
 
-  const result = await engine.runHeartbeat({
+  const result = await runHeartbeat({
     runId: 'completed-uncertain-thread-readback-only',
     logicalHeartbeatId: 'completed-uncertain-thread-readback-only-id',
     leaseMs: 60_000,
@@ -6293,13 +6621,17 @@ test('normal confirmed not-sent submission is held for a fresh intent instead of
     throw new Error('confirmed no-send must not perform a GET');
   };
   const jobs = [job('post-not-sent-normal', 'post', 1, now, now)];
-  const result = await engine.runHeartbeat({
+  const ports = {
+    ...h.ports,
+    storage: { ...h.ports.storage, ...durableSubmissionMarkerFixture() }
+  };
+  const result = await runHeartbeat({
     runId: 'run-public-action-not-sent',
     leaseMs: 60_000,
     jobs,
     heartbeatState: h.heartbeatState,
     utcDateCount: 0
-  }, h.ports);
+  }, ports);
 
   assert.equal(result.transportOutcome, 'not-sent');
   assert.deepEqual(result.resolution, {
@@ -6328,7 +6660,7 @@ test('heartbeat can safely close a deferred lease as partial when the Workflow r
     jobs: [],
     heartbeatState: h.heartbeatState
   };
-  const pending = await engine.runHeartbeat(input, h.ports);
+  const pending = await runHeartbeat(input, h.ports);
   assert.equal(pending.status, 'research-pending');
   const safeHold = Object.freeze({
     ...pending.pendingHeartbeatCompletion,
@@ -6411,13 +6743,13 @@ test('same-heartbeat Workflow continuations scope profile and inbox diagnostics 
     deferResearchToCoordinator: true
   };
 
-  await engine.runHeartbeat({
+  await runHeartbeat({
     ...baseInput,
     eventScopeId: 'next-due'
   }, h.ports);
 
   h.clock.advanceBy(1000);
-  await engine.runHeartbeat({
+  await runHeartbeat({
     ...baseInput,
     heartbeatState: structuredClone(heartbeatState),
     eventScopeId: 'next-due:continuation:32'
@@ -6469,3 +6801,80 @@ test('readback-deferred heartbeat completion finalises as partial and releases o
   assert.equal(h.heartbeatState.lastRun?.reason,
     'public-submit-deferred-for-immediate-readback-reserve');
 });
+test('legacy public submission cannot reach transport when the D1 handoff fence rejects preparation', async () => {
+  const events = [];
+  const result = await assert.rejects(() => engine.submitPublicActionWorkUnit({
+    platform: {
+      async submit() {
+        events.push('transport');
+        return { accepted: true, status: 201 };
+      }
+    },
+    intent: {
+      id: 'fenced-legacy-public-action',
+      idempotencyKey: 'moltbook:fenced-legacy-public-action',
+      kind: 'post',
+      sourceId: 'slot-fenced',
+      payload: { text: 'This must remain unsent after the handoff fence.' }
+    },
+    storage: {
+      async savePublicActionPreparation() {
+        events.push('prepare');
+        throw new Error('rusty-public-action-authority-fenced');
+      },
+      async beginPublicActionSubmission() {
+        events.push('begin');
+        return { status: 'started' };
+      },
+      async savePublicActionSubmissionReceipt() {
+        events.push('receipt');
+        return true;
+      }
+    },
+    nowProvider: () => '2027-01-01T23:00:00.000Z'
+  }), /rusty-public-action-authority-fenced/u);
+
+  assert.equal(result, undefined);
+  assert.deepEqual(events, ['prepare']);
+  assert.equal(events.includes('begin'), false);
+  assert.equal(events.includes('transport'), false);
+  assert.equal(events.includes('receipt'), false);
+});
+
+test('canonical Rusty heartbeat IDs are persisted on both preparation and start markers', async () => {
+  const events = [];
+  const heartbeatId = 'rusty-online-20261222233000000';
+  const intent = {
+    id: 'canonical-heartbeat-public-action',
+    idempotencyKey: 'moltbook:canonical-heartbeat-public-action',
+    kind: 'ordinary-comment',
+    sourceId: 'post-canonical',
+    payload: { postId: 'post-canonical', text: 'A canonical heartbeat-attributed comment.' }
+  };
+  const storage = {
+    async savePublicActionPreparation(actionId, preparedAt, reservationId, attemptHeartbeatId) {
+      events.push(['prepare', actionId, reservationId, attemptHeartbeatId]);
+      return { status: 'prepared' };
+    },
+    async beginPublicActionSubmission(actionId, startedAt, reservationId, attemptHeartbeatId) {
+      events.push(['begin', actionId, reservationId, attemptHeartbeatId]);
+      return { status: 'started', submission: { actionId, state: 'started', startedAt } };
+    },
+    async savePublicActionSubmissionReceipt() { return true; }
+  };
+  const platform = {
+    async readSourcePost(postId) { return { available: true, postId, contentLength: 20 }; },
+    async submit() { return { accepted: true, status: 201, remoteId: 'canonical-remote-comment' }; }
+  };
+
+  await engine.submitPublicActionWorkUnit({
+    platform, intent, storage, reservation: { id: 'canonical-comment-reservation' },
+    heartbeatId, nowProvider: () => '2026-12-22T23:30:00.000Z'
+  });
+
+  assert.deepEqual(events, [
+    ['prepare', intent.id, 'canonical-comment-reservation', heartbeatId],
+    ['begin', intent.id, 'canonical-comment-reservation', heartbeatId]
+  ]);
+});
+

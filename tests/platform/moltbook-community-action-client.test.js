@@ -896,10 +896,9 @@ test('vote transport supports post upvotes/downvotes and comment upvotes only', 
   assert.equal(fake.calls.length, 3);
 });
 
-test('vote transport treats HTTP 409 as already voted, supports post downvotes and refuses comment downvotes', async () => {
+test('vote submission treats HTTP 409 as already voted and exposes no unguarded direct vote port', async () => {
   const fake = fakeFetch([
-    response({ success: false, error: 'Already voted' }, { status: 409 }),
-    response({ success: true, data: { voted: true } })
+    response({ success: false, error: 'Already voted' }, { status: 409 })
   ]);
   const client = createMoltbookCommunityActionClient({
     apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl
@@ -913,14 +912,9 @@ test('vote transport treats HTTP 409 as already voted, supports post downvotes a
   await assert.rejects(() => client.submit(intent('vote', {
     targetType: 'comment', targetId: 'comment-1', direction: 'down'
   }, 'unsupported-comment-downvote')), /Comment downvotes are not supported/u);
-  const postDownvote = await client.vote({
-    targetType: 'post', targetId: 'post-3', direction: 'down'
-  });
-  assert.equal(postDownvote.accepted, true);
-  assert.equal(postDownvote.voteAccepted, true);
-  assert.equal(postDownvote.direction, 'down');
-  assert.equal(fake.calls.at(-1).url.pathname, '/api/v1/posts/post-3/downvote');
-  assert.equal(fake.calls.length, 2);
+  assert.equal(client.vote, undefined,
+    'votes must not be callable through a direct unmarked POST port');
+  assert.equal(fake.calls.length, 1);
 });
 
 test('vote transport preserves rate-limit response and never retries it', async () => {

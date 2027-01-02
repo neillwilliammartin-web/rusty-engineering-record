@@ -1,4 +1,5 @@
 export const PUBLIC_ACTION_MIN_GAP_MS = 21_000;
+export const POST_COOLDOWN_MS = 30 * 60_000;
 
 const transports = new Set(['accepted', 'rejected', 'timeout', 'unknown-before-recovery', 'not-sent', 'disabled']);
 const readbacks = new Set(['visible', 'visible-unverified', 'not-visible', 'unavailable']);
@@ -43,9 +44,8 @@ export function resolvePublicAction(intent, transportOutcome, publicReadback) {
   if (!readbacks.has(publicReadback)) throw new TypeError('unknown public readback');
 
   if (publicReadback === 'visible-unverified') {
-    // Exact public listing/readback is publication success. The badge remains
-    // separate verification metadata and is required only for positive-example
-    // capture; its absence must never hold or resend visible content.
+    // The caller uses this value only after exact public listing is confirmed.
+    // A missing green badge is separate challenge metadata, not a publication hold.
     return { state: 'visible', retryable: false, reason: 'public-readback-confirmed' };
   }
   if (publicReadback === 'visible') {

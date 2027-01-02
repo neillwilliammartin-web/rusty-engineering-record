@@ -27,6 +27,23 @@ test('rejects invalid jobs and duplicate IDs or idempotency keys', () => {
   assert.throws(() => registry.add(jobs.createJob({ id: 'j1', idempotencyKey: 'other', priority: 2, reason: 'three' })), /id/i);
 });
 
+test('cancels a superseded public job terminally without leaving a retry time', () => {
+  const queued = jobs.createJob({
+    id: 'notification-superseded-ordinary-comment',
+    idempotencyKey: 'notification-superseded-ordinary-comment',
+    priority: 2,
+    reason: 'ordinary comment queued before notification reply'
+  });
+  const running = jobs.transitionJob(queued, 'running');
+  const cancelled = jobs.transitionJob(running, 'cancelled', {
+    reason: 'source-handled-by-notification-lane'
+  });
+  assert.equal(cancelled.state, 'cancelled');
+  assert.equal(cancelled.reason, 'source-handled-by-notification-lane');
+  assert.equal(cancelled.nextAttemptAt, null);
+  assert.throws(() => jobs.transitionJob(cancelled, 'queued'), /transition/i);
+});
+
 test('allows safe state transitions and rejects completed-job retries', () => {
   assert.equal(typeof jobs.transitionJob, 'function');
   const queued = jobs.createJob({ id: 'j', idempotencyKey: 'k', priority: 1, reason: 'queued' });

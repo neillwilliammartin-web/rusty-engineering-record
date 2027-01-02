@@ -3215,7 +3215,7 @@ function findStructuredSolverPayload(value, depth = 0) {
 }
 
 export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL, fallbackModel = FALLBACK_CHALLENGE_SOLVER_MODEL, providerModel = null, fallbackAttempted = false, firstPassOnly = false, allowProviderFallback = true } = {}) {
-  return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
+  return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0, actionId = null } = {}) => {
     const independent = pass % 2 === 1
       ? 'Independent parse A: find each full source number phrase and operation cue; prove two distinct operands.'
       : 'Independent parse B: start at the final question, then independently locate both operands and operation cue.';
@@ -3289,6 +3289,9 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const prompt = basePrompt.replace('\nPuzzle:', '\n' + completeLessons + '\nPuzzle:');
     if (prompt.length > 2_200) return null;
     const solverInput = activeModel => ({
+      reservationScopeId: typeof actionId === 'string' && actionId.trim()
+        ? `verification:${actionId.trim()}:pass-${Math.max(1, Math.trunc(Number(pass) || 1))}:repair-${Math.max(0, Math.trunc(Number(repairAttempt) || 0))}`
+        : null,
       messages: [{ role: 'user', content: prompt }],
       temperature: 0,
       // Workers AI uses max_completion_tokens for GPT-OSS and max_tokens for
@@ -3735,7 +3738,7 @@ export function createMoltbookVerificationHandler({
     // result settles; one slow solver must not delay learning from the other.
     const settled = await Promise.all([1, 2].map(async pass => {
       try {
-        const raw = await solveChallenge(challenge.challengeText, { pass, previousFailures });
+        const raw = await solveChallenge(challenge.challengeText, { pass, previousFailures, actionId });
         const output = deriveGroundedEvidence(normalizeChallengeSolverOutput(raw), challenge.challengeText);
         const solution = checkedSolution(output, challenge.challengeText);
         const attempt = summarizeSolverOutput(output, pass, challenge.challengeText);
@@ -3782,7 +3785,7 @@ export function createMoltbookVerificationHandler({
         if (expiry <= clock() + 5_000) continue;
         const retryPass = index === 0 ? 5 : 6;
         try {
-          const raw = await solveChallenge(challenge.challengeText, { pass: retryPass, previousFailures });
+          const raw = await solveChallenge(challenge.challengeText, { pass: retryPass, previousFailures, actionId });
           const output = deriveGroundedEvidence(normalizeChallengeSolverOutput(raw), challenge.challengeText);
           const solution = checkedSolution(output, challenge.challengeText);
           const attempt = summarizeSolverOutput(output, retryPass, challenge.challengeText);
@@ -3907,7 +3910,8 @@ export function createMoltbookVerificationHandler({
           repairOutput = await solveChallenge(challenge.challengeText, {
             pass: repairPass,
             previousFailures: repairLearning,
-            repairAttempt: 1
+            repairAttempt: 1,
+            actionId
           });
         } catch (error) {
           if (isD1DailyResourceLimitError(error)) throw error;

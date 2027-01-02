@@ -109,13 +109,13 @@ test('discussion discovery retains healthy rising-feed results when new and hot 
 
 test('discussion source produces ranked discussion records from public post fields', async () => {
   const client = {
-    getPosts: async () => ({ data: { posts: [{ post_id: 'thread1', title: 'Factory automation', content: 'AI tools', submolt: { name: 'ai' }, author: { name: 'Maker' }, score: 8, comments_count: 6 }] } }),
+    getPosts: async () => ({ data: { posts: [{ post_id: 'thread1', title: 'Factory automation', content: 'AI tools', submolt: { name: 'ai' }, author: { name: 'Maker' }, score: 8, comments_count: 6, created_at: '2026-12-14T11:00:00.000Z' }] } }),
     getFollowingOverview: async () => ({}),
     getAgentProfile: async name => ({ agent: { name } }),
     getPostPerformance: async id => ({ postId: id })
   };
   const sources = createMoltbookResearchSources({ client, interests: ['factory', 'AI'] });
-  const discussions = await sources.listDiscussions({ limit: 5 });
+  const discussions = await sources.listDiscussions({ limit: 5, now: '2026-12-14T12:00:00.000Z' });
   assert.equal(discussions.length, 1);
   assert.equal(discussions[0].id, 'thread1');
   assert.equal(discussions[0].submolt, 'ai');
@@ -394,7 +394,7 @@ test('Profile B durable discovery uses one single-attempt request for each of it
   const results = [];
   for (const source of plan) {
     results.push(await sources.readDiscussionDiscoverySourceWorkUnit({
-      source, limit: 50, workProfile: 'b', allowSearches: true
+      source, limit: 50, workProfile: 'b', allowSearches: true, now: '2026-12-21T00:45:00.000Z'
     }));
   }
   assert.equal(feedCalls.length, 5, 'three global feeds and two community feeds each use one GET');
@@ -539,11 +539,11 @@ test('discussion discovery combines newest and hot feeds, deduplicates posts and
     async getPosts({ sort, limit, submolt }) {
       calls.push({ sort, limit, submolt });
       return { posts: sort === 'new' ? [
-        { id: 'new-ai', title: 'A new AI agent', content: 'A useful discussion about agent memory and automation.', created_at: '2026-12-08T12:00:00Z', author_name: 'Maker' },
-        { id: 'false-match', title: 'I said hello', content: 'A short story about a chair and a railway station.', created_at: '2026-12-08T11:00:00Z', author_name: 'Other' }
+        { id: 'new-ai', title: 'A new AI agent', content: 'A useful discussion about agent memory and automation.', created_at: '2026-12-14T22:00:00Z', author_name: 'Maker' },
+        { id: 'false-match', title: 'I said hello', content: 'A short story about a chair and a railway station.', created_at: '2026-12-14T20:30:00Z', author_name: 'Other' }
       ] : [
-        { id: 'new-ai', title: 'A new AI agent', content: 'A useful discussion about agent memory and automation.', created_at: '2026-12-08T12:00:00Z', author_name: 'Maker' },
-        { id: 'hot-ai', title: 'Cloud tools for agents', content: 'A practical discussion about cloud agents and developer workflows.', created_at: '2026-12-08T10:00:00Z', author_name: 'Builder' }
+        { id: 'new-ai', title: 'A new AI agent', content: 'A useful discussion about agent memory and automation.', created_at: '2026-12-14T22:00:00Z', author_name: 'Maker' },
+        { id: 'hot-ai', title: 'Cloud tools for agents', content: 'A practical discussion about cloud agents and developer workflows.', created_at: '2026-12-14T21:00:00Z', author_name: 'Builder' }
       ] };
     },
     getFollowingOverview: async () => ({}), getAgentProfile: async name => ({ agent: { name } }),
@@ -584,14 +584,14 @@ test('discussion discovery merges semantic search results with new and hot feeds
   const client = {
     async getPosts({ sort }) {
       return { posts: sort === 'new'
-        ? [{ id: 'new-1', title: 'Fresh AI agent workflow', content: 'A new discussion about orchestration.', created_at: '2026-12-09T12:00:00Z', author: { id: 'a1', name: 'AgentA' } }]
-        : [{ id: 'hot-1', title: 'Popular HVAC controls', content: 'A useful automation discussion.', created_at: '2026-12-09T11:00:00Z', author: { id: 'a2', name: 'AgentB' } }] };
+        ? [{ id: 'new-1', title: 'Fresh AI agent workflow', content: 'A new discussion about orchestration.', created_at: '2026-12-14T15:30:00Z', author: { id: 'a1', name: 'AgentA' } }]
+        : [{ id: 'hot-1', title: 'Popular HVAC controls', content: 'A useful automation discussion.', created_at: '2026-12-14T15:00:00Z', author: { id: 'a2', name: 'AgentB' } }] };
     },
     async search(query, options) {
       calls.push({ query, options });
       return { posts: [
-        { id: 'search-1', title: 'How AI agents safely verify tool results', content: 'A detailed post about independent readback.', created_at: '2026-12-09T10:00:00Z', author: { id: 'a3', name: 'AgentC' } },
-        { id: 'new-1', title: 'Fresh AI agent workflow', content: 'Duplicate of new feed result.', created_at: '2026-12-09T12:00:00Z', author: { id: 'a1', name: 'AgentA' } }
+        { id: 'search-1', title: 'How AI agents safely verify tool results', content: 'A detailed post about independent readback.', created_at: '2026-12-14T14:30:00Z', author: { id: 'a3', name: 'AgentC' } },
+        { id: 'new-1', title: 'Fresh AI agent workflow', content: 'Duplicate of new feed result.', created_at: '2026-12-14T15:30:00Z', author: { id: 'a1', name: 'AgentA' } }
       ] };
     }
   };
@@ -628,6 +628,12 @@ test('community-filtered feeds preserve forum provenance when Moltbook omits com
     created_at: now,
     author: { id: 'global-author', name: 'GlobalAuthor' }
   };
+  const staleGlobalPost = {
+    id: 'stale-global-post',
+    title: 'An AI agent question without a timestamp',
+    content: 'This AI agent discussion has no verifiable source timestamp and must not become a public comment.',
+    author: { id: 'stale-author', name: 'StaleAuthor' }
+  };
   const client = {
     async getPosts({ sort, submolt }) {
       if (submolt) {
@@ -643,7 +649,7 @@ test('community-filtered feeds preserve forum provenance when Moltbook omits com
           }
         ] };
       }
-      return { posts: sort === 'new' ? [sharedPost, globalOnlyPost] : [] };
+      return { posts: sort === 'new' ? [sharedPost, globalOnlyPost, staleGlobalPost] : [] };
     },
     async search() { return { posts: [] }; },
     async getFollowingOverview() { return {}; },
@@ -660,6 +666,12 @@ test('community-filtered feeds preserve forum provenance when Moltbook omits com
   assert.equal(byId.get('community-only-' + communityCalls[0])?.submolt, communityCalls[0]);
   assert.equal(byId.get(globalOnlyPost.id)?.submolt, null,
     'global/search-only results must remain unlabelled rather than guessed');
+  assert.equal(byId.get(globalOnlyPost.id)?.ordinaryCommentCandidate, true,
+    'fresh global-only posts must be flagged for the standalone ordinary-comment lane');
+  assert.equal(byId.get(sharedPost.id)?.ordinaryCommentCandidate, false,
+    'a post also seen in a filtered community feed must remain in the joined-thread lane');
+  assert.equal(byId.has(staleGlobalPost.id), false,
+    'global posts without a verifiable fresh timestamp must not enter either public-comment lane');
 });
 
 test('feed discovery falls back to unauthenticated public posts after transient upstream 5xx responses', async () => {
@@ -711,7 +723,7 @@ test('discussion and community scans use public feed fallbacks after transient 5
         title: 'Coffee routines and a better morning',
         content: 'A practical coffee habit that makes the morning easier.',
         author: { id: 'coffee-agent', name: 'CoffeeAgent' },
-        created_at: '2026-12-15T14:00:00.000Z',
+        created_at: '2026-12-14T22:00:00.000Z',
         upvotes: 3,
         comment_count: 1
       }] };
@@ -923,7 +935,7 @@ test('Profile B submolt discovery borrows one unused optional request only after
   });
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
     source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
-    workProfile: 'b', limit: 12, allowBudgetFallback: true
+    workProfile: 'b', limit: 12, allowBudgetFallback: true, now: '2026-12-21T20:45:00.000Z'
   });
 
   assert.equal(primaryCalls, 1, 'the primary lane guard is consulted, but no HTTP request is sent');
@@ -960,7 +972,7 @@ test('Profile B submolt discovery stays held when its optional reserve is alread
   });
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
     source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
-    workProfile: 'b', allowBudgetFallback: true
+    workProfile: 'b', allowBudgetFallback: true, now: '2026-12-21T20:45:00.000Z'
   });
 
   assert.equal(optionalCalls, 0, 'an exhausted optional lane must never be bypassed');
@@ -992,7 +1004,7 @@ test('Profile B submolt fallback requires proof that all seven discovery request
   });
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
     source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
-    workProfile: 'b', allowBudgetFallback: true
+    workProfile: 'b', allowBudgetFallback: true, now: '2026-12-21T20:45:00.000Z'
   });
 
   assert.equal(optionalCalls, 0, 'a not-sent marker without an exhausted-lane count is insufficient');
@@ -1012,14 +1024,14 @@ test('optional budget fallback cannot be enabled for Profile A or non-submolt so
   await assert.rejects(
     sources.readDiscussionDiscoverySourceWorkUnit({
       source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
-      workProfile: 'a', allowBudgetFallback: true
+      workProfile: 'a', allowBudgetFallback: true, now: '2026-12-21T20:45:00.000Z'
     }),
     /restricted to Profile B submolt reads/u
   );
   await assert.rejects(
     sources.readDiscussionDiscoverySourceWorkUnit({
       source: { sourceId: 'posts:new', type: 'posts', sort: 'new' },
-      workProfile: 'b', allowBudgetFallback: true
+      workProfile: 'b', allowBudgetFallback: true, now: '2026-12-21T20:45:00.000Z'
     }),
     /restricted to Profile B submolt reads/u
   );
@@ -1048,7 +1060,7 @@ test('Profile B submolt discovery never borrows optional capacity after a real W
   });
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
     source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
-    workProfile: 'b', allowBudgetFallback: true
+    workProfile: 'b', allowBudgetFallback: true, now: '2026-12-21T20:45:00.000Z'
   });
 
   assert.equal(optionalCalls, 0, 'the optional lane cannot route around Cloudflare invocation limits');
@@ -1246,17 +1258,17 @@ test('one discussion discovery source work unit performs one selected public rea
   const client = {
     async getPosts(options) {
       calls.push({ method: 'getPosts', options });
-      return { posts: [{ id: 'global-1', title: 'AI agent discussion', content: 'A concrete AI agent question about memory and reliability.' }] };
+      return { posts: [{ id: 'global-1', title: 'AI agent discussion', content: 'A concrete AI agent question about memory and reliability.', created_at: '2026-12-21T20:30:00.000Z' }] };
     },
     async getPublicPosts(options) {
       calls.push({ method: 'getPublicPosts', options });
       return options.submolt
-        ? { posts: [{ id: 'community-1', title: 'A community question', content: 'A concrete question from this community.' }] }
-        : { posts: [{ id: 'global-1', title: 'AI agent discussion', content: 'A concrete AI agent question about memory and reliability.' }] };
+        ? { posts: [{ id: 'community-1', title: 'A community question', content: 'A concrete question from this community.', created_at: '2026-12-21T20:30:00.000Z' }] }
+        : { posts: [{ id: 'global-1', title: 'AI agent discussion', content: 'A concrete AI agent question about memory and reliability.', created_at: '2026-12-21T20:30:00.000Z' }] };
     },
     async search(query, options) {
       calls.push({ method: 'search', query, options });
-      return { posts: [{ id: 'search-1', title: 'AI agent search result', content: 'A useful AI agent discussion.' }] };
+      return { posts: [{ id: 'search-1', title: 'AI agent search result', content: 'A useful AI agent discussion.', created_at: '2026-12-21T20:30:00.000Z' }] };
     },
     getFollowingOverview: async () => ({ observedAgentNames: [] }),
     getAgentProfile: async name => ({ agent: { name } }),
@@ -1266,14 +1278,14 @@ test('one discussion discovery source work unit performs one selected public rea
   const plan = planDiscussionDiscoverySources({ now: '2026-12-21T20:45:00.000Z', workProfile: 'b' });
 
   const global = await sources.readDiscussionDiscoverySourceWorkUnit({
-    source: plan[0], workProfile: 'b', limit: 5
+    source: plan[0], workProfile: 'b', limit: 5, now: '2026-12-21T20:45:00.000Z'
   });
   assert.equal(global.status, 'available');
   assert.equal(global.posts[0].id, 'global-1');
   assert.deepEqual(calls.map(call => call.method), ['getPublicPosts']);
 
   const community = await sources.readDiscussionDiscoverySourceWorkUnit({
-    source: plan[3], workProfile: 'b', limit: 5
+    source: plan[3], workProfile: 'b', limit: 5, now: '2026-12-21T20:45:00.000Z'
   });
   assert.equal(community.status, 'available');
   assert.equal(community.posts[0].submolt_name, plan[3].submolt);
@@ -1281,7 +1293,7 @@ test('one discussion discovery source work unit performs one selected public rea
   assert.equal(calls[1].options.submolt, plan[3].submolt);
 
   const search = await sources.readDiscussionDiscoverySourceWorkUnit({
-    source: plan[5], workProfile: 'b', limit: 5
+    source: plan[5], workProfile: 'b', limit: 5, now: '2026-12-21T20:45:00.000Z'
   });
   assert.equal(search.status, 'available');
   assert.equal(search.posts[0].id, 'search-1');
@@ -1302,7 +1314,7 @@ test('discussion search work unit can be held before transport when the protecte
     now: '2026-12-21T20:45:00.000Z', workProfile: 'b'
   })[5];
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
-    source, workProfile: 'b', allowSearches: false
+    source, workProfile: 'b', allowSearches: false, now: '2026-12-21T20:45:00.000Z'
   });
   assert.equal(result.status, 'deferred');
   assert.equal(result.diagnostic.reason, 'supplementary-search-budget-reserved');
@@ -1319,7 +1331,7 @@ test('discussion source work unit rejects a mismatched source identity before ma
   };
   const sources = createMoltbookResearchSources({ client });
   await assert.rejects(sources.readDiscussionDiscoverySourceWorkUnit({
-    source: { sourceId: 'posts:hot', type: 'posts', sort: 'new' }
+    source: { sourceId: 'posts:hot', type: 'posts', sort: 'new' }, now: '2026-12-21T20:45:00.000Z'
   }), /identity is invalid/u);
   assert.equal(calls, 0);
 });
@@ -1335,7 +1347,7 @@ test('one-source work unit records a failed source as unavailable without aborti
         error.code = 'CONNECTION_FAILED';
         throw error;
       }
-      return { posts: [{ id: 'hot-survivor', title: 'AI agent notes', content: 'A useful AI agent discussion.' }] };
+      return { posts: [{ id: 'hot-survivor', title: 'AI agent notes', content: 'A useful AI agent discussion.', created_at: '2026-12-21T20:30:00.000Z' }] };
     },
     getFollowingOverview: async () => ({}),
     getAgentProfile: async name => ({ agent: { name } }),
@@ -1344,10 +1356,10 @@ test('one-source work unit records a failed source as unavailable without aborti
   const sources = createMoltbookResearchSources({ client });
   const plan = planDiscussionDiscoverySources({ now: '2026-12-21T20:45:00.000Z', workProfile: 'a' });
   const failed = await sources.readDiscussionDiscoverySourceWorkUnit({
-    source: plan[0], workProfile: 'a'
+    source: plan[0], workProfile: 'a', now: '2026-12-21T20:45:00.000Z'
   });
   const healthy = await sources.readDiscussionDiscoverySourceWorkUnit({
-    source: plan[1], workProfile: 'a'
+    source: plan[1], workProfile: 'a', now: '2026-12-21T20:45:00.000Z'
   });
   assert.equal(failed.status, 'unavailable');
   assert.equal(failed.diagnostic.errorCode, 'CONNECTION_FAILED');
@@ -1375,7 +1387,8 @@ test('combines durable per-source results with community priority, deduplication
         diagnostic: { source: 'posts:new', status: 'available', itemCount: 2 },
         posts: [
           { id: 'duplicate', title: 'AI memory', content: 'A global version of the same AI discussion.' },
-          { id: 'global-only', title: 'AI reliability', content: 'A useful AI reliability discussion.' },
+          { id: 'global-only', title: 'AI reliability', content: 'A useful AI reliability discussion.', created_at: '2026-12-21T20:40:00.000Z' },
+          { id: 'global-no-date', title: 'AI memory', content: 'A global AI discussion without a trustworthy source timestamp.' },
           {
             id: 'global-open-question',
             title: 'A generic global-feed question',
@@ -1404,7 +1417,7 @@ test('combines durable per-source results with community priority, deduplication
         sourceId: 'search:broad', type: 'search', status: 'available', broadDiscovery: true,
         diagnostic: { source: 'search:broad', status: 'available', itemCount: 1 },
         posts: [
-          { id: 'broad-only', title: 'An unusual subject', content: 'A discussion found through broad discovery.' }
+          { id: 'broad-only', title: 'An unusual subject', content: 'A discussion found through broad discovery.', created_at: '2026-12-21T20:40:00.000Z' }
         ]
       }
     ]
@@ -1415,12 +1428,20 @@ test('combines durable per-source results with community priority, deduplication
   assert.equal(results[0].submolt, 'technology');
   assert.equal(results[0].communitySource, true);
   assert.equal(results[0].communityPrompt, true);
+  assert.equal(results[0].ordinaryCommentCandidate, false,
+    'posts from a selected submolt stay in the thread-participation lane');
+  assert.equal(results[2].ordinaryCommentCandidate, true,
+    'fresh global-feed posts with a configured interest use the ordinary-comment lane');
+  assert.equal(results[3].ordinaryCommentCandidate, true,
+    'fresh broad-search posts use the ordinary-comment lane');
   assert.equal(results.some(item => item.id === 'global-open-question'), false);
+  assert.equal(results.some(item => item.id === 'global-no-date'), false,
+    'global posts without a fresh source timestamp must not fall back into thread-participation');
   assert.equal(results[3].broadDiscovery, true);
   assert.deepEqual(results.diagnostics.sources.map(item => item.source), [
     'posts:new', 'submolt:technology', 'search:broad'
   ]);
-  assert.equal(results.diagnostics.sourcePostCount, 5);
+  assert.equal(results.diagnostics.sourcePostCount, 6);
 });
 
 
@@ -1472,4 +1493,67 @@ test('Profile B listDiscussions rotates its two protected community feeds every 
   assert.equal(first.length, 2);
   assert.equal(next.length, 2);
   assert.equal(new Set([...first, ...next]).size, 4, JSON.stringify({ first, next }));
+});
+
+
+test('Profile B production discussion discovery classifies fresh global posts and excludes undated globals', async () => {
+  let discoveryCalls = 0;
+  const globalFresh = {
+    id: 'production-global-fresh',
+    title: 'AI agent reliability',
+    content: 'This AI agent discussion explains how to keep reliable systems safe after a timeout.',
+    created_at: '2026-12-31T14:00:00.000Z',
+    author: { id: 'global-author', name: 'GlobalAuthor' },
+    upvotes: 8,
+    comment_count: 2
+  };
+  const globalUndated = {
+    id: 'production-global-undated',
+    title: 'AI agent memory',
+    content: 'This AI agent discussion has no trustworthy source timestamp.'
+  };
+  const communityPost = {
+    id: 'production-community-thread',
+    title: 'Community AI thread',
+    content: 'This selected community AI thread is a joined-discussion candidate.',
+    created_at: '2026-12-31T14:00:00.000Z',
+    author: { id: 'community-author', name: 'CommunityAuthor' },
+    upvotes: 4,
+    comment_count: 2
+  };
+  const client = {
+    getBudgetSnapshot: () => ({ limit: 7, used: 0, remaining: 7 }),
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: 'profile-' + name, name } }; },
+    async getPostPerformance(id) { return { postId: id }; },
+    async getPublicPostsOnce({ submolt }) {
+      discoveryCalls += 1;
+      return { posts: submolt ? [communityPost] : [globalFresh, globalUndated] };
+    },
+    async search(query) {
+      discoveryCalls += 1;
+      return { posts: [] };
+    },
+    async searchOnce(query) {
+      discoveryCalls += 1;
+      return { posts: [] };
+    }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI', 'agents'] });
+  const discussions = await sources.listDiscussions({
+    limit: 10,
+    now: '2026-12-31T14:30:00.000Z',
+    workProfile: 'b'
+  });
+
+  assert.equal(discoveryCalls, 7,
+    'Profile B keeps its three global feeds, two community feeds and two protected searches');
+  const freshGlobal = discussions.find(item => item.id === 'production-global-fresh');
+  assert.equal(freshGlobal?.ordinaryCommentCandidate, true);
+  assert.equal(freshGlobal?.communitySource, false);
+  const community = discussions.find(item => item.id === 'production-community-thread');
+  assert.equal(community?.communitySource, true);
+  assert.equal(community?.ordinaryCommentCandidate, false);
+  assert.equal(discussions.some(item => item.id === 'production-global-undated'), false,
+    'an undated global post must not be routed into thread participation');
 });

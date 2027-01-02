@@ -4880,3 +4880,27 @@ test('shirty is accepted as OCR for thirty only when a measurement unit follows'
   assert.notEqual(result.status, 'verified');
   assert.equal(submissions.length, 0, 'an ordinary adjective must not become an invented thirty');
 });
+test('verification solver scopes each independent pass and correction to the durable action ID', async () => {
+  const captured = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(_model, input) {
+      captured.push(input.reservationScopeId);
+      return { response: JSON.stringify({
+        operandA: 12, operandB: 8, operator: '+', confidence: 1,
+        aE: '12 red counters', bE: '8 blue counters', opE: 'altogether',
+        qE: 'How many counters are in the box altogether?'
+      }) };
+    }
+  }, { firstPassOnly: true, allowProviderFallback: false });
+  const puzzle = 'A box contains 12 red counters and 8 blue counters. How many counters are in the box altogether?';
+  await solver(puzzle, { actionId: 'public-action-123', pass: 1 });
+  await solver(puzzle, { actionId: 'public-action-123', pass: 2 });
+  await solver(puzzle, { actionId: 'public-action-123', pass: 1 });
+  await solver(puzzle, { actionId: 'public-action-123', pass: 3, repairAttempt: 1 });
+  assert.deepEqual(captured, [
+    'verification:public-action-123:pass-1:repair-0',
+    'verification:public-action-123:pass-2:repair-0',
+    'verification:public-action-123:pass-1:repair-0',
+    'verification:public-action-123:pass-3:repair-1'
+  ]);
+});

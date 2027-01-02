@@ -51,6 +51,7 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
   const repository = createInMemoryRepository({ clock: h.clock, limits });
   const events = h.events;
   const conversationRecords = [];
+  const submissionMarkers = new Map();
   const storage = {
     ...h.ports.storage,
     async saveResearchRecord(record) { conversationRecords.push(structuredClone(record)); return record; },
@@ -63,7 +64,52 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
     markCommunityActionUncertain: repository.markCommunityActionUncertain,
     settleCommunityAction: repository.settleCommunityAction,
     releaseCommunityAction: repository.releaseCommunityAction,
-    getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot
+    getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot,
+    async savePublicActionPreparation(actionId, preparedAt, usageReservationId, heartbeatId, communityReservationId) {
+      const current = submissionMarkers.get(actionId);
+      if (current?.state === 'readback-saved' && current.resolutionState === 'not-visible' &&
+          current.communityReservationId !== communityReservationId) {
+        const previousReservation = current.communityReservationId
+          ? await repository.getCommunityActionReservation(current.communityReservationId) : null;
+        if (previousReservation?.status === 'released') {
+          const marker = {
+            actionId, preparedAt, usageReservationId, heartbeatId, communityReservationId,
+            state: 'prepared'
+          };
+          submissionMarkers.set(actionId, marker);
+          return { status: 'prepared', submission: structuredClone(marker) };
+        }
+      }
+      if (current) return { status: current.state === 'prepared' ? 'already-prepared' : current.state, submission: structuredClone(current) };
+      const marker = { actionId, preparedAt, usageReservationId, heartbeatId, communityReservationId, state: 'prepared' };
+      submissionMarkers.set(actionId, marker);
+      return { status: 'prepared', submission: structuredClone(marker) };
+    },
+    async getPublicActionSubmission(actionId) {
+      const marker = submissionMarkers.get(actionId);
+      return marker ? structuredClone(marker) : null;
+    },
+    async beginPublicActionSubmission(actionId) {
+      const marker = submissionMarkers.get(actionId);
+      if (!marker || marker.state !== 'prepared') return { status: marker?.state ?? 'not-found' };
+      marker.state = 'started';
+      return { status: 'started', submission: structuredClone(marker) };
+    },
+    async savePublicActionSubmissionReceipt(actionId, receipt) {
+      const marker = submissionMarkers.get(actionId);
+      if (!marker || marker.state !== 'started') return false;
+      marker.state = 'receipt-saved';
+      marker.receipt = structuredClone(receipt);
+      return true;
+    },
+    async completePublicActionSubmissionReadback(actionId, resolution) {
+      const marker = submissionMarkers.get(actionId);
+      if (!marker || !['started', 'receipt-saved'].includes(marker.state)) return { status: 'conflict' };
+      if (resolution.state === 'uncertain') return { status: 'pending' };
+      marker.state = 'readback-saved';
+      marker.resolutionState = resolution.state;
+      return { status: 'completed' };
+    }
   };
   const visibleIds = new Set(visible);
   const calls = { submits: [], readbacks: [], readbackSubmissions: [], readbackOptions: [] };
@@ -79,7 +125,8 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
       calls.readbackSubmissions.push(structuredClone(submission));
       calls.readbackOptions.push(structuredClone(options));
       if (readback) return readback(intent, submission, options);
-      const isVisible = visibleIds.has(intent.id);
+      const parentJobId = intent.id.replace(/:community:\d+$/u, '');
+      const isVisible = visibleIds.has(intent.id) || visibleIds.has(parentJobId);
       const remoteId = submission?.remoteId ?? intent.id;
       return {
         available: true,
@@ -99,7 +146,7 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
       };
     }
   };
-  return { ports: { ...h.ports, storage, communityActions }, repository, calls, conversationRecords };
+  return { ports: { ...h.ports, storage, communityActions }, repository, calls, conversationRecords, submissionMarkers };
 }
 
 test('natural :45 Profile B blocks follows but can publish joined-thread comments', async () => {
@@ -128,7 +175,7 @@ test('natural :45 Profile B blocks follows but can publish joined-thread comment
   }
 
   const h = createHarness({ now: scheduledAt, saveIntent: true });
-  const { ports, calls } = communityPorts(h, { visible: ['profile-b-thread'] });
+  const { ports, calls, submissionMarkers } = communityPorts(h, { visible: ['profile-b-thread'] });
   const thread = makeJob('thread-participation', 'profile-b-thread', 2, { scheduledAt });
   const result = await runHeartbeat({
     runId: 'profile-b-thread-participation',
@@ -143,6 +190,25 @@ test('natural :45 Profile B blocks follows but can publish joined-thread comment
   }, ports);
   assert.equal(result.publicWrites, 1, 'Profile B may publish joined-thread comments');
   assert.equal(calls.submits.length, 1);
+  assert.equal(submissionMarkers.get(thread.id + ':community:1')?.state, 'readback-saved',
+    'community POST must pass through the durable prepared→started→receipt→readback marker');
+});
+
+test('community action fails closed when durable submission-start authority is missing', async () => {
+  const h = createHarness({ now, saveIntent: true });
+  const { ports, calls } = communityPorts(h);
+  delete ports.storage.beginPublicActionSubmission;
+  const job = makeJob('thread-participation', 'community-no-marker');
+  const result = await runHeartbeat({
+    runId: 'community-no-marker',
+    logicalHeartbeatId: 'community-no-marker',
+    leaseMs: 60_000,
+    jobs: [job],
+    heartbeatState: h.heartbeatState
+  }, ports);
+  assert.equal(calls.submits.length, 0);
+  assert.equal(result.publicWrites, 0);
+  assert.match(result.reason ?? '', /beginPublicActionSubmission/);
 });
 
 test('follow-agent readback-only recovery reuses its saved reservation and never submits', async () => {
@@ -294,7 +360,7 @@ test('readback-only thread recovery fails closed when its original reservation i
   await saveOriginalIntent(ports.storage, job);
   ports.storage.outcomes.push({
     actionId: job.id,
-    idempotencyKey: job.idempotencyKey,
+    idempotencyKey: job.payload.communityReservationKey,
     transportOutcome: 'accepted',
     publicReadback: 'unavailable',
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
@@ -388,7 +454,7 @@ test('heartbeat executes a self-checked discussion job with intent-before-send, 
   assert.equal(h.heartbeatState.lastPublicWriteAt, now);
 });
 
-test('publicly visible comments complete without a green badge', async () => {
+test('publicly visible comments without a green badge complete and consume a slot', async () => {
   const h = createHarness({ now });
   const { ports, calls, repository } = communityPorts(h, {
     submit: async () => ({
@@ -421,13 +487,15 @@ test('publicly visible comments complete without a green badge', async () => {
 
   assert.equal(result.job.state, 'completed');
   assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicVerificationStatus, 'unverified');
   assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.resolution.reason, 'public-readback-confirmed');
   assert.equal(result.resolution.retryable, false);
   assert.equal(calls.submits.length, 1, 'the visible comment is never submitted again');
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
-  assert.equal(snapshot.buckets.ordinary_comment.used, 1,
-    'a public-visible comment consumes the daily allowance even while its challenge is pending');
-  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 0);
+  assert.equal(snapshot.buckets.ordinary_comment.used, 1);
+  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 0,
+    'an exact public listing passes publication even without a green badge');
   assert.equal(snapshot.buckets.ordinary_comment.remaining, 49);
 });
 
@@ -503,10 +571,13 @@ test('full daily budget defers the job until 00:00 UTC without submitting', asyn
 
 test('reused pending reservation is reconciled by authoritative readback and never submitted twice', async () => {
   const h = createHarness({ now });
-  const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['recover-1'] });
   const base = makeJob('thread-participation', 'recover-1');
-  const job = createJob({ ...base, payload: { ...base.payload, followUp: true, followUpCount: 2, pendingReplyJobId: base.id, lastCommentCount: 4, lastCommentIds: ['human-4'], newCommentsSinceJoin: 3 } });
-  await repository.reserveCommunityAction({ idempotencyKey: `${job.idempotencyKey}:community:2026-12-07:first-attempt`, actionType: job.kind, now });
+  const reservationKey = `${base.idempotencyKey}:community:2026-12-07:first-attempt`;
+  const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['recover-1'] });
+  const job = createJob({ ...base, payload: { ...base.payload, communityReservationKey: reservationKey, followUp: true, followUpCount: 2, pendingReplyJobId: base.id, lastCommentCount: 4, lastCommentIds: ['human-4'], newCommentsSinceJoin: 3 } });
+  await saveOriginalIntent(ports.storage, job);
+  await saveOriginalIntent(ports.storage, job);
+  await repository.reserveCommunityAction({ idempotencyKey: reservationKey, actionType: job.kind, now });
   const savedSubmissionEvidence = {
     accepted: true,
     verificationRequired: false,
@@ -633,7 +704,7 @@ test('an accepted uncertain transport is never resent when recovery readback is 
   assert.equal(budget.buckets.ordinary_comment.remaining, 49);
 });
 
-test('reused uncertain action completes when exact thread listing confirms visibility without a badge', async () => {
+test('reused uncertain action completes on exact thread visibility without a green badge', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, {
     readback: async () => ({
@@ -672,20 +743,21 @@ test('reused uncertain action completes when exact thread listing confirms visib
 
   assert.equal(result.job.state, 'completed');
   assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.resolution.reason, 'reused-reservation-publicly-visible');
   assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicVerificationStatus, 'unverified');
   assert.equal(calls.readbacks.length, 1);
   assert.equal(calls.submits.length, 0, 'a visible item is never submitted again');
   assert.equal(ports.storage.outcomes.at(-1).publicReadback, 'visible');
   const budget = await repository.getCommunityActionBudgetSnapshot(now);
-  assert.equal(budget.buckets.ordinary_comment.used, 1,
-    'reconciled public visibility settles the allowance without changing the pending verification state');
+  assert.equal(budget.buckets.ordinary_comment.used, 1);
   assert.equal(budget.buckets.ordinary_comment.uncertain, 0);
   assert.equal(budget.buckets.ordinary_comment.remaining, 49);
 });
 
 
 // This regression deliberately proves recovery reads the original public item and never resubmits it.
-test('unknown-before-recovery thread participation is reconciled by readback only using its saved intent', async () => {
+test('unknown-before-recovery thread participation completes on exact public visibility without resubmitting', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, {
     readback: async () => ({
@@ -724,8 +796,10 @@ test('unknown-before-recovery thread participation is reconciled by readback onl
 
   assert.equal(result.job.state, 'completed');
   assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.resolution.reason, 'reused-reservation-publicly-visible');
   assert.equal(result.resolution.retryable, false);
   assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicVerificationStatus, 'unverified');
   assert.equal(calls.readbacks.length, 1);
   assert.equal(calls.submits.length, 0);
   assert.equal(result.publicWrites, 0);
@@ -875,7 +949,7 @@ test('original posts, discussion replies, notifications and follows run in the r
 test('a definitely unsent action releases its slot and can retry after 21 seconds with a new attempt key', async () => {
   const h = createHarness({ now });
   let submits = 0;
-  const { ports, repository } = communityPorts(h, {
+  const { ports, repository, calls } = communityPorts(h, {
     submit: async () => (++submits === 1 ? { notSent: true } : { accepted: true }),
     readback: async () => {
       const visible = submits > 1;
@@ -883,7 +957,8 @@ test('a definitely unsent action releases its slot and can retry after 21 second
       return {
         available: true, authoritative: true, visible, verified: visible,
         ...(visible ? {
-          remoteId, threadListed: true, renderedVerificationStatus: 'verified',
+          remoteId, threadListed: true, verificationStatus: 'verified', renderedVerificationStatus: 'verified',
+          readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
           renderedBadgeEvidence: { source: 'test-rendered-public-post-page', commentId: remoteId, found: true, verified: true }
         } : {})
       };
@@ -898,6 +973,12 @@ test('a definitely unsent action releases its slot and can retry after 21 second
   result = await runHeartbeat({ runId: 'retry-community-2', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
   assert.equal(result.job.state, 'completed');
   assert.equal(submits, 2);
+  assert.equal(result.job.payload.communityAttemptNumber, 2);
+  assert.equal(result.job.payload.communityActionIntentId, result.job.id + ':community:2');
+  assert.notEqual(calls.submits[0].id, calls.submits[1].id,
+    'a confirmed not-sent retry must use a new immutable intent identity');
+  assert.notEqual(calls.submits[0].idempotencyKey, calls.submits[1].idempotencyKey,
+    'a confirmed not-sent retry must use a new reservation-bound idempotency key');
   assert.equal((await repository.getCommunityActionBudgetSnapshot(h.clock.now())).buckets.ordinary_comment.used, 1);
 });
 
@@ -970,7 +1051,7 @@ test('heartbeat and real Moltbook adapter contract complete a follow only with p
 
 test('a verified follow-up preserves the original conversation and increments its durable reply count', async () => {
   const h = createHarness({ now });
-  const { ports, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-thread-1-comment-2'] });
+  const { ports, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-thread-1-comment-2:community:1'] });
   const base = makeJob('thread-participation', 'followup-1', 3);
   const job = createJob({ ...base, id: 'conversation-reply-thread-1-comment-2', idempotencyKey: 'conversation-reply:thread-1:comment-2', payload: {
     ...base.payload, followUp: true, followUpCount: 2, newCommentsSinceJoin: 7, joinedAt: '2026-12-06T10:00:00.000Z',
@@ -984,13 +1065,13 @@ test('a verified follow-up preserves the original conversation and increments it
   assert.equal(conversationRecords[0].followUpCount, 2);
   assert.equal(conversationRecords[0].newCommentsSinceJoin, 7);
   assert.equal(conversationRecords[0].lastCommentCount, 9);
-  assert.deepEqual(conversationRecords[0].lastCommentIds, ['comment-1', 'comment-2', 'conversation-reply-thread-1-comment-2']);
+  assert.deepEqual(conversationRecords[0].lastCommentIds, ['comment-1', 'comment-2', 'conversation-reply-thread-1-comment-2:community:1']);
   assert.equal(conversationRecords[0].ourCommentText, 'A useful source-grounded reply with a clear next check.');
 });
 
 test('a saved conversation follow-up survives the daily comment cap and resumes at the next profile wake without redrafting', async () => {
   const h = createHarness({ now });
-  const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-midnight-thread-human-7'] });
+  const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-midnight-thread-human-7:community:1'] });
   for (let index = 0; index < 50; index += 1) {
     await repository.reserveCommunityAction({ idempotencyKey: `ordinary-${index}`, actionType: 'thread-participation', now });
   }
@@ -1049,7 +1130,7 @@ test('accepted comment submission time is persisted for later readback-only reco
   assert.equal(calls.submits.length, 1);
 });
 
-test('reused accepted reservation passes saved submission evidence, not the later outcome time, and never resubmits', async () => {
+test('reused accepted reservation completes on public visibility without rendered badge proof', async () => {
   const h = createHarness({ now });
   const submittedAt = '2026-12-07T12:00:01.000Z';
   const recordedAt = '2026-12-07T12:00:04.000Z';
@@ -1087,7 +1168,9 @@ test('reused accepted reservation passes saved submission evidence, not the late
   }, ports);
   assert.equal(result.job.state, 'completed');
   assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.resolution.reason, 'reused-reservation-publicly-visible');
   assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicVerificationStatus, 'unverified');
   assert.equal(calls.readbackSubmissions[0].submittedAt, submittedAt);
   assert.equal(calls.readbackSubmissions[0].recordedAt, undefined);
   assert.equal(calls.submits.length, 0);

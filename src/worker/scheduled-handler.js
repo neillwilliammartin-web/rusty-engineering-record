@@ -256,7 +256,37 @@ function validateController(controller) {
   return controller.scheduledTime;
 }
 
-function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Usage = null, preflightD1Reservation = null) {
+function validateScheduledD1ReportPoolAdmission(value, heartbeatId, scheduledAt) {
+  if (value === undefined || value === null) return null;
+  const date = new Date(scheduledAt);
+  const expectedSlot = date.getUTCHours() * 2 + (date.getUTCMinutes() === 45 ? 1 : 0);
+  const expectedExpiry = new Date(Date.parse(scheduledAt.slice(0, 10) + 'T00:00:00.000Z') +
+    86_400_000).toISOString();
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      value.status !== 'available' || value.poolId !== 'daily-status-report-v1' ||
+      value.dayUtc !== scheduledAt.slice(0, 10) || value.heartbeatId !== heartbeatId ||
+      value.slotIndex !== expectedSlot ||
+      value.reservedRowsRead !== D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead ||
+      value.reservedRowsWritten !== D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten ||
+      value.expiresAt !== expectedExpiry) {
+    throw new TypeError('D1 status report pool admission is invalid for this natural heartbeat');
+  }
+  return Object.freeze({
+    status: 'available',
+    poolId: value.poolId,
+    dayUtc: value.dayUtc,
+    heartbeatId: value.heartbeatId,
+    slotIndex: value.slotIndex,
+    reservedRowsRead: value.reservedRowsRead,
+    reservedRowsWritten: value.reservedRowsWritten,
+    expiresAt: value.expiresAt
+  });
+}
+
+function createScheduledWorkflowPayload(
+  controller, scheduledTime, preflightD1Usage = null, preflightD1Reservation = null,
+  d1WorkAdmission = null, d1ReportPoolAdmission = null
+) {
   if (controller?.cron !== OFFICIAL_CRON) throw new TypeError('Workflow launcher Cron does not match the approved natural schedule');
   const scheduledDate = new Date(scheduledTime);
   const minute = scheduledDate.getUTCMinutes();
@@ -268,6 +298,32 @@ function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Us
   // jitter, in the Workflow ID and saved heartbeat timestamp.
   const scheduledAt = new Date(Math.floor(scheduledDate.getTime() / 60_000) * 60_000).toISOString();
   const heartbeatId = 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
+  const validatedD1ReportPoolAdmission = validateScheduledD1ReportPoolAdmission(
+    d1ReportPoolAdmission, heartbeatId, scheduledAt
+  );
+  let validatedD1WorkAdmission = null;
+  if (preflightD1Reservation) {
+    if (d1WorkAdmission && d1WorkAdmission.status !== 'reserved') {
+      throw new TypeError('a D1 reservation cannot be paired with a held work-admission state');
+    }
+    validatedD1WorkAdmission = { status: 'reserved' };
+  } else if (d1WorkAdmission !== null) {
+    if (!d1WorkAdmission || typeof d1WorkAdmission !== 'object' ||
+        Array.isArray(d1WorkAdmission) || d1WorkAdmission.status !== 'held' ||
+        typeof d1WorkAdmission.reason !== 'string' ||
+        !/^[a-z][a-z0-9-]{0,95}$/u.test(d1WorkAdmission.reason) ||
+        typeof d1WorkAdmission.errorCode !== 'string' ||
+        !/^[A-Z0-9-]{1,32}$/u.test(d1WorkAdmission.errorCode) ||
+        d1WorkAdmission.resumeCondition !== 'fresh-account-wide-d1-snapshot') {
+      throw new TypeError('D1 held work-admission state is invalid');
+    }
+    validatedD1WorkAdmission = {
+      status: 'held',
+      reason: d1WorkAdmission.reason,
+      errorCode: d1WorkAdmission.errorCode,
+      resumeCondition: d1WorkAdmission.resumeCondition
+    };
+  }
   return Object.freeze({
     heartbeatId,
     scheduledAt,
@@ -275,7 +331,9 @@ function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Us
     ...(preflightD1Usage && typeof preflightD1Usage === 'object'
       ? { preflightD1Usage } : {}),
     ...(preflightD1Reservation && typeof preflightD1Reservation === 'object'
-      ? { preflightD1Reservation } : {})
+      ? { preflightD1Reservation } : {}),
+    ...(validatedD1WorkAdmission ? { d1WorkAdmission: validatedD1WorkAdmission } : {}),
+    ...(validatedD1ReportPoolAdmission ? { d1ReportPoolAdmission: validatedD1ReportPoolAdmission } : {})
   });
 }
 
@@ -284,24 +342,46 @@ function isExistingWorkflowInstanceError(error) {
 }
 
 function scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus = 'created', maxStepsPerCron, publicWriteGapMs }) {
+  const held = !duplicate && payload.d1WorkAdmission?.status === 'held';
   return {
     ran: false,
     action: duplicate ? 'workflow-already-exists' : 'workflow-started',
     operationMode: 'online',
-    heartbeatStatus: duplicate ? 'workflow-already-exists' : 'workflow-started',
-    status: duplicate ? 'workflow-already-exists' : 'workflow-started',
-    publicWrites: 0,
+    heartbeatStatus: duplicate ? 'workflow-already-exists' : held
+      ? 'workflow-started-with-work-held' : 'workflow-started',
+    status: duplicate ? 'workflow-already-exists' : held
+      ? 'workflow-started-with-work-held' : 'workflow-started',
+    workflowStarted: true,
+    ...(duplicate ? {
+      d1WorkAdmissionStatus: 'existing-instance',
+      statusOnly: null,
+      workflowD1WorkStarted: null,
+      publicActionsStarted: null
+    } : held ? {
+      statusOnly: true,
+      workflowD1WorkStarted: false,
+      publicActionsStarted: false,
+      d1WorkAdmissionStatus: 'held',
+      d1WorkAdmissionReason: payload.d1WorkAdmission.reason,
+      reportPoolAdmissionStatus: payload.d1ReportPoolAdmission?.status ?? 'unavailable',
+      reportDurability: 'cloudflare-worker-observability',
+      resumeCondition: payload.d1WorkAdmission.resumeCondition
+    } : {}),
+    publicWrites: duplicate ? null : 0,
     logicalHeartbeatId: payload.heartbeatId,
     workflowInstanceId: instance.id,
     workflowStatus,
     workflowDuplicate: duplicate,
     workProfile: payload.workProfile,
-    stepBatch: { stepCount: 0, publicWrites: 0, maxStepsPerCron, publicWriteGapMs, finished: false },
+    stepBatch: { stepCount: 0, publicWrites: duplicate ? null : 0, maxStepsPerCron, publicWriteGapMs, finished: false },
     steps: []
   };
 }
 
-async function startScheduledWorkflow({ controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs, preflightD1Usage, preflightD1Reservation }) {
+async function startScheduledWorkflow({
+  controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs,
+  preflightD1Usage, preflightD1Reservation, d1WorkAdmission, d1ReportPoolAdmission
+}) {
   const binding = env?.RUSTY_RESEARCH_WORKFLOW;
   if (!binding || typeof binding.create !== 'function' || typeof binding.get !== 'function') {
     const details = recordScheduledError(logger,
@@ -311,7 +391,10 @@ async function startScheduledWorkflow({ controller, env, scheduledTime, logger, 
   }
   let payload;
   try {
-    payload = createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Usage, preflightD1Reservation);
+    payload = createScheduledWorkflowPayload(
+      controller, scheduledTime, preflightD1Usage, preflightD1Reservation,
+      d1WorkAdmission, d1ReportPoolAdmission
+    );
   } catch (error) {
     const details = recordScheduledError(logger, error, 'workflow-schedule');
     return failedWakeResult(details, 'workflow-schedule-invalid');
@@ -355,7 +438,18 @@ async function startScheduledWorkflow({ controller, env, scheduledTime, logger, 
       workflowInstanceId: instance.id,
       workProfile: payload.workProfile,
       duplicate,
-      workflowStatus
+      workflowStatus,
+      d1WorkAdmissionStatus: duplicate ? 'existing-instance'
+        : payload.d1WorkAdmission?.status ?? 'not-supplied',
+      d1WorkAdmissionReason: duplicate ? null : payload.d1WorkAdmission?.reason ?? null,
+      reportPoolAdmissionStatus: duplicate ? 'existing-instance'
+        : payload.d1ReportPoolAdmission?.status ?? 'unavailable',
+      statusOnly: duplicate ? null : payload.d1WorkAdmission?.status === 'held',
+      workflowD1WorkStarted: duplicate ? null : false,
+      publicActionsStarted: duplicate ? null : false,
+      reportDurability: !duplicate && payload.d1WorkAdmission?.status === 'held'
+        ? 'cloudflare-worker-observability' : null,
+      resumeCondition: duplicate ? null : payload.d1WorkAdmission?.resumeCondition ?? null
     });
   }
   return scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus, maxStepsPerCron, publicWriteGapMs });
@@ -798,7 +892,10 @@ export function createScheduledHandler({
       maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve,
       maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve
     });
+    preflightD1UsageMeter.setContext?.({ phase: 'preflight', workUnitKind: 'none' });
     let early = null;
+    let d1WorkAdmission = null;
+    let d1ReportPoolAdmission = null;
     if (preflight) {
       try {
         const preflightOptions = { env, controller, scheduledTime, maxStepsPerCron, publicWriteGapMs };
@@ -808,7 +905,7 @@ export function createScheduledHandler({
         });
         early = await preflight(preflightOptions);
       } catch (error) {
-        if (preflightD1UsageMeter.snapshot().queryCount === 0) preflightD1UsageMeter.recordUnknown();
+        if (preflightD1UsageMeter.snapshot({ includeQueryCosts: true }).queryCount === 0) preflightD1UsageMeter.recordUnknown();
         // A D1 daily row-read limit is a real resource lock, not a failed
         // optimisation. Do not construct the runtime after error 7500.
         if (getD1DailyResource(error)) {
@@ -824,54 +921,88 @@ export function createScheduledHandler({
           early = null;
         }
       }
+      if (early?.d1Reservation) d1WorkAdmission = { status: 'reserved' };
       if (early?.skip === true) {
         const last = early.result && typeof early.result === 'object'
           ? early.result
           : { ran: false, action: 'wait-for-normal-slot', operationMode: 'online', heartbeatStatus: 'waiting', publicWrites: 0 };
-        const statusOnlyResult = {
-          ...last,
-          heartbeatId: naturalHeartbeatIdForScheduledTime(scheduledTime),
-          statusOnly: true,
-          workflowStarted: false
-        };
-        const batch = {
-          stepCount: 0,
-          publicWrites: 0,
-          maxStepsPerCron,
-          publicWriteGapMs,
-          finished: false
-        };
-        if (typeof logger?.info === 'function') {
-          logger.info({
-            event: 'rusty-worker-step-batch-finished',
-            cron: controller.cron,
-            scheduledTime,
+        if (last.heartbeatStatus === 'd1-budget-deferred') {
+          d1WorkAdmission = {
+            status: 'held',
+            reason: typeof last.reason === 'string' &&
+              /^[a-z][a-z0-9-]{0,95}$/u.test(last.reason)
+              ? last.reason : 'd1-account-usage-snapshot-stale',
+            errorCode: typeof last.errorCode === 'string' &&
+              /^[A-Z0-9-]{1,32}$/u.test(last.errorCode)
+              ? last.errorCode : 'RST-RES-006',
+            resumeCondition: 'fresh-account-wide-d1-snapshot'
+          };
+          if (last.d1ReportPoolAdmission?.status === 'available') {
+            d1ReportPoolAdmission = last.d1ReportPoolAdmission;
+          }
+        } else {
+          const statusOnlyResult = {
+            ...last,
+            heartbeatId: naturalHeartbeatIdForScheduledTime(scheduledTime),
+            statusOnly: true,
+            workflowStarted: false,
+            workflowD1WorkStarted: false,
+            publicActionsStarted: false,
+            reportDurability: 'cloudflare-worker-observability'
+          };
+          const batch = {
             stepCount: 0,
             publicWrites: 0,
             maxStepsPerCron,
-            action: last.action ?? 'wait-for-normal-slot',
-            ran: false,
-            operationMode: last.operationMode ?? 'online',
-            status: last.heartbeatStatus ?? last.status ?? 'waiting',
-            reason: last.reason ?? last.pauseReason ?? null,
-            heartbeatId: statusOnlyResult.heartbeatId,
-            errorCode: last.errorCode ?? null,
-            errorDescription: last.errorDescription ?? null,
-            statusOnly: true,
-            workflowStarted: false,
-            preflight: true
-          });
+            publicWriteGapMs,
+            finished: false
+          };
+          if (typeof logger?.info === 'function') {
+            logger.info({
+              event: 'rusty-worker-step-batch-finished',
+              cron: controller.cron,
+              scheduledTime,
+              stepCount: 0,
+              publicWrites: 0,
+              maxStepsPerCron,
+              action: last.action ?? 'wait-for-normal-slot',
+              ran: false,
+              operationMode: last.operationMode ?? 'online',
+              status: last.heartbeatStatus ?? last.status ?? 'waiting',
+              reason: last.reason ?? last.pauseReason ?? null,
+              heartbeatId: statusOnlyResult.heartbeatId,
+              errorCode: last.errorCode ?? null,
+              errorDescription: last.errorDescription ?? null,
+              statusOnly: true,
+              workflowStarted: false,
+              workflowD1WorkStarted: false,
+              publicActionsStarted: false,
+              reportDurability: statusOnlyResult.reportDurability,
+              resumeCondition: null,
+              preflight: true
+            });
+          }
+          return { ...statusOnlyResult, preflight: true, d1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }), stepBatch: batch, steps: [] };
         }
-        return { ...statusOnlyResult, preflight: true, d1Usage: preflightD1UsageMeter.snapshot(), stepBatch: batch, steps: [] };
       }
+    }
+
+    if (d1WorkAdmission?.status === 'held' && env.RUSTY_WORKFLOW_REQUIRED !== 'true') {
+      const error = new TypeError('A D1-held heartbeat requires the mandatory Rusty Workflow binding');
+      const details = recordScheduledError(logger, error, 'workflow-binding', {
+        cron: controller.cron, scheduledTime, heartbeatId: naturalHeartbeatIdForScheduledTime(scheduledTime)
+      });
+      return failedWakeResult(details, 'd1-held-heartbeat-requires-workflow');
     }
 
     if (env.RUSTY_WORKFLOW_REQUIRED === 'true') {
       return startScheduledWorkflow({
         controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs,
-        preflightD1Usage: preflightD1UsageMeter.snapshot(),
-        preflightD1Reservation: early?.d1Reservation ?? null
-      }).then(result => ({ ...result, d1Usage: preflightD1UsageMeter.snapshot() }));
+        preflightD1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }),
+        preflightD1Reservation: early?.d1Reservation ?? null,
+        d1WorkAdmission,
+        d1ReportPoolAdmission
+      }).then(result => ({ ...result, d1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }) }));
     }
 
     preflightD1UsageMeter.setCostBudget({
@@ -925,7 +1056,7 @@ export function createScheduledHandler({
             preflight: false
           });
         }
-        return { ...last, d1Usage: preflightD1UsageMeter.snapshot(), stepBatch: batch, steps: [] };
+        return { ...last, d1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }), stepBatch: batch, steps: [] };
       }
       const last = d1DailyResourceLimitResult(scheduledTime, getD1DailyResource(error));
       const batch = {
@@ -954,7 +1085,7 @@ export function createScheduledHandler({
           preflight: false
         });
       }
-      return { ...last, d1Usage: preflightD1UsageMeter.snapshot(), stepBatch: batch, steps: [] };
+      return { ...last, d1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }), stepBatch: batch, steps: [] };
     }
     if (!runtime || typeof runtime.runScheduledStep !== 'function') {
       const error = new TypeError('runtime must expose runScheduledStep');
@@ -979,7 +1110,7 @@ export function createScheduledHandler({
           errorDescription: last.errorDescription, heartbeatId: null
         });
       }
-      return { ...last, d1Usage: preflightD1UsageMeter.snapshot(), stepBatch: batch, steps: [] };
+      return { ...last, d1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }), stepBatch: batch, steps: [] };
     }
 
     const steps = [];
@@ -1112,7 +1243,7 @@ export function createScheduledHandler({
       heartbeatId,
       observabilityEventTimestampMs,
       d1Usage: typeof runtime.getD1UsageSnapshot === 'function'
-        ? runtime.getD1UsageSnapshot() : preflightD1UsageMeter.snapshot(),
+        ? runtime.getD1UsageSnapshot() : preflightD1UsageMeter.snapshot({ includeQueryCosts: true }),
       stepBatch: batch,
       steps
     };

@@ -11,10 +11,16 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   maxRowsWrittenPerHeartbeat: 18_440,
   maxHeartbeatExecutionRowsRead: 200_000,
   maxHeartbeatExecutionRowsWritten: 18_440,
-  maxSingleStepRowsRead: 150_000,
-  maxSingleStepRowsWritten: 7_000,
+  // Startup is bounded by post-slot reconciliation (8,000 + 2,000-row reads) and at most five slots.
+  maxSingleStepRowsRead: 25_000,
+  maxSingleStepRowsWritten: 400,
+  // Ordinary research/notification units retain their separately proven envelope.
   maxWorkUnitRowsRead: 15_000,
   maxWorkUnitRowsWritten: 800,
+  // Public-action preparation includes due-job selection or stale-run recovery.
+  // The 150k/7.4k envelope covers combined query bounds and leaves headroom for reconciliation.
+  maxPublicActionPreparationRowsRead: 150_000,
+  maxPublicActionPreparationRowsWritten: 7_400,
   finalizationReserveRowsRead: 10_000,
   finalizationReserveRowsWritten: 10_628,
   finalizationStepRowsRead: 9_900,
@@ -30,7 +36,18 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   pollerRowsReadReserve: 100,
   pollerRowsWrittenReserve: 5,
   settlementRowsReadReserve: 100,
-  settlementRowsWrittenReserve: 5
+  settlementRowsWrittenReserve: 5,
+  // Each stale slot may spend the full preflight cap before the status-only Workflow.
+  // Keep the report-operation meter separate; the pool reserves both ceilings.
+  statusReportPoolRowsRead: 10_800,
+  statusReportPoolRowsWritten: 1_104,
+  statusReportSlotRowsRead: 25,
+  statusReportSlotRowsWritten: 11,
+  statusReportPreflightRowsRead: 200,
+  statusReportPreflightRowsWritten: 12,
+  statusReportSlotTotalRowsRead: 225,
+  statusReportSlotTotalRowsWritten: 23,
+  statusReportSlotsPerDay: 48
 });
 
 export const D1_DAILY_GOVERNOR_ESTIMATION = Object.freeze({
@@ -268,6 +285,16 @@ export function createInitialD1DailyGovernorState(dayUtc, now = new Date().toISO
     preflightRowsReadReserve: D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve,
     reservations: [],
     carryoverReservations: [],
+    statusReportPool: {
+      version: 1,
+      dayUtc,
+      status: 'unfunded',
+      reservedRowsRead: 0,
+      reservedRowsWritten: 0,
+      claims: [],
+      createdAt: iso(now, 'status report pool creation time'),
+      expiresAt: nextUtcDay(dayUtc) + 'T00:00:00.000Z'
+    },
     createdAt: iso(now, 'governor creation time'),
     updatedAt: iso(now, 'governor update time')
   };
@@ -294,7 +321,7 @@ export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Dat
   const snapshotWindowAgeMs = nowMs - to;
   const normallyFresh = snapshotAgeMs <= D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs &&
     snapshotWindowAgeMs <= D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs;
-  const fallbackWithinLimit = allowStaleFallback &&
+  const fallbackWithinLimit = allowStaleFallback && (verified || legacyUnverified || explicitlyEstimated) &&
     snapshotAgeMs <= D1_DAILY_GOVERNOR_LIMITS.snapshotFallbackMaxAgeMs &&
     snapshotWindowAgeMs <= D1_DAILY_GOVERNOR_LIMITS.snapshotFallbackMaxAgeMs +
       D1_DAILY_GOVERNOR_ESTIMATION.insightsWindowEndOffsetMs;
@@ -395,21 +422,131 @@ export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Dat
   });
 }
 
+function isLegacyEmptyStatusReportPool(pool) {
+  return Boolean(pool && typeof pool === 'object' && !Array.isArray(pool) &&
+    Object.keys(pool).length === 0);
+}
+
+function isValidStatusReportPool(pool, dayUtc) {
+  if (pool === undefined || pool === null || isLegacyEmptyStatusReportPool(pool)) {
+    return true; // Legacy state: no funded pool.
+  }
+  const validIso = value => typeof value === 'string' &&
+    Number.isFinite(Date.parse(value)) && new Date(Date.parse(value)).toISOString() === value;
+  if (!pool || typeof pool !== 'object' || Array.isArray(pool) ||
+      pool.version !== 1 || pool.dayUtc !== dayUtc ||
+      !['unfunded', 'active', 'unknown'].includes(pool.status) ||
+      !Array.isArray(pool.claims) || pool.claims.length > D1_DAILY_GOVERNOR_LIMITS.statusReportSlotsPerDay ||
+      !validIso(pool.createdAt) ||
+      pool.expiresAt !== nextUtcDay(dayUtc) + 'T00:00:00.000Z') return false;
+  if (pool.status === 'unfunded') {
+    return pool.reservedRowsRead === 0 && pool.reservedRowsWritten === 0 && pool.claims.length === 0;
+  }
+  if (pool.reservedRowsRead !== D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead ||
+      pool.reservedRowsWritten !== D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsWritten) return false;
+  if (pool.status === 'unknown' && (!validIso(pool.unknownAt) ||
+      typeof pool.unknownReason !== 'string' || !/^[a-z][a-z0-9-]{0,95}$/u.test(pool.unknownReason))) return false;
+  const heartbeatIds = new Set();
+  const slotIndexes = new Set();
+  for (const claim of pool.claims) {
+    if (!claim || typeof claim !== 'object' || Array.isArray(claim) ||
+        typeof claim.heartbeatId !== 'string' || !/^rusty-online-\d{17}$/u.test(claim.heartbeatId) ||
+        !Number.isInteger(claim.slotIndex) || claim.slotIndex < 0 ||
+        claim.slotIndex >= D1_DAILY_GOVERNOR_LIMITS.statusReportSlotsPerDay ||
+        claim.status !== 'claimed' || !validIso(claim.claimedAt) ||
+        heartbeatIds.has(claim.heartbeatId) || slotIndexes.has(claim.slotIndex)) return false;
+    heartbeatIds.add(claim.heartbeatId);
+    slotIndexes.add(claim.slotIndex);
+  }
+  return true;
+}
+
+function statusReportPoolAdmission(state, heartbeatId, slotIndex, now) {
+  if (!state || state.status !== 'active' || state.unknown || state.overdrawn ||
+      !isValidStatusReportPool(state.statusReportPool, state.dayUtc) ||
+      state.statusReportPool?.status !== 'active') {
+    return Object.freeze({ status: 'unavailable', reason: 'report-pool-not-funded' });
+  }
+  const pool = state.statusReportPool;
+  if (Date.parse(now) >= Date.parse(pool.expiresAt)) {
+    return Object.freeze({ status: 'unavailable', reason: 'report-pool-expired' });
+  }
+  const existing = pool.claims.find(item =>
+    item.heartbeatId === heartbeatId || item.slotIndex === slotIndex
+  );
+  if (existing) {
+    return Object.freeze({
+      status: existing.heartbeatId === heartbeatId && existing.slotIndex === slotIndex
+        ? 'consumed' : 'unknown',
+      reason: 'report-pool-slot-already-claimed',
+      dayUtc: state.dayUtc,
+      heartbeatId,
+      slotIndex
+    });
+  }
+  return Object.freeze({
+    status: 'available',
+    poolId: 'daily-status-report-v1',
+    dayUtc: state.dayUtc,
+    heartbeatId,
+    slotIndex,
+    reservedRowsRead: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotTotalRowsRead,
+    reservedRowsWritten: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotTotalRowsWritten,
+    expiresAt: pool.expiresAt
+  });
+}
+
+function attachD1ReportPoolAdmission(error, state, heartbeatId, slotIndex, now) {
+  if (error && typeof error === 'object') {
+    Object.defineProperty(error, 'd1ReportPoolAdmission', {
+      value: statusReportPoolAdmission(state, heartbeatId, slotIndex, now),
+      enumerable: true,
+      configurable: true
+    });
+  }
+  return error;
+}
+
 function reservationTotals(state, field) {
+  if (!isValidStatusReportPool(state.statusReportPool, state.dayUtc)) return Number.MAX_SAFE_INTEGER;
   const pending = [...(state.reservations ?? []), ...(state.carryoverReservations ?? [])]
     .filter(item => ['pending', 'unknown'].includes(item.status))
     .reduce((total, item) => total + Number(item[field] ?? 0), 0);
-  return Number.isSafeInteger(pending) ? pending : Number.MAX_SAFE_INTEGER;
+  if (state.statusReportPool?.status === 'unknown') return Number.MAX_SAFE_INTEGER;
+  const reportPool = state.statusReportPool?.status === 'active'
+    ? Number(state.statusReportPool[field === 'reservedRowsRead' ? 'reservedRowsRead' : 'reservedRowsWritten'] ?? 0)
+    : 0;
+  const total = pending + reportPool;
+  return Number.isSafeInteger(total) ? total : Number.MAX_SAFE_INTEGER;
 }
 
 export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = new Date().toISOString(), allowStaleFallback = false } = {}) {
-  if (!state || state.version !== VERSION || state.unknown || state.overdrawn || state.status !== 'active') {
+  if (!state || state.version !== VERSION || state.unknown || state.overdrawn || state.status !== 'active' ||
+      state.statusReportPool?.status === 'unknown' ||
+      !isValidStatusReportPool(state.statusReportPool, state.dayUtc)) {
     return Object.freeze({ allowed: false, reason: 'governor-state-unknown' });
   }
   if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= 48) {
     return Object.freeze({ allowed: false, reason: 'natural-slot-invalid' });
   }
+  // D1 Insights does not publish a completeness watermark. The owner-approved
+  // estimate mode keeps measured counters distinct and adds a conservative
+  // reporting-tail allowance. Admit only the validated estimate when the
+  // estimated account-wide total, pending reservations and full heartbeat
+  // envelope fit below the existing working ceilings. Stale estimates require
+  // explicit opt-in and are bounded to the 90-minute fallback window.
   const checkedSnapshot = validateD1AccountUsageSnapshot(snapshot, { dayUtc: state.dayUtc, now, allowStaleFallback });
+  const freshProviderSnapshot = checkedSnapshot.status === 'complete' &&
+    checkedSnapshot.completenessStatus === 'verified' &&
+    checkedSnapshot.freshnessMode === 'fresh';
+  const boundedEstimatedSnapshot = checkedSnapshot.status === 'estimated' &&
+    checkedSnapshot.completenessStatus === 'estimated' &&
+    checkedSnapshot.estimate?.method === D1_DAILY_GOVERNOR_ESTIMATION.method &&
+    (checkedSnapshot.freshnessMode === 'fresh' ||
+      (allowStaleFallback && checkedSnapshot.freshnessMode === 'stale-fallback'));
+  if (!freshProviderSnapshot && !boundedEstimatedSnapshot) {
+    return Object.freeze({ allowed: false, reason: 'account-snapshot-not-provider-verified' });
+  }
   if (state.lastSnapshotTo && Date.parse(checkedSnapshot.queryWindow.to) < Date.parse(state.lastSnapshotTo)) {
     return Object.freeze({ allowed: false, reason: 'account-snapshot-regressed' });
   }
@@ -464,13 +601,10 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
     Math.max(0, remainingWrite),
     D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat
   );
-  const minimumRowsRead = D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve +
-    D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve +
-    D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsRead;
-  const minimumRowsWritten = D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve +
-    D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve +
-    D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsWritten;
-  if (reservedRowsRead < minimumRowsRead || reservedRowsWritten < minimumRowsWritten) {
+  // Admit a heartbeat only when its entire documented worst-case envelope is reserved.
+  // A smaller partial reservation can start work that is then denied before an intended job completes.
+  if (reservedRowsRead < D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat ||
+      reservedRowsWritten < D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat) {
     return Object.freeze({
       allowed: false,
       reason: 'daily-working-budget-exhausted',
@@ -482,6 +616,8 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
   }
   return Object.freeze({
     allowed: true,
+    remainingRowsRead: Math.max(0, remainingRead),
+    remainingRowsWritten: Math.max(0, remainingWrite),
     reservation: Object.freeze({
       version: VERSION,
       heartbeatId: null,
@@ -517,14 +653,19 @@ const D1_HEARTBEAT_WORKFLOW_PHASES = new Set([
 ]);
 
 export function d1StepClassForName(stepName) {
-  if (stepName === 'rusty-heartbeat-initialize-v1') return 'initialization';
-  if (stepName === 'rusty-heartbeat-finalize-v1' ||
-      stepName === 'rusty-d1-governor-settle-v1' ||
-      (typeof stepName === 'string' && stepName.startsWith('rusty-research:') &&
-       stepName.endsWith(':failure-report'))) {
-    return stepName === 'rusty-d1-governor-settle-v1' ? 'settlement' : 'finalization';
-  }
   if (typeof stepName !== 'string') return null;
+  // Cloudflare appends a numeric suffix when a durable step name is invoked
+  // more than once in one Workflow execution. Preserve the reviewed core
+  // classification for those duplicate identities without accepting arbitrary
+  // suffixes or broadening ordinary work-step matching.
+  const coreStepName = stepName.replace(/-\d+$/u, '');
+  if (coreStepName === 'rusty-heartbeat-initialize-v1') return 'initialization';
+  if (coreStepName === 'rusty-heartbeat-finalize-v1') return 'finalization';
+  if (coreStepName === 'rusty-d1-governor-settle-v1') return 'settlement';
+  if (stepName.startsWith('rusty-research:') &&
+      (stepName.endsWith(':failure-report') || stepName.endsWith(':budget-hold-report'))) {
+    return 'finalization';
+  }
   const parts = stepName.split(':');
   // The initial durable research step is exactly three parts; its ID is the
   // natural UTC slot identity (rusty-online-YYYYMMDDHHMMSSmmm).
@@ -540,6 +681,7 @@ export function d1StepClassForName(stepName) {
     return null;
   }
   if (phase === 'report' || phase === 'complete') return 'finalization';
+  if (phase === 'public-write') return 'public-action-preparation';
   return D1_HEARTBEAT_WORKFLOW_PHASES.has(phase) ? 'work-unit' : null;
 }
 
@@ -578,6 +720,10 @@ export function evaluateD1StepBudget({
       rowsRead: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead,
       rowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten
     },
+    'public-action-preparation': {
+      rowsRead: D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsRead,
+      rowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsWritten
+    },
     finalization: {
       rowsRead: D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead -
         D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve,
@@ -594,13 +740,23 @@ export function evaluateD1StepBudget({
 
   const currentHeartbeatRead = usageSnapshot.rowsRead;
   const currentHeartbeatWrite = usageSnapshot.rowsWritten;
+  const maximumFutureWorkRowsRead = Math.max(
+    D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead,
+    D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsRead
+  );
+  const maximumFutureWorkRowsWritten = Math.max(
+    D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten,
+    D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsWritten
+  );
   const finalizationTailRead = stepClass === 'initialization'
-    ? D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead + D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead
-    : stepClass === 'work-unit' ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead
+    ? maximumFutureWorkRowsRead + D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead
+    : ['work-unit', 'public-action-preparation'].includes(stepClass)
+      ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead
       : stepClass === 'finalization' ? D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve : 0;
   const finalizationTailWrite = stepClass === 'initialization'
-    ? D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten + D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
-    : stepClass === 'work-unit' ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
+    ? maximumFutureWorkRowsWritten + D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
+    : ['work-unit', 'public-action-preparation'].includes(stepClass)
+      ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
       : stepClass === 'finalization' ? D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve : 0;
   const projectedHeartbeatRowsRead = currentHeartbeatRead + bound.rowsRead + finalizationTailRead;
   const projectedHeartbeatRowsWritten = currentHeartbeatWrite + bound.rowsWritten + finalizationTailWrite;
@@ -820,41 +976,83 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
       if (currentState.unknown || currentState.overdrawn || currentState.status !== 'active') {
         throw new D1DailyGovernorError('d1-governor-state-unknown', 'The daily D1 governor is not in a safe state.');
       }
+      const nowIso = iso(now, 'governor reservation time');
       const currentInFlight = [
         ...recordArray(currentState, 'reservations'),
         ...recordArray(currentState, 'carryoverReservations')
       ].find(item => item.heartbeatId !== heartbeatId && ['pending', 'unknown'].includes(item.status));
       if (currentInFlight) {
-        throw new D1DailyGovernorError('d1-governor-heartbeat-in-flight', 'A previous natural heartbeat still has an unsettled D1 reservation.');
+        const error = new D1DailyGovernorError('d1-governor-heartbeat-in-flight', 'A previous natural heartbeat still has an unsettled D1 reservation.');
+        throw attachD1ReportPoolAdmission(error, currentState, heartbeatId, slotIndex, nowIso);
       }
       if (nextDayUtc && rows.nextRaw) {
         const nextState = parseJson(rows.nextRaw, 'D1 next-day governor state');
         const nextInFlight = recordArray(nextState, 'carryoverReservations')
           .find(item => item.heartbeatId !== heartbeatId && ['pending', 'unknown'].includes(item.status));
         if (nextInFlight) {
-          throw new D1DailyGovernorError('d1-governor-heartbeat-in-flight', 'A cross-midnight heartbeat still has an unsettled D1 reservation.');
+          const error = new D1DailyGovernorError('d1-governor-heartbeat-in-flight', 'A cross-midnight heartbeat still has an unsettled D1 reservation.');
+          throw attachD1ReportPoolAdmission(error, currentState, heartbeatId, slotIndex, nowIso);
         }
       }
-      const snapshotPayload = parseJson(rows.snapshotRaw, 'D1 account usage snapshot');
-      const snapshot = validateD1AccountUsageSnapshot(snapshotPayload, {
-        dayUtc, now, allowStaleFallback: true
-      });
-      const decision = calculateD1DailyReservation(currentState, snapshotPayload, {
-        slotIndex, now, allowStaleFallback: true
-      });
-      if (!decision.allowed) {
-        throw new D1DailyGovernorError(decision.reason, 'Rusty is protecting the daily D1 working allowance.');
+      let snapshotPayload;
+      let snapshot;
+      try {
+        snapshotPayload = parseJson(rows.snapshotRaw, 'D1 account usage snapshot');
+        snapshot = validateD1AccountUsageSnapshot(snapshotPayload, { dayUtc, now: nowIso, allowStaleFallback: true });
+      } catch (error) {
+        throw attachD1ReportPoolAdmission(error, currentState, heartbeatId, slotIndex, nowIso);
       }
 
-      updateSnapshotPosition(currentState, snapshot);
+      let reservationState = currentState;
+      let poolAllocated = false;
+      const existingPool = currentState.statusReportPool;
+      if (!existingPool || existingPool.status === 'unfunded' ||
+          isLegacyEmptyStatusReportPool(existingPool)) {
+        const unpooledDecision = calculateD1DailyReservation(currentState, snapshotPayload, {
+          slotIndex, now: nowIso, allowStaleFallback: true
+        });
+        if (safeCount(unpooledDecision.remainingRowsRead) &&
+            unpooledDecision.remainingRowsRead >= D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead &&
+            safeCount(unpooledDecision.remainingRowsWritten) &&
+            unpooledDecision.remainingRowsWritten >= D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsWritten) {
+          reservationState = {
+            ...currentState,
+            statusReportPool: {
+              version: 1,
+              dayUtc,
+              status: 'active',
+              reservedRowsRead: D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead,
+              reservedRowsWritten: D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsWritten,
+              claims: [],
+              createdAt: nowIso,
+              expiresAt: nextDayUtc + 'T00:00:00.000Z'
+            }
+          };
+          poolAllocated = true;
+        }
+      }
+
+      const decision = calculateD1DailyReservation(reservationState, snapshotPayload, {
+        slotIndex, now: nowIso, allowStaleFallback: true
+      });
+      if (!decision.allowed) {
+        if (poolAllocated) {
+          updateSnapshotPosition(reservationState, snapshot);
+          if (!await saveState(dayUtc, rows.currentRaw, reservationState, nowIso)) continue;
+        }
+        const error = new D1DailyGovernorError(decision.reason, 'Rusty is protecting the daily D1 working allowance.');
+        throw attachD1ReportPoolAdmission(error, reservationState, heartbeatId, slotIndex, nowIso);
+      }
+
+      updateSnapshotPosition(reservationState, snapshot);
       const reservation = {
         ...decision.reservation,
         heartbeatId,
         status: 'pending',
-        createdAt: iso(now, 'reservation creation time')
+        createdAt: nowIso
       };
-      recordArray(currentState, 'reservations').push(reservation);
-      if (!await saveState(dayUtc, rows.currentRaw, currentState, now)) continue;
+      recordArray(reservationState, 'reservations').push(reservation);
+      if (!await saveState(dayUtc, rows.currentRaw, reservationState, nowIso)) continue;
 
       if (nextDayUtc) {
         const nextState = rows.nextRaw
@@ -880,7 +1078,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
     throw new D1DailyGovernorError('d1-governor-concurrent-update', 'The D1 daily reservation could not be confirmed after concurrent updates.');
   }
 
-  async function settleHeartbeat({ reservation, usageSnapshot, settledAt = new Date().toISOString() } = {}) {
+  async function settleHeartbeat({ reservation, usageSnapshot, settledAt = new Date().toISOString(), reconciledAt = settledAt } = {}) {
     if (!reservation || reservation.version !== VERSION ||
         typeof reservation.heartbeatId !== 'string' ||
         !/^\d{4}-\d{2}-\d{2}$/u.test(reservation.dayUtc) ||
@@ -888,7 +1086,8 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
         reservation.reserveNextDayCarryover !== true) {
       throw new D1DailyGovernorError('d1-governor-reservation-invalid', 'The D1 settlement reservation is invalid.');
     }
-    const at = iso(settledAt, 'D1 settlement time');
+    const settledAtIso = iso(settledAt, 'D1 settlement time');
+    const reconciledAtIso = iso(reconciledAt, 'D1 reconciliation time');
     const dayUtc = reservation.dayUtc;
     const nextDayUtc = reservation.reserveNextDayCarryover === true ? nextUtcDay(dayUtc) : null;
     const midnightMs = nextDayUtc ? Date.parse(nextDayUtc + 'T00:00:00.000Z') : Number.POSITIVE_INFINITY;
@@ -912,14 +1111,15 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
       if (currentReservation.status === 'pending') {
         if (!complete) {
           currentReservation.status = 'unknown';
-          currentReservation.unknownAt = at;
+          currentReservation.unknownAt = reconciledAtIso;
           currentState.unknown = true;
           currentState.status = 'unknown';
         } else {
           currentReservation.status = 'settled';
           currentReservation.actualRowsRead = measuredRowsRead;
           currentReservation.actualRowsWritten = measuredRowsWritten;
-          currentReservation.settledAt = at;
+          currentReservation.settledAt = settledAtIso;
+          currentReservation.reconciledAt = reconciledAtIso;
           currentState.primaryRowsRead += measuredRowsRead;
           currentState.primaryRowsWritten += measuredRowsWritten;
           if (measuredRowsRead > currentReservation.reservedRowsRead ||
@@ -936,7 +1136,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
         throw new D1DailyGovernorError('d1-governor-record-invalid', 'A settled D1 reservation is missing its settlement timestamp.');
       }
 
-      if (currentChanged && !await saveState(dayUtc, rows.currentRaw, currentState, at)) continue;
+      if (currentChanged && !await saveState(dayUtc, rows.currentRaw, currentState, reconciledAtIso)) continue;
 
       // Cross-midnight carryover is repaired independently of the current-day
       // CAS. If the current state was saved but the next-day write conflicted,
@@ -945,7 +1145,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
       if (nextDayUtc) {
         const nextState = rows.nextRaw
           ? parseJson(rows.nextRaw, 'D1 next-day governor state')
-          : createInitialD1DailyGovernorState(nextDayUtc, at);
+          : createInitialD1DailyGovernorState(nextDayUtc, reconciledAtIso);
         const carryovers = recordArray(nextState, 'carryoverReservations');
         let carryover = carryovers.find(item => item.heartbeatId === reservation.heartbeatId);
         if (!carryover) {
@@ -993,6 +1193,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
           if (desiredRowsWritten !== null) carryover.actualRowsWritten = desiredRowsWritten;
           if (settledTimestamp) carryover.settledAt = settledTimestamp;
           if (currentReservation.unknownAt) carryover.unknownAt = currentReservation.unknownAt;
+          carryover.reconciledAt = reconciledAtIso;
           nextChanged = true;
         }
         if (desiredStatus === 'unknown') {
@@ -1000,17 +1201,108 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
           nextState.status = 'unknown';
           nextChanged = true;
         }
-        if (nextChanged && !await saveState(nextDayUtc, rows.nextRaw, nextState, at)) continue;
+        if (nextChanged && !await saveState(nextDayUtc, rows.nextRaw, nextState, reconciledAtIso)) continue;
       }
 
       return Object.freeze({
         status: currentReservation.status,
         actualRowsRead: currentReservation.actualRowsRead ?? null,
-        actualRowsWritten: currentReservation.actualRowsWritten ?? null
+        actualRowsWritten: currentReservation.actualRowsWritten ?? null,
+        reconciledAt: currentReservation.reconciledAt ?? reconciledAtIso
       });
     }
     throw new D1DailyGovernorError('d1-governor-settlement-conflict', 'The D1 usage settlement could not be confirmed after concurrent updates.');
   }
 
-  return Object.freeze({ readLatestSnapshot, reserveHeartbeat, settleHeartbeat });
+  async function claimStatusReportSlot({
+    heartbeatId, scheduledAt, poolId = 'daily-status-report-v1', now = new Date().toISOString()
+  } = {}) {
+    const at = iso(scheduledAt, 'status report scheduled time');
+    const nowIso = iso(now, 'status report claim time');
+    const dayUtc = at.slice(0, 10);
+    const slotIndex = d1GovernorSlotIndex(at);
+    const expectedId = 'rusty-online-' + at.replace(/[-:.TZ]/gu, '');
+    if (heartbeatId !== expectedId || poolId !== 'daily-status-report-v1') {
+      throw new D1DailyGovernorError('d1-governor-report-pool-admission-invalid', 'The status report claim does not match its natural heartbeat slot.');
+    }
+    const nextDayUtc = nextUtcDay(dayUtc);
+    for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt += 1) {
+      const rows = await readRecords(dayUtc, nextDayUtc);
+      if (!rows.currentRaw) {
+        return Object.freeze({ status: 'unavailable', reason: 'report-pool-state-missing' });
+      }
+      const currentState = parseJson(rows.currentRaw, 'D1 status report pool state');
+      const admission = statusReportPoolAdmission(currentState, heartbeatId, slotIndex, nowIso);
+      if (admission.status !== 'available') return admission;
+      const pool = currentState.statusReportPool;
+      pool.claims.push({
+        heartbeatId,
+        slotIndex,
+        status: 'claimed',
+        claimedAt: nowIso
+      });
+      pool.claims.sort((left, right) => left.slotIndex - right.slotIndex);
+      if (!await saveState(dayUtc, rows.currentRaw, currentState, nowIso)) continue;
+      return Object.freeze({
+        status: 'claimed',
+        poolId,
+        dayUtc,
+        heartbeatId,
+        slotIndex,
+        reservedRowsRead: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotTotalRowsRead,
+        reservedRowsWritten: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotTotalRowsWritten,
+        claimedAt: nowIso
+      });
+    }
+    return Object.freeze({ status: 'unknown', reason: 'report-pool-claim-conflict' });
+  }
+
+  async function poisonStatusReportPool({
+    heartbeatId, scheduledAt, reason = 'status-report-usage-unknown',
+    now = new Date().toISOString()
+  } = {}) {
+    const at = iso(scheduledAt, 'status report poison scheduled time');
+    const nowIso = iso(now, 'status report poison time');
+    const dayUtc = at.slice(0, 10);
+    const slotIndex = d1GovernorSlotIndex(at);
+    const expectedId = 'rusty-online-' + at.replace(/[-:.TZ]/gu, '');
+    if (heartbeatId !== expectedId || typeof reason !== 'string' ||
+        !/^[a-z][a-z0-9-]{0,95}$/u.test(reason)) {
+      throw new D1DailyGovernorError('d1-governor-report-pool-admission-invalid', 'The status report pool poison request is invalid.');
+    }
+    const nextDayUtc = nextUtcDay(dayUtc);
+    for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt += 1) {
+      const rows = await readRecords(dayUtc, nextDayUtc);
+      if (!rows.currentRaw) {
+        return Object.freeze({ status: 'unknown', reason: 'report-pool-state-missing' });
+      }
+      const currentState = parseJson(rows.currentRaw, 'D1 status report pool poison state');
+      if (!isValidStatusReportPool(currentState.statusReportPool, dayUtc) ||
+          currentState.statusReportPool?.status === 'unfunded' ||
+          !currentState.statusReportPool) {
+        return Object.freeze({ status: 'unavailable', reason: 'report-pool-not-funded' });
+      }
+      const pool = currentState.statusReportPool;
+      if (pool.status === 'unknown') {
+        return Object.freeze({ status: 'poisoned', reason: pool.unknownReason ?? reason });
+      }
+      if (pool.status !== 'active') {
+        return Object.freeze({ status: 'unavailable', reason: 'report-pool-not-active' });
+      }
+      pool.status = 'unknown';
+      pool.unknownAt = nowIso;
+      pool.unknownReason = reason;
+      if (!await saveState(dayUtc, rows.currentRaw, currentState, nowIso)) continue;
+      return Object.freeze({ status: 'poisoned', reason });
+    }
+    return Object.freeze({ status: 'unknown', reason: 'report-pool-poison-conflict' });
+  }
+
+  return Object.freeze({
+    readLatestSnapshot,
+    reserveHeartbeat,
+    settleHeartbeat,
+    claimStatusReportSlot,
+    poisonStatusReportPool
+  });
 }

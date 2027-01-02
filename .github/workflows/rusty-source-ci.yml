@@ -96,6 +96,10 @@ jobs:
         if: hashFiles('package-lock.json') != ''
         run: npm ci
 
+      - name: Block high and critical dependency advisories
+        if: hashFiles('package-lock.json') != ''
+        run: npm audit --audit-level=high
+
       - name: Validate isolated and production release workflow YAML
         shell: bash
         run: |
@@ -600,6 +604,10 @@ jobs:
         if: hashFiles('package-lock.json') != ''
         run: npm test
 
+      - name: Run complete one-day AI Neuron workload replay (offline only)
+        if: hashFiles('package-lock.json') != ''
+        run: node --test tests/replay/one-day-ai-neuron-workload.test.js
+
       - name: Verify exact-commit offline acceptance proof generation
         if: hashFiles('package-lock.json') != ''
         shell: bash
@@ -716,3 +724,7 @@ jobs:
       - name: Dry-run isolated runtime build with isolated D1 and KV bindings
         if: hashFiles('package-lock.json') != ''
         run: npx wrangler deploy --config wrangler.isolated-runtime.jsonc --dry-run
+
+      - name: Dry-run isolated Rusty activity-control Durable Object host (no deployment)
+        if: hashFiles('package-lock.json') != ''
+        run: npx wrangler deploy --config wrangler.activity-control-offline.jsonc --dry-run

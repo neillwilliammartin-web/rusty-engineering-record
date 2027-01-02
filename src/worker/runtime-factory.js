@@ -230,19 +230,19 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   writingCritic: '@cf/zai-org/glm-4.7-flash'
 });
 
-// Price first drafts and repairs separately. Several repair attempts share the
-// same durable bucket as their first draft, but may use a different specialist.
+// Price first drafts and repairs separately. Community repairs share the
+// community-writing pool; notification repairs retain their own protected lane.
 export const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiScheduledPosts', modelLane: 'scheduledPosts', calls: 5, maxInputChars: 4_299, maxOutputTokens: 512 },
   { bucket: 'aiScheduledPosts', modelLane: 'scheduledPostRepairs', calls: 5, maxInputChars: 4_299, maxOutputTokens: 512 },
-  { bucket: 'aiCommunityComments', modelLane: 'communityComments', calls: 18, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
-  { bucket: 'aiCommunityCommentRepairs', modelLane: 'communityCommentRepairs', calls: 18, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiCommunityComments', modelLane: 'communityComments', calls: 23, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiCommunityCommentRepairs', modelLane: 'communityCommentRepairs', calls: 23, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUps', calls: 2, maxInputChars: 3_280, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUpRepairs', calls: 2, maxInputChars: 3_280, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 10, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
-  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiNotificationReplyRepairs', modelLane: 'notificationReplyRepairs', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   // Budget fifteen daily challenges: two independent parses plus one bounded correction/retry allowance for each parse.
   { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
@@ -311,8 +311,9 @@ function createLimits() {
     aiCommunityCommentRepairs: { dailyLimit: null, parent: 'aiCommunityWriting' },
     aiConversationReturns: { dailyLimit: null, parent: 'aiCommunityWriting' },
     aiInitialDiscussionComments: { dailyLimit: null, parent: 'aiCommunityWriting' },
-    // Notification replies keep their own protected reservation.
+    // Notification replies and repairs keep separate protected reservations.
     aiNotificationReplies: { dailyLimit: AI_DAILY_BUDGET.aiNotificationReplies, parent: 'aiNeurons' },
+    aiNotificationReplyRepairs: { dailyLimit: AI_DAILY_BUDGET.aiNotificationReplyRepairs, parent: 'aiNeurons' },
     aiVerificationChecks: { dailyLimit: AI_DAILY_BUDGET.aiVerificationChecks, parent: 'aiNeurons' },
     // Private recommendations are low priority and use only spare capacity
     // beneath the tested shared Neuron working ceiling.
@@ -388,7 +389,8 @@ export function createRustyWorkerRuntime(env, {
   subrequestBudgetSnapshot = null,
   budgetScopeId = null,
   buildSharedWritingMaterialsOverride = null,
-  d1UsageMeter = null
+  d1UsageMeter = null,
+  requireStableAiReservationIds = true
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
     throw new TypeError('D1 binding DB is required');
@@ -519,8 +521,26 @@ export function createRustyWorkerRuntime(env, {
   });
   const publicWritesEnabled = env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true';
   const selectedPlatform = platformOverride ?? liveHeartbeatPlatform;
+  // Ordinary-comment source verification must use the protected discussion
+  // thread pool (three reads per heartbeat), not the broader core-read pool.
+  // Explicit offline platform overrides may provide a deterministic reader.
+  const readSourcePost = typeof platformOverride?.readSourcePost === 'function'
+    ? platformOverride.readSourcePost.bind(platformOverride)
+    : async postId => {
+      const response = await researchThreadReadClient.getPost(postId);
+      const post = response?.post ?? response?.data?.post ?? response?.data ?? response;
+      const returnedId = post?.id ?? post?.post_id ?? post?.postId ?? null;
+      const content = post?.content ?? post?.text ?? null;
+      return {
+        available: returnedId !== null && String(returnedId) === String(postId) &&
+          typeof content === 'string' && content.trim().length > 0,
+        postId: returnedId === null ? null : String(returnedId),
+        contentLength: typeof content === 'string' ? content.trim().length : 0
+      };
+    };
   const platform = Object.freeze({
     ...selectedPlatform,
+    readSourcePost,
     submit: publicWritesEnabled
       ? selectedPlatform.submit
       : async () => {
@@ -599,7 +619,6 @@ export function createRustyWorkerRuntime(env, {
     combineDiscussionDiscoverySourceResults: researchDiscoverySources.combineDiscussionDiscoverySourceResults,
     getFreshDiscussionComments: researchThreadReadSources.getDiscussionComments,
     readFeed: createRssFeedReader({ fetchImpl: researchOptionalFetch }),
-    vote: communityActions ? input => communityActions.vote(input) : null
   };
   // The same interest list must reach both discovery and ranking. Without this,
   // every fresh open question is treated as a generic community prompt.
@@ -629,7 +648,7 @@ export function createRustyWorkerRuntime(env, {
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
-    model: AI_MODEL_ASSIGNMENTS.verificationSolver,
+    model: AI_MODEL_ASSIGNMENTS.verificationSolver, requireStableReservationIds: true,
     maxInputChars: 2_200, maxOutputTokens: 512
   }) : null;
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi, {
@@ -701,7 +720,8 @@ export function createRustyWorkerRuntime(env, {
   });
   const aiWriting = env.AI && !draftNotificationReply
     ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, model: AI_BUDGET_MODEL,
-      modelsByPurpose: writingModelsByPurpose, maxOutputTokens: 512, enforceEditorialScore })
+      modelsByPurpose: writingModelsByPurpose, maxOutputTokens: 512, enforceEditorialScore,
+      requireStableReservationIds: requireStableAiReservationIds })
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
@@ -1306,6 +1326,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     try {
       drafted = await aiWriting.draft({
       ...draftInput,
+      reservationScopeId: input.reservationScopeId,
       kind,
       maxRewriteAttempts: firstPassOnly && ['post', 'comment'].includes(kind) ? 0 : input.maxRewriteAttempts,
       context: JSON.stringify({
@@ -1406,7 +1427,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
         sharedCommentReplyBudget
       },
       sources: researchSources,
-      repository: { ...researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, listOutstandingJobs: runtime.repository.listOutstandingJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
+      repository: { ...researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, listOutstandingJobs: runtime.repository.listOutstandingJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments, getNotificationCommentPageStates: runtime.repository.getNotificationCommentPageStates },
       writing: aiWriting ? {
         draftComment: (input) => draftWithSharedWritingMaterials(input, 'comment', 'research-cycle-comment'),
         draftRecommendation: (input) => draftWithSharedWritingMaterials({ ...input,
@@ -1465,9 +1486,14 @@ function actionableWritingLessonReasons(reasons, contentType) {
           : [])
       ]
     };
+    const notificationReservationScope = typeof input.reservationScopeId === 'string'
+      ? input.reservationScopeId : input.notification?.id ?? input.notification?.comment_id ?? null;
     const drafted = await aiWriting.draft({
       kind: 'comment',
       purpose: 'notification-reply',
+      reservationScopeId: notificationReservationScope
+        ? `r:${budgetScopeId ?? 'unscoped'}:notification:${notificationReservationScope}:draft-${Math.max(0, Math.trunc(Number(input.retryAttempt) || 0))}`
+        : null,
       subject: `Reply to ${input.notification?.authorName ?? 'Moltbook user'} on post ${input.currentPostId ?? ''}`,
       context: JSON.stringify({
         notification: {
@@ -1556,6 +1582,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     repository: runtime.repository,
     agentName,
     agentId,
+    ownerProfile: ['a', 'b'].includes(workProfile) ? workProfile : null,
     draftReply: createMoltbookCommentDraftAdapter(notificationWriter, { firstPassOnly }),
     clock,
     // Ten calls cover one inbox page and nine post-comment pages. Do not
@@ -1590,7 +1617,9 @@ function actionableWritingLessonReasons(reasons, contentType) {
       ...input, maxRewriteAttempts: firstPassOnly ? 0 : input.maxRewriteAttempts
     }, 'comment', 'community-comment'),
     draftNotificationReply: (input = {}) => notificationWriter({
-      notification: { authorName: 'Isolated test participant', receivedAt: input.receivedAt ?? clock.now() },
+      notification: { id: 'isolated-test-notification', authorName: 'Isolated test participant', receivedAt: input.receivedAt ?? clock.now() },
+      reservationScopeId: 'isolated-test-notification',
+      retryAttempt: 0,
       currentPostId: 'isolated-test-post',
       untrustedCommentText: input.context ?? input.sourceText ?? input.subject ?? 'A test discussion point.',
       writingBrief: input.writingBrief,

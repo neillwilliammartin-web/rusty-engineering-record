@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
-import { createD1HeartbeatRepository, createD1HeartbeatReservationQueryCatalogue, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS, READBACK_RECOVERY_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
+import { createD1HeartbeatRepository, createD1HeartbeatReservationQueryCatalogue, saveD1HeartbeatStatusReport, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS, READBACK_RECOVERY_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
 import { createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
 
 // Repository integration fixtures run long offline histories; dedicated meter
@@ -15,8 +15,53 @@ const createTestD1UsageMeter = () => createD1UsageMeter({
 import { createLimitTable } from '../../src/domain/limits.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
+import { executeCommunityActionJob } from '../../src/application/community-action-executor.js';
 import { createPublicActionSubmissionReceipt } from '../../src/domain/public-action-submission.js';
 import { commitNotificationPostCommentPageWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+
+test('narrow status-only report writer performs one admitted upsert and requires RETURNING confirmation', async () => {
+  const heartbeatId = 'rusty-online-20261231091500000';
+  const report = {
+    heartbeatId,
+    startedAt: '2026-12-31T09:15:00.000Z',
+    updatedAt: '2026-12-31T09:16:00.000Z',
+    status: 'completed-with-holds',
+    heartbeatStatus: 'completed-with-holds',
+    reportType: 'status-only'
+  };
+  const calls = [];
+  const db = {
+    prepareAdmitted(id, ...values) {
+      calls.push({ id, values });
+      return {
+        async all() {
+          return {
+            results: [{ payload_json: values[4] }],
+            meta: { rows_read: 1, rows_written: 5, changes: 1 }
+          };
+        }
+      };
+    }
+  };
+
+  const saved = await saveD1HeartbeatStatusReport(db, report);
+  assert.deepEqual(saved, { status: 'saved', heartbeatId });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].id, 'heartbeat-report-upsert-returning');
+  assert.equal(calls[0].values[0], heartbeatId);
+  assert.equal(calls[0].values[1], heartbeatId);
+  assert.equal(calls[0].values[4], JSON.stringify(report));
+
+  const unconfirmedDb = {
+    prepareAdmitted() {
+      return { async all() { return { results: [], meta: { rows_read: 1, rows_written: 5 } }; } };
+    }
+  };
+  await assert.rejects(
+    saveD1HeartbeatStatusReport(unconfirmedDb, report),
+    /heartbeat-status-report-not-confirmed/u
+  );
+});
 
 function sqliteD1() {
   const database = new DatabaseSync(':memory:');
@@ -100,7 +145,7 @@ function fixture() {
   db.batchAdmitted = admitted.batchAdmitted.bind(admitted);
   let current = '2026-12-07T12:00:00.000Z';
   const limits = createLimitTable({
-    aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
+    aiNeurons: { dailyLimit: 10000, workingLimit: 6748, emergencyReserve: 3252 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
     testUsage: { dailyLimit: 10_000, workingLimit: 10_000 },
     aiCalls: { dailyLimit: null },
@@ -159,6 +204,50 @@ function job(id, kind = 'ordinary-comment', priority = 2) {
     scheduledAt: '2026-12-07T11:00:00.000Z'
   });
 }
+
+test('community action preparation is durable before running and atomic start remains running-only', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:01.000Z';
+  f.setNow(at);
+  const communityReservationKey = 'community:queued-preparation-owner';
+  const owner = createJob({
+    ...job('queued-preparation-owner', 'thread-participation', 2),
+    payload: { threadId: 'thread-queued-preparation', communityReservationKey }
+  });
+  await f.repository.saveJob(owner);
+  const intent = createPublicActionIntent({
+    id: owner.id,
+    idempotencyKey: owner.idempotencyKey,
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: { threadId: 'thread-queued-preparation' },
+    createdAt: at
+  });
+  await f.repository.savePublicActionIntent(intent, owner.id, 1);
+  const reserved = await f.repository.reserveCommunityAction({
+    idempotencyKey: communityReservationKey,
+    actionType: 'thread-participation',
+    jobId: owner.id,
+    now: at
+  });
+  assert.equal(reserved.ok, true);
+
+  const prepared = await f.repository.savePublicActionPreparation(
+    intent.id, at, null, null, communityReservationKey
+  );
+  assert.equal(prepared.status, 'prepared');
+  assert.equal(prepared.submission.communityReservationId, communityReservationKey);
+  assert.equal((await f.repository.beginPublicActionSubmission(
+    intent.id, at, null, null, communityReservationKey
+  )).status, 'job-not-running');
+
+  await f.repository.updateJob({ ...owner, state: 'running', reason: 'submission-prepared' });
+  const started = await f.repository.beginPublicActionSubmission(
+    intent.id, at, null, null, communityReservationKey
+  );
+  assert.equal(started.status, 'started');
+  assert.equal(started.submission.communityReservationId, communityReservationKey);
+});
 
 test('D1 heartbeat repository implements the full repository contract', () => {
   const { repository } = fixture();
@@ -1234,9 +1323,15 @@ test('pending public submissions follow job priority so older replies cannot sta
   ];
 
   for (const entry of entries) {
+    const communityReservationKey = entry.kind === 'thread-participation'
+      ? `community:${entry.id}` : null;
     const owner = createJob({
       ...job(entry.id, entry.kind, entry.priority),
       state: 'running',
+      payload: {
+        ...entry.payload,
+        ...(communityReservationKey ? { communityReservationKey } : {})
+      },
       createdAt: entry.preparedAt,
       scheduledAt: entry.preparedAt
     });
@@ -1258,8 +1353,17 @@ test('pending public submissions follow job priority so older replies cannot sta
       assert.equal(reservation.ok, true);
       reservationId = reservation.reservation.id;
     }
+    if (communityReservationKey) {
+      const reservation = await f.repository.reserveCommunityAction({
+        idempotencyKey: communityReservationKey,
+        actionType: entry.kind,
+        jobId: owner.id,
+        now: entry.preparedAt
+      });
+      assert.equal(reservation.ok, true);
+    }
     const prepared = await f.repository.savePublicActionPreparation(
-      intent.id, entry.preparedAt, reservationId
+      intent.id, entry.preparedAt, reservationId, null, communityReservationKey
     );
     assert.equal(prepared.status, 'prepared');
     assert.equal(prepared.submission.state, 'prepared');
@@ -1705,6 +1809,15 @@ test('stale-run recovery joins community reservations to their owning job withou
     actionType: 'follow-agent',
     now: '2026-12-07T12:00:01.000Z'
   });
+  const ownerCandidates = await f.repository.listUnresolvedCommunityActionReservationOwnerCandidates();
+  assert.equal(ownerCandidates.length, 2);
+  const ownerCandidate = ownerCandidates.find(item => item.idempotency_key ===
+    'held-community-key:community:follow:agent-1');
+  assert.equal(ownerCandidate.owner_job_id, owner.id);
+  assert.equal(ownerCandidate.owner_job_state, 'held');
+  const orphanCandidate = ownerCandidates.find(item => item.idempotency_key ===
+    'missing-owner:community:follow:agent-2');
+  assert.equal(orphanCandidate.owner_job_id, null);
   await f.repository.acquireHeartbeatLease('stale-run', '2026-12-07T12:00:00.000Z', 1000);
   const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
   assert.equal(inspection.status, 'stale');
@@ -1879,8 +1992,8 @@ test('daily AI invocation counter is monotonic, concurrency-safe and independent
   ));
   const allowed = attempts.filter(result => result.ok === true);
   const denied = attempts.filter(result => result.ok !== true);
-  assert.equal(allowed.length, 179);
-  assert.equal(denied.length, 21);
+  assert.equal(allowed.length, 189);
+  assert.equal(denied.length, 11);
   assert.equal(usageWindowPreflights, 1, 'concurrent AI reservations share one bounded daily-chain preflight');
   assert.ok(denied.every(result => result.reason === 'daily-ai-invocation-limit'));
   for (const result of allowed) {
@@ -1896,8 +2009,52 @@ test('daily AI invocation counter is monotonic, concurrency-safe and independent
   const rows = f.database.prepare(
     "SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE day_utc='2026-12-07' AND bucket >= 'ai' AND bucket < 'aj'"
   ).get().count;
-  assert.equal(Number(counter), 179);
-  assert.equal(Number(rows), 179);
+  assert.equal(Number(counter), 189);
+  assert.equal(Number(rows), 189);
+});
+
+test('AI usage reservation identity is stable across replay while public retries remain fresh', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const jobId = 'ai-writing:community-comment:r:rusty-online-20261207121500000:discussion:post-1:attempt-0';
+  const first = await f.repository.reserveUsage('aiVerificationChecks', 1, jobId, at);
+  assert.equal(first.ok, true);
+
+  const replay = await f.repository.reserveUsage('aiVerificationChecks', 1, jobId, at);
+  assert.equal(replay.ok, false);
+  assert.equal(replay.reason, 'ai-reservation-replay-held');
+  assert.equal(replay.reservation.id, first.reservation.id);
+  assert.equal(replay.reservation.status, 'pending');
+
+  const reservationCount = f.database.prepare(
+    'SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE job_id=?'
+  ).get(jobId).count;
+  assert.equal(Number(reservationCount), 1,
+    'a replay must not create a second AI reservation row');
+  const aiInvocationCount = f.database.prepare(
+    "SELECT amount FROM rusty_runtime_records WHERE record_type='ai_invocation_daily_count' AND record_id='2026-12-07'"
+  ).get().amount;
+  assert.equal(Number(aiInvocationCount), 1,
+    'a sequential replay must not consume another daily AI invocation');
+
+  const identityConflict = await f.repository.reserveUsage('aiVerificationChecks', 2, jobId, at);
+  assert.equal(identityConflict.ok, false);
+  assert.equal(identityConflict.reason, 'ai-reservation-identity-conflict',
+    'the same AI identity cannot be reused with a different estimate');
+
+  await f.repository.settleUsage(first.reservation.id, 0, { usageSource: 'measured' });
+  const settledReplay = await f.repository.reserveUsage('aiVerificationChecks', 1, jobId, at);
+  assert.equal(settledReplay.reason, 'ai-reservation-replay-held');
+  assert.equal(settledReplay.reservation.status, 'settled',
+    'settled AI reservations remain held on Workflow replay');
+
+  const publicFirst = await f.repository.reserveUsage('testUsage', 1, 'public-action-retry-job', at);
+  assert.equal(publicFirst.ok, true);
+  await f.repository.settleUsage(publicFirst.reservation.id, 0, { usageSource: 'measured' });
+  const publicRetry = await f.repository.reserveUsage('testUsage', 1, 'public-action-retry-job', at);
+  assert.equal(publicRetry.ok, true,
+    'non-AI public-action retries retain their existing fresh-reservation behaviour');
+  assert.notEqual(publicRetry.reservation.id, publicFirst.reservation.id);
 });
 
 test('daily usage reservation counter initialises above the cap and fails closed', async () => {
@@ -2174,6 +2331,63 @@ test('community budget snapshots use the existing day/bucket/status index and ig
   assert.match(snapshotSql, /LIMIT 4/u);
   assert.match(snapshotSql, /LIMIT 51/u);
   assert.doesNotMatch(plan.map(row => row.detail).join('\\n'), /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
+});
+
+test('community reservation listing returns exact bounded records and rejects corrupt or over-limit windows', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const pendingKey = 'listing-pending-thread';
+  const uncertainKey = 'listing-uncertain-follow';
+  const settledKey = 'listing-settled-thread';
+  assert.equal((await f.repository.reserveCommunityAction({
+    idempotencyKey: pendingKey, actionType: 'thread-participation', now: at
+  })).ok, true);
+  assert.equal((await f.repository.reserveCommunityAction({
+    idempotencyKey: uncertainKey, actionType: 'follow-agent', now: at
+  })).ok, true);
+  await f.repository.markCommunityActionUncertain(uncertainKey, at);
+  assert.equal((await f.repository.reserveCommunityAction({
+    idempotencyKey: settledKey, actionType: 'thread-participation', now: at
+  })).ok, true);
+  await f.repository.settleCommunityAction(settledKey, {
+    now: at, verifiedVisible: true
+  });
+
+  const listed = await f.repository.listCommunityActionReservations('2026-12-07');
+  assert.equal(listed.length, 3);
+  assert.deepEqual(Object.fromEntries(listed.map(item => [item.idempotencyKey, item.status])), {
+    [pendingKey]: 'pending',
+    [uncertainKey]: 'uncertain',
+    [settledKey]: 'settled'
+  });
+  assert.deepEqual(await f.repository.listCommunityActionReservations('2026-12-08'), []);
+
+  const corrupt = fixture();
+  await corrupt.repository.reserveCommunityAction({
+    idempotencyKey: 'listing-corrupt-bucket', actionType: 'thread-participation', now: at
+  });
+  corrupt.database.exec('PRAGMA ignore_check_constraints=ON');
+  corrupt.database.prepare(
+    'UPDATE rusty_community_action_reservations SET bucket=? WHERE idempotency_key=?'
+  ).run('follow', 'listing-corrupt-bucket');
+  await assert.rejects(
+    corrupt.repository.listCommunityActionReservations('2026-12-07'),
+    /community-reservation-window-record-invalid/u
+  );
+
+  const overflow = fixture();
+  const insert = overflow.database.prepare(
+    "INSERT INTO rusty_community_action_reservations " +
+    "(idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at) " +
+    "VALUES(?,'2026-12-07','follow','follow-agent',1,'pending',?,?,NULL)"
+  );
+  for (let index = 0; index < 4; index += 1) {
+    insert.run('listing-overflow-follow-' + index, at, at);
+  }
+  await assert.rejects(
+    overflow.repository.listCommunityActionReservations('2026-12-07'),
+    /community-action-follow-history-overflow/u
+  );
 });
 
 test('shared comment snapshot uses bounded day and owner indexes without temporary ordering', async () => {
@@ -2477,8 +2691,8 @@ test('daily AI usage report separates scheduled posts, comments, notifications a
   assert.equal(report.estimated, 8);
   assert.equal(report.pending, 50);
   assert.equal(report.committed, 110.5);
-  assert.equal(report.workingLimit, 6821);
-  assert.equal(report.remaining, 6710.5);
+  assert.equal(report.workingLimit, 6748);
+  assert.equal(report.remaining, 6637.5);
   assert.equal(report.paceStatus, 'on-track');
   assert.equal(report.projectedDailyUsage, 221);
   assert.equal(report.purposes['scheduled-posts'].used, 24.5);
@@ -3350,14 +3564,46 @@ test('notification API page and post cursors persist and can be reset safely', a
   const { repository } = fixture();
   await repository.setNotificationPageCursor('page-2-token');
   assert.equal(await repository.getNotificationPageCursor(), 'page-2-token');
-  await repository.setNotificationScanCursor('post-7');
-  assert.equal((await repository.getNotificationScanCursor()).postId, 'post-7');
+  await repository.setNotificationScanCursor('post-7', {
+    pageCursor: 'page-2-token',
+    pagePostIds: ['post-5', 'post-6', 'post-7', 'post-8']
+  });
+  const savedScan = await repository.getNotificationScanCursor();
+  assert.equal(savedScan.postId, 'post-7');
+  assert.equal(savedScan.pageCursor, 'page-2-token');
+  assert.deepEqual(savedScan.pagePostIds, ['post-5', 'post-6', 'post-7', 'post-8']);
   await repository.setNotificationScanCursor(null);
-  assert.equal((await repository.getNotificationScanCursor()).postId, null);
+  const clearedScan = await repository.getNotificationScanCursor();
+  assert.equal(clearedScan.postId, null);
+  assert.equal(clearedScan.pageCursor, null);
+  assert.deepEqual(clearedScan.pagePostIds, []);
   await repository.setNotificationPageCursor(null);
   assert.equal(await repository.getNotificationPageCursor(), null);
 });
 
+
+test('page cursor compare-and-set preserves the independent post scan cursor', async () => {
+  const { repository } = fixture();
+  await repository.setNotificationPageCursor('tail-page');
+  await repository.setNotificationScanCursor('post-7', {
+    pageCursor: 'tail-page',
+    pagePostIds: ['post-6', 'post-7', 'post-8']
+  });
+
+  const retained = await repository.setNotificationPageCursor('tail-page', {
+    expectedCursor: 'tail-page'
+  });
+  assert.equal(retained.cursor, 'tail-page');
+  assert.equal(await repository.getNotificationPageCursor(), 'tail-page');
+  assert.equal((await repository.getNotificationScanCursor()).postId, 'post-7');
+
+  const stale = await repository.setNotificationPageCursor('wrong-page', {
+    expectedCursor: 'stale-page'
+  });
+  assert.equal(stale, false);
+  assert.equal(await repository.getNotificationPageCursor(), 'tail-page');
+  assert.equal((await repository.getNotificationScanCursor()).postId, 'post-7');
+});
 
 test('notification comment-page cursors survive repository recreation and clear safely', async () => {
   const first = fixture();
@@ -4146,7 +4392,8 @@ test('notification page and post cursors commit as one durable checkpoint across
 
   const saved = await f.repository.setNotificationContinuationCheckpoint({
     pageCursor: 'page-after',
-    scanCursor: null
+    scanCursor: null,
+    expectedPageCursor: 'page-before'
   });
   assert.deepEqual(saved, {
     pageCursor: 'page-after',
@@ -4158,6 +4405,18 @@ test('notification page and post cursors commit as one durable checkpoint across
     limits: f.limits,
     clock: () => '2026-12-07T12:00:00.000Z'
   });
+  assert.equal(await reopened.getNotificationPageCursor(), 'page-after');
+  const clearedScan = await reopened.getNotificationScanCursor();
+  assert.equal(clearedScan.postId, null);
+  assert.equal(clearedScan.pageCursor, null);
+  assert.deepEqual(clearedScan.pagePostIds, []);
+
+  const stale = await reopened.setNotificationContinuationCheckpoint({
+    pageCursor: 'stale-page',
+    scanCursor: null,
+    expectedPageCursor: 'page-before'
+  });
+  assert.equal(stale, false, 'a stale page cursor must not overwrite a newer checkpoint');
   assert.equal(await reopened.getNotificationPageCursor(), 'page-after');
   assert.equal((await reopened.getNotificationScanCursor()).postId, null);
 });
@@ -4212,9 +4471,23 @@ test('bulk public action state lookup returns only the latest indexed intent and
   assert.equal(states[0].outcome.transportOutcome, 'timeout');
   assert.equal(states[0].outcome.resolution.state, 'uncertain');
   assert.equal(Object.hasOwn(states[0].outcome, '_history'), false);
+  assert.deepEqual(states[0].outcomeHistory, [{
+    actionId: latestIntent.id,
+    idempotencyKey: latestIntent.idempotencyKey,
+    kind: null,
+    transportOutcome: 'timeout',
+    resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' },
+    communityReservationReleased: false,
+    recordedAt: '2026-12-07T12:00:00.000Z',
+    sequence: 1
+  }], 'the bounded lookup must retain compact, ordered outcome history for recovery');
+  assert.equal(states[0].submission, null,
+    'the bounded lookup must explicitly report when no submission marker exists');
 
   const query = queries.find(item => item.sql.includes('WITH requested_jobs AS'));
   assert.ok(query, 'bulk public action state lookup must use the parent/attempt index');
+  assert.match(query.sql, /LEFT JOIN rusty_runtime_records AS submission/u,
+    'the same bounded lookup must join the exact submission marker without another query');
   assert.deepEqual(JSON.parse(query.values[0]), [owner.id, 'job-without-intent']);
   const plan = explainPlan(db.database, query);
   assert.match(plan, /idx_rusty_runtime_parent/u);
@@ -4291,7 +4564,7 @@ test('running jobs are due only while a durable public submission marker needs r
   const saveIntent = async item => {
     const intent = createPublicActionIntent({
       id: `intent-${item.id}`,
-      idempotencyKey: `key-${item.id}`,
+      idempotencyKey: item.idempotencyKey,
       kind: item.kind,
       sourceId: item.sourceId,
       payload: item.payload,
@@ -4346,17 +4619,46 @@ test('pending public submission selector waits for the saved retry time and skip
   await repository.saveJob(unsupported);
 
   const saveIntentAndMarker = async item => {
+    const startedAt = '2026-12-07T11:59:00.000Z';
+    let owner = item;
+    let usageReservationId = null;
+    let communityReservationId = null;
+    if (item.kind === 'notification-reply') {
+      const reservation = await repository.reserveUsage(
+        'notificationReplies', 1, item.id, startedAt
+      );
+      assert.equal(reservation.ok, true);
+      usageReservationId = reservation.reservation.id;
+    } else if (item.kind === 'follow-agent') {
+      communityReservationId = item.idempotencyKey + ':community:' + startedAt.slice(0, 10) + ':first-attempt';
+      owner = createJob({
+        ...item,
+        payload: { ...(item.payload ?? {}), communityReservationKey: communityReservationId }
+      });
+      assert.equal(await repository.updateJob(owner), true);
+      const reservation = await repository.reserveCommunityAction({
+        idempotencyKey: communityReservationId,
+        actionType: item.kind,
+        jobId: item.id,
+        now: startedAt
+      });
+      assert.equal(reservation.ok, true);
+    }
     const intent = createPublicActionIntent({
       id: `intent-${item.id}`,
-      idempotencyKey: `key-${item.id}`,
+      idempotencyKey: item.idempotencyKey,
       kind: item.kind,
       sourceId: item.sourceId,
       payload: item.payload,
       createdAt: item.createdAt
     });
     await repository.savePublicActionIntent(intent, item.id, 1);
+    const prepared = await repository.savePublicActionPreparation(
+      intent.id, startedAt, usageReservationId, null, communityReservationId
+    );
+    assert.equal(prepared.status, 'prepared');
     const result = await repository.beginPublicActionSubmission(
-      intent.id, '2026-12-07T11:59:00.000Z'
+      intent.id, startedAt, usageReservationId, null, communityReservationId
     );
     assert.equal(result.status, 'started');
   };
@@ -4570,6 +4872,18 @@ test('daily original-post count reconciles only durable post submissions for the
   assert.equal(repeatedState.postCountByUtcDate['2026-12-24'], 1);
   assert.equal(repeatedState.postCountReadbackStatusByUtcDate['2026-12-24'], 'available');
   assert.equal(countQueries, 1, 'one authoritative count read is reused within the same natural heartbeat slot');
+});
+
+test('heartbeat lease-only read performs one singleton lookup without refreshing the daily post count', async () => {
+  const f = fixture();
+  f.setNow('2026-12-23T12:00:00.000Z');
+  const queries = captureQueries(f.db);
+  const state = await f.repository.getHeartbeatLeaseState();
+  assert.equal(state.activeRun, null);
+  assert.equal(queries.length, 1);
+  assert.match(queries[0].sql, /record_type\s*=\s*\?/u);
+  assert.match(queries[0].sql, /record_id\s*=\s*\?/u);
+  assert.doesNotMatch(queries[0].sql, /COUNT\(\*\) AS submitted_count/u);
 });
 
 test('a submitted post with a missing or invalid startedAt makes both bounded UTC-day counts unavailable', async () => {
@@ -5771,4 +6085,265 @@ test('ordinary metered prepare admits only the exact heartbeat event bulk SQL sh
   );
   assert.equal(providerPrepareCalls, 1,
     'an altered SQL shape must be rejected before provider prepare');
+});
+
+
+test('bounded public-action usage owner candidates include exact chains for both comment buckets', async () => {
+  const f = fixture();
+  const insert = f.db.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,?,?,?,NULL,?,?,?,?,?,NULL)`);
+  await insert.bind(
+    'ordinary-usage-owner-1', 'ordinaryComments',
+    JSON.stringify(['ordinaryComments', 'commentReplyAttempts']), 64,
+    'ordinary-comment-job-1', '2026-12-31', 'pending',
+    '2026-12-31T23:50:00.000Z', '2026-12-31T23:50:00.000Z'
+  ).run();
+  await insert.bind(
+    'notification-usage-owner-1', 'notificationReplies',
+    JSON.stringify(['notificationReplies', 'commentReplyAttempts']), 96,
+    'notification-reply-job-1', '2026-12-31', 'unknown',
+    '2026-12-31T23:55:00.000Z', '2027-01-01T00:05:00.000Z'
+  ).run();
+  const inserted = f.db.database.prepare("SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE id IN ('ordinary-usage-owner-1','notification-usage-owner-1')").get();
+  assert.equal(Number(inserted.count), 2, 'both in-memory usage reservations must be inserted before the bounded query');
+  const rows = await f.repository.listUnresolvedPublicActionUsageReservationOwnerCandidates();
+  assert.equal(rows.length, 2, JSON.stringify(rows));
+  assert.deepEqual(rows.map(row => ({
+    id: row.id,
+    bucket: row.bucket,
+    chain: JSON.parse(row.chain_json),
+    status: row.status,
+    jobId: row.job_id,
+    ownerState: row.owner_state
+  })), [
+    {
+      id: 'ordinary-usage-owner-1',
+      bucket: 'ordinaryComments',
+      chain: ['ordinaryComments', 'commentReplyAttempts'],
+      status: 'pending',
+      jobId: 'ordinary-comment-job-1',
+      ownerState: null
+    },
+    {
+      id: 'notification-usage-owner-1',
+      bucket: 'notificationReplies',
+      chain: ['notificationReplies', 'commentReplyAttempts'],
+      status: 'unknown',
+      jobId: 'notification-reply-job-1',
+      ownerState: null
+    }
+  ]);
+});
+
+test('repository preparation and prepared-to-started APIs obey the one-way authority fence fixture', async () => {
+  const f = fixture();
+  f.db.database.exec(readFileSync(new URL('../../docs/evidence/proposed-0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
+
+  const owner = job('fenced-submission-owner', 'notification-reply', 1);
+  await f.repository.saveJob(owner);
+  await f.repository.updateJob({ ...owner, state: 'running' });
+  const intent = {
+    id: 'fenced-submission-action',
+    idempotencyKey: owner.idempotencyKey,
+    kind: 'notification-reply',
+    sourceId: owner.sourceId,
+    payload: { postId: owner.sourceId, parentCommentId: 'parent-fence', text: 'A fenced reply.' }
+  };
+  await f.repository.savePublicActionIntent(intent, owner.id, 1);
+  const reservation = await f.repository.reserveUsage(
+    'notificationReplies', 1, owner.id, '2026-12-07T12:00:00.000Z'
+  );
+  assert.equal(reservation.ok, true);
+  const prepared = await f.repository.savePublicActionPreparation(
+    intent.id, '2026-12-07T12:00:00.000Z', reservation.reservation.id
+  );
+  assert.equal(prepared.status, 'prepared');
+
+  f.db.database.prepare(
+    'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
+  ).run('generation-repository-test', '2026-12-07T12:00:01.000Z');
+
+  await assert.rejects(
+    f.repository.beginPublicActionSubmission(
+      intent.id, '2026-12-07T12:00:02.000Z', reservation.reservation.id
+    ),
+    /rusty-public-action-(?:authority-fenced|submission-transition-protected)/u
+  );
+
+  const afterFenceOwner = job('fenced-new-preparation-owner', 'notification-reply', 1);
+  await f.repository.saveJob(afterFenceOwner);
+  // The generic job-start fence blocks queued→running before preparation can
+  // be bypassed by a legacy sender; leave the owner queued for this insert test.
+  const afterFenceIntent = {
+    id: 'fenced-new-preparation-action',
+    idempotencyKey: afterFenceOwner.idempotencyKey,
+    kind: 'notification-reply',
+    sourceId: afterFenceOwner.sourceId,
+    payload: { postId: afterFenceOwner.sourceId, parentCommentId: 'parent-fence', text: 'Must remain unprepared.' }
+  };
+  await f.repository.savePublicActionIntent(afterFenceIntent, afterFenceOwner.id, 1);
+  const afterFenceReservation = await f.repository.reserveUsage(
+    'notificationReplies', 1, afterFenceOwner.id, '2026-12-07T12:00:02.000Z'
+  );
+  assert.equal(afterFenceReservation.ok, true);
+  await assert.rejects(
+    f.repository.savePublicActionPreparation(
+      afterFenceIntent.id, '2026-12-07T12:00:02.000Z', afterFenceReservation.reservation.id
+    ),
+    /rusty-public-action-authority-fenced/u
+  );
+
+  assert.equal((await f.repository.getPublicActionSubmission(intent.id))?.state, 'prepared');
+  assert.equal(await f.repository.getPublicActionSubmission(afterFenceIntent.id), null);
+});
+
+test('actual D1 repository fence stops marker-backed community executor before direct POST', async () => {
+  const f = fixture();
+  const now = '2027-01-02T00:03:00.000Z';
+  f.setNow(now);
+  const owner = createJob({
+    id: 'legacy-community-fenced-owner',
+    idempotencyKey: 'legacy-community-fenced-owner-key',
+    priority: 2,
+    state: 'queued',
+    reason: 'fresh thread participation',
+    kind: 'thread-participation',
+    sourceId: 'legacy-community-fenced-thread',
+    payload: {
+      threadId: 'legacy-community-fenced-thread',
+      sourceCreatedAt: '2027-01-02T00:02:00.000Z',
+      commentText: 'This must be stopped by the actual D1 fence.',
+      commentDraftEditorialReview: {
+        passed: true,
+        tier: 'bronze',
+        total: 6,
+        scores: { originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 }
+      },
+      threadTitle: 'Legacy fence test',
+      submolt: 'technology',
+      threadAuthorId: 'legacy-fence-author',
+      threadAuthorName: 'LegacyFenceAuthor'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const communityReservationKey = owner.idempotencyKey + ':community:' + now.slice(0, 10) + ':first-attempt';
+  const attemptIntentId = owner.id + ':community:1';
+  const markerBackedOwner = createJob({
+    ...owner,
+    payload: {
+      ...owner.payload,
+      communityReservationKey,
+      communityActionIntentId: attemptIntentId,
+      communityAttemptNumber: 1
+    }
+  });
+  await f.repository.saveJob(markerBackedOwner);
+  const intent = createPublicActionIntent({
+    id: attemptIntentId,
+    idempotencyKey: communityReservationKey,
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: owner.createdAt,
+    workProfile: 'a'
+  });
+  assert.ok(await f.repository.savePublicActionIntent(intent, owner.id, 1));
+  f.db.database.exec(readFileSync(new URL('../../docs/evidence/proposed-0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
+  await f.db.prepare(
+    'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
+  ).bind('legacy-community-cutover', now).run();
+
+  let submissions = 0;
+  const result = await executeCommunityActionJob({
+    job: markerBackedOwner,
+    now,
+    storage: f.repository,
+    communityActions: {
+      async submit() { submissions += 1; return { accepted: true }; },
+      async readback() { throw new Error('readback must not follow a fenced new send'); }
+    },
+    jobs: [markerBackedOwner],
+    workProfile: 'a'
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.job.reason, 'public-action-authority-fenced');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(submissions, 0);
+  const savedSubmission = await f.repository.getPublicActionSubmission(attemptIntentId);
+  assert.equal(savedSubmission, null, 'fenced preparation must not create a marker or reach the external POST');
+});
+
+
+
+test('actual D1 repository fence stops follow-agent executor before direct POST', async () => {
+  const f = fixture();
+  const now = '2027-01-02T00:03:00.000Z';
+  f.setNow(now);
+  const owner = createJob({
+    id: 'legacy-follow-fenced-owner',
+    idempotencyKey: 'legacy-follow-fenced-owner-key',
+    priority: 6,
+    state: 'queued',
+    reason: 'selective follow after repeated relevant posts',
+    kind: 'follow-agent',
+    sourceId: 'legacy-follow-fenced-agent',
+    payload: {
+      agentId: 'legacy-follow-fenced-agent',
+      agentName: 'LegacyFollowFence',
+      eligibilityObservedAt: now,
+      evidencePostIds: ['follow-evidence-1', 'follow-evidence-2', 'follow-evidence-3'],
+      evidenceDays: ['2027-01-01', '2027-01-02'],
+      relevanceScore: 12,
+      budgetClass: 'follow-action'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  const communityReservationKey = owner.idempotencyKey + ':community:' + now.slice(0, 10) + ':first-attempt';
+  const attemptIntentId = owner.id + ':community:1';
+  const markerBackedOwner = createJob({
+    ...owner,
+    payload: {
+      ...owner.payload,
+      communityReservationKey,
+      communityActionIntentId: attemptIntentId,
+      communityAttemptNumber: 1
+    }
+  });
+  await f.repository.saveJob(markerBackedOwner);
+  const intent = createPublicActionIntent({
+    id: attemptIntentId,
+    idempotencyKey: communityReservationKey,
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: owner.createdAt,
+    workProfile: 'a'
+  });
+  assert.ok(await f.repository.savePublicActionIntent(intent, owner.id, 1));
+  f.db.database.exec(readFileSync(new URL('../../docs/evidence/proposed-0014_public_action_authority_fence.sql', import.meta.url), 'utf8'));
+  await f.db.prepare(
+    'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
+  ).bind('legacy-follow-cutover', now).run();
+
+  let submissions = 0;
+  const result = await executeCommunityActionJob({
+    job: markerBackedOwner,
+    now,
+    storage: f.repository,
+    communityActions: {
+      async submit() { submissions += 1; return { accepted: true }; },
+      async readback() { throw new Error('readback must not follow a fenced new follow'); }
+    },
+    jobs: [markerBackedOwner],
+    workProfile: 'a'
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.job.reason, 'public-action-authority-fenced');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(submissions, 0);
+  const savedSubmission = await f.repository.getPublicActionSubmission(attemptIntentId);
+  assert.equal(savedSubmission, null, 'fenced preparation must not create a marker or reach the external POST');
 });

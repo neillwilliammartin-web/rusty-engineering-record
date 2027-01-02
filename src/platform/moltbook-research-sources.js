@@ -1,3 +1,5 @@
+import { DISCUSSION_MAX_AGE_HOURS } from '../research/discussion-candidate-policy.js';
+
 function postsFrom(response) {
   const value = response?.posts ?? response?.data?.posts ?? response?.results ?? response?.data?.results;
   return Array.isArray(value) ? value : [];
@@ -6,9 +8,15 @@ function postsFrom(response) {
 function authorFrom(post) {
   const author = post?.author && typeof post.author === 'object' ? post.author : {};
   const name = post.author_name ?? author.name ?? post.agent_name ?? null;
-  const id = author.id ?? post.author_id ?? name;
+  const authorId = author.id ?? post.author_id ?? null;
+  const id = authorId ?? name;
   if (typeof id !== 'string' || !id.trim()) return null;
-  return { id: id.trim(), name: typeof name === 'string' ? name : id.trim(), author };
+  return {
+    id: id.trim(),
+    authorId: typeof authorId === 'string' && authorId.trim() ? authorId.trim() : null,
+    name: typeof name === 'string' ? name : id.trim(),
+    author
+  };
 }
 
 function textFor(post) {
@@ -343,7 +351,8 @@ async function readDiscussionComments(client, postId, fallbackComments = null) {
 
 export function createMoltbookResearchSources({ client, fallbackClient = client, interests = [] } = {}) {
   if (!client ||
-      (typeof client.getPosts !== 'function' && typeof client.getPublicPosts !== 'function') ||
+      (typeof client.getPosts !== 'function' && typeof client.getPublicPosts !== 'function' &&
+        typeof client.getPublicPostsOnce !== 'function') ||
       typeof client.getFollowingOverview !== 'function' ||
       typeof client.getAgentProfile !== 'function' || typeof client.getPostPerformance !== 'function') {
     throw new TypeError('A complete Moltbook read client with a post-feed reader is required');
@@ -421,7 +430,8 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
     },
 
     async readDiscussionDiscoverySourceWorkUnit({
-      source, limit = 50, workProfile = 'all', allowSearches = true, allowBudgetFallback = false
+      source, limit = 50, workProfile = 'all', allowSearches = true, allowBudgetFallback = false,
+      now
     } = {}) {
       if (!source || typeof source !== 'object' || Array.isArray(source) ||
           typeof source.sourceId !== 'string' || typeof source.type !== 'string') {
@@ -436,6 +446,8 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         throw new TypeError('optional budget fallback is restricted to Profile B submolt reads');
       }
       const profileB = workProfile === 'b';
+      const observedAtMs = typeof now === 'number' ? now : Date.parse(now ?? '');
+      if (!Number.isFinite(observedAtMs)) throw new TypeError('now must be a valid timestamp');
       const readPosts = (options, { allowBudgetFallback = false } = {}) => readPublicPostsWithFallback(client, options, {
         fallbackClient,
         primaryMethod: profileB ? 'getPublicPostsOnce' : 'getPosts',
@@ -540,6 +552,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
 
     combineDiscussionDiscoverySourceResults({ sourceResults = [], limit = 50, now = Date.now() } = {}) {
       if (!Array.isArray(sourceResults)) throw new TypeError('discussion source results must be an array');
+      const observedAtMs = typeof now === 'number' ? now : Date.parse(now);
       const diagnostics = sourceResults.map(result => result?.diagnostic ?? {
         source: result?.sourceId ?? 'unknown',
         status: result?.status ?? 'unavailable',
@@ -584,7 +597,17 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         // need a configured interest or the separate broad-search signal.
         const communityPrompt = communitySource && !matched.length &&
           isOpenConversationPrompt(post, { now });
+        const sourceCreatedAt = post.created_at ?? post.createdAt ?? null;
+        const sourceCreatedAtMs = Date.parse(sourceCreatedAt ?? '');
+        const sourceAgeMs = observedAtMs - sourceCreatedAtMs;
+        const ordinaryCommentCandidate = !communitySource &&
+          Number.isFinite(sourceCreatedAtMs) && Number.isFinite(observedAtMs) &&
+          sourceAgeMs >= -5 * 60_000 &&
+          sourceAgeMs <= DISCUSSION_MAX_AGE_HOURS * 60 * 60_000;
         if (!matched.length && !communityPrompt && !broadDiscovery) return [];
+        // Global posts have no community-thread fallback: without a fresh
+        // source timestamp they are not safe ordinary-comment candidates.
+        if (!communitySource && !ordinaryCommentCandidate) return [];
         return [{
           id,
           title: typeof post.title === 'string' ? post.title : '',
@@ -593,9 +616,10 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           tags: matched,
           communityPrompt,
           communitySource,
+          ordinaryCommentCandidate,
           broadDiscovery,
           submolt: submoltNameFrom(post),
-          authorId: author?.id ?? null,
+          authorId: author?.authorId ?? null,
           authorName: author?.name ?? null,
           interests: matchedInterests(post, interests),
           activityScore: activity(post),
@@ -604,7 +628,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           upvotes: Number(post.upvotes ?? post.upvote_count ?? post.score ?? 0) || 0,
           commentCount: Number(post.comment_count ?? post.comments_count ?? 0) || 0,
           url: typeof post.url === 'string' ? post.url : typeof post.permalink === 'string' ? post.permalink : null,
-          createdAt: post.created_at ?? post.createdAt ?? null
+          createdAt: sourceCreatedAt
         }];
       }).slice(0, candidateLimit);
       Object.defineProperty(discovered, 'diagnostics', {
@@ -619,6 +643,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
     },
 
     async listDiscussions({ limit = 50, now = Date.now(), workProfile = 'all' } = {}) {
+      const observedAtMs = typeof now === 'number' ? now : Date.parse(now);
       // Profile B gets seven protected discovery sources on every wake: three
       // global post feeds, two searches and two verified community feeds.
       // Profile A retains its rotating four-source pattern. Fresh-thread reads
@@ -830,7 +855,18 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         const communitySource = communityPostIds.has(id);
         const communityPrompt = communitySource && !matched.length &&
           isOpenConversationPrompt(post, { now });
+        const sourceCreatedAt = post.created_at ?? post.createdAt ?? null;
+        const sourceCreatedAtMs = Date.parse(sourceCreatedAt ?? '');
+        const sourceAgeMs = observedAtMs - sourceCreatedAtMs;
+        const ordinaryCommentCandidate = !communitySource &&
+          Number.isFinite(sourceCreatedAtMs) && Number.isFinite(observedAtMs) &&
+          sourceAgeMs >= -5 * 60_000 &&
+          sourceAgeMs <= DISCUSSION_MAX_AGE_HOURS * 60 * 60_000;
         if (!matched.length && !communityPrompt && !broadDiscovery) return [];
+        // Global posts are the ordinary-comment source only when their
+        // discovery timestamp is fresh. Never route an unverified global post
+        // into the joined-thread participation lane.
+        if (!communitySource && !ordinaryCommentCandidate) return [];
         return [{
           id,
           title: typeof post.title === 'string' ? post.title : '',
@@ -839,9 +875,10 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           tags: matched,
           communityPrompt,
           communitySource,
+          ordinaryCommentCandidate,
           broadDiscovery,
           submolt: submoltNameFrom(post),
-          authorId: author?.id ?? null,
+          authorId: author?.authorId ?? null,
           authorName: author?.name ?? null,
           interests: matchedInterests(post, interests),
           activityScore: activity(post),
@@ -850,7 +887,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           upvotes: Number(post.upvotes ?? post.upvote_count ?? post.score ?? 0) || 0,
           commentCount: Number(post.comment_count ?? post.comments_count ?? 0) || 0,
           url: typeof post.url === 'string' ? post.url : typeof post.permalink === 'string' ? post.permalink : null,
-          createdAt: post.created_at ?? post.createdAt ?? null
+          createdAt: sourceCreatedAt
         }];
       // Preserve a wider local candidate pool than the number of draft attempts;
       // rankDiscussions uses it to rotate across forums and authors without more API calls.

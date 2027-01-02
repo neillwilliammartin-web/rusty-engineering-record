@@ -67,3 +67,16 @@ The current candidate now has **two distinct monotonic limits**; do not conflate
 - **179 AI invocations per UTC day**, enforced separately by `ai_invocation_daily_count` and `AI_DAILY_INVOCATION_LIMIT`. This count is consumed during AI reservation admission before the provider call and is never refunded by settlement, including zero-Neuron settlement.
 
 The 179 value matches the sum of the bounded `AI_DAILY_WORKLOAD` call allowances. The concurrency regression admits exactly 179 of 200 simultaneous attempts, denies the remaining 21, and remains closed after zero-Neuron settlement. The earlier 1,000-AI-invocations conclusion above is superseded: 1,000 is the overall usage-reservation ceiling, not the AI-specific ceiling.
+
+
+## Current candidate reconciliation — 2027-01-01T15:29:47Z UTC
+
+The earlier 179-call figure in this historical audit is superseded by the current PR #1675 source at head `0a4ee0513302d9badd5227cf21d0efd3115c7448`.
+
+- `src/domain/ai-invocation-limits.js` sets `AI_DAILY_INVOCATION_LIMIT = 189`.
+- The current `AI_DAILY_WORKLOAD` array in `src/worker/runtime-factory.js` sums to **189** calls: 5+5+23+23+2+2+10+10+15+15+15+15+15+15+1+1+1+1+15.
+- The durable AI counter is monotonic per UTC day and is incremented in the same D1 batch as the shared usage-reservation admission, before provider invocation. Settlement (including zero-Neuron), release, timeout and provider failure do not refund an admitted invocation.
+- The shared usage-reservation attempt cap remains a separate 1,000/day ceiling across all buckets.
+- The earlier 179 figures above are preserved as history but must not be used as current configuration or current workload proof.
+
+**Remaining AI acceptance:** verify the full current 189-call workload/replay test and every production AI call site on the exact candidate head; obtain current provider/dashboard Neuron usage evidence separately. Offline workload fixtures are not live Neuron measurements. No production AI invocation or D1 write was performed for this review.

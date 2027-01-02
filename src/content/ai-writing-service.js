@@ -1168,10 +1168,18 @@ export function estimateWritingReservation({ model = DEFAULT_WRITING_MODEL, maxI
     maxOutputTokens * rates.output / 1_000_000) * RESERVATION_MARGIN);
 }
 
+async function compactAiReservationScope(value) {
+  // Hash the durable caller identity so reservation IDs stay bounded without
+  // exposing source IDs or relying on a collision-prone custom hash.
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return 'scope-' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export function createAccountedAiWritingService({ ai, repository, clock,
   model = DEFAULT_WRITING_MODEL, modelsByPurpose = {}, maxInputChars = DEFAULT_WRITING_MAX_INPUT_CHARS,
   maxOutputTokens = DEFAULT_WRITING_MAX_OUTPUT_TOKENS, aiTimeoutMs = DEFAULT_AI_RUN_TIMEOUT_MS,
-  enforceEditorialScore = false } = {}) {
+  enforceEditorialScore = false, requireStableReservationIds = false } = {}) {
   if (!ai || typeof ai.run !== 'function') throw new TypeError('Workers AI binding is required');
   if (!repository || typeof repository.reserveUsage !== 'function' || typeof repository.settleUsage !== 'function') {
     throw new TypeError('durable Neuron reservation and settlement are required');
@@ -1214,9 +1222,19 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     }
   }
 
-  async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars, maxRewriteAttempts: requestedRewriteAttempts, compactPrompt = false, repairAttempt = 0, stageOnly = false } = {}) {
+  async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars, maxRewriteAttempts: requestedRewriteAttempts, compactPrompt = false, repairAttempt = 0, stageOnly = false, reservationBucketOverride = null, reservationScopeId = null } = {}) {
     if (!['post', 'comment', 'recommendation'].includes(kind)) throw new TypeError('writing kind must be post, comment or recommendation');
     if (stageOnly && kind !== 'recommendation') throw new TypeError('stage-only output is reserved for private research recommendations');
+    if (requireStableReservationIds && (typeof reservationScopeId !== 'string' ||
+        !/^[A-Za-z0-9:._-]{1,256}$/u.test(reservationScopeId))) {
+      throw new TypeError('stable AI reservation scope is required');
+    }
+    if (reservationScopeId !== null && (typeof reservationScopeId !== 'string' ||
+        !/^[A-Za-z0-9:._-]{1,256}$/u.test(reservationScopeId))) {
+      throw new TypeError('AI reservation scope is invalid');
+    }
+    const stableReservationScopeId = reservationScopeId === null
+      ? null : await compactAiReservationScope(reservationScopeId);
     if (typeof purpose !== 'string' || !/^[a-z0-9-]{2,40}$/u.test(purpose)) throw new TypeError('writing purpose is invalid');
     if (stageOnly && !['research-scout', 'research-skeptic'].includes(purpose)) {
       throw new TypeError('stage-only output is restricted to the improvement-council scout and skeptic');
@@ -1523,6 +1541,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       const reasons = Array.isArray(diagnostics?.reasons) ? diagnostics.reasons.slice(0, 8) : [];
       const communityRepair = purpose === 'community-comment';
       const repairPurpose = communityRepair ? 'community-comment-repair' : purpose;
+       const repairReservationBucket = purpose === 'notification-reply' ? 'aiNotificationReplyRepairs' : null;
       // Community repairs have their own tightly capped daily lane. Other
       // comment types never borrow that allocation or enlarge their own cap.
       const boundedRepairTokens = communityRepair
@@ -1576,7 +1595,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       } catch { /* Plain-text context is already suitable for the repair. */ }
       let repaired;
       try {
-        repaired = await draft({ kind, purpose: repairPurpose, subject: cleanSubject, context: repairContext, sourceText: cleanSource,
+        repaired = await draft({ kind, purpose: repairPurpose, reservationBucketOverride: repairReservationBucket, subject: cleanSubject, context: repairContext, sourceText: cleanSource,
           writingBrief: {
             ...brief,
             ...(!outputLimitedDiscussion ? { draftToRepair: briefText(rejectedDraftText, 80) } : {}),
@@ -1591,7 +1610,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             purpose === 'notification-reply' && outputLimitedDiscussion ? Math.min(inputLimit, 1_280) : inputLimit,
           compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
           maxRewriteAttempts: rewriteLimitForDraft,
-          repairAttempt: repairAttempt + 1 });
+          repairAttempt: repairAttempt + 1, reservationScopeId });
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         const pipelineErrorName = safeErrorName(error?.name) ?? 'error';
@@ -1678,7 +1697,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           kind, purpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
           writingBrief: repairBrief,
           maxOutputTokens: outputTokenLimit, maxInputChars: inputLimit,
-          compactPrompt, repairAttempt: repairAttempt + 1
+          compactPrompt, repairAttempt: repairAttempt + 1, reservationScopeId
         });
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
@@ -2370,7 +2389,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (!cleanSubject && !cleanContext && !cleanSource) throw new TypeError(`real discussion or subject context is required (system prompt ${systemPrompt.length}/${inputLimit} chars)`);
     if (systemPrompt.length + userPrompt.length > inputLimit) throw new Error('writing-context-exceeds-reserved-input-limit');
     const now = clock.now();
-    const jobId = `ai-writing:${purpose}:${crypto.randomUUID()}`;
+    const jobId = stableReservationScopeId
+      ? `ai-writing:${purpose}:${stableReservationScopeId}:attempt-${repairAttempt}`
+      : `ai-writing:${purpose}:${crypto.randomUUID()}`;
     const callReservationEstimate = estimateWritingReservation({
       model: resolvedModel,
       maxInputChars: Math.max(1, systemPrompt.length + userPrompt.length),
@@ -2388,10 +2409,12 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       'research-skeptic': 'aiResearchRecommendations',
       'research-synthesizer': 'aiResearchRecommendations'
     };
-    const neuronBucket = neuronBuckets[purpose] ?? 'aiCommunityComments';
+    const neuronBucket = reservationBucketOverride ?? neuronBuckets[purpose] ?? 'aiCommunityComments';
     let reservation;
     try {
-      reservation = await repository.reserveUsage(neuronBucket, callReservationEstimate, jobId, now);
+      reservation = await repository.reserveUsage(neuronBucket, callReservationEstimate, jobId, now, {
+        provider: 'cloudflare-workers-ai', providerModel: resolvedModel
+      });
     } catch (cause) {
       // A reservation exception occurs before the provider call. Preserve its
       // error chain for D1 quota classification and mark it as no inference.
@@ -2626,7 +2649,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       let criticReservation = null;
       try {
         criticReservation = await repository.reserveUsage(criticBucket, criticReservationEstimate,
-          'ai-writing-critic:' + crypto.randomUUID(), clock.now());
+          stableReservationScopeId
+            ? `ai-writing-critic:${purpose}:${stableReservationScopeId}:attempt-${repairAttempt}`
+            : 'ai-writing-critic:' + crypto.randomUUID(), clock.now(), {
+              provider: 'cloudflare-workers-ai', providerModel: criticModel
+            });
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         criticReview = { status: 'provider-error', model: criticModel, failure: 'reservation-error' };
@@ -2767,7 +2794,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
 /** Account for any Workers AI call through the same durable daily Neuron pool. */
 export function createAccountedAiRunner({ ai, repository, clock, purpose = 'other',
   model = DEFAULT_VERIFICATION_MODEL, maxInputChars = 12_000, maxOutputTokens = 400,
-  aiTimeoutMs = DEFAULT_AI_RUN_TIMEOUT_MS } = {}) {
+  aiTimeoutMs = DEFAULT_AI_RUN_TIMEOUT_MS, requireStableReservationIds = false } = {}) {
   if (!ai || typeof ai.run !== 'function') throw new TypeError('Workers AI binding is required');
   if (!repository || typeof repository.reserveUsage !== 'function' || typeof repository.settleUsage !== 'function') {
     throw new TypeError('durable Neuron reservation and settlement are required');
@@ -2778,24 +2805,40 @@ export function createAccountedAiRunner({ ai, repository, clock, purpose = 'othe
 
   return Object.freeze({
     async run(requestedModel, input = {}) {
+      const reservationScopeId = input.reservationScopeId ?? null;
+      if (requireStableReservationIds && (typeof reservationScopeId !== 'string' ||
+          !/^[A-Za-z0-9:._-]{1,256}$/u.test(reservationScopeId))) {
+        throw new TypeError('stable AI reservation scope is required');
+      }
+      if (reservationScopeId !== null && (typeof reservationScopeId !== 'string' ||
+          !/^[A-Za-z0-9:._-]{1,256}$/u.test(reservationScopeId))) {
+        throw new TypeError('AI reservation scope is invalid');
+      }
       if (await hasDailyAiQuotaLock(repository, clock.now())) throw dailyAiQuotaBlockedError();
-      const messages = Array.isArray(input.messages) ? input.messages : [];
+      const { reservationScopeId: _internalScope, ...modelInput } = input;
+      const messages = Array.isArray(modelInput.messages) ? modelInput.messages : [];
       const inputChars = messages.reduce((total, message) => total +
         (typeof message?.content === 'string' ? message.content.length : 0), 0);
       if (inputChars < 1 || inputChars > maxInputChars) throw new Error('ai-input-outside-accounted-limit');
       const resolvedModel = requestedModel || model;
-      const requestedOutputTokens = Number.isInteger(input.max_completion_tokens)
-        ? input.max_completion_tokens : input.max_tokens;
+      const requestedOutputTokens = Number.isInteger(modelInput.max_completion_tokens)
+        ? modelInput.max_completion_tokens : modelInput.max_tokens;
       const outputTokens = Number.isInteger(requestedOutputTokens) && requestedOutputTokens > 0
         ? Math.min(requestedOutputTokens, maxOutputTokens) : maxOutputTokens;
       const estimate = estimateWritingReservation({ model: resolvedModel, maxInputChars: inputChars, maxOutputTokens: outputTokens });
       const providerInput = resolvedModel === DEFAULT_WRITING_MODEL
-        ? { ...input, max_completion_tokens: outputTokens }
-        : input;
+        ? { ...modelInput, max_completion_tokens: outputTokens }
+        : { ...modelInput };
       if (resolvedModel === DEFAULT_WRITING_MODEL) delete providerInput.max_tokens;
-      const reservationId = `ai-${purpose}:${crypto.randomUUID()}`;
+      const compactReservationScope = reservationScopeId
+        ? await compactAiReservationScope(reservationScopeId) : null;
+      const reservationId = compactReservationScope
+        ? `ai-${purpose}:${compactReservationScope}`
+        : `ai-${purpose}:${crypto.randomUUID()}`;
       const neuronBucket = purpose === 'notification-reply' ? 'aiNotificationReplies' : 'aiVerificationChecks';
-      const reservation = await repository.reserveUsage(neuronBucket, estimate, reservationId, clock.now());
+      const reservation = await repository.reserveUsage(neuronBucket, estimate, reservationId, clock.now(), {
+        provider: 'cloudflare-workers-ai', providerModel: resolvedModel
+      });
       if (reservation?.ok !== true || reservation.reservation?.status !== 'pending') {
         throw new Error('ai-neuron-budget-reservation-denied');
       }

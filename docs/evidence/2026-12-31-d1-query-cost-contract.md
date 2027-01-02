@@ -1,8 +1,17 @@
+
+
+## 2027-01-01T15:17:32.087Z UTC — superseding authority-fence trigger cost evidence
+
+The exact fixture-shaped blocked BEFORE INSERT and BEFORE DELETE statements each appear in delayed D1 Insights with 1 execution and 0 rows read / 0 rows written. The two permitted evidence UPDATE transitions each measured 2 reads / 2 writes. The blocked readback-saved→started UPDATE returned the expected trigger error; its individual fingerprint is absent, while the 201/17 aggregate across 19 successful statements matches successful statement metadata. Retain that limitation.
+
+Candidate query bounds now include `heartbeat-action-submission-state-update-write` **2/3** and `heartbeat-runtime-record-replace` **2/11**, both with regression coverage. These are candidate-only. The production fence remains uninstalled. No further D1 write experiment is planned. PR #1675 remains draft/unmerged; release 39%.
 # D1 per-query pre-execution cost contract
 
 **Reviewed:** 2026-12-31T02:24:58.030Z UTC  
 **Candidate:** PR #1611, branch `fix/rusty-d1-governor-20261230`  
 **Policy source:** `src/persistence/d1-query-cost-policy.js`
+
+> **Historical baseline note:** This document records the earlier PR #1611 contract as reviewed at 02:24Z. The current candidate PR #1675 retains its 140 exact query variants but replaces the generic initialization envelope with the path-specific startup/public-action budgets documented in `docs/evidence/2026-12-31-d1-workflow-action-cost-envelopes.md`. PR #1675 is still draft and is not production configuration until separately validated, merged and released.
 
 ## Coverage
 
@@ -50,7 +59,7 @@ The table lists all 128 fixed query IDs and the single generated-family pattern 
 | `daily-governor-update-state-cas` | 1 | 1 | single-governor-row-update |
 | `daily-usage-reservation-window-read` | 1,001 | 0 | indexed-daily-ledger-overflow-sentinel |
 | `heartbeat-acknowledge-notification-write` | 1 | 3 | notification-row-state-index-and-pending-index-removal |
-| `heartbeat-action-submission-state-update-write` | 1 | 3 | submission-row-state-index-and-pending-index-change |
+| `heartbeat-action-submission-state-update-write` | 2 | 3 | submission-row-state-index-pending-index-and-authority-fence-trigger-lookup |
 | `heartbeat-ai-invocation-increment` | 1 | 1 | single-counter-row-update |
 | `heartbeat-ai-invocation-initialise` | 1,001 | 5 | runtime-record-insert-plus-primary-and-three-shared-indexes |
 | `heartbeat-ai-usage-report-read` | 4,000 | 0 | daily-1000-reservation-and-chain-depth-cap |
@@ -104,7 +113,7 @@ The table lists all 128 fixed query IDs and the single generated-family pattern 
 | `heartbeat-runtime-record-by-type-secondary-key-read` | 1 | 0 | indexed-secondary-key |
 | `heartbeat-runtime-record-by-type-tertiary-key-read` | 1 | 0 | indexed-tertiary-key |
 | `heartbeat-runtime-record-insert` | 1 | 11 | runtime-row-plus-primary-three-shared-three-unique-and-three-job-index-writes |
-| `heartbeat-runtime-record-replace` | 1 | 11 | runtime-row-plus-primary-shared-unique-and-job-index-writes |
+| `heartbeat-runtime-record-replace` | 2 | 11 | target-row-lookup-plus-singleton-authority-fence-lookup-and-runtime-index-writes |
 | `heartbeat-runtime-records-by-type-list` | 2,000 | 0 | indexed-2000-row-window |
 | `heartbeat-shared-comment-reply-budget-snapshot-read` | 6,000 | 0 | daily-reservation-and-community-ledger-caps |
 | `heartbeat-stale-action-intent-owners-read` | 30,000 | 0 | bounded-owner-sources, materialized indexed-2001-terminal-job-window overflow sentinel, latest-attempt lookups and 2001-action sentinel |
@@ -143,7 +152,7 @@ The table lists all 128 fixed query IDs and the single generated-family pattern 
 | `research-next-joined-conversation-work-unit-read` | 2,000 | 0 | indexed-2000-recent-joined-conversation-window |
 | `research-record-by-id-read` | 1 | 0 | primary-research-record-key |
 | `research-record-create-if-absent` | 1 | 7 | research-row-primary-three-secondary-and-generation-trigger-writes |
-| `research-record-upsert` | 1 | 7 | research-row-index-updates-and-old-new-generation-trigger-writes |
+| `research-record-upsert` | 2 | 7 | primary-key-conflict-lookup-plus-update-row-and-index-trigger-writes |
 | `research-records-by-kind-lane-read` | 4,001 | 0 | bounded-2001-candidate-window-and-result-window |
 | `research-records-by-kind-read` | 2,000 | 0 | indexed-kind-history-window |
 | `research-records-by-lane-read` | 2,000 | 0 | composite-lane-created-id-index |
@@ -254,3 +263,43 @@ Migration 0012 was applied and verified by owner-approved run 52890261035 at 02:
 PR #1639 merged to main at `cb8d021a37207ac9932770f5f981008bd37be7d3` (source CI run 52894906344 passed). The manual workflow's preflight now inspects the existing `sqlite_master.sql` definition and fails closed unless it exactly matches the reviewed partial index definition. Post-apply verification checks the migration ledger, exact stored SQL and EXPLAIN access path. Migration 0013 remains unapplied and undispatched; separate explicit approval and a successful live preflight are still required.
 
 Exact Worker candidate documentation head `99ac2f1d68fd46489de439727ca735659e6c4f56` passed all six required checks: source CI run 52895171403 (2,832/2,832), fast feedback 52895171343 (2,832/2,832), offline CPU profile 52895171290, Cron watchdog 52895171311, first-pass writing 52895171346 and offline verification 52895171288. No production operation occurred.
+
+
+## 2026-12-31T10:25:04Z UTC — public-action path budget correction
+
+The old generic work-unit ceiling did not cover the bounded public-action preparation call graph. The candidate now gives the `public-write` phase its own 150,000-read / 7,400-write envelope. A conservative due-selection query-family sum is 136,521 reads; stale-run recovery is separately bounded at 42,095 reads / 6,062 writes. These are source-derived maxima, not average action costs.
+
+Startup is 25,000 / 400 (bounded post-slot reconciliation); ordinary research/notification work remains 15,000 / 800; finalization remains 9,900 / 10,623; settlement 100 / 5. Including preflight 200 / 12, the maximum documented sequence is 185,200 reads / 18,440 writes, inside the existing 200,000 / 18,440 heartbeat cap.
+
+The candidate now requires the full 200,000 / 18,440 reservation before D1-dependent Workflow work starts. If the full burst does not fit, the heartbeat is status-only and performs no D1-dependent work or public action. The 75% working ceilings and 25% Free reserve are unchanged. Per-query actual-cost telemetry remains evidence only; it cannot automatically lower static query bounds or reservations. Exact-head CI is pending; no production deployment is claimed.
+
+
+## 2026-12-31T10:40:40Z UTC — stale-recovery batch bounds and corrected path sums
+
+The recovery path is now explicitly bounded so its write envelope cannot be consumed by an arbitrarily large stale backlog:
+
+- At most 2 pre-publication post jobs are abandoned per recovery pass.
+- At most 100 total usage reservations are settled per pass across action-owned, post-owned and orphaned AI reservations.
+- The public action reconciliation path remains capped at 2 public readbacks per pass.
+- If a cap is reached, remaining jobs/reservations stay pending; the final stale-run inspection keeps the old lease held and the next natural heartbeat resumes. No new heartbeat or public write starts while recovery is incomplete.
+
+Updated conservative sums: startup 12,140 reads / 176 writes; stale recovery 42,099 reads / 6,542 writes. The stale write sum includes the 6,000-write community reconciliation, two bounded action-reconciliation envelopes, two pre-publication job updates and 100 usage settlements at four writes each. Both remain below the 25,000/400 startup and 150,000/7,400 public-action phase ceilings.
+
+Latest exact code/test head `3a4bbcc6b616da9a6f9e9b4bbb2c2a1df24756d0` passed full source CI (2,865/2,865), fast feedback (2,721/2,721 across 142 files), offline CPU profile and first-pass writing regression. Reproducible production build/archive, exact-SHA proof, dry-run artifact upload and isolated build/runtime checks passed. Draft PR #1675 remains unmerged; production unchanged.
+
+
+## 2027-01-01 authority-fence trigger cost correction
+
+A controlled provider experiment on Rusty's retired candidate-test D1 database used the exact fixture-shaped BEFORE UPDATE trigger. Both permitted action-submission evidence transitions returned 2 rows read / 2 rows written. The extra read is the singleton fence lookup; the existing 3-row write reservation remains conservative. The `heartbeat-action-submission-state-update-write` declaration above is therefore corrected to 2 reads / 3 writes.
+
+The exact fixture BEFORE INSERT trigger's blocked action_submission INSERT appeared in delayed D1 Insights with 0 rows read / 0 rows written. The blocked readback-saved→started update returned `SQLITE_CONSTRAINT_TRIGGER`, but its delayed query fingerprint was not yet present. The BEFORE DELETE abort path was not measured. No conclusion is claimed for those unobserved failed-query fingerprints.
+
+The probe used only the retired Rusty candidate-test database; the production fence fixture remains test-only, and no production migration or activation occurred. The new bound has a regression assertion in `tests/persistence/d1-usage-meter.test.js`. Exact-head CI remains the acceptance gate for the source/test correction.
+
+
+## 2027-01-01T15:50:00Z UTC — live query-cost incident reconciliation
+
+- Natural Workflow `rusty-online-20261231101500000` reported `research-record-upsert` at 2 rows read / 4 rows written. At that point the deployed candidate's bound was 1 / 7, so admission correctly failed closed before accepting the over-bound result.
+- The current consolidated source already has the corrected bound 2 / 7. Its offline meter regression accepts measured 2 / 4 and rejects 3 / 4; the source bound is not widened beyond the observed read maximum and existing write ceiling.
+- This table is now aligned with `src/persistence/d1-query-cost-policy.js` and `tests/persistence/d1-usage-meter.test.js`. This resolves the source/documentation mismatch; it does not prove every production query has current provider metadata or close the separate trigger-abort billing question.
+- No production D1 query, write, migration or Worker operation was performed for this reconciliation.

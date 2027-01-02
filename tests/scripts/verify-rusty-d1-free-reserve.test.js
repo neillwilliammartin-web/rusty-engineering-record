@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluateD1FreeReserve, FREE_PLAN_LIMITS } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
+import { evaluateD1FreeReserve, FREE_PLAN_LIMITS, KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES, verifyHistoricalWorkflowInstance } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 
 test('uses the owner-approved strictly-below-10-ms CPU acceptance and preserves the 10-ms Worker override', () => {
   assert.equal(FREE_PLAN_LIMITS.workerCpuLimitMs, 10);
@@ -212,4 +212,52 @@ test('fails closed when D1 Insights echoes the requested window without a comple
   assert.throws(() => evaluate({
     usage: response
   }), /did not provide a completeness watermark/u);
+});
+
+
+test('reconciles only the exact 31 December research-record-upsert cost-bound incident', () => {
+  const id = 'rusty-online-20261231101500000';
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item => item.id === id);
+  assert.ok(expected);
+  assert.equal(expected.versionId, '83c16c75-d919-4dc9-861a-8c44584d97cc');
+  assert.equal(expected.stepCount, 28);
+  assert.deepEqual(expected.failedSteps.map(step => step.name), [
+    id + ':24:notification-page:no-unit-1',
+    'rusty-research:' + id + ':failure-report-1',
+    'rusty-d1-governor-settle-v1-1'
+  ]);
+
+  const instance = {
+    params: { heartbeatId: id, scheduledAt: '2026-12-31T10:15:00.000Z', workProfile: 'a' },
+    trigger: { source: 'binding' },
+    versionId: expected.versionId,
+    status: 'errored',
+    success: false,
+    error: { name: expected.errorName, message: expected.errorMessage },
+    step_count: 28,
+    start: '2026-12-31T10:15:50.727Z',
+    end: '2026-12-31T10:16:09.797Z',
+    steps: expected.failedSteps.map(step => ({
+      name: step.name,
+      success: false,
+      attempts: [{
+        success: false,
+        error: { name: step.errorName, message: step.errorMessage }
+      }]
+    }))
+  };
+
+  assert.equal(verifyHistoricalWorkflowInstance(instance, expected, '2027-01-01T23:59:59.000Z'), id);
+  assert.throws(() => verifyHistoricalWorkflowInstance({
+    ...instance,
+    steps: instance.steps.map((step, index) => index === 0 ? { ...step, name: 'different-step' } : step)
+  }, expected, '2027-01-01T23:59:59.000Z'), /exact approved historical incident/u);
+  assert.throws(() => verifyHistoricalWorkflowInstance({
+    ...instance,
+    steps: [...instance.steps, {
+      name: 'unexpected-failed-step',
+      success: false,
+      attempts: [{ success: false, error: { name: 'Error', message: 'unexpected' } }]
+    }]
+  }, expected, '2027-01-01T23:59:59.000Z'), /exact approved historical incident/u);
 });
