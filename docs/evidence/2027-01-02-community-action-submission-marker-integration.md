@@ -48,3 +48,13 @@ Unit and application test doubles were updated to model the marker lifecycle; a 
 ## Safety and release state
 
 No production D1/KV/DO/AI/Workflow reads or writes, migration, fence activation, Worker deployment, heartbeat, Moltbook public action or paid resource was used. No Barry Onions resource was touched. PR #1675 remains draft/open/unmerged/undeployed. Job 9 remains **65% offline / 0% production** pending exact-head validation; overall production release remains **39% — BLOCKED**.
+
+
+## 2027-01-02T00:21:00Z UTC — per-attempt retry identity and D1 start-query bound
+
+- The community sender no longer reuses one terminal submission marker for a confirmed no-send retry. Each attempt now gets a distinct action-intent ID and idempotency key; job payload stores the current intent pointer and attempt number. Retry increments the attempt and preserves prior evidence.
+- Readback-only recovery uses the saved current intent ID and supports legacy jobs that only have the original job ID.
+- Added D1 runtime test coverage for no-send → new attempt → visible completion, asserting two distinct intent IDs/keys and both marker readbacks.
+- Added `heartbeat-public-action-community-submission-start-write` to D1 cost policy at 4 rows read / 2 rows written. This query was previously unbounded/unapproved and caused the atomic start to fail before POST. The bound is provisional until exact-head test and metering proof.
+- Previous candidate `b14e1be...` CPU profile: 154/155 passed; remaining failure was legacy readback-only intent lookup, now corrected in `47157fed...`. Fast feedback remained in progress on the previous SHA; Source CI was cancelled during branch advancement. Current candidate exact-head CI not yet returned.
+- Job 9 remains 65% offline / 0% production. No production resource or public action used.
