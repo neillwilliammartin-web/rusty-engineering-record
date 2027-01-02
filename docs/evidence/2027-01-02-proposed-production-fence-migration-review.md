@@ -148,3 +148,11 @@ No production D1/KV/DO/AI/Workflow resource, migration, fence activation, bindin
 - Added a transaction test that installs the proposed table/triggers inside a SQLite transaction, forces a fence-table CHECK failure, rolls back, and verifies the table is absent. This is fixture-only SQLite rollback evidence, not proof of production D1 billing or migration runner behavior.
 - The tests have not yet run on the new candidate SHA. Keep Job 9 at **80% offline / 0% production** until exact-head validation passes. Provider billing attribution, full deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine and D1→DO parity remain open.
 - Proposed SQL remains under `docs/evidence/`; no production migration was created or applied.
+
+
+## 2027-01-02T01:34:00Z UTC — SQL alias, rollback and no-send checks passed
+
+- All five required workflows passed on exact candidate `2b1f9d6f52a6708194aa913dd403071aac74a872`: Source CI `53229885725`, fast feedback `53229885747`, offline verification `53229885768`, first-pass writing `53229885780`, CPU profile `53229885826`. Source CI full suite 3,304/3,304 passed, plus one-day AI replay and reproducible/isolated build proof.
+- New actual-SQL tests passed for submission/job/fence `REPLACE` and `UPSERT` aliases, and rollback of the proposed fence schema/triggers when a forced constraint failure occurs inside the fixture transaction.
+- Proposed fence now requires a prepared→readback terminal outcome to carry `transportOutcome` of `not-sent` or `disabled`. A matching `not-visible` resolution alone is insufficient; an accepted or ambiguous transport cannot be reclassified as no-send.
+- Job 9 is **85% offline / 0% production**. Still open: append-only provenance/integrity for mutable `action_outcome` history, provider D1 billing attribution, deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine, immutable snapshot/import acknowledgement and D1→DO target parity. No production resource or public action was used.

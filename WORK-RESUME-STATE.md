@@ -4782,3 +4782,13 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Previous green head `28ad177b2eab3e2b5be49eb46b5c9b4ae839c927` had all five workflows green. Current head has offline verification, CPU profile and first-pass writing green; Source CI failed one test; fast feedback was still running at last check. Rerun all five on the new correction before Job 1 is 100%.
 - Job 9 remains 80% offline / 0% production; Job 15 100% offline / 0% production change; overall release 39% blocked. PR #1675 remains draft/open/unmerged/undeployed.
 - No production resource, migration, fence activation, binding, seed, deployment, heartbeat, public action or Barry Onions resource was used.
+
+
+## 2027-01-02T01:34:00Z UTC — exact-head validation and fence matrix progress
+
+- Current PR #1675 head `2b1f9d6f52a6708194aa913dd403071aac74a872`; PR remains draft/open/unmerged/undeployed.
+- All five exact-head workflows passed: Source CI `53229885725`, fast feedback `53229885747`, offline verification `53229885768`, first-pass writing `53229885780`, offline CPU profile `53229885826`.
+- Source CI passed 3,304/3,304 tests, one-day AI replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs. Artifact `rusty-production-candidate-2b1f9d6f52a6708194aa913dd403071aac74a872` retained (3,164,825 bytes).
+- Offline fence test matrix now passes REPLACE/UPSERT alias attempts and rollback of the proposed schema/triggers after a forced constraint failure. Prepared→readback no-send closure now requires the matching outcome transport field to be `not-sent` or `disabled`; an accepted outcome cannot be misrepresented as no-send.
+- Job 1 is **100%**. Job 9 is **85% offline / 0% production**. Job 15 is **100% offline / 0% production change**. Overall release remains **39% — BLOCKED**.
+- Next Job 9 work: action_outcome append-only provenance and D1 trigger billing attribution, then separately authorised deployed Worker/Workflow inventory, started-send drain/quarantine and D1→DO target parity. No production operation occurred.
