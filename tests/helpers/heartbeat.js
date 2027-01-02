@@ -89,7 +89,9 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
   };
   storage.completePublicActionSubmissionReadback = async (actionId, resolution) => {
     const marker = submissionMarkers.get(actionId);
-    if (!marker || !['started', 'receipt-saved'].includes(marker.state)) return { status: 'conflict' };
+    if (!marker) return { status: 'not-found' };
+    if (marker.state === 'readback-saved') return { status: 'already-completed', submission: structuredClone(marker) };
+    if (!['started', 'receipt-saved'].includes(marker.state)) return { status: 'conflict' };
     if (resolution.state === 'uncertain') return { status: 'pending', submission: structuredClone(marker) };
     marker.state = 'readback-saved';
     marker.resolutionState = resolution.state;
