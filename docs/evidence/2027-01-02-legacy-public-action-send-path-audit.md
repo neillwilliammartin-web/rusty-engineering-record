@@ -128,3 +128,11 @@ The `storage.claimAction` guard remains relevant to the separate Activity-Contro
 - The source still contains the direct in-process scheduled fallback when `RUSTY_WORKFLOW_REQUIRED` is false. Old Worker versions/configurations must be enumerated and matched to their deployed entrypoint and public-write setting before fence activation.
 - Current/previous deployed Worker versions, active/terminal Workflow instance inventory, and pre-fence started submissions require a fresh, separately authorised read-only production inventory. No such live query was made in this audit.
 - No percentage increase: Job 9 remains **70% offline / 0% production**. Production fence migration, deployed-version inventory, started-send drain/quarantine and D1→DO parity remain open.
+
+
+## 2027-01-02T01:03:00Z UTC — fence migration design requirements recorded
+
+- Added the design-only review specification at `docs/evidence/2027-01-02-proposed-production-fence-migration-review.md`. It sets the intended one-way fence semantics, transition allowlist, cutover preconditions and offline test matrix. It is explicitly not a production migration and must not be copied/applied without separate review and approval.
+- The source-level current Worker/Workflow entrypoint map above is complete for the repository candidate. It is not evidence of the currently deployed Worker version/config or active Workflow instances.
+- Job 9 advances **70% → 75% offline / 0% production**. Remaining: separately authorised deployed-version/Workflow inventory, actual production migration design review and tests, pre-fence started-send drain/quarantine, immutable production snapshot/import acknowledgement and target D1→DO parity.
+- No production resource, migration, binding, deployment, heartbeat or public Moltbook action was used or changed.
