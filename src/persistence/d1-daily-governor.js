@@ -253,7 +253,10 @@ export function createD1SettlementFingerprint({ reservation, usageSnapshot, term
   const canonical = {
     version: 1,
     heartbeatId: reservation?.heartbeatId ?? null,
+    settlementId: reservation?.settlementId ?? null,
     dayUtc: reservation?.dayUtc ?? null,
+    reservedRowsRead: safeCount(reservation?.reservedRowsRead) ? reservation.reservedRowsRead : null,
+    reservedRowsWritten: safeCount(reservation?.reservedRowsWritten) ? reservation.reservedRowsWritten : null,
     status: usageSnapshot?.status ?? 'unknown',
     rowsRead: safeCount(usageSnapshot?.rowsRead) ? usageSnapshot.rowsRead : null,
     rowsWritten: safeCount(usageSnapshot?.rowsWritten) ? usageSnapshot.rowsWritten : null,
