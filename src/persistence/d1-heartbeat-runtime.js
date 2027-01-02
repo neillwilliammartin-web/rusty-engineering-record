@@ -91,6 +91,8 @@ function hasExactPublicVisibilityProof(evidence, actionKind, expectedRemoteId = 
       (evidence.threadListed === true ||
         (evidence.profileListed === true && evidence.parentRelationConfirmed === true));
     const badge = evidence.renderedBadgeEvidence ?? {};
+    // Badge evidence may accompany a composite thread+page readback source,
+    // so validate the exact rendered card independently of the top-level source.
     const exactRenderedPublicCard = badge.source === 'public-post-page-html' &&
       badge.found === true && badge.commentId === evidence.remoteId;
     // An exact comment card rendered on the public target-post page is public
