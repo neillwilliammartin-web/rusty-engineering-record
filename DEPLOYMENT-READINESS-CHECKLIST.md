@@ -1,9 +1,9 @@
 # MASTER DEPLOYMENT READINESS — live progress dashboard
 
-**Last reconciled:** 2027-01-02 00:11 UTC  
+**Last reconciled:** 2027-01-02 00:26 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Last fully green code head:** `6f5dbc988250daf9aa0b122173ab8f98689f74e9`; **current candidate head awaiting CI:** `b4d18454816bcd39b1d0a748758e8fd6ffacba06`  
+**Last fully green code head:** `6f5dbc988250daf9aa0b122173ab8f98689f74e9`; **current candidate code head:** `6800158d07557ccce90cf8c74f97a31321094ab3`  
 **Candidate state:** open, draft, unmerged, undeployed.  
 **Overall production-release progress:** **39% — BLOCKED** (existing tracked baseline; not increased by offline-only tests).
 
@@ -23,14 +23,14 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 | 6 | Usage/community reservation history and operational lifecycle parity | **90% offline / 0% operational** | Preserve both history families exactly, then prove owner, chain, claim/settle/release and restart semantics in the target without turning history into authority. |
 | 7 | One-generation snapshot → seed builder → DO import acknowledgement | **50% offline / 0% production** | Prove one fingerprinted generation end-to-end in fixtures; then repeat against the verified production D1 snapshot and authorised DO target with independent budget evidence. |
 | 8 | Public-action inventory and uncertain-outcome reconciliation | **75%** | Resolve remaining uncertain/not-visible actions using GET/readback only; no POST replay. Preserve positive visibility and legacy evidence. |
-| 9 | D1 authority fence, legacy Workflow bypass audit and started-send drain | **65% offline / 0% production** | The direct community sender has now been changed to require prepared→started→receipt→readback markers bound to its community reservation. The local fence fixture distinguishes this marker-backed route from legacy unmarked job starts. Exact-head tests have not yet run; after they pass, re-audit every entrypoint/retry and prove production fence migration, started-send drain and immutable evidence. |
+| 9 | D1 authority fence, legacy Workflow bypass audit and started-send drain | **65% offline / 0% production** | Follow/thread POSTs now require reservation-bound prepared→started→receipt→readback markers; confirmed no-send retries use a new immutable intent/marker identity and idempotency key. The local fixture blocks legacy unmarked starts and post-fence marker starts. Exact-head CI is still running; then re-audit every entrypoint/retry, prove the production fence migration, drain/quarantine started sends and preserve immutable evidence. |
 | 10 | Atomic shared Activity-Control authority and live reservation/claim ports | **20%** | One atomic authority owns lease, profile/daily/heartbeat caps, pacing, resource reservations and submission claims; no legacy route can bypass it. |
 | 11 | Complete D1-independent stale-D1 activity runtime | **20%** | Bounded discovery, notifications, thread reads, Gemma drafting, comments/replies, thread participation and posts all work with the same authority and lifecycle as the normal path. |
 | 12 | Production AI reservation authority at every call site | **0%** | Durable independent AI reserve/settle is integrated into every provider call site; production grants remain closed until budget proof passes. |
 | 13 | Provider request-level AI attribution and account-wide resource/billing proof | **20%** | Obtain independently verifiable provider request IDs and exact reservation joins; prove current D1, AI and all five DO dimensions within 75% ceilings; close remaining D1 trigger-cost attribution. |
 | 14 | Final release governance and separately approved cutover | **20%** | Recheck Workflow drain, migration ledger, dependency policy and final exact-head CI; align audit docs; obtain separate explicit approval for merge, migration/fence, DO binding/seed, deployment and live validation. |
 
-**Current focus:** Job 9 — the follow-agent/thread-participation sender now uses reservation-bound prepared→started→receipt→readback markers and separate immutable intent/marker IDs per confirmed no-send retry. The community-specific D1 start query has an explicit 4-read/2-write cost bound. The last exact candidate `b14e1be...` had 15/3,297 fast-feedback failures and 1/155 CPU-profile failure: missing test marker fixtures, an unapproved community-start query ID, the old readback-only intent fallback, and a badge gate that incorrectly treated public visibility as uncertain. These have been corrected in current candidate `b4d1845...`; no current-head workflow evidence is available yet. Public visibility now confirms publication, with green badge metadata reported separately. Job 9 remains 65% offline / 0% production; Job 7 50% offline / 0% production; Job 1 90% pending exact-head proof.
+**Current focus:** Job 9 — follow-agent/thread-participation now use reservation-bound prepared→started→receipt→readback markers, with distinct immutable intent IDs and idempotency keys for each confirmed no-send retry. The community start SQL has an explicit 4-read/2-write cost bound. Public visibility is now publication PASS regardless of green badge metadata. Current candidate code SHA `6800158d...`; exact-head first-pass writing and offline verification have passed, while Source CI, fast feedback and isolated CPU profiling are still running (runs `53222721539`, `53222721602`, `53222721531`, `53222721530`, `53222721526`). Previous CPU failure was a legacy readback-only intent ID mismatch; current code preserves the legacy ID when an old held job has no attempt pointer. Job 9 remains 65% offline / 0% production; Job 7 50% offline / 0% production; Job 1 90% pending all exact-head checks.
 
 ## All remaining work before deployment
 
@@ -439,3 +439,12 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Corrections in current candidate: complete marker test doubles; reservation-bound D1 fixtures; explicit 4-read/2-write community start query bound; unique action-intent IDs/idempotency keys for each community attempt; legacy readback-only fallback; public visibility PASS independent of green badge; D1 runtime retry regression for distinct attempt identities.
 - Full Source CI on previous candidate was cancelled during branch advancement, not a test failure. No workflows have yet returned for current candidate `b4d1845...`. Job 9 stays **65% offline / 0% production**; Job 1 stays **90%** pending all five workflows on current exact code SHA.
 - No production resource, migration, fence activation, Worker deployment, heartbeat, public action or paid resource used. PR #1675 remains draft/open/unmerged/undeployed.
+
+
+## 2027-01-02T00:26:00Z UTC — current candidate exact-head validation running
+
+- Current candidate code SHA: `6800158d07557ccce90cf8c74f97a31321094ab3`. Last fully green exact code SHA remains `6f5dbc988250daf9aa0b122173ab8f98689f74e9`.
+- Exact-head first-pass writing `53222721539` and offline verification `53222721602` passed. Source CI `53222721531`, fast feedback `53222721530` and isolated CPU profile `53222721526` are in progress.
+- The previous CPU profile failure was the legacy readback-only recovery expecting the original action-intent ID; current candidate preserves the original ID for old held jobs without a per-attempt pointer. The new D1 retry test, per-attempt intent identity, explicit community-start query bound and public-visibility PASS rule are included in this candidate.
+- Job 9 remains **65% offline / 0% production** until exact-head acceptance evidence passes. Job 1 remains **90%**. Overall production release remains **39% — BLOCKED**.
+- PR #1675 remains open/draft/unmerged/undeployed. No production resource, migration, fence activation, Worker deployment, heartbeat, public action or paid resource was used.
