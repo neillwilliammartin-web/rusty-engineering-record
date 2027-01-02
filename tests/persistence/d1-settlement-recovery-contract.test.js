@@ -328,7 +328,7 @@ test('behaviour: a changed fingerprint for an existing settlement identity is re
 
 test('behaviour: unknown-to-settled requires an authorised, versioned reconciliation and counts once', async () => {
   const db = new FakeD1();
-  const reservation = seedPendingSettlement(db, { nextDay: false });
+  const reservation = seedPendingSettlement(db, { nextDay: false, reservedRowsRead: 100, reservedRowsWritten: 100 });
   const governor = createD1DailyGovernor(db);
   await governor.settleHeartbeat({
     reservation, usageSnapshot: { status: 'unknown', rowsRead: 0, rowsWritten: 0, queryCount: 1, unknownMetadataCount: 1 },
@@ -453,7 +453,7 @@ test('behaviour: concurrent interleaved same-slot Cron deliveries create one det
       createCalls += 1;
       if (createCalls === 2) releaseCreates();
       await createBarrier;
-      if (instances.has(id)) throw new Error('instance.already_exists');
+      if (instances.has(id)) throw new Error('workflow already exists (instance.already_exists)');
       const instance = { id, status: async () => ({ status: 'running' }) };
       instances.set(id, instance);
       return instance;
@@ -504,23 +504,37 @@ test('behaviour: positively rejected Workflow creation settles persisted preflig
   }), error => error?.code === 'd1-governor-workflow-absence-unproven');
 });
 
-test('behaviour: Workflow initially not-found then visible is recovered without a second create', async () => {
+test('behaviour: ambiguous create not-found readback stays unresolved; a later deterministic-ID replay adopts the visible Workflow', async () => {
   const handler = createScheduledHandler({ createRuntime: async () => { throw new Error('runtime must not be created'); }, logger: null });
   const id = 'rusty-online-20270102001500000';
   let createCalls = 0;
   let getCalls = 0;
+  let committedInstance = null;
   const instance = { id, status: async () => ({ status: 'running' }) };
   const binding = {
-    async create() { createCalls += 1; throw new Error('create acknowledgement timeout'); },
-    async get() { getCalls += 1; return getCalls === 1 ? null : instance; }
+    async create() {
+      createCalls += 1;
+      if (createCalls === 1) {
+        committedInstance = instance;
+        throw new Error('create acknowledgement timeout after commit');
+      }
+      throw new Error('workflow already exists (instance.already_exists)');
+    },
+    async get() {
+      getCalls += 1;
+      return getCalls === 1 ? null : committedInstance;
+    }
   };
   const controller = { cron: '15,45 * * * *', scheduledTime: Date.parse('2027-01-02T00:15:00.000Z') };
   const env = { RUSTY_WORKFLOW_REQUIRED: 'true', RUSTY_RESEARCH_WORKFLOW: binding };
   const first = await handler(controller, env);
+  assert.equal(first.status, 'failed');
+  assert.equal(first.reason, 'workflow-create-ambiguous');
+  assert.equal(first.workflowDuplicate, undefined);
   const second = await handler(controller, env);
-  assert.equal(first.workflowDuplicate, true);
   assert.equal(second.workflowInstanceId, id);
-  assert.equal(createCalls, 1);
+  assert.equal(second.workflowDuplicate, true);
+  assert.equal(createCalls, 2);
   assert.equal(getCalls, 2);
 });
 
