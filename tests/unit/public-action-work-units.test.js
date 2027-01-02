@@ -5,6 +5,16 @@ import {
   readPublicActionWorkUnit
 } from '../../src/application/heartbeat-engine.js';
 
+function durableMarkerStorage() {
+  return {
+    async savePublicActionPreparation() { return { status: 'prepared' }; },
+    async beginPublicActionSubmission(actionId, startedAt) {
+      return { status: 'started', submission: { actionId, state: 'started', startedAt } };
+    },
+    async savePublicActionSubmissionReceipt() { return true; }
+  };
+}
+
 test('public submission checkpoint excludes challenge answers and raw response bodies', async () => {
   const secretChallengeAnswer = 'challenge-answer-must-not-enter-workflow-state';
   const privateResponseBody = 'private-response-body-must-not-enter-workflow-state';
@@ -55,7 +65,7 @@ test('public submission checkpoint excludes challenge answers and raw response b
     }
   };
 
-  const submitted = await submitPublicActionWorkUnit({ platform, intent });
+  const submitted = await submitPublicActionWorkUnit({ platform, intent, storage: durableMarkerStorage() });
   assert.equal(submitted.transportOutcome, 'accepted');
   assert.deepEqual(submitted.submissionResult, {
     accepted: true,
@@ -101,6 +111,7 @@ test('public submission checkpoint redacts bearer and API-key rejection details'
     }
   };
   const result = await submitPublicActionWorkUnit({
+    storage: durableMarkerStorage(),
     platform,
     intent: {
       id: 'workflow-public-action-redaction',
