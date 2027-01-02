@@ -4915,7 +4915,7 @@ test('one held joined-thread recovery consumes at most the dedicated two-request
       id: actionIntentId,
       idempotencyKey: communityReservationKey,
       kind: 'thread-participation',
-      sourceId: 'post-' + id,
+      sourceId: queued.sourceId,
       payload: publicPayload,
       createdAt: now
     });
