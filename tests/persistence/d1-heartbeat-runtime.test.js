@@ -3440,7 +3440,7 @@ test('stale recovery holds legacy visible flags without exact public listing evi
   assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
 });
 
-test('stale recovery holds an exact rendered public comment card without a green badge', async () => {
+test('stale recovery accepts an exact rendered public comment card without a green badge', async () => {
   const clock = createFakeClock('2026-12-07T22:00:00.000Z');
   let readbackCalls = 0;
   const communityActions = {
@@ -3498,15 +3498,16 @@ test('stale recovery holds an exact rendered public comment card without a green
 
   const recovered = await runtime.recoverStaleRun(clock.now());
   assert.equal(recovered.released, true, JSON.stringify(recovered));
-  assert.deepEqual(recovered.reconciledActions, []);
-  assert.deepEqual(recovered.heldActions, [job.id]);
+  assert.deepEqual(recovered.reconciledActions, [job.id]);
+  assert.deepEqual(recovered.heldActions, []);
   assert.equal(readbackCalls, 1);
-  assert.equal((await runtime.repository.getCommunityActionReservation(key)).status, 'uncertain');
-  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
+  assert.equal((await runtime.repository.getCommunityActionReservation(key)).status, 'settled');
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
   const outcome = await runtime.repository.getPublicOutcome(job.id);
-  assert.equal(outcome.resolution.state, 'uncertain');
-  assert.equal(outcome.publicReadback, 'unavailable');
-  assert.equal(outcome.publicReadbackEvidence.verified, false);
+  assert.equal(outcome.resolution.state, 'visible');
+  assert.equal(outcome.publicReadback, 'visible');
+  assert.equal(outcome.publicReadbackEvidence.verified, false,
+    'the absent green badge is separate metadata and does not negate exact public visibility');
   assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
 });
 
