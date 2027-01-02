@@ -7507,3 +7507,14 @@ PR #1675 remains draft/open/unmerged/undeployed. No production resources, deploy
 **Decision and change:** route this sender through the durable prepared→started→receipt→readback lifecycle. Persist preparation bound to the exact community reservation while the job is queued; move the job to running; require atomic start status `started`; only then call the community POST adapter. Save a bounded receipt and close the marker only after persisted definitive readback. Uncertain actions remain GET-only. Update the fixture fence to reject legacy unmarked community starts while allowing marker-backed job state transition; the action_submission fence still blocks new start after activation.
 
 **After:** candidate implementation commits culminate at `4c146926cc64e1a338b262ffb0b692a10950223a`; audit note is `docs/evidence/2027-01-02-community-action-submission-marker-integration.md`. Exact-head CI has not returned, so no percentage increase is claimed. Job 9 remains 65% offline / 0% production; Job 1 is 90% pending exact-head validation. PR #1675 remains draft/open/unmerged/undeployed. No production resource, migration, fence activation, Worker deployment, heartbeat or public action occurred.
+
+
+## 2027-01-02T00:21:00Z UTC — Decision: community retry attempts must have separate immutable submission identities
+
+**Before:** a confirmed not-sent community attempt could be retried with a new community reservation key, but the new marker integration still reused the original action intent/submission ID. A terminal readback-saved marker would then block the legitimate retry.
+
+**Decision and change:** use a distinct action-intent ID and idempotency key for each community attempt. Persist the current intent ID, reservation key and attempt number on the job. A confirmed no-send retry increments the attempt number and clears the current pointer; prior intent, marker, receipt and outcome remain immutable. Readback-only recovery reuses the stored intent ID and has a legacy fallback to the original job ID.
+
+**Additional correction:** the community-specific atomic start query had no explicit D1 cost-policy entry. Add a provisional bound of 4 rows read / 2 rows written for its owner, outcome and reservation guards plus submission state update. The bound and retry implementation require exact-head tests and metering proof.
+
+**After:** current candidate `47157fed0a541f30c43ee0ee47f5ee53ab2bb8f8`; previous candidate CPU profile passed 154/155 tests and the one readback-only recovery failure was corrected. Current exact-head workflows are still pending. No percentage increase or production action is claimed.
