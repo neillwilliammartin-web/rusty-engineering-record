@@ -59,3 +59,12 @@ Therefore a production migration that merely installs the existing trigger set w
 - The existing regression test is the acceptance check for this distinction. The fix is not yet validated on the exact latest SHA; no progress percentage is increased.
 - Last known candidate before this fix: 16a78c6d5e2caa013c60db7fe9d74cdb2e0e8b5f. Fix commits: 582e4dbe816d600fc12fd7a4ab3d9db688083e3c and ecce4bf957479d81a325bb24044d308c79eab832.
 - No production resources or public actions were used.
+
+
+## 2027-01-02T00:33:00Z UTC — publication visibility policy clarified
+
+- The 00:31 change that removed exact rendered-card acceptance was superseded after reconciling the test with the platform readback contract and the standing publication rule.
+- The platform readback only emits the page-card evidence after matching the expected comment ID, content and author on the public target-post page. That is positive public-visibility evidence even when the exact thread API is unavailable and the green Verified badge is absent.
+- Stale recovery therefore accepts either (a) an exact authoritative thread listing / confirmed profile-parent relation, or (b) the exact rendered public target-post comment card with matching remote ID. The badge remains separate metadata and is not required for publication PASS.
+- The regression test was updated to assert this positive visibility path, including settled reservation, completed job, preserved unverified badge metadata and zero public writes during recovery.
+- Current source-policy commit: 4c8687c0a8b1ac4944aa551ea93e5a947ee43f80. The earlier 00:31 strict-thread-only note is superseded by this clarification. Exact-head CI remains pending; percentages unchanged.
