@@ -114,11 +114,80 @@ export function createFakeStorage() {
   const jobs = [];
   const outcomes = [];
   const heartbeatEvents = [];
+  const submissions = new Map();
   return {
     intents,
     jobs,
     outcomes,
     heartbeatEvents,
+    submissions,
+    async savePublicActionPreparation(actionId, preparedAt, usageReservationId = null, heartbeatId = null) {
+      const existing = submissions.get(actionId);
+      if (existing) {
+        if (existing.usageReservationId !== usageReservationId ||
+            (heartbeatId && existing.heartbeatId && existing.heartbeatId !== heartbeatId)) {
+          return { status: 'conflict', submission: structuredClone(existing) };
+        }
+        return {
+          status: existing.state === 'prepared' ? 'already-prepared' :
+            existing.state === 'receipt-saved' ? 'receipt-saved' :
+              existing.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+          submission: structuredClone(existing)
+        };
+      }
+      const intent = [...intents].reverse().find(item => item.id === actionId);
+      if (!intent) return { status: 'not-found', submission: null };
+      const owner = [...jobs].reverse().find(item => item.id === actionId);
+      const submission = {
+        actionId,
+        jobId: actionId,
+        idempotencyKey: intent.idempotencyKey,
+        state: 'prepared',
+        preparedAt,
+        startedAt: null,
+        receipt: null,
+        receiptSavedAt: null,
+        usageReservationId,
+        ...(heartbeatId ? { heartbeatId } : {})
+      };
+      submissions.set(actionId, submission);
+      return { status: 'prepared', submission: structuredClone(submission) };
+    },
+    async beginPublicActionSubmission(actionId, startedAt, usageReservationId = null, heartbeatId = null) {
+      const existing = submissions.get(actionId);
+      if (!existing) return { status: 'not-prepared', submission: null };
+      if (existing.usageReservationId !== usageReservationId ||
+          (heartbeatId && existing.heartbeatId && existing.heartbeatId !== heartbeatId)) {
+        return { status: 'conflict', submission: structuredClone(existing) };
+      }
+      if (existing.state !== 'prepared') {
+        return {
+          status: existing.state === 'receipt-saved' ? 'receipt-saved' :
+            existing.state === 'readback-saved' ? 'readback-saved' : 'already-started',
+          submission: structuredClone(existing)
+        };
+      }
+      existing.state = 'started';
+      existing.startedAt = startedAt;
+      if (heartbeatId) existing.heartbeatId = heartbeatId;
+      return { status: 'started', submission: structuredClone(existing) };
+    },
+    async savePublicActionSubmissionReceipt(actionId, receipt, receivedAt) {
+      const existing = submissions.get(actionId);
+      if (!existing) return false;
+      if (existing.state === 'receipt-saved' || existing.state === 'readback-saved') {
+        return JSON.stringify(existing.receipt) === JSON.stringify(receipt);
+      }
+      if (existing.state !== 'started') return false;
+      existing.state = 'receipt-saved';
+      existing.receipt = structuredClone(receipt);
+      existing.receiptSavedAt = receivedAt;
+      return true;
+    },
+    async getPublicActionSubmission(actionId) {
+      const existing = submissions.get(actionId);
+      return existing ? structuredClone(existing) : null;
+    },
     async recordHeartbeatEvent(event) {
       heartbeatEvents.push(structuredClone(event));
       return true;
