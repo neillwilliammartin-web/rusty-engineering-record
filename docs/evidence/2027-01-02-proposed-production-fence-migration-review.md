@@ -76,6 +76,21 @@ A production migration must implement one atomic, one-way fence generation and t
 | Crash during migration before fence singleton insertion | Entire migration rolls back; fence is not partially active |
 | Exact migration replay / already-applied migration ID | Migration runner must not reapply it |
 
+## Draft SQL review notes — 2027-01-02 01:10 UTC
+
+The evidence-only SQL draft now adds two terminal-evidence checks:
+
+- A transition to `receipt-saved` must contain a JSON receipt object and a non-null `receiptSavedAt` timestamp.
+- A transition to `readback-saved` must contain a non-null completion time, an allowed `visible` / `not-visible` resolution, and a linked `action_outcome` whose resolution state matches the submission row. This closes the earlier gap where a prepared marker could be moved to `readback-saved` without a matching durable outcome.
+
+Offline tests now cover: new prepared and already-started inserts after activation; prepared→started denial; record_type alias conversion into `action_submission`; immutable SQL identity/ownership fields; receipt and readback evidence; prepared no-send closure only with matching outcome; legacy community job start denial; and GET-only terminal recovery. Both actual-D1 executor regressions apply the same proposed SQL.
+
+**Still-open design review risks:**
+
+- The legacy-community start trigger allows a job to enter `running` when any linked `action_submission` marker exists, because the current repository's required order is job-running first, then atomic prepared→started marker transition. A pre-fence old code version that creates a prepared marker but bypasses `beginPublicActionSubmission()` could therefore still be unsafe. The deployed-version/Workflow drain must prove no such code remains, or the marker/job ordering must be redesigned so the database can require a started marker atomically.
+- The current SQL draft does not prove all possible SQLite write aliases, trigger ordering, migration transaction rollback, D1 billed read/write attribution, or authoritative provenance of an `action_outcome`. These remain mandatory review/test items; the draft is not approved.
+- The SQL file remains under `docs/evidence/`, not `migrations/`. No migration was created or applied and no fence singleton row was inserted in production.
+
 ## Explicit non-goals
 
 - The fence does not stop a POST that an old Worker has already authorised by persisting a started marker before activation. Those sends must be drained or quarantined before activation.
