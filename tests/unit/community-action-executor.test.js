@@ -969,6 +969,12 @@ test('a definitely unsent action releases its slot and can retry after 21 second
   result = await runHeartbeat({ runId: 'retry-community-2', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
   assert.equal(result.job.state, 'completed');
   assert.equal(submits, 2);
+  assert.equal(result.job.payload.communityAttemptNumber, 2);
+  assert.equal(result.job.payload.communityActionIntentId, result.job.id + ':community:2');
+  assert.notEqual(calls.submits[0].id, calls.submits[1].id,
+    'a confirmed not-sent retry must use a new immutable intent identity');
+  assert.notEqual(calls.submits[0].idempotencyKey, calls.submits[1].idempotencyKey,
+    'a confirmed not-sent retry must use a new reservation-bound idempotency key');
   assert.equal((await repository.getCommunityActionBudgetSnapshot(h.clock.now())).buckets.ordinary_comment.used, 1);
 });
 
