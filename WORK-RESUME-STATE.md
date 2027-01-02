@@ -4621,3 +4621,13 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Regression coverage now asserts that page-card-only positive visibility settles the community reservation and completes the job without any POST during stale recovery.
 - Source-policy correction: 4c8687c0a8b1ac4944aa551ea93e5a947ee43f80. Evidence detail is in docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md.
 - Exact-head CI remains pending. Job 9 remains 65% offline / 0% production; Job 1 90%; overall release 39% blocked. No production resources or public actions used.
+
+
+## 2027-01-02T00:47:15Z UTC — Job 9 POST-path audit checkpoint
+
+- Candidate SHA before this documentation checkpoint: `210cf52f3771749cb304f419d47e8e7086ee45b8`.
+- Confirmed the two platform HTTP POST implementations reviewed are guarded by durable marker lifecycles: community executor requires prepared + started before `communityActions.submit`; heartbeat/Cron and Workflow paths use `submitPublicActionWorkUnit`, which requires the same durable preparation/start methods and returns GET-only recovery on an already-started marker.
+- D1 fence fixture regression blocks legacy unmarked community running transitions, readback-label bypass, same-update key stripping and already-running insertion. Marker-backed prepared→started is also blocked after fence activation; terminal GET-only updates remain permitted. Actual D1 repository/executor test proves the post-fence marker-backed community executor makes zero external submissions.
+- First-pass writing, offline verification, fast feedback and offline CPU profile passed on candidate SHA `210cf52f3771749cb304f419d47e8e7086ee45b8`. Source CI run `53224821467` was queued/running; no full exact-head CI pass claimed.
+- Audit detail appended to `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`; master tracker refreshed at the same checkpoint. Job 9 stays **65% offline / 0% production**; Job 1 90%; overall release 39% blocked.
+- Next: wait for Source CI on the exact code head, inspect result/logs. If green, continue migration/fence parity and started-send drain evidence. Keep PR #1675 draft/open/unmerged/undeployed. No production resources, migrations, public Moltbook actions or Barry Onions resources were used.
