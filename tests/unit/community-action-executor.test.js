@@ -489,7 +489,7 @@ test('publicly visible comments without a green badge stay held and consume a sl
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicVerificationStatus, 'unverified');
   assert.equal(result.resolution.state, 'uncertain');
-  assert.equal(result.resolution.reason, 'public-readback-visible-without-green-badge');
+  assert.equal(result.resolution.reason, 'reused-reservation-publicly-visible');
   assert.equal(result.resolution.retryable, false);
   assert.equal(calls.submits.length, 1, 'the visible comment is never submitted again');
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
@@ -701,7 +701,7 @@ test('an accepted uncertain transport is never resent when recovery readback is 
   assert.equal(budget.buckets.ordinary_comment.remaining, 49);
 });
 
-test('reused uncertain action stays held when thread listing has no green badge', async () => {
+test('reused uncertain action completes on exact thread visibility without a green badge', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, {
     readback: async () => ({
@@ -747,14 +747,14 @@ test('reused uncertain action stays held when thread listing has no green badge'
   assert.equal(calls.submits.length, 0, 'a visible item is never submitted again');
   assert.equal(ports.storage.outcomes.at(-1).publicReadback, 'visible');
   const budget = await repository.getCommunityActionBudgetSnapshot(now);
-  assert.equal(budget.buckets.ordinary_comment.used, 0);
-  assert.equal(budget.buckets.ordinary_comment.uncertain, 1);
+  assert.equal(budget.buckets.ordinary_comment.used, 1);
+  assert.equal(budget.buckets.ordinary_comment.uncertain, 0);
   assert.equal(budget.buckets.ordinary_comment.remaining, 49);
 });
 
 
 // This regression deliberately proves recovery reads the original public item and never resubmits it.
-test('unknown-before-recovery thread participation stays quarantined without a green badge', async () => {
+test('unknown-before-recovery thread participation completes on exact public visibility without resubmitting', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, {
     readback: async () => ({
@@ -791,9 +791,9 @@ test('unknown-before-recovery thread participation stays quarantined without a g
     heartbeatState: h.heartbeatState
   }, ports);
 
-  assert.equal(result.job.state, 'held');
-  assert.equal(result.resolution.state, 'uncertain');
-  assert.equal(result.resolution.reason, 'public-readback-visible-without-green-badge');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.resolution.reason, 'reused-reservation-publicly-visible');
   assert.equal(result.resolution.retryable, false);
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicVerificationStatus, 'unverified');
@@ -803,8 +803,8 @@ test('unknown-before-recovery thread participation stays quarantined without a g
   assert.equal(ports.storage.outcomes.at(-1).transportOutcome, 'unknown-before-recovery');
   assert.equal(ports.storage.outcomes.at(-1).publicReadback, 'visible');
   const visibleBudget = await repository.getCommunityActionBudgetSnapshot(now);
-  assert.equal(visibleBudget.buckets.ordinary_comment.used, 0);
-  assert.equal(visibleBudget.buckets.ordinary_comment.uncertain, 1);
+  assert.equal(visibleBudget.buckets.ordinary_comment.used, 1);
+  assert.equal(visibleBudget.buckets.ordinary_comment.uncertain, 0);
 });
 
 test('uncertain public writes preserve safe transport error diagnostics without retrying', async () => {
@@ -946,7 +946,7 @@ test('original posts, discussion replies, notifications and follows run in the r
 test('a definitely unsent action releases its slot and can retry after 21 seconds with a new attempt key', async () => {
   const h = createHarness({ now });
   let submits = 0;
-  const { ports, repository } = communityPorts(h, {
+  const { ports, repository, calls } = communityPorts(h, {
     submit: async () => (++submits === 1 ? { notSent: true } : { accepted: true }),
     readback: async () => {
       const visible = submits > 1;
@@ -1062,7 +1062,7 @@ test('a verified follow-up preserves the original conversation and increments it
   assert.equal(conversationRecords[0].followUpCount, 2);
   assert.equal(conversationRecords[0].newCommentsSinceJoin, 7);
   assert.equal(conversationRecords[0].lastCommentCount, 9);
-  assert.deepEqual(conversationRecords[0].lastCommentIds, ['comment-1', 'comment-2', 'conversation-reply-thread-1-comment-2']);
+  assert.deepEqual(conversationRecords[0].lastCommentIds, ['comment-1', 'comment-2', 'conversation-reply-thread-1-comment-2:community:1']);
   assert.equal(conversationRecords[0].ourCommentText, 'A useful source-grounded reply with a clear next check.');
 });
 
@@ -1165,7 +1165,7 @@ test('reused accepted reservation completes on public visibility without rendere
   }, ports);
   assert.equal(result.job.state, 'completed');
   assert.equal(result.resolution.state, 'visible');
-  assert.equal(result.resolution.reason, 'public-readback-confirmed');
+  assert.equal(result.resolution.reason, 'reused-reservation-publicly-visible');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicVerificationStatus, 'unverified');
   assert.equal(calls.readbackSubmissions[0].submittedAt, submittedAt);
