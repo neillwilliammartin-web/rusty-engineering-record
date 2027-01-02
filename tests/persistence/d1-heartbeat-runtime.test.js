@@ -1272,7 +1272,7 @@ test('uncertain community write is durably held and never blindly sent again', a
   assert.equal(second.status, 'idle'); // The durable hold remains saved, but no recovery work is due yet.
   assert.equal(submissions, 1);
   assert.equal(readbacks, 1, 'do not spend D1/network work retrying readback before its recovery time');
-  const outcome = await runtime.repository.getPublicOutcome(job.id);
+  const outcome = await runtime.repository.getPublicOutcome('uncertain-follow-1:community:1');
   assert.equal(outcome.resolution.state, 'uncertain');
   const budget = await runtime.repository.getCommunityActionBudgetSnapshot(clock.now());
   assert.equal(budget.buckets.follow.uncertain, 1);
