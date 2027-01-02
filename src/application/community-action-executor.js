@@ -528,6 +528,15 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       };
     }
   }
+
+  // A due retry can be loaded from D1 as deferred. Preparation is permitted
+  // only for queued/running owners, so normalise that due retry to queued
+  // before saving its new immutable intent and reservation-bound marker.
+  if (!readbackOnly && job.state === 'deferred') {
+    const queued = transitionJob(job, 'queued', { reason: 'community-action-retry-ready' });
+    await saveJob(queued, storage, jobs);
+    job = queued;
+  }
   const communityActionKind = ['follow-agent', 'thread-participation'].includes(job.kind);
   const communityAttemptNumber = Number.isSafeInteger(job.payload?.communityAttemptNumber) &&
     job.payload.communityAttemptNumber > 0 ? job.payload.communityAttemptNumber : 1;
