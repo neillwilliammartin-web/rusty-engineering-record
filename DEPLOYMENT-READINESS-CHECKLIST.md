@@ -1,11 +1,11 @@
 # MASTER DEPLOYMENT READINESS — live progress dashboard
 
-**Last reconciled:** 2027-01-02 00:50 UTC  
+**Last reconciled:** 2027-01-02 00:57 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Last fully green code head:** `6f5dbc988250daf9aa0b122173ab8f98689f74e9`; **current source-policy head:** `4c8687c0a8b1ac4944aa551ea93e5a947ee43f80`; **latest PR head:** `65723a7a8e34bd3b76d417781c8fda7a8d575734`  
+**Latest fully green exact PR head:** `fb9f184ce166ac57bc934c9f3df0dafa5d559eff` (code change `4fd3015eb92a64ae1f8c7b7c40e6f7dbd145653e` plus documentation-only commits).  
 **Candidate state:** open, draft, unmerged, undeployed.  
-**Overall production-release progress:** **39% — BLOCKED** (existing tracked baseline; not increased by offline-only tests).
+**Overall production-release progress:** **39% — BLOCKED** (production blockers unchanged; offline CI does not substitute for production proof).
 
 Percentages measure completion of each workstream's acceptance evidence, not code volume. A source implementation or fixture test cannot be counted as production integration. “100% source” or “100% offline” is distinct from production readiness.
 
@@ -15,7 +15,7 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 
 | # | Deployment job | Complete | Exit condition |
 |---:|---|---:|---|
-| 1 | Exact-head CI and reproducible candidate build | **90%** | All five required workflows pass on the final exact candidate SHA; production build is reproducible and its deployable-asset manifest is tied to that SHA. |
+| 1 | Exact-head CI and reproducible candidate build | **100%** | All five required workflows passed on exact PR head `fb9f184ce166ac57bc934c9f3df0dafa5d559eff`; reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs passed. |
 | 2 | D1 stale-estimate admission and safe status-only reporting logic | **85%** | Finish edge-case/source audit; estimator metadata, 90/95-minute age bounds, x2 full-gap estimate and 75% ceilings remain fail-closed. |
 | 3 | Natural stale-D1/status-only heartbeat proof | **0%** | A naturally scheduled production heartbeat proves stale/D1-denied status-only reporting with attributable Worker and Workflow evidence. No synthetic heartbeat. |
 | 4 | Complete D1 snapshot and source-row classification | **65%** | All eight sections, counts, cursors, overflow sentinels and fingerprint are complete; every row has an explicit exact/lossless, unsupported or conflicting classification. |
@@ -30,13 +30,15 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 | 13 | Provider request-level AI attribution and account-wide resource/billing proof | **20%** | Obtain independently verifiable provider request IDs and exact reservation joins; prove current D1, AI and all five DO dimensions within 75% ceilings; close remaining D1 trigger-cost attribution. |
 | 14 | Final release governance and separately approved cutover | **20%** | Recheck Workflow drain, migration ledger, dependency policy and final exact-head CI; align audit docs; obtain separate explicit approval for merge, migration/fence, DO binding/seed, deployment and live validation. |
 
-**Current focus:** Job 9 — follow-agent/thread-participation use reservation-bound prepared→started→receipt→readback markers; confirmed no-send retries use distinct immutable intent IDs and idempotency keys. The community start SQL has an explicit 4-read/2-write cost bound. Public visibility is publication PASS independently of green badge metadata. Actual-D1 repository/fence regressions now cover both `follow-agent` and `thread-participation`, proving held-before-POST and zero external writes after fence activation. Exact code commit `4fd3015eb92a64ae1f8c7b7c40e6f7dbd145653e` passed first-pass writing, offline verification, fast feedback and isolated CPU profile; fast feedback ran the full offline suite with **3,299 passed, 0 failed**. Source CI run `53225364897` was cancelled before its build/proof stages completed, so the five-check set is not yet green. The candidate POST-path review and current test evidence are recorded in `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`. Job 9 advances to **70% offline / 0% production**; Job 7 remains 50% offline / 0% production; Job 1 remains 90%; overall production release remains 39% — BLOCKED.
+**Exact-head verification (00:57 UTC):** All five required workflows passed on `fb9f184ce166ac57bc934c9f3df0dafa5d559eff`: Source CI `53225937570`, fast PR feedback `53225937588`, offline verification `53225937618`, first-pass writing `53225937635`, offline CPU profile `53225937589`. Source CI passed the full offline suite, one-day AI workload replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host dry-runs. No production deployment occurred.
+
+**Current focus:** Job 9 — follow-agent/thread-participation use reservation-bound prepared→started→receipt→readback markers; confirmed no-send retries use distinct immutable intent IDs and idempotency keys. Actual-D1 repository/fence regressions cover both action kinds and passed exact-head CI. Job 9 remains **70% offline / 0% production**; production fence migration/activation, deployed old Worker/Workflow inventory, pre-fence started-send drain/quarantine and target parity remain. Job 7 remains 50% offline / 0% production. Job 1 is now **100%**. Overall production release remains 39% — BLOCKED.
 
 ## All remaining work before deployment
 
 | Workstream / acceptance requirement | Complete | Remaining / exit condition |
 |---|---:|---|
-| Exact-head CI and candidate build proof | **90%** | The previous exact code head `6f5dbc988250daf9aa0b122173ab8f98689f74e9` passed all five required workflows:  Source CI `53218917936`, fast PR feedback `53218917891`, offline verification `53218917919`, first-pass writing `53218917896`, offline CPU profile `53218918004`. Source CI passed all 3,291 offline tests (0 failures), one-day AI replay, exact-commit acceptance proof, reproducible production build, deployable-asset hashing/archive, exact prebuilt upload dry-run, proof attachment, manifest upload, and isolated D1/KV/DO-host dry-runs. Repeat on any later candidate code head. |
+| Exact-head CI and candidate build proof | **100%** | Exact PR head `fb9f184ce166ac57bc934c9f3df0dafa5d559eff` passed all five required workflows: Source CI `53225937570`, fast PR feedback `53225937588`, offline verification `53225937618`, first-pass writing `53225937635`, offline CPU profile `53225937589`. Source CI passed the full offline suite, one-day AI replay, exact-commit acceptance proof, reproducible production build, deployable-asset hashing/archive, exact prebuilt upload dry-run, proof attachment, manifest upload, and isolated D1/KV/DO-host dry-runs. Repeat on any later candidate code head. |
 | D1 stale-estimate admission logic | **85%** | Candidate validates persisted estimator, 90-minute retrieval age / 95-minute reporting-window bound, full-gap x2 estimate and 75% working ceiling. Finish remaining edge-case/source audit; fail closed. Estimate-only data must never be called provider-verified. |
 | Natural stale-D1 / status-only proof | **0%** | No synthetic heartbeat. Observe a naturally scheduled production heartbeat proving D1-denied/stale path persists and reports status-only correctly, with attributable Worker/Workflow evidence. |
 | Full D1-independent public-activity runtime | **20%** | Implement and prove D1-free discovery, notification state, thread reads, drafting, comments/replies, thread participation and original posts. Normal and stale paths must share authority, caps, pacing and submission lifecycle. |
@@ -458,3 +460,11 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Job 9 remains **65% offline / 0% production**; no percentage increased before the new regression passes exact-head CI. Job 1 remains 90%; overall release remains 39% blocked.
 - Next: validate the new follow-agent regression and full Source CI on the final exact PR head; then continue all-entrypoint audit, production fence migration design and pre-fence started-send reconciliation.
 - No production D1/KV/DO/AI/Workflow operation, migration, fence activation, deployment, heartbeat, public Moltbook action or Barry Onions resource was used.
+
+
+## 2027-01-02T00:57:00Z UTC — exact PR head fully green; Job 1 closed
+
+- Exact PR head `fb9f184ce166ac57bc934c9f3df0dafa5d559eff` passed all five required workflows: Source CI `53225937570`; fast PR feedback `53225937588`; offline verification `53225937618`; first-pass writing `53225937635`; offline CPU profile `53225937589`.
+- Source CI passed the full offline test suite, complete one-day AI Neuron workload replay, exact-commit offline proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload and isolated D1/KV/DO-host build/dry-runs. No production deployment occurred.
+- Job 1 advances **90% → 100%**. Job 9 remains **70% offline / 0% production**; its actual-D1 `follow-agent` and `thread-participation` fence regressions are now validated. Overall production-release progress remains **39% — BLOCKED** because production fence/cutover, D1→DO parity, live resource evidence and explicit approvals remain open.
+- PR #1675 remains open/draft/unmerged/undeployed. No live Rusty resources or public Moltbook actions were changed; Barry Onions remains untouched.
