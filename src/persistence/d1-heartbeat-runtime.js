@@ -99,12 +99,7 @@ function hasExactPublicVisibilityProof(evidence, actionKind, expectedRemoteId = 
     const listedInThread = PUBLIC_COMMENT_THREAD_READBACK_SOURCES.has(evidence.readbackSource) &&
       (evidence.threadListed === true ||
         (evidence.profileListed === true && evidence.parentRelationConfirmed === true));
-    const badge = evidence.renderedBadgeEvidence ?? {};
-    const renderedSource = typeof evidence.readbackSource === 'string'
-      ? evidence.readbackSource : badge.source;
-    const exactRenderedCard = PUBLIC_COMMENT_RENDERED_READBACK_SOURCES.has(renderedSource) &&
-      badge.found === true && badge.commentId === evidence.remoteId;
-    return remoteIdMatches && (listedInThread || exactRenderedCard);
+    return remoteIdMatches && listedInThread;
   }
   return false;
 }
