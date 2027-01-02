@@ -15,6 +15,7 @@ const createTestD1UsageMeter = () => createD1UsageMeter({
 import { createLimitTable } from '../../src/domain/limits.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
+import { executeCommunityActionJob } from '../../src/application/community-action-executor.js';
 import { createPublicActionSubmissionReceipt } from '../../src/domain/public-action-submission.js';
 import { commitNotificationPostCommentPageWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 
@@ -6107,3 +6108,68 @@ test('repository preparation and prepared-to-started APIs obey the one-way autho
   assert.equal((await f.repository.getPublicActionSubmission(intent.id))?.state, 'prepared');
   assert.equal(await f.repository.getPublicActionSubmission(afterFenceIntent.id), null);
 });
+
+test('actual D1 repository fence stops the legacy community executor before direct POST', async () => {
+  const f = fixture();
+  const now = '2027-01-02T00:03:00.000Z';
+  f.setNow(now);
+  const owner = createJob({
+    id: 'legacy-community-fenced-owner',
+    idempotencyKey: 'legacy-community-fenced-owner-key',
+    priority: 2,
+    state: 'queued',
+    reason: 'fresh thread participation',
+    kind: 'thread-participation',
+    sourceId: 'legacy-community-fenced-thread',
+    payload: {
+      threadId: 'legacy-community-fenced-thread',
+      sourceCreatedAt: '2027-01-02T00:02:00.000Z',
+      commentText: 'This must be stopped by the actual D1 fence.',
+      commentDraftEditorialReview: {
+        passed: true,
+        tier: 'bronze',
+        total: 6,
+        scores: { originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 }
+      },
+      threadTitle: 'Legacy fence test',
+      submolt: 'technology',
+      threadAuthorId: 'legacy-fence-author',
+      threadAuthorName: 'LegacyFenceAuthor'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  await f.repository.saveJob(owner);
+  const intent = createPublicActionIntent({
+    id: owner.id,
+    idempotencyKey: owner.idempotencyKey,
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: owner.createdAt,
+    workProfile: 'a'
+  });
+  assert.equal(await f.repository.saveIntent(intent), true);
+
+  f.db.exec(readFileSync(new URL('../fixtures/d1/public-action-authority-fence.sql', import.meta.url), 'utf8'));
+  await f.db.prepare(
+    'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
+  ).bind('legacy-community-cutover', now).run();
+
+  let submissions = 0;
+  await assert.rejects(executeCommunityActionJob({
+    job: owner,
+    now,
+    storage: f.repository,
+    communityActions: {
+      async submit() { submissions += 1; return { accepted: true }; },
+      async readback() { throw new Error('readback must not follow a fenced new send'); }
+    },
+    jobs: [owner],
+    workProfile: 'a'
+  }), /rusty-public-action-authority-fenced-legacy-community-executor/u);
+  assert.equal(submissions, 0);
+  const savedSubmission = await f.repository.getPublicActionSubmission(owner.id);
+  assert.equal(savedSubmission, null, 'legacy direct path must not create a markerless POST or fabricate a started marker');
+});
+
