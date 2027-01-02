@@ -77,6 +77,7 @@ const PUBLIC_COMMENT_THREAD_READBACK_SOURCES = new Set([
   'public-thread-comments-fallback+rendered-public-post-page'
 ]);
 const PUBLIC_COMMENT_RENDERED_READBACK_SOURCES = new Set([
+  'public-post-page-html',
   'anonymous-public-thread-comments+rendered-public-post-page',
   'anonymous-public-thread-comments-retry+rendered-public-post-page',
   'public-agent-profile-comments+rendered-public-post-page',
@@ -100,7 +101,9 @@ function hasExactPublicVisibilityProof(evidence, actionKind, expectedRemoteId = 
       (evidence.threadListed === true ||
         (evidence.profileListed === true && evidence.parentRelationConfirmed === true));
     const badge = evidence.renderedBadgeEvidence ?? {};
-    const exactRenderedCard = PUBLIC_COMMENT_RENDERED_READBACK_SOURCES.has(evidence.readbackSource) &&
+    const renderedSource = typeof evidence.readbackSource === 'string'
+      ? evidence.readbackSource : badge.source;
+    const exactRenderedCard = PUBLIC_COMMENT_RENDERED_READBACK_SOURCES.has(renderedSource) &&
       badge.found === true && badge.commentId === evidence.remoteId;
     return remoteIdMatches && (listedInThread || exactRenderedCard);
   }
