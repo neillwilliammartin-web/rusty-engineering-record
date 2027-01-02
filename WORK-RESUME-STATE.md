@@ -4568,3 +4568,15 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Audit saved at `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`.
 - Required fix: move follow-agent/thread-participation through the durable prepared→started→receipt→readback lifecycle (or fail closed until shared claim integration), then add actual D1 repository/fence regression coverage. Started-before-fence sends remain GET/readback-only; uncertain sends are quarantined, never replayed.
 - No production resources, migration, fence activation, Worker deployment, heartbeat or public action used. PR #1675 remains draft and undeployed.
+
+
+## 2027-01-02T00:11:00Z UTC — Job 9 community sender now requires durable submission markers; CI pending
+
+- Current candidate code SHA: `4c146926cc64e1a338b262ffb0b692a10950223a`. Last fully green code SHA remains `6f5dbc988250daf9aa0b122173ab8f98689f74e9`. The current candidate has no returned GitHub Actions run or combined status yet; do not claim tests pass.
+- The D1 community executor now requires `savePublicActionPreparation`, `beginPublicActionSubmission`, `savePublicActionSubmissionReceipt` and `completePublicActionSubmissionReadback`. Preparation is bound to the community reservation and occurs before job→running; atomic start occurs after job→running; community POST is reached only when start returns exactly `started`.
+- Transport receipt is bounded through `createPublicActionSubmissionReceipt`. Definitive visible/not-visible readback closes the marker only after the outcome is persisted. Uncertain outcomes remain open for GET-only recovery. Missing marker authority returns safe-work-pending/held with zero public writes.
+- D1 preparation now accepts queued or running jobs; begin remains running-only. The local fixture legacy-community trigger permits a running transition only when an action_submission marker already exists for that job. The one-way fence still blocks prepared→started after activation. Added fixture coverage for marker-backed vs unmarked community job starts.
+- Updated unit/application test doubles and added missing-start fail-closed coverage. Audit note: `docs/evidence/2027-01-02-community-action-submission-marker-integration.md`.
+- Job 9 remains **65% offline / 0% production** until exact-head tests prove the implementation. Job 1 is **90%** pending exact-head CI/build; overall release remains **39% — BLOCKED**.
+- PR #1675 remains draft/open/unmerged/undeployed. No live Cloudflare resources, production migration/fence, Worker deployment, heartbeat, public Moltbook action, paid resource or Barry Onions resource was touched.
+- **Next:** obtain exact-head Source CI and fast feedback for the current candidate; fix any failures, then audit every community sender and retry path, including vote POST, and add any newly discovered work to the 14-job master list. Keep the PR draft.
