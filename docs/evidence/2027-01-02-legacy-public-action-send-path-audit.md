@@ -177,3 +177,11 @@ The `storage.claimAction` guard remains relevant to the separate Activity-Contro
 - The proposed fence's update trigger now blocks a non-public job already in `running` from being relabelled into any public-action kind while remaining in `running`. It checks both old and new payload kinds and handles a missing old kind safely.
 - Actual-D1 regression adds an already-running `discovery` row and proves a same-state relabel to `post` is rejected. The fence therefore covers unmarked starts, marker-backed starts, and this in-place job-kind alias.
 - Job 9 remains **75% offline / 0% production** until exact-head CI validates the new trigger/test. No live D1 or public action occurred.
+
+
+## 2027-01-02T01:26:00Z UTC — exact-head fence tests and release CI passed
+
+- The initial generic-fence test run exposed three failures: a stale repository test attempted queued→running after activation; the community executor did not classify submission-marker INSERT denial as a fence error; and an application test expected the older generic preparation failure reason.
+- Corrected the repository test to leave the post-fence owner queued and assert preparation denial; broadened the executor fence matcher to recognise the common `rusty-public-action-authority-fenced` prefix; and made the executor return held with reason `public-action-authority-fenced`, zero public writes and no marker when preparation is denied. The application expectation was updated accordingly.
+- All five required workflows then passed on exact PR head `28ad177b2eab3e2b5be49eb46b5c9b4ae839c927`: Source CI `53228992403`, fast feedback `53228992368`, offline verification `53228992369`, first-pass writing `53228992388`, CPU profile `53228992411`. Source CI reports 3,302 passed / 0 failed and passed reproducible build and isolated D1/KV/DO-host proof stages.
+- Job 9 advances to **80% offline / 0% production**. Full trigger/alias/rollback/billing matrix, deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine, immutable production snapshot/import acknowledgement and D1→DO target parity remain open. No live production resource or public action was used.

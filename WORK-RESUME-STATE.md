@@ -4763,3 +4763,13 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - Job 15 remains 100% offline / 0% production change: unique migration IDs, canonical 0010–0013 blob matches, canonical D1 helper, and a source-lineage regression test.
 - Job 1 remains 90%; overall release remains 39% blocked. No production resources, migration, fence activation, deployment, heartbeat, public action or Barry Onions resource used or changed.
 - Next: obtain all required checks on the current exact head, then complete the remaining trigger rollback/billing matrix and production cutover prerequisites. Keep PR draft and production untouched.
+
+
+## 2027-01-02T01:26:00Z UTC — exact-head CI green; Job 9 fence regressions corrected
+
+- Current PR #1675 head: `28ad177b2eab3e2b5be49eb46b5c9b4ae839c927`; PR remains draft/open/unmerged/undeployed.
+- All five required exact-head workflows passed: Source CI `53228992403`, fast PR feedback `53228992368`, offline verification `53228992369`, first-pass writing `53228992388`, offline CPU profile `53228992411`.
+- Source CI full suite: 3,302/3,302 passed. One-day AI workload replay, exact-SHA proof generation, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest upload, isolated D1/KV/DO-host dry-runs passed. Retained artifact `rusty-production-candidate-28ad177b2eab3e2b5be49eb46b5c9b4ae839c927` (3,164,826 bytes).
+- Fast lane initially exposed three failures: stale repository test expected post-fence queued→running to succeed, and both actual-D1 community executor tests expected the wrong preparation-denied reason. The fence now blocks job start before marker preparation, the executor recognises both fence error families and returns held with `public-action-authority-fenced`, zero public writes and no marker. The application test expects that explicit reason. All tests pass on the exact current head.
+- Job 1 is **100%**. Job 9 is **80% offline / 0% production**. Job 15 is **100% offline / 0% production change**. Overall release remains **39% — BLOCKED**. The next Job 9 slice is full trigger/SQL alias/rollback/billing validation, followed by separately authorised deployed Worker/Workflow inventory, pre-fence started-send drain/quarantine and D1→DO target parity.
+- No live production resource, migration, fence activation, binding, seed, deployment, heartbeat, public action, paid resource or Barry Onions resource was used.
