@@ -4619,6 +4619,31 @@ test('pending public submission selector waits for the saved retry time and skip
   await repository.saveJob(unsupported);
 
   const saveIntentAndMarker = async item => {
+    const startedAt = '2026-12-07T11:59:00.000Z';
+    let owner = item;
+    let usageReservationId = null;
+    let communityReservationId = null;
+    if (item.kind === 'notification-reply') {
+      const reservation = await repository.reserveUsage(
+        'notificationReplies', 1, item.idempotencyKey, startedAt
+      );
+      assert.equal(reservation.ok, true);
+      usageReservationId = reservation.reservation.id;
+    } else if (item.kind === 'follow-agent') {
+      communityReservationId = item.idempotencyKey + ':community:' + startedAt.slice(0, 10) + ':first-attempt';
+      owner = createJob({
+        ...item,
+        payload: { ...(item.payload ?? {}), communityReservationKey: communityReservationId }
+      });
+      assert.equal(await repository.updateJob(owner), true);
+      const reservation = await repository.reserveCommunityAction({
+        idempotencyKey: communityReservationId,
+        actionType: item.kind,
+        jobId: item.id,
+        now: startedAt
+      });
+      assert.equal(reservation.ok, true);
+    }
     const intent = createPublicActionIntent({
       id: `intent-${item.id}`,
       idempotencyKey: `key-${item.id}`,
@@ -4628,8 +4653,12 @@ test('pending public submission selector waits for the saved retry time and skip
       createdAt: item.createdAt
     });
     await repository.savePublicActionIntent(intent, item.id, 1);
+    const prepared = await repository.savePublicActionPreparation(
+      intent.id, startedAt, usageReservationId, null, communityReservationId
+    );
+    assert.equal(prepared.status, 'prepared');
     const result = await repository.beginPublicActionSubmission(
-      intent.id, '2026-12-07T11:59:00.000Z'
+      intent.id, startedAt, usageReservationId, null, communityReservationId
     );
     assert.equal(result.status, 'started');
   };
