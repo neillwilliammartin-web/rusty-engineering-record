@@ -1,9 +1,9 @@
 # MASTER DEPLOYMENT READINESS — live progress dashboard
 
-**Last reconciled:** 2027-01-02 00:47 UTC  
+**Last reconciled:** 2027-01-02 00:50 UTC  
 **Single candidate:** PR [#1675](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1675)  
 **Branch:** `feat/d1-query-cost-observability-20261231`  
-**Last fully green code head:** `6f5dbc988250daf9aa0b122173ab8f98689f74e9`; **current source-policy head:** `4c8687c0a8b1ac4944aa551ea93e5a947ee43f80`; **latest PR head:** `3d589e60bf7c47ea08d63cf37f98bbc890920f2c`  
+**Last fully green code head:** `6f5dbc988250daf9aa0b122173ab8f98689f74e9`; **current source-policy head:** `4c8687c0a8b1ac4944aa551ea93e5a947ee43f80`; **latest PR head:** `65723a7a8e34bd3b76d417781c8fda7a8d575734`  
 **Candidate state:** open, draft, unmerged, undeployed.  
 **Overall production-release progress:** **39% — BLOCKED** (existing tracked baseline; not increased by offline-only tests).
 
@@ -30,7 +30,7 @@ This is the single grouped job list requested by Neill. The detailed workstream 
 | 13 | Provider request-level AI attribution and account-wide resource/billing proof | **20%** | Obtain independently verifiable provider request IDs and exact reservation joins; prove current D1, AI and all five DO dimensions within 75% ceilings; close remaining D1 trigger-cost attribution. |
 | 14 | Final release governance and separately approved cutover | **20%** | Recheck Workflow drain, migration ledger, dependency policy and final exact-head CI; align audit docs; obtain separate explicit approval for merge, migration/fence, DO binding/seed, deployment and live validation. |
 
-**Current focus:** Job 9 — follow-agent/thread-participation use reservation-bound prepared→started→receipt→readback markers; confirmed no-send retries use distinct immutable intent IDs and idempotency keys. The community start SQL has an explicit 4-read/2-write cost bound. Public visibility is publication PASS independently of green badge metadata. Candidate code SHA `210cf52f3771749cb304f419d47e8e7086ee45b8`: first-pass writing, offline verification, fast PR feedback and isolated CPU profile passed; Source CI is queued/running (run `53224821467`) and has not yet passed. The latest fast-feedback run found two fixture issues, both corrected; the current run passed. The candidate POST-path review is recorded in `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`. Job 9 remains 65% offline / 0% production; Job 7 50% offline / 0% production; Job 1 90% pending Source CI and final exact-head build proof.
+**Current focus:** Job 9 — follow-agent/thread-participation use reservation-bound prepared→started→receipt→readback markers; confirmed no-send retries use distinct immutable intent IDs and idempotency keys. The community start SQL has an explicit 4-read/2-write cost bound. Public visibility is publication PASS independently of green badge metadata. Added an actual-D1 repository/fence regression for `follow-agent`, complementing the existing `thread-participation` regression; the new test is not yet exact-head CI validated. Latest code test commit: `4fd3015eb92a64ae1f8c7b7c40e6f7dbd145653e`; documentation correction commit: `65723a7a8e34bd3b76d417781c8fda7a8d575734`. The earlier Source CI run was cancelled during candidate advancement, not by a test failure. First-pass writing, offline verification, fast feedback and offline CPU profile passed on earlier candidate `210cf52f3771749cb304f419d47e8e7086ee45b8`; all five checks must be rerun on the final exact PR head. The candidate POST-path review is recorded in `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`. Job 9 remains 65% offline / 0% production; Job 7 50% offline / 0% production; Job 1 90% pending all five exact-head workflows and final build proof.
 
 ## All remaining work before deployment
 
@@ -448,3 +448,13 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - The previous CPU profile failure was the legacy readback-only recovery expecting the original action-intent ID; current candidate preserves the original ID for old held jobs without a per-attempt pointer. The new D1 retry test, per-attempt intent identity, explicit community-start query bound and public-visibility PASS rule are included in this candidate.
 - Job 9 remains **65% offline / 0% production** until exact-head acceptance evidence passes. Job 1 remains **90%**. Overall production release remains **39% — BLOCKED**.
 - PR #1675 remains open/draft/unmerged/undeployed. No production resource, migration, fence activation, Worker deployment, heartbeat, public action or paid resource was used.
+
+
+## 2027-01-02T00:50:00Z UTC — follow-agent D1 fence test and audit correction
+
+- Latest PR head at checkpoint: `65723a7a8e34bd3b76d417781c8fda7a8d575734`; candidate remains open/draft/unmerged/undeployed.
+- Added actual-D1 fixture regression for `follow-agent` to complement the existing actual-D1 `thread-participation` regression. The test proves the active one-way fence blocks preparation before any external submit call. It is offline fixture evidence only and awaits exact-head CI.
+- Corrected the opening conclusion in `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`: the previously suspected unmarked D1 community POST path was superseded by durable prepared/started markers. The separate DO/Activity-Control adapter still fails closed pending atomic claim integration.
+- Job 9 remains **65% offline / 0% production**; no percentage increased before the new regression passes exact-head CI. Job 1 remains 90%; overall release remains 39% blocked.
+- Next: validate the new follow-agent regression and full Source CI on the final exact PR head; then continue all-entrypoint audit, production fence migration design and pre-fence started-send reconciliation.
+- No production D1/KV/DO/AI/Workflow operation, migration, fence activation, deployment, heartbeat, public Moltbook action or Barry Onions resource was used.
