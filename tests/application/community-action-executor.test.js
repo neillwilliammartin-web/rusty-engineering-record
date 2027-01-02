@@ -144,8 +144,7 @@ test('legacy D1 community executor is stopped by the one-way fence before its di
     async saveIntent() { return true; },
     async recordOutcome() { return true; },
     async updateJob(updated) {
-      if (updated.state === 'running' &&
-          updated.reason === 'community-action-intent-and-budget-saved') {
+      if (updated.state === 'running' && updated.payload?.communityReservationKey) {
         throw new Error('rusty-public-action-authority-fenced-legacy-community-executor');
       }
       return true;
