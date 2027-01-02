@@ -704,23 +704,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
 
   const communityReservationId = reserved.reservation.idempotencyKey;
   const durableHeartbeatId = typeof heartbeatId === 'string' &&
-    /^rusty-online-\d{17}$/u.test(heartbeatId) ? heartbeatId : null;
-
-  // Preparation is tied to an already-running owner job. Persist that owner
-  // transition first; after the one-way D1 fence, the legacy community path is
-  // stopped here before it can create a marker or reach the external POST.
-  const running = transitionJob(job, 'running', { reason: 'community-action-submission-preparation-started' });
-  const validAttemptHeartbeatId = typeof heartbeatId === 'string' &&
-    heartbeatId.trim().length > 0 && heartbeatId.length <= 128;
-  const runningWithHeartbeat = job.kind === 'thread-participation' && validAttemptHeartbeatId
-    ? Object.freeze({
-        ...running,
-        payload: Object.freeze({ ...(running.payload ?? {}), lastAttemptHeartbeatId: heartbeatId })
-      })
-    : running;
-  await saveJob(runningWithHeartbeat, storage, jobs);
-  job = runningWithHeartbeat;
-
+    /^rusty-online-\\d{17}$/u.test(heartbeatId) ? heartbeatId : null;
   let preparation;
   try {
     preparation = await storage.savePublicActionPreparation(
@@ -738,6 +722,21 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     await saveJob(held, storage, jobs);
     return { status: 'held', job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsSent: 0 };
   }
+
+  // The D1 preparation method accepts a queued owner; the atomic start method
+  // then requires this job to be running. After the one-way fence, a prepared
+  // marker may remain for audit, but its prepared→started transition is denied.
+  const running = transitionJob(job, 'running', { reason: 'community-action-submission-prepared' });
+  const validAttemptHeartbeatId = typeof heartbeatId === 'string' &&
+    heartbeatId.trim().length > 0 && heartbeatId.length <= 128;
+  const runningWithHeartbeat = job.kind === 'thread-participation' && validAttemptHeartbeatId
+    ? Object.freeze({
+        ...running,
+        payload: Object.freeze({ ...(running.payload ?? {}), lastAttemptHeartbeatId: heartbeatId })
+      })
+    : running;
+  await saveJob(runningWithHeartbeat, storage, jobs);
+  job = runningWithHeartbeat;
 
   let begun;
   try {
