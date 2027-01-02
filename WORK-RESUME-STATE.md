@@ -4631,3 +4631,14 @@ No production D1/KV/DO/AI/Workflow operation, migration, deployment, heartbeat, 
 - First-pass writing, offline verification, fast feedback and offline CPU profile passed on candidate SHA `210cf52f3771749cb304f419d47e8e7086ee45b8`. Source CI run `53224821467` was queued/running; no full exact-head CI pass claimed.
 - Audit detail appended to `docs/evidence/2027-01-02-legacy-public-action-send-path-audit.md`; master tracker refreshed at the same checkpoint. Job 9 stays **65% offline / 0% production**; Job 1 90%; overall release 39% blocked.
 - Next: wait for Source CI on the exact code head, inspect result/logs. If green, continue migration/fence parity and started-send drain evidence. Keep PR #1675 draft/open/unmerged/undeployed. No production resources, migrations, public Moltbook actions or Barry Onions resources were used.
+
+
+## 2027-01-02T00:50:00Z UTC — follow-agent D1 fence regression added; audit corrected
+
+- Latest PR head at this checkpoint: `91d5f64a8d5c52468735035d4ccaf84dd718ae27`; PR #1675 remains open, draft, unmerged and undeployed.
+- Added an actual-D1 repository/fence regression for `follow-agent` in `tests/persistence/d1-heartbeat-repository.test.js`. It persists the job and immutable attempt intent, activates the local one-way fence fixture, invokes the real executor, and asserts held-before-submit, zero public writes, zero external submit calls and no submission marker. Existing actual-D1 thread-participation regression remains.
+- Corrected the Job 9 evidence document: the earlier suspected unmarked D1 community path was superseded by durable prepared→started markers. D1 executor requires durable preparation and an atomic started result before POST. Heartbeat/Cron and Workflow submission paths use the shared guarded submission work unit. The separate DO/Activity-Control adapter still fails closed until atomic claim integration.
+- The new follow-agent test has not yet passed exact-head CI. Previous exact-head checks on older SHA `210cf52f3771749cb304f419d47e8e7086ee45b8` passed first-pass writing, offline verification, fast feedback and CPU profile; Source CI was cancelled during candidate advancement, not a test failure. No all-five pass is claimed for the current head.
+- Tracker: Job 9 remains **65% offline / 0% production**; Job 1 **90%**; overall production release **39% — BLOCKED**. No percentage increased from fixture-only work.
+- Next: inspect fresh workflow runs for the latest PR head, confirm the follow-agent test, complete Source CI and all five checks; then continue the all-entrypoint/Workflow audit, production fence migration design, immutable started-send drain and D1→DO parity.
+- No production D1/KV/DO/AI/Workflow operation, migration, fence activation, binding, seed, deployment, heartbeat, public action, paid resource or Barry Onions resource was used.
