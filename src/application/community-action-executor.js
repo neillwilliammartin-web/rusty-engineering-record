@@ -1039,7 +1039,12 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   if (resolution.state === 'visible' && budgetSaved && outcomeSaved && submissionMarkerCompleted && conversationSaved && followedRecordSaved) {
     updated = transitionJob(running, 'completed', { reason: resolution.reason });
   } else if (resolution.state === 'not-visible' && resolution.retryable && budgetSaved && outcomeSaved && submissionMarkerCompleted) {
-    const retryable = replacePayload(running, { ...(running.payload ?? {}), communityReservationKey: null });
+    const retryable = replacePayload(running, {
+      ...(running.payload ?? {}),
+      communityReservationKey: null,
+      communityActionIntentId: null,
+      communityAttemptNumber: communityAttemptNumber + 1
+    });
     updated = defer(retryable, resolution.reason, new Date(Date.parse(observedAt) + PUBLIC_ACTION_MIN_GAP_MS).toISOString());
   } else {
     const reason = !budgetSaved ? 'community-action-budget-transition-not-confirmed'
