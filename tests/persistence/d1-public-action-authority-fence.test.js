@@ -22,12 +22,23 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
 
   await insertSubmission(db, 'already-started', 'started');
   await insertSubmission(db, 'prepared-before-fence', 'prepared');
+  await insertSubmission(db, 'prepared-no-send', 'prepared');
+  await db.prepare(
+    "INSERT INTO rusty_runtime_records(record_type,record_id,state,created_at,updated_at,payload_json) " +
+    "VALUES('job','job-to-submission','queued',?,?,?)"
+  ).bind(at, at, JSON.stringify({ kind: 'ordinary-comment' })).run();
   await db.prepare(
     'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
   ).bind('generation-1', at).run();
 
   await assert.rejects(insertSubmission(db, 'new-after-fence', 'prepared'),
     /rusty-public-action-authority-fenced/u);
+  await assert.rejects(insertSubmission(db, 'new-started-after-fence', 'started'),
+    /rusty-public-action-authority-fenced/u);
+  await assert.rejects(db.prepare(
+    "UPDATE rusty_runtime_records SET record_type='action_submission' " +
+    "WHERE record_type='job' AND record_id='job-to-submission'"
+  ).run(), /rusty-public-action-authority-fenced/u);
   await assert.rejects(db.prepare(
     "UPDATE rusty_runtime_records SET state='started',updated_at=? " +
     "WHERE record_type='action_submission' AND record_id=?"
@@ -67,6 +78,24 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
     "UPDATE rusty_runtime_records SET state='readback-saved',updated_at=? " +
     "WHERE record_type='action_submission' AND record_id=?"
   ).bind(at, 'already-started').run();
+
+  // A prepared marker may close without a POST only through the explicit
+  // no-send/readback terminal state. The repository separately requires a
+  // durable matching action_outcome before invoking this transition.
+  await db.prepare(
+    "INSERT INTO rusty_runtime_records(record_type,record_id,created_at,updated_at,payload_json) " +
+    "VALUES('action_outcome','prepared-no-send',?,?,?)"
+  ).bind(at, at, JSON.stringify({
+    actionId: 'prepared-no-send', transportOutcome: 'not-sent',
+    resolution: { state: 'not-visible', retryable: true }
+  })).run();
+  const noSend = await db.prepare(
+    "UPDATE rusty_runtime_records SET state='readback-saved',updated_at=?, " +
+    "payload_json=json_set(payload_json,'$.state','readback-saved', " +
+    "'$.resolutionState','not-visible','$.completedAt',?) " +
+    "WHERE record_type='action_submission' AND record_id='prepared-no-send' AND state='prepared'"
+  ).bind(at, at).run();
+  assert.equal(noSend.meta.changes, 1);
 
   // Outcome evidence remains writable so already-started work can be drained.
   await db.prepare(
