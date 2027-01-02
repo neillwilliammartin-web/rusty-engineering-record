@@ -67,6 +67,19 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
     getCommunityActionBudgetSnapshot: repository.getCommunityActionBudgetSnapshot,
     async savePublicActionPreparation(actionId, preparedAt, usageReservationId, heartbeatId, communityReservationId) {
       const current = submissionMarkers.get(actionId);
+      if (current?.state === 'readback-saved' && current.resolutionState === 'not-visible' &&
+          current.communityReservationId !== communityReservationId) {
+        const previousReservation = current.communityReservationId
+          ? await repository.getCommunityActionReservation(current.communityReservationId) : null;
+        if (previousReservation?.status === 'released') {
+          const marker = {
+            actionId, preparedAt, usageReservationId, heartbeatId, communityReservationId,
+            state: 'prepared'
+          };
+          submissionMarkers.set(actionId, marker);
+          return { status: 'prepared', submission: structuredClone(marker) };
+        }
+      }
       if (current) return { status: current.state === 'prepared' ? 'already-prepared' : current.state, submission: structuredClone(current) };
       const marker = { actionId, preparedAt, usageReservationId, heartbeatId, communityReservationId, state: 'prepared' };
       submissionMarkers.set(actionId, marker);
