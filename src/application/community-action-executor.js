@@ -666,9 +666,14 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
         typeof storage.getPublicActionIntent === 'function') {
       const savedIntentId = job.payload.communityActionIntentId ?? job.id;
       const savedIntent = await storage.getPublicActionIntent(savedIntentId);
-      intentSaved = Boolean(savedIntent && savedIntent.kind === intent.kind &&
-        savedIntent.sourceId === intent.sourceId &&
-        JSON.stringify(savedIntent.payload) === JSON.stringify(intent.payload));
+      // During GET-only recovery, the immutable saved intent is authoritative.
+      // Older queue rows may have incomplete or drifted source/payload fields;
+      // do not reconstruct a different target from the mutable job. Normal
+      // reservation reuse still requires an exact job-to-intent match.
+      intentSaved = Boolean(savedIntent && savedIntent.id === savedIntentId &&
+        savedIntent.kind === intent.kind && (readbackOnly ||
+          (savedIntent.sourceId === intent.sourceId &&
+           JSON.stringify(savedIntent.payload) === JSON.stringify(intent.payload))));
       if (intentSaved) intent = createPublicActionIntent(savedIntent);
     } else if (communityActionKind && typeof storage.savePublicActionIntent === 'function') {
       intentSaved = Boolean(await storage.savePublicActionIntent(intent, job.id, communityAttemptNumber));
