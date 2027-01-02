@@ -239,7 +239,7 @@ function nextRecoveryCheck(now) {
 
 function isPublicActionAuthorityFenced(error) {
   const message = typeof error?.message === 'string' ? error.message : String(error ?? '');
-  return message.includes('rusty-public-action-authority-fenced-public-action');
+  return message.includes('rusty-public-action-authority-fenced');
 }
 
 async function saveJob(job, storage, jobs) {
@@ -787,6 +787,15 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     );
   } catch (error) {
     if (isD1DailyResourceLimitError(error)) throw error;
+    if (isPublicActionAuthorityFenced(error)) {
+      const held = transitionJob(job, 'held', { reason: 'public-action-authority-fenced' });
+      await saveJob(held, storage, jobs);
+      return {
+        status: 'held', job: held, reason: held.reason,
+        publicWrites: 0, ordinaryCommentsSent: 0,
+        submissionMarkerStatus: 'fenced'
+      };
+    }
     preparation = null;
   }
   if (!preparation || !['prepared', 'already-prepared'].includes(preparation.status)) {
