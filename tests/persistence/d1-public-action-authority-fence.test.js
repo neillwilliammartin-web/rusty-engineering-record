@@ -53,6 +53,14 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
   ).bind(at, 'prepared-before-fence').run(),
   /rusty-public-action-submission-transition-protected/u);
 
+  await assert.rejects(db.prepare(
+    "UPDATE rusty_runtime_records SET state='readback-saved',updated_at=?, " +
+    "payload_json=json_set(payload_json,'$.state','readback-saved', " +
+    "'$.resolutionState','visible','$.completedAt',?) " +
+    "WHERE record_type='action_submission' AND record_id='prepared-before-fence'"
+  ).bind(at, at).run(),
+  /rusty-public-action-submission-transition-protected/u);
+
   // Existing started work may advance only through the receipt/readback
   // evidence transitions; its immutable owner/action identity cannot change.
   await assert.rejects(db.prepare(
@@ -102,9 +110,17 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
     "WHERE record_type='action_submission' AND record_id=?"
   ).bind(at, 'already-started').run();
   await db.prepare(
-    "UPDATE rusty_runtime_records SET state='readback-saved',updated_at=? " +
+    "INSERT INTO rusty_runtime_records(record_type,record_id,created_at,updated_at,payload_json) " +
+    "VALUES('action_outcome','already-started',?,?,?)"
+  ).bind(at, at, JSON.stringify({
+    actionId: 'already-started', resolution: { state: 'visible', retryable: false }
+  })).run();
+  await db.prepare(
+    "UPDATE rusty_runtime_records SET state='readback-saved',updated_at=?, " +
+    "payload_json=json_set(payload_json,'$.state','readback-saved', " +
+    "'$.resolutionState','visible','$.completedAt',?) " +
     "WHERE record_type='action_submission' AND record_id=?"
-  ).bind(at, 'already-started').run();
+  ).bind(at, at, 'already-started').run();
 
   // A prepared marker may close without a POST only through the explicit
   // no-send/readback terminal state. The repository separately requires a
