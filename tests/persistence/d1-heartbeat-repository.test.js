@@ -1323,9 +1323,15 @@ test('pending public submissions follow job priority so older replies cannot sta
   ];
 
   for (const entry of entries) {
+    const communityReservationKey = entry.kind === 'thread-participation'
+      ? `community:${entry.id}` : null;
     const owner = createJob({
       ...job(entry.id, entry.kind, entry.priority),
       state: 'running',
+      payload: {
+        ...entry.payload,
+        ...(communityReservationKey ? { communityReservationKey } : {})
+      },
       createdAt: entry.preparedAt,
       scheduledAt: entry.preparedAt
     });
@@ -1347,8 +1353,17 @@ test('pending public submissions follow job priority so older replies cannot sta
       assert.equal(reservation.ok, true);
       reservationId = reservation.reservation.id;
     }
+    if (communityReservationKey) {
+      const reservation = await f.repository.reserveCommunityAction({
+        idempotencyKey: communityReservationKey,
+        actionType: entry.kind,
+        jobId: owner.id,
+        now: entry.preparedAt
+      });
+      assert.equal(reservation.ok, true);
+    }
     const prepared = await f.repository.savePublicActionPreparation(
-      intent.id, entry.preparedAt, reservationId
+      intent.id, entry.preparedAt, reservationId, null, communityReservationKey
     );
     assert.equal(prepared.status, 'prepared');
     assert.equal(prepared.submission.state, 'prepared');
