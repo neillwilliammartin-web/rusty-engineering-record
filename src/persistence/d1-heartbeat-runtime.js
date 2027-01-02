@@ -90,7 +90,13 @@ function hasExactPublicVisibilityProof(evidence, actionKind, expectedRemoteId = 
     const listedInThread = PUBLIC_COMMENT_THREAD_READBACK_SOURCES.has(evidence.readbackSource) &&
       (evidence.threadListed === true ||
         (evidence.profileListed === true && evidence.parentRelationConfirmed === true));
-    return remoteIdMatches && listedInThread;
+    const badge = evidence.renderedBadgeEvidence ?? {};
+    const exactRenderedPublicCard = evidence.readbackSource === 'public-post-page-html' &&
+      badge.source === 'public-post-page-html' &&
+      badge.found === true && badge.commentId === evidence.remoteId;
+    // An exact comment card rendered on the public target-post page is public
+    // visibility evidence in its own right. The green badge is separate metadata.
+    return remoteIdMatches && (listedInThread || exactRenderedPublicCard);
   }
   return false;
 }
