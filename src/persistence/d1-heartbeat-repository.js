@@ -2320,6 +2320,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!intentRecord?.intent || intentRecord.intent.id !== id) return { status: 'not-found', submission: null };
       const job = await get('job', intentRecord.jobId);
       if (!job) return { status: 'not-found', submission: null };
+      const communityActionKind = ['follow-agent', 'thread-participation'].includes(job.kind);
+      if (communityActionKind !== (communityReservationKey !== null) ||
+          (communityReservationKey !== null && (reservationId !== null ||
+            job.payload?.communityReservationKey !== communityReservationKey))) {
+        return { status: 'community-reservation-mismatch', submission: null };
+      }
       const existing = await get('action_submission', id);
       if (existing) {
         if (existing.jobId !== intentRecord.jobId ||
@@ -2345,12 +2351,6 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             : job.kind === 'notification-reply' ? 'notificationReplies' : null;
           if ((expectedBucket !== null) !== (reservationId !== null)) {
             return { status: 'reservation-mismatch', submission: clone(existing) };
-          }
-          const communityActionKind = ['follow-agent', 'thread-participation'].includes(job.kind);
-          if (communityActionKind !== (communityReservationKey !== null) ||
-              (communityReservationKey !== null && (reservationId !== null ||
-                job.payload?.communityReservationKey !== communityReservationKey))) {
-            return { status: 'community-reservation-mismatch', submission: clone(existing) };
           }
           if (communityReservationKey !== null) {
             const communityReservation = await community.getCommunityActionReservation(communityReservationKey);
@@ -2416,6 +2416,16 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         };
       }
       const previousOutcome = await get('action_outcome', id);
+      if (communityReservationKey !== null) {
+        const communityReservation = await community.getCommunityActionReservation(communityReservationKey);
+        if (!communityReservation || communityReservation.actionType !== job.kind ||
+            job.payload?.communityReservationKey !== communityReservationKey) {
+          return { status: 'community-reservation-mismatch', submission: null };
+        }
+        if (!previousOutcome) {
+          return { status: 'preparation-required', submission: null };
+        }
+      }
       if (previousOutcome && previousOutcome.resolution?.state !== 'uncertain') {
         return { status: 'outcome-exists', submission: null };
       }
