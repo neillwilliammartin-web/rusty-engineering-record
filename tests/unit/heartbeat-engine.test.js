@@ -7,6 +7,16 @@ import { reserveUsage, settleUsage } from '../../src/domain/resource-ledger.js';
 import { createAiWritingProof } from '../../src/content/ai-writing-proof.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { makePremiseAlignedPost } from '../helpers/fakes.js';
+function durableSubmissionMarkerFixture() {
+  return {
+    async savePublicActionPreparation() { return { status: 'prepared' }; },
+    async beginPublicActionSubmission(actionId, startedAt) {
+      return { status: 'started', submission: { actionId, state: 'started', startedAt } };
+    },
+    async savePublicActionSubmissionReceipt() { return true; }
+  };
+}
+
 
 const validCommentEditorialReview = Object.freeze({
   passed: true, tier: 'bronze', total: 6,
