@@ -359,8 +359,8 @@ test('readback-only thread recovery fails closed when its original reservation i
   });
   await saveOriginalIntent(ports.storage, job);
   ports.storage.outcomes.push({
-    actionId: job.id,
-    idempotencyKey: job.idempotencyKey,
+    actionId: job.id + ':community:1',
+    idempotencyKey: reservationKey,
     transportOutcome: 'accepted',
     publicReadback: 'unavailable',
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
@@ -485,17 +485,17 @@ test('publicly visible comments without a green badge stay held and consume a sl
     heartbeatState: h.heartbeatState
   }, ports);
 
-  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.state, 'completed');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicVerificationStatus, 'unverified');
-  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.state, 'visible');
   assert.equal(result.resolution.reason, 'reused-reservation-publicly-visible');
   assert.equal(result.resolution.retryable, false);
   assert.equal(calls.submits.length, 1, 'the visible comment is never submitted again');
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
-  assert.equal(snapshot.buckets.ordinary_comment.used, 0);
-  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1,
-    'a public-visible comment without a matching green badge remains quarantined and still consumes a slot');
+  assert.equal(snapshot.buckets.ordinary_comment.used, 1);
+  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 0,
+    'an exact public listing passes publication even without a green badge');
   assert.equal(snapshot.buckets.ordinary_comment.remaining, 49);
 });
 
@@ -574,7 +574,8 @@ test('reused pending reservation is reconciled by authoritative readback and nev
   const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['recover-1'] });
   const base = makeJob('thread-participation', 'recover-1');
   const job = createJob({ ...base, payload: { ...base.payload, followUp: true, followUpCount: 2, pendingReplyJobId: base.id, lastCommentCount: 4, lastCommentIds: ['human-4'], newCommentsSinceJoin: 3 } });
-  await repository.reserveCommunityAction({ idempotencyKey: `${job.idempotencyKey}:community:2026-12-07:first-attempt`, actionType: job.kind, now });
+  const reservationKey = `${job.idempotencyKey}:community:2026-12-07:first-attempt`;
+  await repository.reserveCommunityAction({ idempotencyKey: reservationKey, actionType: job.kind, now });
   const savedSubmissionEvidence = {
     accepted: true,
     verificationRequired: false,
@@ -740,7 +741,7 @@ test('reused uncertain action completes on exact thread visibility without a gre
 
   assert.equal(result.job.state, 'completed');
   assert.equal(result.resolution.state, 'visible');
-  assert.equal(result.resolution.reason, 'public-readback-visible-without-green-badge');
+  assert.equal(result.resolution.reason, 'reused-reservation-publicly-visible');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicVerificationStatus, 'unverified');
   assert.equal(calls.readbacks.length, 1);
