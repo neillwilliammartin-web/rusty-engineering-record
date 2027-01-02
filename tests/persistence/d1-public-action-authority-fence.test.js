@@ -166,6 +166,7 @@ test('one-way fence blocks every legacy community POST start while allowing term
   await insertJob('legacy-community-readback');
   await insertJob('legacy-community-reused-reservation');
   await insertJob('marker-backed-community');
+  await insertJob('legacy-community-already-running', 'running');
   await db.prepare(
     'INSERT INTO rusty_runtime_records(record_type,record_id,idempotency_key,parent_id,state,created_at,updated_at,payload_json) ' +
     "VALUES('action_submission',?,?,?,?,?,?,?)"
@@ -218,19 +219,31 @@ test('one-way fence blocks every legacy community POST start while allowing term
   await assert.rejects(insertJob('legacy-community-inserted-running', 'running'),
     /rusty-public-action-authority-fenced-legacy-community-executor/u);
 
-  // A community job with a pre-existing durable submission marker is not
-  // mistaken for the legacy direct-POST path. The one-way action_submission
-  // fence still blocks its prepared→started transition, so it cannot POST.
-  const markerBackedStart = await db.prepare(
+  // A prepared marker does not make a new job-running transition safe: an
+  // older Worker may ignore the marker and send directly. Block it before
+  // allowing the executor to reach its later prepared→started call.
+  await assert.rejects(db.prepare(
     "UPDATE rusty_runtime_records SET state='running',updated_at=? " +
     "WHERE record_type='job' AND record_id=?"
-  ).bind(at, 'marker-backed-community').run();
-  assert.equal(markerBackedStart.meta.changes, 1);
+  ).bind(at, 'marker-backed-community').run(),
+  /rusty-public-action-authority-fenced-legacy-community-executor/u);
   await assert.rejects(db.prepare(
     "UPDATE rusty_runtime_records SET state='started',updated_at=? " +
     "WHERE record_type='action_submission' AND record_id=?"
   ).bind(at, 'marker-backed-submission').run(),
   /rusty-public-action-authority-fenced/u);
+
+  // A job already running before activation may persist same-state progress,
+  // but its outstanding send must be drained/quarantined before cutover.
+  const existingRunningReadback = await db.prepare(
+    "UPDATE rusty_runtime_records SET updated_at=?,payload_json=? " +
+    "WHERE record_type='job' AND record_id=? AND state='running'"
+  ).bind(at, JSON.stringify({
+    kind: 'thread-participation',
+    payload: { communityReservationKey: 'community:legacy-community-already-running' },
+    reason: 'readback-only-recovery-progress'
+  }), 'legacy-community-already-running').run();
+  assert.equal(existingRunningReadback.meta.changes, 1);
 
   // GET-only reconciliation persists its terminal observation directly; it
   // does not need to persist a running/send-start transition.
