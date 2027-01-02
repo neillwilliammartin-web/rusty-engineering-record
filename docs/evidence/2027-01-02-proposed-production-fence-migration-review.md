@@ -17,10 +17,11 @@ The scheduled Worker config in the repository requires the durable Workflow, but
 
 A production migration must implement one atomic, one-way fence generation and the following rules.
 
-1. **Fence singleton**
-   - One row only, with a non-empty immutable generation and activation timestamp.
-   - Insert exactly once as the final activation step in the migration transaction.
+1. **Dormant schema installation and separate activation**
+   - The proposed migration creates the fence table and enforcement triggers but deliberately inserts no singleton row. Until activation, the triggers remain dormant.
+   - After all cutover preconditions pass, a separate explicitly authorised activation transaction inserts exactly one row with a non-empty immutable generation and activation timestamp.
    - Reject duplicate insert, update and delete. Never provide a normal application API to clear or replace it.
+   - Migration installation and fence activation are distinct approvals and distinct operations; installing the dormant schema must not unexpectedly block live traffic.
 
 2. **Block new submissions**
    - Reject every new `action_submission` insert after activation.
@@ -82,9 +83,11 @@ A production migration must implement one atomic, one-way fence generation and t
 - The fence does not create a Durable Object binding, seed an Activity-Control object, prove provider AI usage, or establish quota headroom.
 - The fence is not a substitute for production D1→DO import acknowledgement or old Workflow drain.
 
-## Decision
+## Proposed SQL artefact and decision
 
-**Do not create or apply the production migration yet.** First finish the deployed Worker/Workflow inventory and started-send reconciliation, prove target authority parity and complete the full review/test matrix. The eventual migration should be numbered after 0013 only after the production ledger and source lineage are reverified. Production migration, fence activation, binding/seed and deployment each require separate explicit authorisation.
+- The current proposal is retained at `docs/evidence/proposed-0014_public_action_authority_fence.sql`, outside the production `migrations/` directory. It creates the table and dormant triggers only; it does not insert the fence singleton and is not deployable through the migration runner in its current location.
+- **Do not move it into `migrations/` or apply it yet.** First finish the deployed Worker/Workflow inventory and started-send reconciliation, prove target authority parity and complete the full review/test matrix. If approved, the eventual schema migration should be numbered after 0013 only after the production ledger and source lineage are reverified. Fence activation remains a separate, later, explicitly authorised transaction after the drain gates pass.
+- Production migration, fence activation, binding/seed and Worker deployment each require separate explicit authorisation.
 
 ## Evidence links within the candidate
 
