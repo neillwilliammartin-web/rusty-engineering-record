@@ -75,25 +75,26 @@ test('one-way D1 authority fence blocks new submissions and prepared-to-started 
   ).bind(at, at, JSON.stringify({ actionId: 'already-started' })).run();
 });
 
-test('one-way fence blocks the legacy community executor pre-POST job start but allows GET-only recovery', async () => {
+test('one-way fence blocks every legacy community POST start while allowing terminal GET-only recovery writes', async () => {
   const db = createD1();
   db.exec(readFileSync(new URL('../fixtures/d1/public-action-authority-fence.sql', import.meta.url), 'utf8'));
-  const insertJob = async (id, reason) => db.prepare(
+  const insertJob = async (id, state = 'queued', reason = 'queued-before-reserve') => db.prepare(
     'INSERT INTO rusty_runtime_records(record_type,record_id,state,created_at,updated_at,payload_json) ' +
-    "VALUES('job',?,'queued',?,?,?)"
-  ).bind(id, at, at, JSON.stringify({
+    "VALUES('job',?,?,?,?,?)"
+  ).bind(id, state, at, at, JSON.stringify({
     kind: 'thread-participation',
     communityReservationKey: 'community:' + id,
     reason
   })).run();
 
-  await insertJob('legacy-community-fresh', 'queued-before-reserve');
-  await insertJob('legacy-community-readback', 'readback-only-recovery-requeued');
-  await insertJob('legacy-community-reused-reservation', 'reconciling-existing-community-action-reservation');
+  await insertJob('legacy-community-fresh');
+  await insertJob('legacy-community-readback');
+  await insertJob('legacy-community-reused-reservation');
   await db.prepare(
     'INSERT INTO rusty_public_action_authority_fence(fence_id,generation,activated_at) VALUES(1,?,?)'
   ).bind('generation-legacy-community', at).run();
 
+  // The normal legacy executor transition is blocked.
   await assert.rejects(db.prepare(
     "UPDATE rusty_runtime_records SET state='running',updated_at=?,payload_json=? " +
     "WHERE record_type='job' AND record_id=?"
@@ -104,23 +105,43 @@ test('one-way fence blocks the legacy community executor pre-POST job start but 
   }), 'legacy-community-fresh').run(),
   /rusty-public-action-authority-fenced-legacy-community-executor/u);
 
-  const readback = await db.prepare(
+  // A caller cannot bypass the fence by changing the descriptive reason to
+  // the GET-only recovery label. The DB fence protects the send-start state,
+  // not a caller-controlled reason string.
+  await assert.rejects(db.prepare(
     "UPDATE rusty_runtime_records SET state='running',updated_at=?,payload_json=? " +
     "WHERE record_type='job' AND record_id=?"
   ).bind(at, JSON.stringify({
     kind: 'thread-participation',
     communityReservationKey: 'community:legacy-community-readback',
     reason: 'readback-only-recovery-requeued'
+  }), 'legacy-community-readback').run(),
+  /rusty-public-action-authority-fenced-legacy-community-executor/u);
+
+  // Inserting an already-running community job is also not a permitted
+  // alternate entrypoint after the one-way fence.
+  await assert.rejects(insertJob('legacy-community-inserted-running', 'running'),
+    /rusty-public-action-authority-fenced-legacy-community-executor/u);
+
+  // GET-only reconciliation persists its terminal observation directly; it
+  // does not need to persist a running/send-start transition.
+  const readback = await db.prepare(
+    "UPDATE rusty_runtime_records SET state='completed',updated_at=?,payload_json=? " +
+    "WHERE record_type='job' AND record_id=?"
+  ).bind(at, JSON.stringify({
+    kind: 'thread-participation',
+    communityReservationKey: 'community:legacy-community-readback',
+    reason: 'reused-reservation-public-readback-visible'
   }), 'legacy-community-readback').run();
   assert.equal(readback.meta.changes, 1);
 
   const reused = await db.prepare(
-    "UPDATE rusty_runtime_records SET state='running',updated_at=?,payload_json=? " +
+    "UPDATE rusty_runtime_records SET state='held',updated_at=?,payload_json=? " +
     "WHERE record_type='job' AND record_id=?"
   ).bind(at, JSON.stringify({
     kind: 'thread-participation',
     communityReservationKey: 'community:legacy-community-reused-reservation',
-    reason: 'reconciling-existing-community-action-reservation'
+    reason: 'reused-reservation-readback-unavailable'
   }), 'legacy-community-reused-reservation').run();
   assert.equal(reused.meta.changes, 1);
 });
