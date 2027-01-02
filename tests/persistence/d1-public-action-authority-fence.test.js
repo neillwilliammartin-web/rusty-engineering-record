@@ -83,7 +83,7 @@ test('one-way fence blocks every legacy community POST start while allowing term
     "VALUES('job',?,?,?,?,?)"
   ).bind(id, state, at, at, JSON.stringify({
     kind: 'thread-participation',
-    communityReservationKey: 'community:' + id,
+    payload: { communityReservationKey: 'community:' + id },
     reason
   })).run();
 
@@ -100,7 +100,7 @@ test('one-way fence blocks every legacy community POST start while allowing term
     "WHERE record_type='job' AND record_id=?"
   ).bind(at, JSON.stringify({
     kind: 'thread-participation',
-    communityReservationKey: 'community:legacy-community-fresh',
+    payload: { communityReservationKey: 'community:legacy-community-fresh' },
     reason: 'community-action-intent-and-budget-saved'
   }), 'legacy-community-fresh').run(),
   /rusty-public-action-authority-fenced-legacy-community-executor/u);
@@ -113,7 +113,7 @@ test('one-way fence blocks every legacy community POST start while allowing term
     "WHERE record_type='job' AND record_id=?"
   ).bind(at, JSON.stringify({
     kind: 'thread-participation',
-    communityReservationKey: 'community:legacy-community-readback',
+    payload: { communityReservationKey: 'community:legacy-community-readback' },
     reason: 'readback-only-recovery-requeued'
   }), 'legacy-community-readback').run(),
   /rusty-public-action-authority-fenced-legacy-community-executor/u);
@@ -130,7 +130,7 @@ test('one-way fence blocks every legacy community POST start while allowing term
     "WHERE record_type='job' AND record_id=?"
   ).bind(at, JSON.stringify({
     kind: 'thread-participation',
-    communityReservationKey: 'community:legacy-community-readback',
+    payload: { communityReservationKey: 'community:legacy-community-readback' },
     reason: 'reused-reservation-public-readback-visible'
   }), 'legacy-community-readback').run();
   assert.equal(readback.meta.changes, 1);
@@ -140,7 +140,7 @@ test('one-way fence blocks every legacy community POST start while allowing term
     "WHERE record_type='job' AND record_id=?"
   ).bind(at, JSON.stringify({
     kind: 'thread-participation',
-    communityReservationKey: 'community:legacy-community-reused-reservation',
+    payload: { communityReservationKey: 'community:legacy-community-reused-reservation' },
     reason: 'reused-reservation-readback-unavailable'
   }), 'legacy-community-reused-reservation').run();
   assert.equal(reused.meta.changes, 1);
