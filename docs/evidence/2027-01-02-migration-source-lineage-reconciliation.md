@@ -23,7 +23,7 @@ Existing migration files 0001–0009 remain unchanged. The four canonical files 
 - Production state: relies only on the previously recorded read-only ledger verification; no new live D1 query is performed here.
 - Migration execution: none. Migrations 0010–0013 are not rerun.
 - New fence migration: not created or applied in this reconciliation. It must be separately reviewed and numbered after 0013.
-- Exact-head CI: must be rerun after this source change; the preceding exact head `fb9f184ce166ac57bc934c9f3df0dafa5d559eff` was fully green but is no longer the final candidate after migration-file alignment.
+- Exact-head CI: all five required workflows passed after this source change on exact PR head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5`: Source CI `53226443294`, fast PR feedback `53226443236`, offline verification `53226443275`, first-pass writing `53226443304`, offline CPU profile `53226443260`. Source CI passed 3,299 tests, one-day AI replay, exact-SHA proof, reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run and isolated D1/KV/DO-host dry-runs.
 
 ## Evidence of previous green candidate
 
@@ -34,6 +34,12 @@ Existing migration files 0001–0009 remain unchanged. The four canonical files 
 - Offline CPU profile: `53225937589`
 - Full offline suite: 3,299 passed, 0 failed.
 - Reproducible production build, deployable-asset hash/archive, exact prebuilt upload dry-run, proof/manifest artifact and isolated D1/KV/DO-host dry-runs passed.
+
+## Result
+
+- Migration source lineage job: **100% offline / 0% production change**.
+- Exact PR head `5d838a48bcf8eb74bdeb7098d56d95d6b0664fd5` is fully green across all five required workflows.
+- The next production fence migration must be a new, separately reviewed migration numbered after 0013; it has not been created or applied.
 
 ## Safety
 
