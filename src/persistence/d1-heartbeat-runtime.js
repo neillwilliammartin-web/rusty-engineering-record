@@ -431,6 +431,7 @@ export function createD1HeartbeatRuntime({
 
       const reconciledActions = [];
       const heldActions = [];
+      const readbackAttemptedJobIds = [];
       const terminalJobStates = new Set(['held','completed','failed']);
       let settledUsageReservationCount = 0;
       const settleStaleUsageReservation = async (reservation, errorCode) => {
@@ -533,6 +534,7 @@ export function createD1HeartbeatRuntime({
           ? action.publicReadbackEvidence ?? null
           : null;
         if (!confirmedVisible) {
+          readbackAttemptedJobIds.push(job.id);
           let readback = null;
           try {
             if (['follow-agent','thread-participation'].includes(action.intent.kind)) {
@@ -807,6 +809,7 @@ export function createD1HeartbeatRuntime({
         ...released,
         reconciledActions,
         heldActions,
+        readbackAttemptedJobIds,
         abandonedPrePublicationPosts,
         inspection: finalInspection.staleRun ?? finalInspection
       };
@@ -1492,7 +1495,10 @@ export function createD1HeartbeatRuntime({
         at: clock.now(),
         wakeAt: Number.isFinite(input.scheduledTime) ? new Date(input.scheduledTime).toISOString() : clock.now(),
         runId: input.runId ?? null,
-        runStep: (step) => this.run({ ...input, ...step, liveStartedAt })
+        runStep: (step) => this.run({
+          ...input, ...step, liveStartedAt,
+          skipReadbackRecoveryJobIds: staleRunRecovery?.readbackAttemptedJobIds ?? []
+        })
       });
       return staleRunRecovery?.released === true || staleRunRecovery?.reason !== 'stale-run-not-ready-for-inspection'
         ? { ...result, staleRunRecovery }
